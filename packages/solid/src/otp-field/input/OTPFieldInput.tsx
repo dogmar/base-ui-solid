@@ -3,7 +3,7 @@ import type { JSX } from '@solidjs/web';
 import { warn } from '../../base-utils/warn';
 import { stopEvent } from '../../floating-ui-react/utils/event';
 import { useCompositeListItem } from '../../internals/composite/list/useCompositeListItem';
-import type { BaseUIComponentProps } from '../../internals/types';
+import type { BaseUIComponentProps, HTMLProps } from '../../internals/types';
 import { useDirection } from '../../internals/direction-context/DirectionContext';
 import { useRenderElement } from '../../internals/useRenderElement';
 import {
@@ -77,7 +77,7 @@ export function OTPFieldInput(componentProps: OTPFieldInput.Props): JSX.Element 
     inputElement.value = untrack(slotValue);
   }
 
-  const inputProps = {
+  const inputProps: HTMLProps = {
     get id() {
       return context.getInputId(index());
     },

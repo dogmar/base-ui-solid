@@ -3,7 +3,7 @@ import type { JSX } from '@solidjs/web';
 import { warn } from '../../base-utils/warn';
 import { formatNumber } from '../../base-utils/formatNumber';
 import { useNumberFieldRootContext } from '../root/NumberFieldRootContext';
-import type { BaseUIComponentProps } from '../../internals/types';
+import type { BaseUIComponentProps, HTMLProps } from '../../internals/types';
 import { useFieldRootContext } from '../../internals/field-root-context/FieldRootContext';
 import { useRegisterFieldControl } from '../../internals/field-register-control/useRegisterFieldControl';
 import { useFormContext } from '../../internals/form-context/FormContext';
@@ -116,7 +116,7 @@ export function NumberFieldInput(componentProps: NumberFieldInput.Props): JSX.El
     },
   );
 
-  const inputProps = {
+  const inputProps: HTMLProps = {
     get id() {
       return id();
     },

@@ -764,7 +764,7 @@ export function NavigationMenuTrigger(componentProps: NavigationMenuTrigger.Prop
     get 'aria-controls'() {
       return isActiveItem() ? popupElement()?.id : undefined;
     },
-    [NAVIGATION_MENU_TRIGGER_IDENTIFIER as string]: '',
+    [NAVIGATION_MENU_TRIGGER_IDENTIFIER]: '',
     onFocus() {
       if (!untrack(isActiveItem)) {
         return;
