@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web';
-import { type InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
+import { type InteractionType } from '../base-utils/useEnhancedClickHandler';
 import type { TransitionStatus } from '../internals/useTransitionStatus';
 import type { HTMLProps } from '../internals/types';
 import type { Side } from '../internals/useAnchorPositioning';

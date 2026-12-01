@@ -1,7 +1,7 @@
 import { createEffect, createRenderEffect, omit, untrack } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import { ownerDocument } from '@base-ui/utils/owner';
-import { activeElement } from '@base-ui/utils/shadowDom';
+import { ownerDocument } from '../../base-utils/owner';
+import { activeElement } from '../../base-utils/shadowDom';
 import { type FieldRootState } from '../root/FieldRoot';
 import { useFieldRootContext } from '../../internals/field-root-context/FieldRootContext';
 import { useRegisterFieldControl } from '../../internals/field-register-control/useRegisterFieldControl';

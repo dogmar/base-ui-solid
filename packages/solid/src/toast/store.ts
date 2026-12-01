@@ -1,6 +1,6 @@
-import { generateId } from '@base-ui/utils/generateId';
-import { ownerDocument } from '@base-ui/utils/owner';
-import { Timeout } from '@base-ui/utils/useTimeout';
+import { generateId } from '../base-utils/generateId';
+import { ownerDocument } from '../base-utils/owner';
+import { Timeout } from '../base-utils/useTimeout';
 import { Store } from '../solid-utils/store';
 import {
   ToastManagerAddOptions,

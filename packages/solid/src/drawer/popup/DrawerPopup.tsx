@@ -1,8 +1,8 @@
 import { createEffect, createRenderEffect, createSignal, omit, untrack } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import { error } from '@base-ui/utils/error';
-import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
-import { EMPTY_OBJECT } from '@base-ui/utils/empty';
+import { error } from '../../base-utils/error';
+import type { InteractionType } from '../../base-utils/useEnhancedClickHandler';
+import { EMPTY_OBJECT } from '../../base-utils/empty';
 import { FloatingFocusManager } from '../../floating-ui-react';
 import { useDialogRootContext } from '../../dialog/root/DialogRootContext';
 import { useRenderElement } from '../../internals/useRenderElement';

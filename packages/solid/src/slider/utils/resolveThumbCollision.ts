@@ -1,4 +1,4 @@
-import { clamp } from '@base-ui/utils/clamp';
+import { clamp } from '../../base-utils/clamp';
 import { getPushedThumbValues } from './getPushedThumbValues';
 
 export interface ResolveThumbCollisionResult {

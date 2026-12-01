@@ -2,7 +2,7 @@ import { expect, vi } from 'vitest';
 import { createSignal, flush } from 'solid-js';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
-import { reset as resetLogOnce } from '@base-ui/utils/error';
+import { reset as resetLogOnce } from '../base-utils/error';
 import { DirectionProvider, type TextDirection } from '../direction-provider';
 import type { Orientation } from '../internals/types';
 import { Toggle } from '../toggle';

@@ -8,9 +8,9 @@ import {
   untrack,
 } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import { ownerWindow } from '@base-ui/utils/owner';
-import { clamp } from '@base-ui/utils/clamp';
-import { formatNumber } from '@base-ui/utils/formatNumber';
+import { ownerWindow } from '../../base-utils/owner';
+import { clamp } from '../../base-utils/clamp';
+import { formatNumber } from '../../base-utils/formatNumber';
 import { visuallyHidden } from '../../solid-utils/visuallyHidden';
 import { applyRef, createRef, type RefInput } from '../../solid-utils/refs';
 import { BaseUIComponentProps } from '../../internals/types';

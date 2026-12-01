@@ -1,4 +1,4 @@
-import { ownerDocument } from '@base-ui/utils/owner';
+import { ownerDocument } from '../base-utils/owner';
 import type { BaseUIEvent } from '../internals/types';
 
 /**

@@ -1,6 +1,6 @@
 import { createEffect, omit, untrack } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import { ownerDocument } from '@base-ui/utils/owner';
+import { ownerDocument } from '../../base-utils/owner';
 import { useSelectRootContext, useSelectRootPropsContext } from '../root/SelectRootContext';
 import type { BaseUIComponentProps, HTMLProps, NativeButtonProps } from '../../internals/types';
 import { useFieldRootContext } from '../../internals/field-root-context/FieldRootContext';

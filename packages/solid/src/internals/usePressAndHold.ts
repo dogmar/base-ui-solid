@@ -1,7 +1,7 @@
 import { createEffect, onCleanup } from 'solid-js';
-import { addEventListener } from '@base-ui/utils/addEventListener';
-import { NOOP } from '@base-ui/utils/empty';
-import { ownerWindow } from '@base-ui/utils/owner';
+import { addEventListener } from '../base-utils/addEventListener';
+import { NOOP } from '../base-utils/empty';
+import { ownerWindow } from '../base-utils/owner';
 import { useTimeout, useInterval } from '../solid-utils/timers';
 import type { RefObject } from '../solid-utils/refs';
 

@@ -10,7 +10,7 @@ import {
   type Accessor,
 } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import { ownerDocument } from '@base-ui/utils/owner';
+import { ownerDocument } from '../base-utils/owner';
 import { useAnimationFrame } from '../solid-utils/timers';
 import { createRef } from '../solid-utils/refs';
 import { useAnimationsFinished } from '../internals/useAnimationsFinished';

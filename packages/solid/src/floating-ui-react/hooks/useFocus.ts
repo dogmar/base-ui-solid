@@ -1,8 +1,8 @@
 import { createEffect } from 'solid-js';
-import { addEventListener } from '@base-ui/utils/addEventListener';
-import { platform } from '@base-ui/utils/platform';
-import { mergeCleanups } from '@base-ui/utils/mergeCleanups';
-import { ownerDocument } from '@base-ui/utils/owner';
+import { addEventListener } from '../../base-utils/addEventListener';
+import { platform } from '../../base-utils/platform';
+import { mergeCleanups } from '../../base-utils/mergeCleanups';
+import { ownerDocument } from '../../base-utils/owner';
 import { getWindow, isElement, isHTMLElement } from '@floating-ui/utils/dom';
 import type { ElementProps, FloatingContext, FloatingRootContext } from '../types';
 import { createAttribute } from '../utils/createAttribute';

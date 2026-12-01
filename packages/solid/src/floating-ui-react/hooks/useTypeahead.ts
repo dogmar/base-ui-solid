@@ -1,5 +1,5 @@
 import { createRenderEffect, untrack } from 'solid-js';
-import { EMPTY_ARRAY } from '@base-ui/utils/empty';
+import { EMPTY_ARRAY } from '../../base-utils/empty';
 import type { HTMLProps } from '../../internals/types';
 import { useTimeout } from '../../solid-utils/timers';
 import { isElementVisible, isListIndexDisabled, type DisabledIndices } from '../utils/composite';

@@ -1,9 +1,9 @@
 import { createEffect, createMemo, createRenderEffect, createSignal, flush, omit, onCleanup, untrack } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { isElement } from '@floating-ui/utils/dom';
-import { addEventListener } from '@base-ui/utils/addEventListener';
-import { ownerDocument, ownerWindow } from '@base-ui/utils/owner';
-import { clamp } from '@base-ui/utils/clamp';
+import { addEventListener } from '../../base-utils/addEventListener';
+import { ownerDocument, ownerWindow } from '../../base-utils/owner';
+import { clamp } from '../../base-utils/clamp';
 import { useDialogRootContext } from '../../dialog/root/DialogRootContext';
 import { DialogViewport } from '../../dialog/viewport/DialogViewport';
 import * as DialogViewportDataAttributes from '../../dialog/viewport/DialogViewportDataAttributes';

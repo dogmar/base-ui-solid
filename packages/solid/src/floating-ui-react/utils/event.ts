@@ -1,4 +1,4 @@
-import { platform } from '@base-ui/utils/platform';
+import { platform } from '../../base-utils/platform';
 
 // Note: the React version also exports `isReactEvent` (a check for React
 // synthetic events). Solid dispatches native DOM events only, so it has no

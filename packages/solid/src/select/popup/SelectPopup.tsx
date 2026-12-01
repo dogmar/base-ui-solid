@@ -2,11 +2,11 @@
 import { createEffect, createRenderEffect, omit, onCleanup, untrack, Show } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { rectToClientRect } from '@floating-ui/utils';
-import { addEventListener } from '@base-ui/utils/addEventListener';
-import { platform } from '@base-ui/utils/platform';
-import { ownerDocument, ownerWindow } from '@base-ui/utils/owner';
-import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
-import { clamp } from '@base-ui/utils/clamp';
+import { addEventListener } from '../../base-utils/addEventListener';
+import { platform } from '../../base-utils/platform';
+import { ownerDocument, ownerWindow } from '../../base-utils/owner';
+import type { InteractionType } from '../../base-utils/useEnhancedClickHandler';
+import { clamp } from '../../base-utils/clamp';
 import { FloatingFocusManager, platform as floatingPlatform } from '../../floating-ui-react';
 import type { ClientRectObject } from '../../floating-ui-react';
 import type { BaseUIComponentProps, HTMLProps } from '../../internals/types';

@@ -1,4 +1,4 @@
-import { type InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
+import { type InteractionType } from '../../base-utils/useEnhancedClickHandler';
 import { type DialogRoot } from '../root/DialogRoot';
 import { NullStore } from '../../utils/NullStore';
 import { Store } from '../../solid-utils/store';

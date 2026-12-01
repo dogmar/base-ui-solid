@@ -1,7 +1,7 @@
 import { createEffect, createRenderEffect, onCleanup } from 'solid-js';
-import { addEventListener } from '@base-ui/utils/addEventListener';
-import { mergeCleanups } from '@base-ui/utils/mergeCleanups';
-import { ownerDocument } from '@base-ui/utils/owner';
+import { addEventListener } from '../../base-utils/addEventListener';
+import { mergeCleanups } from '../../base-utils/mergeCleanups';
+import { ownerDocument } from '../../base-utils/owner';
 import { isElement } from '@floating-ui/utils/dom';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';

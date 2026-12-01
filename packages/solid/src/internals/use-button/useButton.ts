@@ -1,6 +1,6 @@
 import { createRenderEffect, createEffect } from 'solid-js';
 import { isHTMLElement } from '@floating-ui/utils/dom';
-import { error } from '@base-ui/utils/error';
+import { error } from '../../base-utils/error';
 import { makeEventPreventable, mergeProps } from '../../merge-props';
 import { useCompositeRootContext } from '../composite/root/CompositeRootContext';
 import type { BaseUIEvent, HTMLProps } from '../types';

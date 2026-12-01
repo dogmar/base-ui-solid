@@ -2,9 +2,9 @@ import { expect, vi } from 'vitest';
 import { render, screen } from '@solidjs/testing-library';
 import { NumberField } from '../index';
 
-vi.mock('@base-ui/utils/platform', async () => {
+vi.mock('../../base-utils/platform', async () => {
   const actual =
-    await vi.importActual<typeof import('@base-ui/utils/platform')>('@base-ui/utils/platform');
+    await vi.importActual<typeof import('../../base-utils/platform')>('../../base-utils/platform');
 
   return {
     ...actual,

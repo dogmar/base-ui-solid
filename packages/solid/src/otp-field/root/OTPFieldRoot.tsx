@@ -8,8 +8,8 @@ import {
   type Accessor,
 } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import { warn } from '@base-ui/utils/warn';
-import { ownerDocument } from '@base-ui/utils/owner';
+import { warn } from '../../base-utils/warn';
+import { ownerDocument } from '../../base-utils/owner';
 import { contains } from '../../floating-ui-react/utils/element';
 import { CompositeList } from '../../internals/composite/list/CompositeList';
 import { useFieldRootContext } from '../../internals/field-root-context/FieldRootContext';

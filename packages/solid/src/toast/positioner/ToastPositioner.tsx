@@ -1,7 +1,7 @@
 import { createSignal, omit } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { isElement } from '@floating-ui/utils/dom';
-import { EMPTY_OBJECT } from '@base-ui/utils/empty';
+import { EMPTY_OBJECT } from '../../base-utils/empty';
 import {
   useAnchorPositioning,
   type Side,

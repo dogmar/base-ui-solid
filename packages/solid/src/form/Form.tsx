@@ -1,6 +1,6 @@
 import { createEffect, createRenderEffect, createSignal, omit, onCleanup, untrack } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import { EMPTY_OBJECT } from '@base-ui/utils/empty';
+import { EMPTY_OBJECT } from '../base-utils/empty';
 import {
   createGenericEventDetails,
   type BaseUIGenericEventDetails,

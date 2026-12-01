@@ -1,6 +1,6 @@
 import { createEffect, omit, onCleanup, untrack } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import { EMPTY_OBJECT } from '@base-ui/utils/empty';
+import { EMPTY_OBJECT } from '../../base-utils/empty';
 import type { BaseUIComponentProps, HTMLProps, NonNativeButtonProps } from '../../internals/types';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';

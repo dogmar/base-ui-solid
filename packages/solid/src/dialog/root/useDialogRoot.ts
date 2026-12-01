@@ -1,6 +1,6 @@
 import { createRenderEffect, createSignal, untrack } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import { EMPTY_OBJECT } from '@base-ui/utils/empty';
+import { EMPTY_OBJECT } from '../../base-utils/empty';
 import { useScrollLock } from '../../solid-utils/useScrollLock';
 import { useDismiss } from '../../floating-ui-react';
 import { contains, getTarget } from '../../floating-ui-react/utils/element';

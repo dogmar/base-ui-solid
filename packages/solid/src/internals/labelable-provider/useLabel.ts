@@ -1,6 +1,6 @@
 import { isHTMLElement } from '@floating-ui/utils/dom';
-import { ownerDocument } from '@base-ui/utils/owner';
-import { getTarget } from '@base-ui/utils/shadowDom';
+import { ownerDocument } from '../../base-utils/owner';
+import { getTarget } from '../../base-utils/shadowDom';
 import { useRegisteredLabelId } from '../../utils/useRegisteredLabelId';
 import type { HTMLProps } from '../types';
 import { useLabelableContext } from './LabelableContext';

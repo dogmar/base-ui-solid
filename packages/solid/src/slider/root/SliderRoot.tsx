@@ -1,9 +1,9 @@
 import { createMemo, createRenderEffect, createSignal, omit, untrack } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import { ownerDocument } from '@base-ui/utils/owner';
-import { warn } from '@base-ui/utils/warn';
-import { clamp } from '@base-ui/utils/clamp';
-import { areArraysEqual } from '@base-ui/utils/areArraysEqual';
+import { ownerDocument } from '../../base-utils/owner';
+import { warn } from '../../base-utils/warn';
+import { clamp } from '../../base-utils/clamp';
+import { areArraysEqual } from '../../base-utils/areArraysEqual';
 import { useControlled } from '../../solid-utils/useControlled';
 import { createRef } from '../../solid-utils/refs';
 import type { BaseUIComponentProps, Orientation } from '../../internals/types';

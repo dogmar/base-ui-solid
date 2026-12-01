@@ -8,12 +8,12 @@ import {
   untrack,
 } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import { addEventListener } from '@base-ui/utils/addEventListener';
+import { addEventListener } from '../../base-utils/addEventListener';
 import { visuallyHidden, visuallyHiddenInput } from '../../solid-utils/visuallyHidden';
-import { ownerDocument } from '@base-ui/utils/owner';
-import { platform } from '@base-ui/utils/platform';
-import { formatNumber } from '@base-ui/utils/formatNumber';
-import { activeElement } from '@base-ui/utils/shadowDom';
+import { ownerDocument } from '../../base-utils/owner';
+import { platform } from '../../base-utils/platform';
+import { formatNumber } from '../../base-utils/formatNumber';
+import { activeElement } from '../../base-utils/shadowDom';
 import { useControlled } from '../../solid-utils/useControlled';
 import { applyRef, createRef, type RefInput } from '../../solid-utils/refs';
 import { NumberFieldRootContext, type InputMode } from './NumberFieldRootContext';

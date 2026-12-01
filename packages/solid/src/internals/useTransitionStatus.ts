@@ -1,5 +1,5 @@
 import { createEffect, createRenderEffect, createSignal, untrack, type Accessor } from 'solid-js';
-import { AnimationFrame } from '@base-ui/utils/useAnimationFrame';
+import { AnimationFrame } from '../base-utils/useAnimationFrame';
 
 export type TransitionStatus = 'starting' | 'ending' | 'idle' | undefined;
 

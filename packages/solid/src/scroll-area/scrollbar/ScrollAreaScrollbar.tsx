@@ -1,6 +1,6 @@
 import { createEffect, createSignal, omit } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import { addEventListener } from '@base-ui/utils/addEventListener';
+import { addEventListener } from '../../base-utils/addEventListener';
 import type { BaseUIComponentProps, HTMLProps } from '../../internals/types';
 import { contains, getTarget } from '../../floating-ui-react/utils';
 import { useScrollAreaRootContext } from '../root/ScrollAreaRootContext';

@@ -1,7 +1,7 @@
 import { createRenderEffect, untrack } from 'solid-js';
-import { NOOP } from '@base-ui/utils/empty';
-import { ownerDocument } from '@base-ui/utils/owner';
-import { platform } from '@base-ui/utils/platform';
+import { NOOP } from '../../base-utils/empty';
+import { ownerDocument } from '../../base-utils/owner';
+import { platform } from '../../base-utils/platform';
 import { isHTMLElement } from '@floating-ui/utils/dom';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';

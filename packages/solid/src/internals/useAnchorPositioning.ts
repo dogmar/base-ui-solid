@@ -8,7 +8,7 @@ import {
 } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { getSide, getAlignment, type Rect, getSideAxis } from '@floating-ui/utils';
-import { ownerDocument, ownerWindow } from '@base-ui/utils/owner';
+import { ownerDocument, ownerWindow } from '../base-utils/owner';
 import {
   autoUpdate,
   flip,

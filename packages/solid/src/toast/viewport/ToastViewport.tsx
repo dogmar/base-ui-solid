@@ -1,8 +1,8 @@
 import { createEffect, createMemo, omit, untrack, For, Show } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import { addEventListener } from '@base-ui/utils/addEventListener';
-import { mergeCleanups } from '@base-ui/utils/mergeCleanups';
-import { ownerDocument, ownerWindow } from '@base-ui/utils/owner';
+import { addEventListener } from '../../base-utils/addEventListener';
+import { mergeCleanups } from '../../base-utils/mergeCleanups';
+import { ownerDocument, ownerWindow } from '../../base-utils/owner';
 import { activeElement, contains, getTarget } from '../../floating-ui-react/utils';
 import { FocusGuard } from '../../utils/FocusGuard';
 import type { BaseUIComponentProps, HTMLProps } from '../../internals/types';

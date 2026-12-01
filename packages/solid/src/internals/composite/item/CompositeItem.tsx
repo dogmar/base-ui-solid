@@ -1,6 +1,6 @@
 import { omit, untrack } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import { EMPTY_OBJECT, EMPTY_ARRAY } from '@base-ui/utils/empty';
+import { EMPTY_OBJECT, EMPTY_ARRAY } from '../../../base-utils/empty';
 import { useRenderElement } from '../../useRenderElement';
 import { useCompositeItem } from './useCompositeItem';
 import type { BaseUIComponentProps } from '../../types';

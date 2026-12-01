@@ -1,9 +1,9 @@
 import { createEffect } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { getComputedStyle, getParentNode, isHTMLElement } from '@floating-ui/utils/dom';
-import { addEventListener } from '@base-ui/utils/addEventListener';
-import { ownerDocument, ownerWindow } from '@base-ui/utils/owner';
-import { clamp } from '@base-ui/utils/clamp';
+import { addEventListener } from '../../base-utils/addEventListener';
+import { ownerDocument, ownerWindow } from '../../base-utils/owner';
+import { clamp } from '../../base-utils/clamp';
 import { useDialogRootContext } from '../../dialog/root/DialogRootContext';
 import { activeElement, contains, getTarget, isInteractiveElement } from '../../floating-ui-react/utils/element';
 import { findScrollableTouchTarget } from '../../utils/scrollable';

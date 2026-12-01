@@ -1,5 +1,5 @@
 import { createSignal, onCleanup, type Accessor } from 'solid-js';
-import { addEventListener } from '@base-ui/utils/addEventListener';
+import { addEventListener } from '../base-utils/addEventListener';
 
 /**
  * Tracks a CSS media query. Solid port of `useMediaQuery`: returns a reactive

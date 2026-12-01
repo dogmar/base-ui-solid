@@ -7,9 +7,9 @@ import {
   For,
 } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import { isElementDisabled } from '@base-ui/utils/isElementDisabled';
-import { EMPTY_ARRAY, EMPTY_OBJECT } from '@base-ui/utils/empty';
-import { type InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
+import { isElementDisabled } from '../../base-utils/isElementDisabled';
+import { EMPTY_ARRAY, EMPTY_OBJECT } from '../../base-utils/empty';
+import { type InteractionType } from '../../base-utils/useEnhancedClickHandler';
 import {
   useClick,
   useDismiss,

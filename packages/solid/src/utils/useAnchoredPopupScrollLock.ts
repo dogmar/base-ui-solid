@@ -1,5 +1,5 @@
 import { createRenderEffect, createSignal, type Accessor } from 'solid-js';
-import { ownerDocument } from '@base-ui/utils/owner';
+import { ownerDocument } from '../base-utils/owner';
 import { useScrollLock } from '../solid-utils/useScrollLock';
 
 // Touch-opened popups normally avoid scroll locking so users can still swipe outside to dismiss.

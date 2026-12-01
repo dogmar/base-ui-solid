@@ -1,10 +1,10 @@
 import { createEffect, createSignal, flush, omit, onCleanup, untrack } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import { addEventListener } from '@base-ui/utils/addEventListener';
-import { mergeCleanups } from '@base-ui/utils/mergeCleanups';
-import { ownerWindow, ownerDocument } from '@base-ui/utils/owner';
-import { platform } from '@base-ui/utils/platform';
-import { getTarget } from '@base-ui/utils/shadowDom';
+import { addEventListener } from '../../base-utils/addEventListener';
+import { mergeCleanups } from '../../base-utils/mergeCleanups';
+import { ownerWindow, ownerDocument } from '../../base-utils/owner';
+import { platform } from '../../base-utils/platform';
+import { getTarget } from '../../base-utils/shadowDom';
 import { useTimeout } from '../../solid-utils/timers';
 import { createRef } from '../../solid-utils/refs';
 import type { BaseUIComponentProps } from '../../internals/types';

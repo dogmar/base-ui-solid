@@ -1,4 +1,4 @@
-import { NOOP } from '@base-ui/utils/empty';
+import { NOOP } from '../../base-utils/empty';
 import { type TooltipRoot } from '../root/TooltipRoot';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';

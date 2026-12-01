@@ -1,7 +1,7 @@
 import { createMemo, createSignal, omit } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import { formatNumber } from '@base-ui/utils/formatNumber';
-import { clamp } from '@base-ui/utils/clamp';
+import { formatNumber } from '../../base-utils/formatNumber';
+import { clamp } from '../../base-utils/clamp';
 import { visuallyHidden } from '../../solid-utils/visuallyHidden';
 import { MeterRootContext } from './MeterRootContext';
 import { BaseUIComponentProps, HTMLProps } from '../../internals/types';

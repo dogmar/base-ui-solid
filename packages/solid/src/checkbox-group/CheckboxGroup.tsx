@@ -1,7 +1,7 @@
 import { createEffect, omit, untrack } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import { EMPTY_ARRAY } from '@base-ui/utils/empty';
-import { areArraysEqual } from '@base-ui/utils/areArraysEqual';
+import { EMPTY_ARRAY } from '../base-utils/empty';
+import { areArraysEqual } from '../base-utils/areArraysEqual';
 import { useControlled } from '../solid-utils/useControlled';
 import { useBaseUiId } from '../internals/useBaseUiId';
 import { useRenderElement } from '../internals/useRenderElement';

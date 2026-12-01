@@ -1,5 +1,5 @@
 import { createSignal, untrack } from 'solid-js';
-import { EMPTY_ARRAY } from '@base-ui/utils/empty';
+import { EMPTY_ARRAY } from '../base-utils/empty';
 import type { BaseUIChangeEventDetails } from '../internals/createBaseUIEventDetails';
 import type { BaseUIEventReasons } from '../internals/reasons';
 import type { RefObject } from '../solid-utils/refs';

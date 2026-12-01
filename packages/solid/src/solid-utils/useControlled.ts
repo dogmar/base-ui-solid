@@ -1,5 +1,5 @@
 import { createSignal, createEffect, untrack, type Accessor } from 'solid-js';
-import { error } from '@base-ui/utils/error';
+import { error } from '../base-utils/error';
 
 export interface UseControlledProps<T = unknown> {
   /**

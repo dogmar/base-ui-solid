@@ -1,4 +1,4 @@
-import { AnimationFrame } from '@base-ui/utils/useAnimationFrame';
+import { AnimationFrame } from '../../base-utils/useAnimationFrame';
 import {
   createChangeEventDetails,
   type BaseUIChangeEventDetails,

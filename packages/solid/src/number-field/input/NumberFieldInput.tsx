@@ -1,7 +1,7 @@
 import { createEffect, omit, untrack } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import { warn } from '@base-ui/utils/warn';
-import { formatNumber } from '@base-ui/utils/formatNumber';
+import { warn } from '../../base-utils/warn';
+import { formatNumber } from '../../base-utils/formatNumber';
 import { useNumberFieldRootContext } from '../root/NumberFieldRootContext';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useFieldRootContext } from '../../internals/field-root-context/FieldRootContext';

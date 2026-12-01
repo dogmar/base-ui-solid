@@ -1,6 +1,6 @@
 import { createSignal, untrack, type Accessor } from 'solid-js';
-import { type InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
-import { platform } from '@base-ui/utils/platform';
+import { type InteractionType } from '../base-utils/useEnhancedClickHandler';
+import { platform } from '../base-utils/platform';
 import { useValueChanged } from '../internals/useValueChanged';
 import type { HTMLProps } from '../internals/types';
 

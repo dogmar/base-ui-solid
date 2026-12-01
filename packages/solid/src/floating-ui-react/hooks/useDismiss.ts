@@ -1,9 +1,9 @@
 /* eslint-disable no-underscore-dangle */
 import { createEffect, createMemo, onCleanup, untrack } from 'solid-js';
-import { addEventListener } from '@base-ui/utils/addEventListener';
-import { mergeCleanups } from '@base-ui/utils/mergeCleanups';
-import { ownerDocument } from '@base-ui/utils/owner';
-import { Timeout } from '@base-ui/utils/useTimeout';
+import { addEventListener } from '../../base-utils/addEventListener';
+import { mergeCleanups } from '../../base-utils/mergeCleanups';
+import { ownerDocument } from '../../base-utils/owner';
+import { Timeout } from '../../base-utils/useTimeout';
 import {
   getComputedStyle,
   getParentNode,
@@ -12,7 +12,7 @@ import {
   isLastTraversableNode,
   isShadowRoot,
 } from '@floating-ui/utils/dom';
-import { platform } from '@base-ui/utils/platform';
+import { platform } from '../../base-utils/platform';
 import { useTimeout } from '../../solid-utils/timers';
 import { useFloatingTree } from '../components/FloatingTree';
 import { FloatingTreeStore } from '../components/FloatingTreeStore';

@@ -1,7 +1,7 @@
 import { createEffect, omit, untrack } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import { warn } from '@base-ui/utils/warn';
-import { EMPTY_ARRAY } from '@base-ui/utils/empty';
+import { warn } from '../../base-utils/warn';
+import { EMPTY_ARRAY } from '../../base-utils/empty';
 import type { BaseUIComponentProps, Orientation } from '../../internals/types';
 import { CompositeList } from '../../internals/composite/list/CompositeList';
 import { AccordionRootContext } from './AccordionRootContext';

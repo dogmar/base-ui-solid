@@ -12,7 +12,7 @@
  *   component setup (inside an owner).
  */
 import { createMemo, createRenderEffect, createSignal, onCleanup, type Accessor } from 'solid-js';
-import { NOOP } from '@base-ui/utils/empty';
+import { NOOP } from '../base-utils/empty';
 
 export type SelectorFunction<State> = (state: State, ...args: any[]) => any;
 

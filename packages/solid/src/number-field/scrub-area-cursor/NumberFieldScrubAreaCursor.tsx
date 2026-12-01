@@ -1,7 +1,7 @@
 import { omit, Show } from 'solid-js';
 import { Portal, type JSX } from '@solidjs/web';
-import { platform } from '@base-ui/utils/platform';
-import { ownerDocument } from '@base-ui/utils/owner';
+import { platform } from '../../base-utils/platform';
+import { ownerDocument } from '../../base-utils/owner';
 import { useNumberFieldRootContext } from '../root/NumberFieldRootContext';
 import type { BaseUIComponentProps } from '../../internals/types';
 import type { NumberFieldRootState } from '../root/NumberFieldRoot';

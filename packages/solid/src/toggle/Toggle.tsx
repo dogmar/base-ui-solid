@@ -1,6 +1,6 @@
 import { createEffect, omit } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import { error } from '@base-ui/utils/error';
+import { error } from '../base-utils/error';
 import { useControlled } from '../solid-utils/useControlled';
 import { useBaseUiId } from '../internals/useBaseUiId';
 import { useRenderElement } from '../internals/useRenderElement';

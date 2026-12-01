@@ -1,6 +1,6 @@
 import { createEffect, omit } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import { warn } from '@base-ui/utils/warn';
+import { warn } from '../../base-utils/warn';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { resolveStyle } from '../../utils/resolveStyle';
 import { useRenderElement } from '../../internals/useRenderElement';

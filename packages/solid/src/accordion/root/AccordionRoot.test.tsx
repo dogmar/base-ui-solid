@@ -1,7 +1,7 @@
 import { createSignal, flush, Show } from 'solid-js';
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
-import { reset as resetLogs } from '@base-ui/utils/warn';
+import { reset as resetLogs } from '../../base-utils/warn';
 import { Accordion } from '..';
 import { REASONS } from '../../internals/reasons';
 

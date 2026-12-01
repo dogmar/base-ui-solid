@@ -1,6 +1,6 @@
 import { createMemo, createRenderEffect, onCleanup, untrack, Show } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import { EMPTY_OBJECT } from '@base-ui/utils/empty';
+import { EMPTY_OBJECT } from '../../base-utils/empty';
 import { IsolateChildren } from '../../solid-utils/isolateChildren';
 import { TooltipRootContext } from './TooltipRootContext';
 import { useClientPoint, useDismiss } from '../../floating-ui-react';

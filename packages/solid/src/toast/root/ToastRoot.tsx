@@ -1,7 +1,7 @@
 import { createEffect, createMemo, createSignal, flush, omit, onCleanup, untrack } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import { addEventListener } from '@base-ui/utils/addEventListener';
-import { ownerDocument } from '@base-ui/utils/owner';
+import { addEventListener } from '../../base-utils/addEventListener';
+import { ownerDocument } from '../../base-utils/owner';
 import { activeElement, contains, getTarget } from '../../floating-ui-react/utils';
 import type { BaseUIComponentProps, HTMLProps } from '../../internals/types';
 import type { ToastObject as ToastObjectType } from '../useToastManager';

@@ -1,9 +1,9 @@
 import { createEffect, createRenderEffect, createSignal, omit, untrack, type Accessor } from 'solid-js';
 import { Portal, type JSX } from '@solidjs/web';
 import { isNode } from '@floating-ui/utils/dom';
-import { addEventListener } from '@base-ui/utils/addEventListener';
-import { mergeCleanups } from '@base-ui/utils/mergeCleanups';
-import { EMPTY_OBJECT } from '@base-ui/utils/empty';
+import { addEventListener } from '../../base-utils/addEventListener';
+import { mergeCleanups } from '../../base-utils/mergeCleanups';
+import { EMPTY_OBJECT } from '../../base-utils/empty';
 import { Show } from 'solid-js';
 import { FocusGuard } from '../../utils/FocusGuard';
 import { IsolateChildren } from '../../solid-utils/isolateChildren';

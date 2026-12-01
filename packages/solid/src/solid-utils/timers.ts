@@ -1,7 +1,7 @@
 import { onCleanup } from 'solid-js';
-import { Timeout } from '@base-ui/utils/useTimeout';
-import { AnimationFrame } from '@base-ui/utils/useAnimationFrame';
-import { Interval } from '@base-ui/utils/useInterval';
+import { Timeout } from '../base-utils/useTimeout';
+import { AnimationFrame } from '../base-utils/useAnimationFrame';
+import { Interval } from '../base-utils/useInterval';
 
 export { Timeout, AnimationFrame, Interval };
 

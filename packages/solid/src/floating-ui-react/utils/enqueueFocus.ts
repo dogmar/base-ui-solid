@@ -1,4 +1,4 @@
-import { NOOP } from '@base-ui/utils/empty';
+import { NOOP } from '../../base-utils/empty';
 import type { FocusableElement } from './tabbable';
 
 interface Options {

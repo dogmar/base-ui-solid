@@ -7,11 +7,11 @@
  */
 import { createRenderEffect, type Accessor } from 'solid-js';
 import { isOverflowElement } from '@floating-ui/utils/dom';
-import { addEventListener } from '@base-ui/utils/addEventListener';
-import { platform } from '@base-ui/utils/platform';
-import { ownerDocument, ownerWindow } from '@base-ui/utils/owner';
-import { Timeout } from '@base-ui/utils/useTimeout';
-import { AnimationFrame } from '@base-ui/utils/useAnimationFrame';
+import { addEventListener } from '../base-utils/addEventListener';
+import { platform } from '../base-utils/platform';
+import { ownerDocument, ownerWindow } from '../base-utils/owner';
+import { Timeout } from '../base-utils/useTimeout';
+import { AnimationFrame } from '../base-utils/useAnimationFrame';
 
 let originalHtmlStyles: Partial<CSSStyleDeclaration> = {};
 let originalBodyStyles: Partial<CSSStyleDeclaration> = {};

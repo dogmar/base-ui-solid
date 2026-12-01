@@ -2,7 +2,7 @@ import { expect, vi } from 'vitest';
 import { flush } from 'solid-js';
 import { render, screen } from '@solidjs/testing-library';
 import { NumberField } from '../index';
-import { platform } from '@base-ui/utils/platform';
+import { platform } from '../../base-utils/platform';
 
 const isWebKit = platform.engine.webkit;
 

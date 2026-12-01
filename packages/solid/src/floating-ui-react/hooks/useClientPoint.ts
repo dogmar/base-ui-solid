@@ -1,5 +1,5 @@
 import { createEffect, createMemo, createSignal, onCleanup } from 'solid-js';
-import { addEventListener } from '@base-ui/utils/addEventListener';
+import { addEventListener } from '../../base-utils/addEventListener';
 import { getWindow } from '@floating-ui/utils/dom';
 import type { ContextData, ElementProps, FloatingContext, FloatingRootContext } from '../types';
 import type { HTMLProps } from '../../internals/types';

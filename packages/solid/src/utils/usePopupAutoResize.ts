@@ -1,5 +1,5 @@
 import { createMemo, createRenderEffect } from 'solid-js';
-import { NOOP, EMPTY_OBJECT } from '@base-ui/utils/empty';
+import { NOOP, EMPTY_OBJECT } from '../base-utils/empty';
 import { useAnimationFrame } from '../solid-utils/timers';
 import { useAnimationsFinished } from '../internals/useAnimationsFinished';
 import { getCssDimensions } from './getCssDimensions';

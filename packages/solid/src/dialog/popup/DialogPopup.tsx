@@ -1,6 +1,6 @@
 import { omit, untrack } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import { InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
+import { InteractionType } from '../../base-utils/useEnhancedClickHandler';
 import { FloatingFocusManager } from '../../floating-ui-react';
 import { useDialogRootContext } from '../root/DialogRootContext';
 import { useRenderElement } from '../../internals/useRenderElement';

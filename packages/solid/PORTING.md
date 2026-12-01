@@ -158,16 +158,22 @@ both React and Solid 1.x. The rules below are the project-specific decisions.
     in the component's Props interface (matching the React surface) — most
     Base UI prop interfaces already redeclare `disabled` with JSDoc anyway.
 
-## Imports from `@base-ui/utils`
+## Framework-free helpers (`src/base-utils`)
 
-Import **pure, DOM-only modules directly** (they have no React dependency):
-`empty`, `error`, `warn`, `clamp`, `mergeObjects`, `owner`, `shadowDom`,
-`addEventListener`, `areArraysEqual`, `formatNumber`, `generateId`,
-`isElementDisabled`, `useTimeout` (for the `Timeout` class), `useAnimationFrame`
-(for `AnimationFrame`), `useInterval` (for `Interval`), `visuallyHidden` (styles —
-but see rule 11), etc.
-Never import React hook modules (`useControlled`, `useMergedRefs`, `useId`,
-`useIsoLayoutEffect`, `useStableCallback`, ...) — use the Solid equivalents above.
+The Solid package does NOT depend on `@base-ui/utils` (a React package with
+React peer dependencies). The framework-free modules it needs are vendored in
+`src/base-utils/` under their original names: `owner`, `empty`,
+`addEventListener`, `platform`, `clamp`, `warn`, `error`, `mergeCleanups`,
+`formatNumber`, `shadowDom`, `areArraysEqual`, `isElementDisabled`,
+`generateId`, `stringifyLocale`, `mergeObjects`, `getDefaultFormSubmitter`,
+`fastObjectShallowCompare`, plus hook-free `useTimeout`/`useAnimationFrame`/
+`useInterval` (the `Timeout`/`AnimationFrame`/`Interval` classes) and the
+`InteractionType` type (`useEnhancedClickHandler`). Import them with relative
+paths (`../base-utils/<name>`); never import from `@base-ui/utils` — React
+hook modules (`useControlled`, `useMergedRefs`, `useId`, `useIsoLayoutEffect`,
+`useStableCallback`, ...) have Solid equivalents in `solid-utils`/`internals`.
+If a port needs another pure module from `packages/utils/src`, vendor it into
+`src/base-utils/` first.
 
 ## Testing
 

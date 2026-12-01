@@ -1,5 +1,5 @@
-import { AnimationFrame } from '@base-ui/utils/useAnimationFrame';
-import { Timeout } from '@base-ui/utils/useTimeout';
+import { AnimationFrame } from '../../base-utils/useAnimationFrame';
+import { Timeout } from '../../base-utils/useTimeout';
 import { onCleanup } from 'solid-js';
 import type { ElementProps, FloatingContext, FloatingRootContext } from '../types';
 import { getTarget, isTypeableElement } from '../utils/element';

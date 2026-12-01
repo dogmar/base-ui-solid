@@ -1,6 +1,6 @@
 import { createEffect, createSignal, omit } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import { EMPTY_ARRAY } from '@base-ui/utils/empty';
+import { EMPTY_ARRAY } from '../../base-utils/empty';
 import { applyRef } from '../../solid-utils/refs';
 import type { BaseUIComponentProps, HTMLProps } from '../../internals/types';
 import type { TabsRootState } from '../root/TabsRoot';

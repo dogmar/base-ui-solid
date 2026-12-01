@@ -1,6 +1,6 @@
 import { omit } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import { EMPTY_ARRAY } from '@base-ui/utils/empty';
+import { EMPTY_ARRAY } from '../base-utils/empty';
 import { useControlled } from '../solid-utils/useControlled';
 import { applyRef } from '../solid-utils/refs';
 import type { BaseUIComponentProps, HTMLProps, Orientation } from '../internals/types';

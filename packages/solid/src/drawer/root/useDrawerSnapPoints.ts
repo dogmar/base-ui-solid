@@ -1,6 +1,6 @@
 import { createMemo, createRenderEffect, createSignal, type Accessor } from 'solid-js';
-import { ownerDocument } from '@base-ui/utils/owner';
-import { clamp } from '@base-ui/utils/clamp';
+import { ownerDocument } from '../../base-utils/owner';
+import { clamp } from '../../base-utils/clamp';
 import { useDialogRootContext } from '../../dialog/root/DialogRootContext';
 import { useDrawerRootContext } from './DrawerRootContext';
 import type { DrawerSnapPoint } from './DrawerRootContext';

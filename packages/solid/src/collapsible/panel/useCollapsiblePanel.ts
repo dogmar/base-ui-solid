@@ -1,8 +1,8 @@
 import { createEffect, createRenderEffect, createSignal, onCleanup, untrack, type Accessor } from 'solid-js';
-import { addEventListener } from '@base-ui/utils/addEventListener';
-import { AnimationFrame } from '@base-ui/utils/useAnimationFrame';
-import { warn } from '@base-ui/utils/warn';
-import { ownerWindow } from '@base-ui/utils/owner';
+import { addEventListener } from '../../base-utils/addEventListener';
+import { AnimationFrame } from '../../base-utils/useAnimationFrame';
+import { warn } from '../../base-utils/warn';
+import { ownerWindow } from '../../base-utils/owner';
 import type { HTMLProps } from '../../internals/types';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';

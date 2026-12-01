@@ -1,6 +1,6 @@
 import { flush } from 'solid-js';
 import { render, screen } from '@solidjs/testing-library';
-import { reset as resetLogs } from '@base-ui/utils/warn';
+import { reset as resetLogs } from '../../base-utils/warn';
 import { Accordion } from '..';
 
 const PANEL_CONTENT = 'This is panel content';

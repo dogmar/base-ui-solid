@@ -1,8 +1,8 @@
 import { createEffect, createMemo, omit, onCleanup, untrack, Show } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import { EMPTY_OBJECT } from '@base-ui/utils/empty';
-import { ownerWindow } from '@base-ui/utils/owner';
-import { getDefaultFormSubmitter } from '@base-ui/utils/getDefaultFormSubmitter';
+import { EMPTY_OBJECT } from '../../base-utils/empty';
+import { ownerWindow } from '../../base-utils/owner';
+import { getDefaultFormSubmitter } from '../../base-utils/getDefaultFormSubmitter';
 import { useControlled } from '../../solid-utils/useControlled';
 import { applyRef, createRef, type RefInput } from '../../solid-utils/refs';
 import { visuallyHidden, visuallyHiddenInput } from '../../solid-utils/visuallyHidden';

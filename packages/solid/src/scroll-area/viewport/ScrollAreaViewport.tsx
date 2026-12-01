@@ -1,7 +1,7 @@
 import { createEffect, createRenderEffect, createSignal, omit } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import { platform } from '@base-ui/utils/platform';
-import { clamp } from '@base-ui/utils/clamp';
+import { platform } from '../../base-utils/platform';
+import { clamp } from '../../base-utils/clamp';
 import type { BaseUIComponentProps, HTMLProps } from '../../internals/types';
 import { useScrollAreaRootContext } from '../root/ScrollAreaRootContext';
 import { ScrollAreaViewportContext } from './ScrollAreaViewportContext';

@@ -1,11 +1,11 @@
 import { Show, createEffect, createMemo, createRenderEffect, onCleanup, untrack } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { getNodeName, isHTMLElement } from '@floating-ui/utils/dom';
-import { addEventListener } from '@base-ui/utils/addEventListener';
-import { mergeCleanups } from '@base-ui/utils/mergeCleanups';
-import { fastObjectShallowCompare } from '@base-ui/utils/fastObjectShallowCompare';
-import { platform } from '@base-ui/utils/platform';
-import { ownerDocument, ownerWindow } from '@base-ui/utils/owner';
+import { addEventListener } from '../../base-utils/addEventListener';
+import { mergeCleanups } from '../../base-utils/mergeCleanups';
+import { fastObjectShallowCompare } from '../../base-utils/fastObjectShallowCompare';
+import { platform } from '../../base-utils/platform';
+import { ownerDocument, ownerWindow } from '../../base-utils/owner';
 import { FocusGuard } from '../../utils/FocusGuard';
 import {
   activeElement,

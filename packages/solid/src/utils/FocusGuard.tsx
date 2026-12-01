@@ -1,6 +1,6 @@
 import { createSignal, omit, onSettled } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import { platform } from '@base-ui/utils/platform';
+import { platform } from '../base-utils/platform';
 import { visuallyHidden } from '../solid-utils/visuallyHidden';
 import { applyRef, type RefInput } from '../solid-utils/refs';
 

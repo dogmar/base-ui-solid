@@ -1,6 +1,6 @@
 import { createEffect, omit } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import { error } from '@base-ui/utils/error';
+import { error } from '../../base-utils/error';
 import type { FieldRootState } from '../root/FieldRoot';
 import { useFieldRootContext } from '../../internals/field-root-context/FieldRootContext';
 import { fieldValidityMapping } from '../../internals/field-constants/constants';

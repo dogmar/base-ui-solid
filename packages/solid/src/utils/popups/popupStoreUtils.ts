@@ -1,6 +1,6 @@
 import { createRenderEffect, flush, onCleanup, untrack, type Accessor } from 'solid-js';
-import { EMPTY_OBJECT } from '@base-ui/utils/empty';
-import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
+import { EMPTY_OBJECT } from '../../base-utils/empty';
+import type { InteractionType } from '../../base-utils/useEnhancedClickHandler';
 import type { JSX } from '@solidjs/web';
 import { FOCUSABLE_ATTRIBUTE } from '../../floating-ui-react/utils/constants';
 import { useFloatingParentNodeId } from '../../floating-ui-react/components/FloatingTree';

@@ -1,7 +1,7 @@
 import { createSignal, untrack, type Accessor } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import { ownerDocument } from '@base-ui/utils/owner';
-import { clamp } from '@base-ui/utils/clamp';
+import { ownerDocument } from '../base-utils/owner';
+import { clamp } from '../base-utils/clamp';
 import { contains, getTarget } from '../floating-ui-react/utils/element';
 import { findScrollableTouchTarget, hasScrollableAncestor, type ScrollAxis } from './scrollable';
 import { getElementAtPoint } from './getElementAtPoint';

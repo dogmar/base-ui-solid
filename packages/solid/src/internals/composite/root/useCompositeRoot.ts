@@ -1,6 +1,6 @@
 import { createRenderEffect, createSignal, untrack, type Accessor } from 'solid-js';
-import { isElementDisabled } from '@base-ui/utils/isElementDisabled';
-import { EMPTY_ARRAY } from '@base-ui/utils/empty';
+import { isElementDisabled } from '../../../base-utils/isElementDisabled';
+import { EMPTY_ARRAY } from '../../../base-utils/empty';
 import type { TextDirection } from '../../direction-context/DirectionContext';
 import {
   COMPOSITE_KEYS,
