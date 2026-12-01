@@ -2,13 +2,13 @@
 // are ported; the commented lines are the remaining React modules.
 export * from './accordion';
 export * from './alert-dialog';
-// export * from './autocomplete';
+export * from './autocomplete';
 export * from './avatar';
 export * from './button';
 export * from './checkbox';
 export * from './checkbox-group';
 export * from './collapsible';
-// export * from './combobox';
+export * from './combobox';
 // export * from './context-menu';
 export * from './csp-provider';
 export * from './dialog';

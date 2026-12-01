@@ -1,0 +1,147 @@
+import { omit, untrack } from 'solid-js';
+import type { JSX } from '@solidjs/web';
+import { useRenderElement } from '../../internals/useRenderElement';
+import { BaseUIComponentProps, NativeButtonProps } from '../../internals/types';
+import { useComboboxRootContext } from '../root/ComboboxRootContext';
+import { useComboboxChipContext } from '../chip/ComboboxChipContext';
+import { useButton } from '../../internals/use-button';
+import { stopEvent } from '../../floating-ui-react/utils';
+import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
+import { REASONS } from '../../internals/reasons';
+import { findItemIndex } from '../../internals/itemEquality';
+
+/**
+ * A button to remove a chip.
+ * Renders a `<button>` element.
+ *
+ * Documentation: [Base UI Combobox](https://base-ui.com/react/components/combobox)
+ */
+export function ComboboxChipRemove(componentProps: ComboboxChipRemove.Props): JSX.Element {
+  const elementProps = omit(
+    componentProps,
+    'render',
+    'className',
+    'class',
+    'disabled',
+    'nativeButton',
+    'style',
+    'ref',
+  );
+
+  const store = useComboboxRootContext();
+  const { index } = useComboboxChipContext();
+
+  const comboboxDisabled = store.useState('disabled');
+  const readOnly = store.useState('readOnly');
+  const selectedValue = store.useState('selectedValue');
+  const isItemEqualToValue = store.useState('isItemEqualToValue');
+
+  const disabled = () => comboboxDisabled() || (componentProps.disabled ?? false);
+
+  const { buttonRef, getButtonProps } = useButton({
+    get native() {
+      return componentProps.nativeButton ?? true;
+    },
+    get disabled() {
+      return disabled() || readOnly();
+    },
+    focusableWhenDisabled: true,
+  });
+
+  const state: ComboboxChipRemoveState = {
+    get disabled() {
+      return disabled();
+    },
+  };
+
+  function clearActiveIndexForRemovedItem(removedItem: any) {
+    const activeIndex = store.state.activeIndex;
+
+    if (activeIndex == null) {
+      return;
+    }
+
+    // Try current visible list first; if not found, it's filtered out.
+    // No need to clear highlight in that case since it can't equal activeIndex.
+    const removedIndex = findItemIndex(
+      store.context.valuesRef.current,
+      removedItem,
+      untrack(isItemEqualToValue),
+    );
+    if (removedIndex !== -1 && activeIndex === removedIndex) {
+      store.context.setIndices({
+        activeIndex: null,
+        type: store.context.keyboardActiveRef.current ? REASONS.keyboard : REASONS.pointer,
+      });
+    }
+  }
+
+  function removeChip(event: MouseEvent | KeyboardEvent) {
+    const eventDetails = createChangeEventDetails(REASONS.chipRemovePress, event);
+    const currentSelectedValue = untrack(selectedValue);
+    const currentIndex = untrack(index);
+    const removedItem = currentSelectedValue[currentIndex];
+
+    clearActiveIndexForRemovedItem(removedItem);
+
+    store.context.setSelectedValue(
+      currentSelectedValue.filter((_: any, i: number) => i !== currentIndex),
+      eventDetails,
+    );
+
+    store.context.inputRef.current?.focus();
+    return eventDetails;
+  }
+
+  const element = useRenderElement('button', componentProps, {
+    ref: [buttonRef],
+    state,
+    props: [
+      {
+        tabindex: -1,
+        onMouseDown(event: MouseEvent) {
+          event.preventDefault();
+        },
+        onClick(event: MouseEvent) {
+          const eventDetails = removeChip(event);
+          if (!eventDetails.isPropagationAllowed) {
+            event.stopPropagation();
+          }
+        },
+        onKeyDown(event: KeyboardEvent) {
+          if (event.key === 'Enter' || event.key === ' ') {
+            const eventDetails = removeChip(event);
+            if (!eventDetails.isPropagationAllowed) {
+              stopEvent(event);
+            }
+          }
+        },
+      },
+      elementProps,
+      getButtonProps,
+    ],
+  });
+
+  return element;
+}
+
+export interface ComboboxChipRemoveState {
+  /**
+   * Whether the component should ignore user interaction.
+   */
+  disabled: boolean;
+}
+
+export interface ComboboxChipRemoveProps
+  extends NativeButtonProps, BaseUIComponentProps<'button', ComboboxChipRemoveState> {
+  /**
+   * Whether the component should ignore user interaction.
+   * @default false
+   */
+  disabled?: boolean | undefined;
+}
+
+export namespace ComboboxChipRemove {
+  export type State = ComboboxChipRemoveState;
+  export type Props = ComboboxChipRemoveProps;
+}

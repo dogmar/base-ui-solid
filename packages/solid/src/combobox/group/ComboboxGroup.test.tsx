@@ -1,0 +1,96 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { flush } from 'solid-js';
+import { render, screen } from '@solidjs/testing-library';
+import { Combobox } from '..';
+
+async function flushMicrotasks() {
+  flush();
+  await Promise.resolve();
+  flush();
+  await Promise.resolve();
+  flush();
+}
+
+describe('<Combobox.Group />', () => {
+  beforeEach(() => {
+    (globalThis as any).BASE_UI_ANIMATIONS_DISABLED = true;
+  });
+
+  it('renders a group labelled by its GroupLabel', async () => {
+    render(() => (
+      <Combobox.Root defaultOpen>
+        <Combobox.Input data-testid="input" />
+        <Combobox.Portal>
+          <Combobox.Positioner>
+            <Combobox.Popup>
+              <Combobox.List>
+                <Combobox.Group data-testid="group">
+                  <Combobox.GroupLabel data-testid="label">Fruits</Combobox.GroupLabel>
+                  <Combobox.Item value="a">a</Combobox.Item>
+                </Combobox.Group>
+              </Combobox.List>
+            </Combobox.Popup>
+          </Combobox.Positioner>
+        </Combobox.Portal>
+      </Combobox.Root>
+    ));
+    await flushMicrotasks();
+
+    const group = screen.getByTestId('group');
+    const label = screen.getByTestId('label');
+    expect(group).toHaveAttribute('role', 'group');
+    expect(label.id).not.toBe('');
+    expect(group).toHaveAttribute('aria-labelledby', label.id);
+    expect(label).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  it('uses rowgroup in grid mode', async () => {
+    render(() => (
+      <Combobox.Root defaultOpen grid>
+        <Combobox.Input data-testid="input" />
+        <Combobox.Portal>
+          <Combobox.Positioner>
+            <Combobox.Popup>
+              <Combobox.List>
+                <Combobox.Group data-testid="group">
+                  <Combobox.Row>
+                    <Combobox.Item value="a">a</Combobox.Item>
+                  </Combobox.Row>
+                </Combobox.Group>
+              </Combobox.List>
+            </Combobox.Popup>
+          </Combobox.Positioner>
+        </Combobox.Portal>
+      </Combobox.Root>
+    ));
+    await flushMicrotasks();
+
+    expect(screen.getByTestId('group')).toHaveAttribute('role', 'rowgroup');
+    expect(screen.getByRole('row')).toBeInTheDocument();
+    expect(screen.getByRole('gridcell')).toBeInTheDocument();
+  });
+
+  it('renders group-scoped items through Collection with the items prop', async () => {
+    render(() => (
+      <Combobox.Root defaultOpen>
+        <Combobox.Input data-testid="input" />
+        <Combobox.Portal>
+          <Combobox.Positioner>
+            <Combobox.Popup>
+              <Combobox.List>
+                <Combobox.Group items={['x', 'y']}>
+                  <Combobox.Collection>
+                    {(item: string) => <Combobox.Item value={item}>{item}</Combobox.Item>}
+                  </Combobox.Collection>
+                </Combobox.Group>
+              </Combobox.List>
+            </Combobox.Popup>
+          </Combobox.Positioner>
+        </Combobox.Portal>
+      </Combobox.Root>
+    ));
+    await flushMicrotasks();
+
+    expect(screen.getAllByRole('option')).toHaveLength(2);
+  });
+});

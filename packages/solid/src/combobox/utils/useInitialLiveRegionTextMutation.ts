@@ -1,5 +1,5 @@
 import { createEffect } from 'solid-js';
-import { platform } from '@base-ui/utils/platform';
+import { platform } from '../../base-utils/platform';
 import { useTimeout } from '../../solid-utils/timers';
 import { createRef, type RefObject } from '../../solid-utils/refs';
 

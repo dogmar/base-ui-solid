@@ -51,10 +51,11 @@ export function useComboboxFilter(options: UseComboboxFilterOptions = {}): Filte
     if (options.multiple ?? false) {
       return createCollatorItemFilter(coreFilter(), itemToString)(item, query);
     }
-    return createSingleSelectionCollatorFilter(coreFilter(), itemToString, options.value)(
-      item,
-      query,
-    );
+    return createSingleSelectionCollatorFilter(
+      coreFilter(),
+      itemToString,
+      options.value,
+    )(item, query);
   };
 
   return {

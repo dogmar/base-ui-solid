@@ -202,6 +202,12 @@ If a port needs another pure module from `packages/utils/src`, vendor it into
 32. Never conditionally `<Show>`-mount a portal or an interactions component —
     mount it always and gate behavior inside (hook `enabled` flags). Use
     `IsolatedFloatingPortalLite` for portal parts.
+32b. `createStableChildren` resolves children under the owner captured when
+    `useRenderElement` was CALLED, not where its result is placed. A component
+    that provides a context its own children consume must therefore invoke
+    `useRenderElement` lexically inside the provider JSX (rule 24's mechanism),
+    and must read `props.children` only inside that deferred position — a body
+    read instantiates the subtree outside the providers.
 33. Any derived props object synced into a store (e.g.
     `mergeProps(hookA.reference, hookB.reference)`) must go through
     `createMemo` for identity stability, or effects reading and writing the
