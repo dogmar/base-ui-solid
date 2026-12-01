@@ -156,6 +156,9 @@ export function TooltipRoot<Payload = unknown>(props: TooltipRoot.Props<Payload>
     open() || mounted() || (!disabled() && trackCursorAxis() !== 'none');
 
   const resolveChildren = (): JSX.Element => {
+    // Read `props.children` exactly once: the compiled children getter
+    // instantiates the subtree per access, and a discarded extra copy keeps
+    // its effects alive, fighting the rendered copy over store state.
     const children = untrack(() => props.children);
     if (typeof children === 'function') {
       return (children as PayloadChildRenderFunction<Payload>)({
@@ -164,7 +167,7 @@ export function TooltipRoot<Payload = unknown>(props: TooltipRoot.Props<Payload>
         },
       });
     }
-    return props.children as JSX.Element;
+    return children as JSX.Element;
   };
 
   return (
