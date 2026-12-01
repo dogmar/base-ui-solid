@@ -22,7 +22,7 @@ export * from './input';
 // export * from './menubar';
 export * from './merge-props';
 export * from './meter';
-// export * from './navigation-menu';
+export * from './navigation-menu';
 export * from './number-field';
 export * from './otp-field';
 export * from './popover';
