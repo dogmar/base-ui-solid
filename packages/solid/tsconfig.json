@@ -19,7 +19,6 @@
     "paths": {
       "@base-ui/solid": ["./src"],
       "@base-ui/solid/*": ["./src/*"],
-      "@base-ui/utils/*": ["../utils/src/*"],
       "#test-utils": ["./test/index.ts"]
     }
   },

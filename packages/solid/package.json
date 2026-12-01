@@ -35,7 +35,6 @@
     "test": "vitest"
   },
   "dependencies": {
-    "@base-ui/utils": "workspace:*",
     "@floating-ui/dom": "^1.7.4",
     "@floating-ui/utils": "^0.2.12",
     "@solidjs/web": "2.0.0-rc.4",

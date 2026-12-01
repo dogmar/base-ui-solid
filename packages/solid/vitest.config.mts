@@ -10,7 +10,6 @@ export default defineConfig({
   resolve: {
     conditions: ['development', 'browser'],
     alias: {
-      '@base-ui/utils': path.join(import.meta.dirname, '../utils/src'),
       '@base-ui/solid': path.join(import.meta.dirname, 'src'),
     },
   },
