@@ -1,4 +1,4 @@
-import { afterEach, expect, vi } from 'vitest';
+import { afterEach, expect, vi, describe, it } from 'vitest';
 import * as React from 'react';
 import { Tabs } from '@base-ui/react/tabs';
 import { act, reactMajor, screen, waitFor } from '@mui/internal-test-utils';
@@ -235,9 +235,7 @@ describe('<Tabs.Panel />', () => {
       await user.click(screen.getByRole('tab', { name: 'Two' }));
 
       await waitFor(() => {
-        const panel = screen.queryByTestId('panel-one');
-        expect(panel).not.toBeNull();
-        expect(panel).toHaveAttribute('data-ending-style');
+        expect(screen.queryByTestId('panel-one')).toHaveAttribute('data-ending-style');
       });
 
       await waitFor(() => {

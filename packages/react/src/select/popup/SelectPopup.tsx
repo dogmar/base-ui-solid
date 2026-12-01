@@ -9,21 +9,17 @@ import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useAnimationFrame } from '@base-ui/utils/useAnimationFrame';
 import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
 import { clamp } from '@base-ui/utils/clamp';
-import { FloatingFocusManager, platform as floatingPlatform } from '../../floating-ui-react';
-import type { ClientRectObject } from '../../floating-ui-react';
+import { platform as floatingPlatform } from '@floating-ui/react-dom';
+import type { ClientRectObject } from '@floating-ui/react-dom';
+import { FloatingFocusManager } from '../../utils/popups/focus/FloatingFocusManager';
+import type { FloatingFocusManagerProps } from '../../utils/popups/focus/FloatingFocusManager';
 import type { BaseUIComponentProps, HTMLProps } from '../../internals/types';
-import {
-  useSelectFloatingContext,
-  useSelectRootContext,
-  useSelectRootPropsContext,
-} from '../root/SelectRootContext';
-import { popupStateMapping } from '../../utils/popupStateMapping';
+import { useSelectRootContext } from '../root/SelectRootContext';
+import { popupTransitionStateMapping } from '../../utils/popups/popupStateMapping';
 import type { Side, Align } from '../../internals/useAnchorPositioning';
-import type { StateAttributesMapping } from '../../internals/getStateAttributesProps';
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
 import { useSelectPositionerContext } from '../positioner/SelectPositionerContext';
 import { styleDisableScrollbar } from '../../utils/styles';
-import { transitionStatusMapping } from '../../internals/stateAttributesMapping';
 import { useOpenChangeComplete } from '../../internals/useOpenChangeComplete';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { clearStyles, LIST_FUNCTIONAL_STYLES } from './utils';
@@ -36,27 +32,23 @@ import { getMaxScrollOffset, SCROLL_EDGE_TOLERANCE_PX } from '../../utils/scroll
 import { useCSPContext } from '../../internals/csp-context/CSPContext';
 import { useDirection } from '../../internals/direction-context/DirectionContext';
 import * as SelectPositionerCssVars from '../positioner/SelectPositionerCssVars';
+import { useSelectFilterImpl } from '../filter-root/SelectFilterContext';
 
-const stateAttributesMapping: StateAttributesMapping<SelectPopupState> = {
-  ...popupStateMapping,
-  ...transitionStatusMapping,
-};
+interface SelectPopupPlainProps extends SelectPopupProps {
+  /** A filter root's own initial focus target; the plain default focuses the highlighted item. */
+  initialFocus?: FloatingFocusManagerProps['initialFocus'] | undefined;
+}
 
-/**
- * A container for the select list.
- * Renders a `<div>` element.
- *
- * Documentation: [Base UI Select](https://base-ui.com/react/components/select)
- */
-export const SelectPopup = React.forwardRef(function SelectPopup(
-  componentProps: SelectPopup.Props,
+export const SelectPopupPlain = React.forwardRef(function SelectPopup(
+  componentProps: SelectPopupPlainProps,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render, className, style, finalFocus, ...elementProps } = componentProps;
+  const { render, className, style, finalFocus, initialFocus, ...elementProps } = componentProps;
 
   const store = useSelectRootContext();
-  const { multiple, readOnly, highlightItemOnHover } = useSelectRootPropsContext();
-  const floatingRootContext = useSelectFloatingContext();
+  const multiple = store.useState('multiple');
+  const readOnly = store.useState('readOnly');
+  const highlightItemOnHover = store.useState('highlightItemOnHover');
   const {
     side,
     align,
@@ -72,6 +64,7 @@ export const SelectPopup = React.forwardRef(function SelectPopup(
   const id = store.useState('id');
   const open = store.useState('open');
   const openMethod = store.useState('openMethod');
+  const instantType = store.useState('instantType');
   const mounted = store.useState('mounted');
   const popupProps = store.useState('popupProps');
   const transitionStatus = store.useState('transitionStatus');
@@ -182,7 +175,7 @@ export const SelectPopup = React.forwardRef(function SelectPopup(
     ref: store.context.popupRef,
     onComplete() {
       if (open) {
-        store.context.onOpenChangeComplete(true);
+        store.context.onOpenChangeComplete?.(true);
       }
     },
   });
@@ -192,6 +185,7 @@ export const SelectPopup = React.forwardRef(function SelectPopup(
     transitionStatus,
     side,
     align,
+    instant: instantType,
   };
 
   useIsoLayoutEffect(() => {
@@ -428,7 +422,7 @@ export const SelectPopup = React.forwardRef(function SelectPopup(
     const win = ownerWindow(positionerElement);
 
     function handleResize(event: UIEvent) {
-      store.context.setOpen(false, createChangeEventDetails(REASONS.windowResize, event));
+      store.setOpen(false, createChangeEventDetails(REASONS.windowResize, event));
     }
 
     return addEventListener(win, 'resize', handleResize);
@@ -464,9 +458,9 @@ export const SelectPopup = React.forwardRef(function SelectPopup(
   };
 
   const element = useRenderElement('div', componentProps, {
-    ref: [forwardedRef, store.context.popupRef],
+    ref: [forwardedRef, store.context.popupRef, store.useStateSetter('popupElement')],
     state,
-    stateAttributesMapping,
+    stateAttributesMapping: popupTransitionStateMapping,
     props: [
       popupProps,
       defaultProps,
@@ -479,10 +473,11 @@ export const SelectPopup = React.forwardRef(function SelectPopup(
     <React.Fragment>
       {!disableStyleElements && styleDisableScrollbar.getElement(nonce)}
       <FloatingFocusManager
-        context={floatingRootContext}
+        store={store}
         modal={false}
         disabled={!mounted}
         openInteractionType={openMethod}
+        initialFocus={initialFocus}
         returnFocus={finalFocus}
         restoreFocus
       >
@@ -490,6 +485,20 @@ export const SelectPopup = React.forwardRef(function SelectPopup(
       </FloatingFocusManager>
     </React.Fragment>
   );
+});
+
+/**
+ * A container for the select list.
+ * Renders a `<div>` element.
+ *
+ * Documentation: [Base UI Select](https://base-ui.com/react/components/select)
+ */
+export const SelectPopup = React.forwardRef(function SelectPopup(
+  props: SelectPopup.Props,
+  forwardedRef: React.ForwardedRef<HTMLDivElement>,
+) {
+  const Popup = useSelectFilterImpl()?.Popup ?? SelectPopupPlain;
+  return <Popup {...props} ref={forwardedRef} />;
 });
 
 export interface SelectPopupProps extends BaseUIComponentProps<'div', SelectPopupState> {
@@ -527,6 +536,10 @@ export interface SelectPopupState {
    * The transition status of the component.
    */
   transitionStatus: TransitionStatus;
+  /**
+   * Whether transitions should be skipped.
+   */
+  instant: 'click' | 'dismiss' | undefined;
 }
 
 export namespace SelectPopup {

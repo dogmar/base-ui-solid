@@ -1,7 +1,7 @@
 'use client';
 import * as React from 'react';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
-import { type FieldRootState } from '../root/FieldRoot';
+import type { FieldRootState } from '../root/FieldRoot';
 import { useFieldRootContext } from '../../internals/field-root-context/FieldRootContext';
 import { useLabelableContext } from '../../internals/labelable-provider/LabelableContext';
 import { fieldValidityMapping } from '../../internals/field-constants/constants';
@@ -10,9 +10,11 @@ import type { BaseUIComponentProps } from '../../internals/types';
 import type { StateAttributesMapping } from '../../internals/getStateAttributesProps';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { useBaseUiId } from '../../internals/useBaseUiId';
+import { resolveRenderedId } from '../../internals/resolveRenderedId';
 import { useOpenChangeComplete } from '../../internals/useOpenChangeComplete';
 import { transitionStatusMapping } from '../../internals/stateAttributesMapping';
-import { type TransitionStatus, useTransitionStatus } from '../../internals/useTransitionStatus';
+import { useTransitionStatus } from '../../internals/useTransitionStatus';
+import type { TransitionStatus } from '../../internals/useTransitionStatus';
 
 const stateAttributesMapping: StateAttributesMapping<FieldErrorState> = {
   ...fieldValidityMapping,
@@ -31,7 +33,7 @@ export const FieldError = React.forwardRef(function FieldError(
 ) {
   const { render, id: idProp, className, match, style, ...elementProps } = componentProps;
 
-  const id = useBaseUiId(idProp);
+  const defaultId = useBaseUiId(idProp);
 
   const { validityData, state: fieldState, name } = useFieldRootContext(false);
   const { setMessageIds } = useLabelableContext();
@@ -54,6 +56,9 @@ export const FieldError = React.forwardRef(function FieldError(
   }
 
   const { mounted, transitionStatus, setMounted } = useTransitionStatus(rendered);
+
+  // Resolve only while mounted: unwrapping a pending lazy render element suspends.
+  const id = mounted ? resolveRenderedId(componentProps, defaultId) || undefined : undefined;
 
   useIsoLayoutEffect(() => {
     if (!rendered || !id) {

@@ -1,10 +1,16 @@
-import { expect } from 'vitest';
+import { expect, describe, it, afterEach, vi } from 'vitest';
 import * as React from 'react';
 import { Select } from '@base-ui/react/select';
 import { Toolbar } from '@base-ui/react/toolbar';
 import { DirectionProvider } from '@base-ui/react/direction-provider';
 import { act, fireEvent, ignoreActWarnings, screen, waitFor } from '@mui/internal-test-utils';
-import { createRenderer, describeConformance, isJSDOM } from '#test-utils';
+import {
+  createRenderer,
+  describeConformance,
+  isJSDOM,
+  popupFocusPropsTests,
+  wait,
+} from '#test-utils';
 
 describe('<Select.Popup />', () => {
   const { render } = createRenderer();
@@ -85,6 +91,42 @@ describe('<Select.Popup />', () => {
 
     expect(onToolbarKeyDown).not.toHaveBeenCalled();
     expect(screen.getByTestId('next')).not.toHaveFocus();
+  });
+
+  it('moves focus into the items when the boundary item is already highlighted', async () => {
+    const { user } = await render(
+      <Select.Root defaultValue="a">
+        <Select.Trigger data-testid="trigger">
+          <Select.Value />
+        </Select.Trigger>
+        <Select.Portal>
+          <Select.Positioner>
+            <Select.Popup>
+              <button type="button">Select all</button>
+              <Select.List>
+                <Select.Item value="a">a</Select.Item>
+                <Select.Item value="b">b</Select.Item>
+                <Select.Item value="c">c</Select.Item>
+              </Select.List>
+            </Select.Popup>
+          </Select.Positioner>
+        </Select.Portal>
+      </Select.Root>,
+    );
+
+    await act(async () => screen.getByTestId('trigger').focus());
+    await user.keyboard('[Enter]');
+
+    const a = await screen.findByRole('option', { name: 'a' });
+    await waitFor(() => expect(a).toHaveAttribute('data-highlighted'));
+    await act(async () => screen.getByRole('button', { name: 'Select all' }).focus());
+    expect(a).toHaveAttribute('data-highlighted');
+
+    await user.keyboard('[ArrowDown]');
+    await waitFor(() => expect(a).toHaveFocus());
+
+    await user.keyboard('[ArrowDown]');
+    await waitFor(() => expect(screen.getByRole('option', { name: 'b' })).toHaveFocus());
   });
 
   it('has aria attributes when no Select.List is present', async () => {
@@ -283,6 +325,8 @@ describe('<Select.Popup />', () => {
 
     await waitFor(() => {
       expect(positioner).toHaveAttribute('data-side', 'none');
+    });
+    await waitFor(() => {
       expect(
         Math.abs(value.getBoundingClientRect().left - itemText.getBoundingClientRect().left),
       ).toBeLessThan(1);
@@ -354,6 +398,8 @@ describe('<Select.Popup />', () => {
 
       await waitFor(() => {
         expect(positioner).toHaveAttribute('data-side', 'none');
+      });
+      await waitFor(() => {
         expect(
           Math.abs(value.getBoundingClientRect().left - itemText.getBoundingClientRect().left),
         ).toBeLessThan(1);
@@ -415,6 +461,8 @@ describe('<Select.Popup />', () => {
 
     await waitFor(() => {
       expect(positioner).toHaveAttribute('data-side', 'none');
+    });
+    await waitFor(() => {
       expect(
         Math.abs(value.getBoundingClientRect().right - itemText.getBoundingClientRect().right),
       ).toBeLessThan(1);
@@ -466,6 +514,8 @@ describe('<Select.Popup />', () => {
 
       await waitFor(() => {
         expect(positioner).toHaveAttribute('data-side', 'none');
+      });
+      await waitFor(() => {
         expect(
           Math.abs(
             trigger.getBoundingClientRect().right - positioner.getBoundingClientRect().right,
@@ -540,6 +590,8 @@ describe('<Select.Popup />', () => {
 
       await waitFor(() => {
         expect(screen.getByTestId('positioner')).toHaveAttribute('data-side', 'none');
+      });
+      await waitFor(() => {
         expect(
           Math.abs(
             getCenterY(value.getBoundingClientRect()) -
@@ -705,6 +757,8 @@ describe('<Select.Popup />', () => {
 
       await waitFor(() => {
         expect(positioner).toHaveAttribute('data-side', 'none');
+      });
+      await waitFor(() => {
         expect(
           Math.abs(value.getBoundingClientRect().right - itemText.getBoundingClientRect().right),
         ).toBeLessThan(1);
@@ -732,6 +786,8 @@ describe('<Select.Popup />', () => {
 
       await waitFor(() => {
         expect(positioner).toHaveAttribute('data-side', 'none');
+      });
+      await waitFor(() => {
         expect(positioner.style.getPropertyValue('--anchor-width')).toBe('240px');
       });
     });
@@ -813,9 +869,9 @@ describe('<Select.Popup />', () => {
         fireEvent.scroll(list);
 
         await waitFor(() => {
-          expect(scrollTop).toBe(14);
           expect(positioner.style.height).toBe('226px');
         });
+        expect(scrollTop).toBe(14);
       } finally {
         docEl.style.zoom = previousZoom;
       }
@@ -917,10 +973,13 @@ describe('<Select.Popup />', () => {
 
         const positioner = screen.getByTestId('positioner');
 
+        // Check the side and the inset styles together so they come from the same layout pass.
         await waitFor(() => {
-          expect(positioner).toHaveAttribute('data-side', 'none');
-          expect(positioner.style.top).not.toBe('');
-          expect(positioner.style.bottom).toBe('');
+          expect({
+            side: positioner.getAttribute('data-side'),
+            hasTop: positioner.style.top !== '',
+            bottom: positioner.style.bottom,
+          }).toEqual({ side: 'none', hasTop: true, bottom: '' });
         });
       } finally {
         restoreDescriptor(docEl, 'clientHeight', clientHeightDescriptor);
@@ -1672,222 +1731,310 @@ describe('<Select.Popup />', () => {
     });
   });
 
-  describe('prop: finalFocus', () => {
-    it('should focus the trigger by default when closed', async () => {
-      await render(
-        <div>
-          <input />
-          <Select.Root>
-            <Select.Trigger data-testid="trigger">Open</Select.Trigger>
-            <Select.Portal>
-              <Select.Positioner>
-                <Select.Popup>
-                  <Select.Item value="1">Item 1</Select.Item>
-                </Select.Popup>
-              </Select.Positioner>
-            </Select.Portal>
-          </Select.Root>
-          <input />
-        </div>,
+  it('passes the keyboard close type of an item press to a finalFocus function', async () => {
+    const finalFocus = vi.fn(() => true);
+
+    const { user } = await render(
+      <Select.Root>
+        <Select.Trigger data-testid="trigger">Open</Select.Trigger>
+        <Select.Portal>
+          <Select.Positioner>
+            <Select.Popup finalFocus={finalFocus}>
+              <Select.Item value="a">a</Select.Item>
+              <Select.Item value="b">b</Select.Item>
+            </Select.Popup>
+          </Select.Positioner>
+        </Select.Portal>
+      </Select.Root>,
+    );
+
+    const trigger = screen.getByTestId('trigger');
+    await act(async () => {
+      trigger.focus();
+    });
+    await user.keyboard('{ArrowDown}');
+    await screen.findByRole('listbox');
+    await waitFor(() => {
+      expect(screen.getByRole('option', { name: 'a' })).toHaveFocus();
+    });
+    await user.keyboard('{Enter}');
+    await waitFor(() => {
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    });
+    expect(finalFocus).toHaveBeenLastCalledWith('keyboard');
+  });
+
+  popupFocusPropsTests({
+    render,
+    initialFocus: false,
+    triggerRole: 'combobox',
+    alwaysMounted: true,
+    createComponent: ({ children, finalFocus }) => (
+      <Select.Root>
+        <Select.Trigger>Open</Select.Trigger>
+        <Select.Portal>
+          <Select.Positioner>
+            <Select.Popup finalFocus={finalFocus}>
+              {children}
+              <Select.Item value="close">Close</Select.Item>
+            </Select.Popup>
+          </Select.Positioner>
+        </Select.Portal>
+      </Select.Root>
+    ),
+  });
+
+  describe('data-instant', () => {
+    // Records the `instant` state the popup renders with as it closes.
+    let closingInstants: Array<string | undefined> = [];
+    function recordClosingInstant(state: Select.Popup.State) {
+      if (!state.open) {
+        closingInstants.push(state.instant);
+      }
+      return undefined;
+    }
+
+    function TestSelect() {
+      return (
+        <Select.Root>
+          <Select.Trigger data-testid="trigger">
+            <Select.Value />
+          </Select.Trigger>
+          <Select.Portal>
+            <Select.Positioner data-testid="positioner" alignItemWithTrigger={false}>
+              <Select.Popup data-testid="popup" className={recordClosingInstant}>
+                <Select.Item value="a">a</Select.Item>
+                <Select.Item value="b">b</Select.Item>
+              </Select.Popup>
+            </Select.Positioner>
+          </Select.Portal>
+        </Select.Root>
       );
+    }
 
-      const trigger = screen.getByTestId('trigger');
-      await act(async () => {
-        trigger.click();
-      });
-
-      const item = screen.getByText('Item 1');
-      await act(async () => {
-        item.click();
-      });
-
+    async function openWithMouse(user: Awaited<ReturnType<typeof render>>['user']) {
+      await user.click(screen.getByTestId('trigger'));
       await waitFor(() => {
-        expect(trigger).toHaveFocus();
+        expect(screen.getByTestId('popup')).toHaveFocus();
       });
+      expect(screen.getByTestId('popup')).toHaveAttribute('data-open');
+      expect(screen.getByTestId('popup')).not.toHaveAttribute('data-instant');
+    }
+
+    it('is "dismiss" when Escape closes the popup', async () => {
+      const { user } = await render(<TestSelect />);
+      await openWithMouse(user);
+
+      closingInstants = [];
+      await user.keyboard('{Escape}');
+
+      expect(screen.getByTestId('popup')).not.toHaveAttribute('data-open');
+      expect(closingInstants[0]).toBe('dismiss');
     });
 
-    it('should focus the element provided to the prop when closed', async () => {
-      function TestComponent() {
-        const inputRef = React.useRef<HTMLInputElement | null>(null);
+    it('is "click" on the popup and the positioner when a keyboard press on the trigger opens the popup', async () => {
+      const { user } = await render(<TestSelect />);
+
+      await act(async () => {
+        screen.getByTestId('trigger').focus();
+      });
+      await user.keyboard('{Enter}');
+
+      expect(screen.getByTestId('popup')).toHaveAttribute('data-open');
+      expect(screen.getByTestId('popup')).toHaveAttribute('data-instant', 'click');
+      expect(screen.getByTestId('positioner')).toHaveAttribute('data-instant', 'click');
+    });
+
+    it('is "click" when a keyboard press on an item closes the popup', async () => {
+      const { user } = await render(<TestSelect />);
+      await openWithMouse(user);
+      await user.keyboard('{ArrowDown}');
+      await waitFor(() => {
+        expect(screen.getByRole('option', { name: 'a' })).toHaveFocus();
+      });
+
+      closingInstants = [];
+      await user.keyboard('{Enter}');
+
+      expect(screen.getByTestId('trigger')).toHaveTextContent('a');
+      expect(screen.getByTestId('popup')).not.toHaveAttribute('data-open');
+      expect(closingInstants[0]).toBe('click');
+    });
+
+    it('is absent when a mouse press on an item closes the popup', async () => {
+      const { user } = await render(<TestSelect />);
+      await openWithMouse(user);
+
+      closingInstants = [];
+      await user.click(screen.getByRole('option', { name: 'a' }));
+
+      expect(screen.getByTestId('trigger')).toHaveTextContent('a');
+      expect(screen.getByTestId('popup')).not.toHaveAttribute('data-open');
+      expect(closingInstants).not.toHaveLength(0);
+      expect(closingInstants[0]).toBe(undefined);
+    });
+
+    it('is absent when a drag from the trigger releases on an item', async () => {
+      await render(<TestSelect />);
+
+      fireEvent.mouseDown(screen.getByTestId('trigger'));
+      await waitFor(() => {
+        expect(screen.getByTestId('popup')).toHaveAttribute('data-open');
+      });
+
+      const option = screen.getByRole('option', { name: 'a' });
+      fireEvent.pointerEnter(option, { pointerType: 'mouse' });
+      for (let i = 0; i < 4; i += 1) {
+        fireEvent.pointerMove(option, { pointerType: 'mouse', buttons: 1, movementY: 2 });
+      }
+      await act(async () => {
+        await wait(100);
+      });
+      closingInstants = [];
+      fireEvent.mouseUp(option);
+
+      await waitFor(() => {
+        expect(screen.getByTestId('trigger')).toHaveTextContent('a');
+      });
+      expect(screen.getByTestId('popup')).not.toHaveAttribute('data-open');
+      expect(closingInstants).not.toHaveLength(0);
+      expect(closingInstants[0]).toBe(undefined);
+    });
+
+    it('is removed when a controlled `open` reopens the popup after a dismissal', async () => {
+      function ControlledSelect() {
+        const [open, setOpen] = React.useState(false);
         return (
-          <div>
-            <input />
-            <Select.Root>
-              <Select.Trigger data-testid="trigger">Open</Select.Trigger>
+          <React.Fragment>
+            <button onClick={() => setOpen(true)}>Open externally</button>
+            <Select.Root open={open} onOpenChange={setOpen}>
+              <Select.Trigger data-testid="trigger">
+                <Select.Value />
+              </Select.Trigger>
               <Select.Portal>
-                <Select.Positioner>
-                  <Select.Popup finalFocus={inputRef}>
-                    <Select.Item value="1">Item 1</Select.Item>
+                <Select.Positioner alignItemWithTrigger={false}>
+                  <Select.Popup data-testid="popup">
+                    <Select.Item value="a">a</Select.Item>
                   </Select.Popup>
                 </Select.Positioner>
               </Select.Portal>
             </Select.Root>
-            <input />
-            <input data-testid="input-to-focus" ref={inputRef} />
-            <input />
-          </div>
+          </React.Fragment>
         );
       }
-
-      await render(<TestComponent />);
-
-      const trigger = screen.getByTestId('trigger');
-      await act(async () => {
-        trigger.click();
-      });
-
-      const item = screen.getByText('Item 1');
-      await act(async () => {
-        item.click();
-      });
-
-      const inputToFocus = screen.getByTestId('input-to-focus');
-
+      const { user } = await render(<ControlledSelect />);
+      await openWithMouse(user);
+      await user.keyboard('{Escape}');
       await waitFor(() => {
-        expect(inputToFocus).toHaveFocus();
+        expect(screen.getByTestId('popup')).toBeInaccessible();
       });
+
+      await user.click(screen.getByRole('button', { name: 'Open externally' }));
+
+      expect(screen.getByTestId('popup')).toHaveAttribute('data-open');
+      expect(screen.getByTestId('popup')).not.toHaveAttribute('data-instant');
     });
 
-    it('should focus the element provided to `finalFocus` as a function when closed', async () => {
-      function TestComponent() {
-        const ref = React.useRef<HTMLInputElement>(null);
-        const getRef = React.useCallback(() => ref.current, []);
+    // With animations disabled the popup unmounts in the commit that receives a closing prop, so
+    // these run a long exit animation and read the attribute while the popup animates out.
+    describe.skipIf(isJSDOM)('controlled `open` prop', () => {
+      const style = `
+        @keyframes select-controlled-exit {
+          to {
+            opacity: 0;
+          }
+        }
+
+        .select-controlled-exit[data-ending-style] {
+          animation: select-controlled-exit 10s linear;
+        }
+      `;
+
+      function ControlledSelect(props: { setOpenRef: React.Ref<(open: boolean) => void> }) {
+        const [open, setOpen] = React.useState(false);
+        React.useImperativeHandle(props.setOpenRef, () => setOpen, []);
         return (
-          <div>
-            <Select.Root>
-              <Select.Trigger data-testid="trigger">Open</Select.Trigger>
+          <React.Fragment>
+            {/* eslint-disable-next-line react/no-danger */}
+            <style dangerouslySetInnerHTML={{ __html: style }} />
+            <Select.Root open={open} onOpenChange={setOpen}>
+              <Select.Trigger data-testid="trigger">
+                <Select.Value />
+              </Select.Trigger>
               <Select.Portal>
-                <Select.Positioner>
-                  <Select.Popup finalFocus={getRef}>
-                    <Select.Item value="1">Item 1</Select.Item>
+                <Select.Positioner alignItemWithTrigger={false}>
+                  <Select.Popup data-testid="popup" className="select-controlled-exit">
+                    <Select.Item value="a">a</Select.Item>
                   </Select.Popup>
                 </Select.Positioner>
               </Select.Portal>
             </Select.Root>
-            <input data-testid="input-to-focus" ref={ref} />
-          </div>
+          </React.Fragment>
         );
       }
 
-      await render(<TestComponent />);
+      async function renderControlled() {
+        globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
 
-      const trigger = screen.getByTestId('trigger');
-      await act(async () => {
-        trigger.click();
-      });
-
-      const item = screen.getByText('Item 1');
-      await act(async () => {
-        item.click();
-      });
-
-      await waitFor(() => {
-        expect(screen.getByTestId('input-to-focus')).toHaveFocus();
-      });
-    });
-
-    it('should not move focus when finalFocus is false', async () => {
-      function TestComponent() {
-        return (
-          <div>
-            <Select.Root>
-              <Select.Trigger data-testid="trigger">Open</Select.Trigger>
-              <Select.Portal>
-                <Select.Positioner>
-                  <Select.Popup finalFocus={false}>
-                    <Select.Item value="1">Item 1</Select.Item>
-                  </Select.Popup>
-                </Select.Positioner>
-              </Select.Portal>
-            </Select.Root>
-          </div>
-        );
+        const setOpenRef = React.createRef<(open: boolean) => void>();
+        const { user } = await render(<ControlledSelect setOpenRef={setOpenRef} />);
+        const setOpen = async (open: boolean) => {
+          await act(async () => {
+            setOpenRef.current?.(open);
+          });
+        };
+        return { user, setOpen };
       }
 
-      await render(<TestComponent />);
-      const trigger = screen.getByTestId('trigger');
-
-      await act(async () => {
-        trigger.click();
-      });
-
-      const item = screen.getByText('Item 1');
-      await act(async () => {
-        item.click();
-      });
-
-      await waitFor(() => {
-        expect(trigger).not.toHaveFocus();
-      });
-    });
-
-    it('should move focus to trigger when finalFocus returns true', async () => {
-      function TestComponent() {
-        return (
-          <div>
-            <Select.Root>
-              <Select.Trigger data-testid="trigger">Open</Select.Trigger>
-              <Select.Portal>
-                <Select.Positioner>
-                  <Select.Popup finalFocus={() => true}>
-                    <Select.Item value="1">Item 1</Select.Item>
-                  </Select.Popup>
-                </Select.Positioner>
-              </Select.Portal>
-            </Select.Root>
-          </div>
-        );
+      async function openWithKeyboard(user: Awaited<ReturnType<typeof render>>['user']) {
+        await act(async () => {
+          screen.getByTestId('trigger').focus();
+        });
+        await user.keyboard('{Enter}');
+        await waitFor(() => {
+          expect(screen.getByTestId('popup')).toHaveAttribute('data-open');
+        });
       }
 
-      await render(<TestComponent />);
-      const trigger = screen.getByTestId('trigger');
+      it('stays "dismiss" when the parent accepts an Escape close', async () => {
+        const { user } = await renderControlled();
+        await openWithKeyboard(user);
 
-      await act(async () => {
-        trigger.click();
+        await user.keyboard('{Escape}');
+
+        await waitFor(() => {
+          expect(screen.getByTestId('popup')).toHaveAttribute('data-ending-style');
+        });
+        expect(screen.getByTestId('popup')).toHaveAttribute('data-instant', 'dismiss');
       });
 
-      const item = screen.getByText('Item 1');
-      await act(async () => {
-        item.click();
+      it('is removed when the prop closes a popup that a keyboard press opened', async () => {
+        const { user, setOpen } = await renderControlled();
+        await openWithKeyboard(user);
+        expect(screen.getByTestId('popup')).toHaveAttribute('data-instant', 'click');
+
+        await setOpen(false);
+
+        await waitFor(() => {
+          expect(screen.getByTestId('popup')).toHaveAttribute('data-ending-style');
+        });
+        expect(screen.getByTestId('popup')).not.toHaveAttribute('data-instant');
       });
 
-      await waitFor(() => {
-        expect(trigger).toHaveFocus();
-      });
-    });
+      it('is removed when the prop reopens the popup during a dismissal', async () => {
+        const { user, setOpen } = await renderControlled();
+        await openWithKeyboard(user);
+        await user.keyboard('{Escape}');
+        await waitFor(() => {
+          expect(screen.getByTestId('popup')).toHaveAttribute('data-ending-style');
+        });
 
-    it('uses default behavior when finalFocus returns null', async () => {
-      function TestComponent() {
-        return (
-          <div>
-            <Select.Root>
-              <Select.Trigger data-testid="trigger">Open</Select.Trigger>
-              <Select.Portal>
-                <Select.Positioner>
-                  <Select.Popup finalFocus={() => null}>
-                    <Select.Item value="1">Item 1</Select.Item>
-                  </Select.Popup>
-                </Select.Positioner>
-              </Select.Portal>
-            </Select.Root>
-          </div>
-        );
-      }
+        await setOpen(true);
 
-      await render(<TestComponent />);
-      const trigger = screen.getByTestId('trigger');
-
-      await act(async () => {
-        trigger.click();
-      });
-
-      const item = screen.getByText('Item 1');
-      await act(async () => {
-        item.click();
-      });
-
-      await waitFor(() => {
-        expect(trigger).toHaveFocus();
+        await waitFor(() => {
+          expect(screen.getByTestId('popup')).toHaveAttribute('data-open');
+        });
+        expect(screen.getByTestId('popup')).not.toHaveAttribute('data-instant');
       });
     });
   });
