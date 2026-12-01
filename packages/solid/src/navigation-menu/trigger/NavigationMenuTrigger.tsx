@@ -9,9 +9,9 @@ import {
   untrack,
 } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import { addEventListener } from '@base-ui/utils/addEventListener';
-import { ownerWindow } from '@base-ui/utils/owner';
-import { EMPTY_OBJECT } from '@base-ui/utils/empty';
+import { addEventListener } from '../../base-utils/addEventListener';
+import { ownerWindow } from '../../base-utils/owner';
+import { EMPTY_OBJECT } from '../../base-utils/empty';
 import {
   safePolygon,
   useClick,

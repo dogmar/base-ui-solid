@@ -1,8 +1,8 @@
 import { createEffect, createSignal, flush, omit, untrack } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import { addEventListener } from '@base-ui/utils/addEventListener';
-import { mergeCleanups } from '@base-ui/utils/mergeCleanups';
-import { ownerWindow } from '@base-ui/utils/owner';
+import { addEventListener } from '../../base-utils/addEventListener';
+import { mergeCleanups } from '../../base-utils/mergeCleanups';
+import { ownerWindow } from '../../base-utils/owner';
 import {
   disableFocusInside,
   enableFocusInside,

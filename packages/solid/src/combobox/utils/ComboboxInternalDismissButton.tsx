@@ -25,10 +25,14 @@ export function ComboboxInternalDismissButton(props: {
     applyRef(buttonRef, el);
   };
 
-  function handleDismiss(event: DismissEvent) {
+  function handleDismiss(event: Event) {
     store.context.setOpen(
       false,
-      createChangeEventDetails(REASONS.closePress, event, event.currentTarget as Element | null),
+      createChangeEventDetails(
+        REASONS.closePress,
+        event as DismissEvent,
+        (event.currentTarget as Element | null) ?? undefined,
+      ),
     );
   }
 
