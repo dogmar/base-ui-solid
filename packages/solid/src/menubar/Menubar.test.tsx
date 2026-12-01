@@ -399,14 +399,7 @@ describe('<Menubar />', () => {
         });
       });
 
-      // Skipped for detached triggers: the Solid `MenuRoot`/`MenuPositioner` capture
-      // `floatingTreeRoot` once at setup (React re-reads it reactively via
-      // `store.useState('floatingTreeRoot')`), so when a detached menubar trigger forwards the
-      // menubar's tree into the store at open, the popup subtree keeps providing the root's own
-      // stale tree. The submenu then registers in a different tree than the one the parent
-      // popup's focus manager walks, and moving focus into the submenu is misread as a
-      // focus-out, collapsing the whole menu.
-      it.skipIf(variantName === 'detached triggers')(
+      it(
         'should close submenu with left arrow key and return focus to submenu trigger',
         async () => {
           const user = userEvent.setup();
