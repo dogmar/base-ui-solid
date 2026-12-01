@@ -1,0 +1,457 @@
+import { createEffect, createMemo, createRenderEffect, createSignal, omit, untrack, Show } from 'solid-js';
+import type { JSX } from '@solidjs/web';
+import { ownerDocument } from '../../base-utils/owner';
+import { EMPTY_OBJECT } from '../../base-utils/empty';
+import {
+  safePolygon,
+  useClick,
+  useFloatingTree,
+  useFocus,
+  useHoverReferenceInteraction,
+  useFloatingNodeId,
+  useFloatingParentNodeId,
+} from '../../floating-ui-react';
+import { FloatingTreeStore } from '../../floating-ui-react/components/FloatingTreeStore';
+import { contains } from '../../floating-ui-react/utils';
+import { useMenuRootContext } from '../root/MenuRootContext';
+import { pressableTriggerOpenStateMapping } from '../../utils/popupStateMapping';
+import { useRenderElement } from '../../internals/useRenderElement';
+import type { BaseUIComponentProps, NativeButtonProps } from '../../internals/types';
+import { useButton } from '../../internals/use-button/useButton';
+import { isMouseWithinBounds } from '../../utils/getPseudoElementBounds';
+import { CompositeItem } from '../../internals/composite/item/CompositeItem';
+import { useCompositeRootContext } from '../../internals/composite/root/CompositeRootContext';
+import { findRootOwnerId } from '../utils/findRootOwnerId';
+import { usePopupHandleStore, useTriggerDataForwarding } from '../../utils/popups';
+import { useTriggerFocusGuards } from '../../utils/popups/useTriggerFocusGuards';
+import { useBaseUiId } from '../../internals/useBaseUiId';
+import { REASONS } from '../../internals/reasons';
+import { useMixedToggleClickHandler } from '../../utils/useMixedToggleClickHandler';
+import { MenuHandle } from '../store/MenuHandle';
+import type { MenuHandleStore } from '../store/MenuStore';
+import { useMenubarContext } from '../../menubar/MenubarContext';
+import type { MenuParent } from '../root/MenuRoot';
+import { PATIENT_CLICK_THRESHOLD } from '../../internals/constants';
+import { FocusGuard } from '../../utils/FocusGuard';
+import { mergeProps } from '../../merge-props';
+import { createRef, type RefObject } from '../../solid-utils/refs';
+import { useTimeout } from '../../solid-utils/timers';
+import { IsolateChildren } from '../../solid-utils/isolateChildren';
+
+/**
+ * A button that opens the menu.
+ * Renders a `<button>` element.
+ *
+ * Documentation: [Base UI Menu](https://base-ui.com/react/components/menu)
+ */
+export function MenuTrigger<Payload = unknown>(
+  componentProps: MenuTrigger.Props<Payload>,
+): JSX.Element {
+  const rootContext = useMenuRootContext(true);
+  const handleStore = usePopupHandleStore<MenuHandleStore<Payload>>(() => componentProps.handle);
+
+  if (untrack(() => componentProps.handle) === undefined && rootContext === undefined) {
+    throw new Error(
+      'Base UI: <Menu.Trigger> must be either used within a <Menu.Root> component or provided with a handle.',
+    );
+  }
+
+  // The store the trigger reads from: the handle's currently exposed store, or the root context.
+  // Solid components run once, so when the handle's store pointer changes (a root attaches or
+  // detaches), the store-bound trigger scope below is re-created (the rendered element included).
+  const store = createMemo(() => {
+    const resolved =
+      handleStore() ?? (rootContext?.store as unknown as MenuHandleStore<Payload> | undefined);
+    if (!resolved) {
+      throw new Error(
+        'Base UI: <Menu.Trigger> must be either used within a <Menu.Root> component or provided with a handle.',
+      );
+    }
+    return resolved;
+  });
+
+  return (
+    <Show keyed when={store()}>
+      {(currentStore) => MenuTriggerImpl(componentProps, currentStore)}
+    </Show>
+  );
+}
+
+function MenuTriggerImpl<Payload>(
+  componentProps: MenuTrigger.Props<Payload>,
+  store: MenuHandleStore<Payload>,
+): JSX.Element {
+  const elementProps = omit(
+    componentProps,
+    'render',
+    'className',
+    'class',
+    'style',
+    'ref',
+    'disabled',
+    'nativeButton',
+    'id',
+    'openOnHover',
+    'delay',
+    'closeDelay',
+    'handle',
+    'payload',
+  );
+
+  const closeDelay = () => componentProps.closeDelay ?? 0;
+
+  const thisTriggerId = useBaseUiId(() => componentProps.id as string | undefined);
+  const isTriggerActive = store.useState('isTriggerActive', thisTriggerId);
+  const floatingRootContext = store.state.floatingRootContext;
+  const isOpenedByThisTrigger = store.useState('isOpenedByTrigger', thisTriggerId);
+  const popupId = store.useState('triggerPopupId', thisTriggerId);
+
+  const triggerElementRef = createRef<HTMLElement>();
+
+  const parent = useMenuParent();
+  const compositeRootContext = useCompositeRootContext(true);
+  const floatingTreeRootFromContext = useFloatingTree();
+  const floatingTreeRoot: FloatingTreeStore =
+    floatingTreeRootFromContext ?? new FloatingTreeStore();
+
+  const floatingNodeId = useFloatingNodeId(floatingTreeRoot);
+  const floatingParentNodeId = useFloatingParentNodeId();
+
+  const { registerTrigger, isMountedByThisTrigger } = useTriggerDataForwarding(
+    thisTriggerId,
+    triggerElementRef,
+    store,
+    {
+      get payload() {
+        return componentProps.payload as Payload | undefined;
+      },
+      get closeDelay() {
+        return closeDelay();
+      },
+      parent,
+      floatingTreeRoot,
+      floatingNodeId,
+      floatingParentNodeId,
+      keyboardEventRelay: compositeRootContext?.relayKeyboardEvent,
+    },
+  );
+
+  const isInMenubar = parent.type === 'menubar';
+
+  const rootDisabled = store.useState('disabled');
+  const disabled = () =>
+    (componentProps.disabled ?? false) ||
+    rootDisabled() ||
+    (parent.type === 'menubar' && parent.context.disabled);
+
+  const { getButtonProps, buttonRef } = useButton({
+    get disabled() {
+      return disabled();
+    },
+    get native() {
+      return componentProps.nativeButton ?? true;
+    },
+  });
+
+  createEffect(
+    () => isOpenedByThisTrigger(),
+    (openedByThisTrigger) => {
+      if (!openedByThisTrigger && parent.type === undefined) {
+        store.context.allowMouseUpTriggerRef.current = false;
+      }
+    },
+  );
+
+  const triggerRef = createRef<HTMLElement>();
+  const allowMouseUpTriggerTimeout = useTimeout();
+
+  const handleDocumentMouseUp = (mouseEvent: MouseEvent) => {
+    if (!triggerRef.current) {
+      return;
+    }
+
+    allowMouseUpTriggerTimeout.clear();
+    store.context.allowMouseUpTriggerRef.current = false;
+
+    const mouseUpTarget = mouseEvent.target as Element | null;
+
+    if (
+      contains(triggerRef.current, mouseUpTarget) ||
+      contains(store.select('positionerElement'), mouseUpTarget) ||
+      mouseUpTarget === triggerRef.current
+    ) {
+      return;
+    }
+
+    if (mouseUpTarget != null && findRootOwnerId(mouseUpTarget) === store.select('rootId')) {
+      return;
+    }
+
+    if (isMouseWithinBounds(mouseEvent, triggerRef.current)) {
+      return;
+    }
+
+    floatingTreeRoot.events.emit('close', { domEvent: mouseEvent, reason: REASONS.cancelOpen });
+  };
+
+  createEffect(
+    () => isOpenedByThisTrigger(),
+    (openedByThisTrigger) => {
+      if (openedByThisTrigger && store.select('lastOpenChangeReason') === REASONS.triggerHover) {
+        const doc = ownerDocument(triggerRef.current);
+        doc.addEventListener('mouseup', handleDocumentMouseUp, { once: true });
+      }
+    },
+  );
+
+  const parentMenubarHasSubmenuOpen = () =>
+    parent.type === 'menubar' && parent.context.hasSubmenuOpen;
+  const openOnHover = () => componentProps.openOnHover ?? parentMenubarHasSubmenuOpen();
+
+  const hoverProps = useHoverReferenceInteraction(floatingRootContext, {
+    get enabled() {
+      return (
+        openOnHover() &&
+        !disabled() &&
+        (!isInMenubar || (parentMenubarHasSubmenuOpen() && !isMountedByThisTrigger()))
+      );
+    },
+    handleClose: safePolygon({ blockPointerEvents: !isInMenubar }),
+    mouseOnly: true,
+    move: false,
+    restMs: parent.type === undefined ? () => componentProps.delay ?? 100 : undefined,
+    delay: () => ({ close: closeDelay() }),
+    triggerElementRef,
+    externalTree: floatingTreeRoot,
+    get isActiveTrigger() {
+      return isTriggerActive();
+    },
+    isClosing: () => store.select('transitionStatus') === 'ending',
+  });
+
+  // Whether to ignore clicks to open the menu.
+  // `lastOpenChangeReason` doesn't need to be reactive here, as we need to run this
+  // only when `isOpenedByThisTrigger` changes.
+  const stickIfOpen = useStickIfOpen(isOpenedByThisTrigger, () =>
+    store.select('lastOpenChangeReason'),
+  );
+
+  const click = useClick(floatingRootContext, {
+    get enabled() {
+      return !disabled();
+    },
+    get event() {
+      return isOpenedByThisTrigger() && isInMenubar ? ('click' as const) : ('mousedown' as const);
+    },
+    toggle: true,
+    ignoreMouse: false,
+    get stickIfOpen() {
+      return parent.type === undefined ? stickIfOpen() : false;
+    },
+  });
+
+  const focus = useFocus(floatingRootContext, {
+    get enabled() {
+      return !disabled() && parentMenubarHasSubmenuOpen();
+    },
+  });
+
+  const mixedToggleHandlers = useMixedToggleClickHandler({
+    get open() {
+      return isOpenedByThisTrigger();
+    },
+    enabled: isInMenubar,
+    mouseDownAction: 'open',
+  });
+
+  const localInteractionProps = createMemo(() => mergeProps(focus.reference, click.reference));
+
+  const rootTriggerProps = store.useState('triggerProps', isMountedByThisTrigger);
+
+  const { preFocusGuardRef, handlePreFocusGuardFocus, handleFocusTargetFocus } =
+    useTriggerFocusGuards(store, triggerElementRef);
+
+  const state: MenuTriggerState = {
+    get disabled() {
+      return disabled();
+    },
+    get open() {
+      return isOpenedByThisTrigger();
+    },
+  };
+
+  const refs = [triggerRef, buttonRef, registerTrigger, triggerElementRef];
+  const propsList = [
+    (merged: Record<string, any>) => mergeProps(merged, localInteractionProps()),
+    hoverProps ?? EMPTY_OBJECT,
+    (merged: Record<string, any>) => mergeProps(merged, rootTriggerProps()),
+    {
+      'aria-haspopup': 'menu' as const,
+      get 'aria-controls'() {
+        return popupId();
+      },
+      get id() {
+        return thisTriggerId();
+      },
+      onMouseDown: (event: MouseEvent) => {
+        if (store.select('open')) {
+          return;
+        }
+
+        // mousedown -> mouseup on menu item should not trigger it within 200ms.
+        allowMouseUpTriggerTimeout.start(200, () => {
+          store.context.allowMouseUpTriggerRef.current = true;
+        });
+
+        const doc = ownerDocument(event.currentTarget as Element);
+        doc.addEventListener('mouseup', handleDocumentMouseUp, { once: true });
+      },
+    },
+    isInMenubar ? { role: 'menuitem' as const } : {},
+    mixedToggleHandlers,
+    elementProps,
+    getButtonProps,
+  ];
+
+  if (isInMenubar) {
+    return (
+      <CompositeItem<unknown, MenuTriggerState>
+        tag="button"
+        render={componentProps.render}
+        class={componentProps.class}
+        className={componentProps.className}
+        style={componentProps.style}
+        state={state}
+        refs={refs}
+        props={propsList}
+        stateAttributesMapping={pressableTriggerOpenStateMapping}
+      />
+    );
+  }
+
+  const element = useRenderElement('button', componentProps, {
+    stateAttributesMapping: pressableTriggerOpenStateMapping,
+    state,
+    ref: refs,
+    props: propsList,
+  });
+
+  // The focus guards toggle with the open state while the trigger element itself stays mounted;
+  // `IsolateChildren` keeps the sibling re-resolutions from re-creating the trigger element.
+  return (
+    <IsolateChildren>
+      <Show when={isOpenedByThisTrigger()}>
+        <FocusGuard
+          ref={(el: HTMLSpanElement | null) => {
+            preFocusGuardRef.current = el;
+          }}
+          onFocus={handlePreFocusGuardFocus}
+        />
+      </Show>
+      {element}
+      <Show when={isOpenedByThisTrigger()}>
+        <FocusGuard
+          ref={(el: HTMLSpanElement | null) => {
+            store.context.triggerFocusTargetRef.current = el;
+          }}
+          onFocus={handleFocusTargetFocus}
+        />
+      </Show>
+    </IsolateChildren>
+  );
+}
+
+export interface MenuTriggerProps<Payload = unknown>
+  extends NativeButtonProps, BaseUIComponentProps<'button', MenuTriggerState> {
+  children?: JSX.Element;
+  /**
+   * Whether the component should ignore user interaction.
+   * @default false
+   */
+  disabled?: boolean | undefined;
+  /**
+   * A handle to associate the trigger with a menu.
+   */
+  handle?: MenuHandle<Payload> | undefined;
+  /**
+   * A payload to pass to the menu when it is opened.
+   */
+  payload?: Payload | undefined;
+  /**
+   * How long to wait before the menu may be opened on hover. Specified in milliseconds.
+   *
+   * Requires the `openOnHover` prop.
+   * @default 100
+   */
+  delay?: number | undefined;
+  /**
+   * How long to wait before closing the menu that was opened on hover.
+   * Specified in milliseconds.
+   *
+   * Requires the `openOnHover` prop.
+   * @default 0
+   */
+  closeDelay?: number | undefined;
+  /**
+   * Whether the menu should also open when the trigger is hovered.
+   */
+  openOnHover?: boolean | undefined;
+}
+
+export interface MenuTriggerState {
+  /**
+   * Whether the menu is currently open and was opened by this trigger.
+   */
+  open: boolean;
+  /**
+   * Whether the trigger is disabled.
+   */
+  disabled: boolean;
+}
+
+export namespace MenuTrigger {
+  export type Props<Payload = unknown> = MenuTriggerProps<Payload>;
+  export type State = MenuTriggerState;
+}
+
+/**
+ * Determines whether to ignore clicks after a hover-open.
+ */
+function useStickIfOpen(open: () => boolean, openReason: () => string | null) {
+  const stickIfOpenTimeout = useTimeout();
+  const [stickIfOpen, setStickIfOpen] = createSignal(false, { ownedWrite: true });
+
+  createRenderEffect(
+    () => open(),
+    (currentOpen) => {
+      if (currentOpen && untrack(openReason) === REASONS.triggerHover) {
+        // Only allow "patient" clicks to close the menu if it's open.
+        // If they clicked within 500ms of the menu opening, keep it open.
+        setStickIfOpen(true);
+        stickIfOpenTimeout.start(PATIENT_CLICK_THRESHOLD, () => {
+          setStickIfOpen(false);
+        });
+      } else if (!currentOpen) {
+        stickIfOpenTimeout.clear();
+        setStickIfOpen(false);
+      }
+    },
+  );
+
+  return stickIfOpen;
+}
+
+function useMenuParent(): MenuParent {
+  const menubarContext = useMenubarContext(true);
+
+  if (menubarContext) {
+    return {
+      type: 'menubar',
+      context: menubarContext,
+    };
+  }
+
+  return {
+    type: undefined,
+  };
+}

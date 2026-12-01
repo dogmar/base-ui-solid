@@ -1,5 +1,5 @@
-import { EMPTY_OBJECT, NOOP } from '@base-ui/utils/empty';
-import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
+import { EMPTY_OBJECT, NOOP } from '../../base-utils/empty';
+import type { InteractionType } from '../../base-utils/useEnhancedClickHandler';
 import type { MenuParent, MenuRoot } from '../root/MenuRoot';
 import { FloatingTreeStore } from '../../floating-ui-react/components/FloatingTreeStore';
 import type { HTMLProps } from '../../internals/types';
