@@ -655,5 +655,36 @@ describe.skipIf(!isJSDOM)('<Popover.Root />', () => {
         expect(screen.getByTestId('popup').textContent).toBe('hello');
       });
     });
+
+    it('updates the payload when another trigger takes over the open popup', async () => {
+      render(() => (
+        <Popover.Root>
+          {(arg: { payload?: string | undefined }) => (
+            <>
+              <Popover.Trigger data-testid="trigger-a" payload="a">
+                A
+              </Popover.Trigger>
+              <Popover.Trigger data-testid="trigger-b" payload="b">
+                B
+              </Popover.Trigger>
+              <Popover.Portal>
+                <Popover.Positioner>
+                  <Popover.Popup data-testid="popup">{arg.payload ?? 'none'}</Popover.Popup>
+                </Popover.Positioner>
+              </Popover.Portal>
+            </>
+          )}
+        </Popover.Root>
+      ));
+      await settle();
+
+      fireEvent.click(screen.getByTestId('trigger-a'));
+      await settle();
+      expect(screen.getByTestId('popup').textContent).toBe('a');
+
+      fireEvent.click(screen.getByTestId('trigger-b'));
+      await settle();
+      expect(screen.getByTestId('popup').textContent).toBe('b');
+    });
   });
 });
