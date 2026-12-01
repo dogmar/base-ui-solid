@@ -1,0 +1,61 @@
+import { createMemo } from 'solid-js';
+import type { JSX } from '@solidjs/web';
+import { useComboboxRootContext } from '../root/ComboboxRootContext';
+import { resolveMultipleLabels, resolveSelectedLabel } from '../../internals/resolveValueLabel';
+
+/**
+ * The current value of the combobox.
+ * Doesn't render its own HTML element.
+ *
+ * Documentation: [Base UI Combobox](https://base-ui.com/react/components/combobox)
+ */
+export function ComboboxValue(props: ComboboxValue.Props): JSX.Element {
+  const store = useComboboxRootContext();
+
+  const itemToStringLabel = store.useState('itemToStringLabel');
+  const selectedValue = store.useState('selectedValue');
+  const items = store.useState('items');
+  const selectionMode = store.useState('selectionMode');
+  const multiple = () => selectionMode() === 'multiple';
+  const hasSelectedValue = store.useState('hasSelectedValue');
+
+  const shouldCheckNullItemLabel = () =>
+    !hasSelectedValue() && props.placeholder != null && props.children == null;
+  const hasNullLabel = store.useState('hasNullItemLabel', shouldCheckNullItemLabel);
+
+  const children = createMemo((): JSX.Element => {
+    const childrenProp = props.children;
+    const currentSelectedValue = selectedValue();
+    if (typeof childrenProp === 'function') {
+      return childrenProp(currentSelectedValue);
+    }
+    if (childrenProp != null) {
+      return childrenProp;
+    }
+    if (!hasSelectedValue() && props.placeholder != null && !hasNullLabel()) {
+      return props.placeholder;
+    }
+    if (multiple() && Array.isArray(currentSelectedValue)) {
+      return resolveMultipleLabels(currentSelectedValue, items(), itemToStringLabel());
+    }
+    return resolveSelectedLabel(currentSelectedValue, items(), itemToStringLabel());
+  });
+
+  return <>{children()}</>;
+}
+
+export interface ComboboxValueState {}
+
+export interface ComboboxValueProps {
+  children?: JSX.Element | ((selectedValue: any) => JSX.Element);
+  /**
+   * The placeholder value to display when no value is selected.
+   * This is overridden by `children` if specified, or by a null item's label in `items`.
+   */
+  placeholder?: JSX.Element;
+}
+
+export namespace ComboboxValue {
+  export type State = ComboboxValueState;
+  export type Props = ComboboxValueProps;
+}

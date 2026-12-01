@@ -1,0 +1,1113 @@
+/* eslint-disable react/jsx-fragments */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createSignal, flush } from 'solid-js';
+import type { JSX } from '@solidjs/web';
+import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
+import userEvent from '@testing-library/user-event';
+import { Menubar } from '.';
+import { Menu } from '../menu';
+import { MenuHandle } from '../menu/store/MenuHandle';
+import { useMenubarContext } from './MenubarContext';
+
+async function flushMicrotasks() {
+  flush();
+  await Promise.resolve();
+  flush();
+  await Promise.resolve();
+  flush();
+}
+
+describe('<Menubar />', () => {
+  beforeEach(() => {
+    (globalThis as any).BASE_UI_ANIMATIONS_DISABLED = true;
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('throws when the menubar context is missing', () => {
+    function ContextConsumer() {
+      useMenubarContext();
+      return null;
+    }
+
+    expect(() => render(() => <ContextConsumer />)).toThrow(
+      'Base UI: MenubarContext is missing. Menubar parts must be placed within <Menubar>.',
+    );
+  });
+
+  it('ignores a delayed touch click immediately after focus opens another menu', async () => {
+    const user = userEvent.setup();
+    render(() => <ContainedTriggerMenubar />);
+    await flushMicrotasks();
+
+    await user.click(screen.getByTestId('file-trigger'));
+    await flushMicrotasks();
+
+    await waitFor(() => {
+      expect(screen.queryByTestId('file-menu')).not.toBe(null);
+    });
+
+    const editTrigger = screen.getByTestId('edit-trigger');
+
+    // The focus-open below starts a 300ms wall-clock cooldown during which touch clicks
+    // are ignored. Freeze timers so the cooldown cannot expire before the first click
+    // on a loaded machine, and advance past its expiry explicitly.
+    vi.useFakeTimers();
+    try {
+      editTrigger.focus();
+      await flushMicrotasks();
+
+      expect(screen.queryByTestId('edit-menu')).not.toBe(null);
+
+      fireEvent(
+        editTrigger,
+        new PointerEvent('click', { bubbles: true, cancelable: true, pointerType: 'touch' }),
+      );
+      await flushMicrotasks();
+      expect(screen.queryByTestId('edit-menu')).not.toBe(null);
+
+      vi.advanceTimersByTime(310);
+      await flushMicrotasks();
+    } finally {
+      vi.useRealTimers();
+    }
+
+    fireEvent(
+      editTrigger,
+      new PointerEvent('click', { bubbles: true, cancelable: true, pointerType: 'touch' }),
+    );
+    await flushMicrotasks();
+
+    await waitFor(() => {
+      expect(screen.queryByTestId('edit-menu')).toBe(null);
+    });
+  });
+
+  it('keeps focus on an outside target when a triggerless menubar menu closes', async () => {
+    function TestComponent() {
+      const [open, setOpen] = createSignal(true);
+
+      return (
+        <>
+          <button data-testid="outside" type="button">
+            Outside
+          </button>
+          <Menubar>
+            <Menu.Root open={open()} onOpenChange={setOpen}>
+              <Menu.Portal keepMounted>
+                <Menu.Positioner>
+                  <Menu.Popup data-testid="triggerless-menu">
+                    <Menu.Item>Item</Menu.Item>
+                  </Menu.Popup>
+                </Menu.Positioner>
+              </Menu.Portal>
+            </Menu.Root>
+          </Menubar>
+        </>
+      );
+    }
+
+    const user = userEvent.setup();
+    render(() => <TestComponent />);
+    await flushMicrotasks();
+
+    const outside = screen.getByTestId('outside');
+
+    await user.click(outside);
+    await flushMicrotasks();
+
+    await waitFor(() => {
+      expect(screen.getByTestId('triggerless-menu')).not.toHaveAttribute('data-open');
+    });
+    expect(outside).toHaveFocus();
+  });
+
+  it('closes open submenus when navigating to the next menubar item with ArrowRight', async () => {
+    const rootOnOpenChange = vi.fn();
+    const submenuOnOpenChange = vi.fn();
+    const nextOnOpenChange = vi.fn();
+
+    function SpyMenubar() {
+      return (
+        <Menubar>
+          <Menu.Root onOpenChange={rootOnOpenChange}>
+            <Menu.Trigger data-testid="menubar-file-trigger">File</Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Positioner data-testid="menubar-file-menu">
+                <Menu.Popup>
+                  <Menu.Item data-testid="menubar-file-item">Item 1</Menu.Item>
+                  <Menu.SubmenuRoot onOpenChange={submenuOnOpenChange}>
+                    <Menu.SubmenuTrigger data-testid="menubar-submenu-trigger">
+                      Share
+                    </Menu.SubmenuTrigger>
+                    <Menu.Portal>
+                      <Menu.Positioner data-testid="menubar-submenu-menu">
+                        <Menu.Popup>
+                          <Menu.Item data-testid="menubar-submenu-item">Email</Menu.Item>
+                        </Menu.Popup>
+                      </Menu.Positioner>
+                    </Menu.Portal>
+                  </Menu.SubmenuRoot>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+          <Menu.Root onOpenChange={nextOnOpenChange}>
+            <Menu.Trigger data-testid="menubar-next-trigger">Edit</Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Positioner data-testid="menubar-next-menu">
+                <Menu.Popup>
+                  <Menu.Item>Edit Item</Menu.Item>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+        </Menubar>
+      );
+    }
+
+    const user = userEvent.setup();
+    render(() => <SpyMenubar />);
+    await flushMicrotasks();
+
+    const fileTrigger = screen.getByTestId('menubar-file-trigger');
+
+    fileTrigger.focus();
+    await user.keyboard('{Enter}');
+    await flushMicrotasks();
+
+    await waitFor(() => {
+      expect(screen.queryByTestId('menubar-file-menu')).not.toBe(null);
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId('menubar-file-item')).toHaveFocus();
+    });
+
+    await user.keyboard('{ArrowDown}');
+    await flushMicrotasks();
+    const submenuTrigger = screen.getByTestId('menubar-submenu-trigger');
+    await waitFor(() => {
+      expect(submenuTrigger).toHaveFocus();
+    });
+
+    await user.keyboard('{ArrowRight}');
+    await flushMicrotasks();
+    await waitFor(() => {
+      expect(screen.queryByTestId('menubar-submenu-menu')).not.toBe(null);
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId('menubar-submenu-item')).toHaveFocus();
+    });
+
+    await user.keyboard('{ArrowRight}');
+    await flushMicrotasks();
+
+    await waitFor(() => {
+      expect(screen.queryByTestId('menubar-next-menu')).not.toBe(null);
+    });
+
+    await waitFor(() => {
+      expect(screen.queryByTestId('menubar-submenu-menu')).toBe(null);
+    });
+
+    await waitFor(() => {
+      expect(screen.queryByTestId('menubar-file-menu')).toBe(null);
+    });
+
+    expect(submenuOnOpenChange.mock.lastCall?.[0]).toBe(false);
+    expect(rootOnOpenChange.mock.lastCall?.[0]).toBe(false);
+    expect(nextOnOpenChange.mock.lastCall?.[0]).toBe(true);
+  });
+
+  // All these tests run for contained, detached and multiple contained triggers.
+  // The rendered menubar has the same structure in most cases.
+  describe.each([
+    { name: 'contained triggers', Component: ContainedTriggerMenubar },
+    { name: 'detached triggers', Component: DetachedTriggerMenubar },
+    { name: 'multiple contained triggers', Component: MultipleContainedTriggersMenubar },
+  ])('when using $name', ({ Component: TestMenubar }) => {
+    describe('focus behavior', () => {
+      it('focuses a menubar item without immediately opening the menu', async () => {
+        const user = userEvent.setup();
+        render(() => <TestMenubar />);
+        await flushMicrotasks();
+
+        await user.tab();
+        await flushMicrotasks();
+
+        await waitFor(() => {
+          const fileTrigger = screen.getByTestId('file-trigger');
+          expect(fileTrigger).toHaveFocus();
+          expect(screen.queryByTestId('file-menu')).toBe(null);
+        });
+
+        await user.keyboard('{Enter}');
+        await flushMicrotasks();
+        await waitFor(() => {
+          expect(screen.queryByTestId('file-menu')).not.toBe(null);
+        });
+      });
+    });
+
+    describe('keyboard interactions', () => {
+      it('should navigate between menubar items with arrow keys', async () => {
+        const user = userEvent.setup();
+        render(() => <TestMenubar />);
+        await flushMicrotasks();
+
+        const fileTrigger = screen.getByTestId('file-trigger');
+        const editTrigger = screen.getByTestId('edit-trigger');
+
+        fileTrigger.focus();
+        await flushMicrotasks();
+
+        await waitFor(() => {
+          expect(fileTrigger).toHaveFocus();
+        });
+
+        await user.keyboard('{ArrowRight}');
+        await flushMicrotasks();
+
+        await waitFor(() => {
+          expect(editTrigger).toHaveFocus();
+        });
+      });
+
+      it('moves focus to the first and last triggers with Home and End', async () => {
+        const user = userEvent.setup();
+        render(() => <TestMenubar />);
+        await flushMicrotasks();
+
+        const fileTrigger = screen.getByTestId('file-trigger');
+        const viewTrigger = screen.getByTestId('view-trigger');
+
+        fileTrigger.focus();
+        await flushMicrotasks();
+
+        await user.keyboard('{End}');
+        await flushMicrotasks();
+        await waitFor(() => {
+          expect(viewTrigger).toHaveFocus();
+        });
+
+        await user.keyboard('{Home}');
+        await flushMicrotasks();
+        await waitFor(() => {
+          expect(fileTrigger).toHaveFocus();
+        });
+      });
+
+      it('should open the menu with Space key', async () => {
+        const user = userEvent.setup();
+        render(() => <TestMenubar />);
+        await flushMicrotasks();
+
+        const fileTrigger = screen.getByTestId('file-trigger');
+
+        fileTrigger.focus();
+        await flushMicrotasks();
+
+        await user.keyboard(' ');
+        await flushMicrotasks();
+
+        await waitFor(() => {
+          expect(screen.queryByTestId('file-menu')).not.toBe(null);
+        });
+      });
+
+      it('should navigate within the menu using arrow keys', async () => {
+        const user = userEvent.setup();
+        render(() => <TestMenubar />);
+        await flushMicrotasks();
+
+        const fileTrigger = screen.getByTestId('file-trigger');
+
+        fileTrigger.focus();
+        await flushMicrotasks();
+        await user.keyboard('{Enter}');
+        await flushMicrotasks();
+
+        await waitFor(() => {
+          expect(screen.queryByTestId('file-menu')).not.toBe(null);
+        });
+
+        const firstItem = screen.getByTestId('file-item-1');
+        await waitFor(() => {
+          expect(firstItem).toHaveFocus();
+        });
+
+        await user.keyboard('{ArrowDown}');
+        await flushMicrotasks();
+        const secondItem = screen.getByTestId('file-item-2');
+        await waitFor(() => {
+          expect(secondItem).toHaveFocus();
+        });
+
+        await user.keyboard('{ArrowDown}');
+        await flushMicrotasks();
+        const shareTrigger = screen.getByTestId('share-trigger');
+        await waitFor(() => {
+          expect(shareTrigger).toHaveFocus();
+        });
+      });
+
+      it('should open the submenu with right arrow key', async () => {
+        const user = userEvent.setup();
+        render(() => <TestMenubar />);
+        await flushMicrotasks();
+
+        const fileTrigger = screen.getByTestId('file-trigger');
+
+        fileTrigger.focus();
+        await flushMicrotasks();
+        await user.keyboard('{Enter}');
+        await flushMicrotasks();
+        await waitFor(() => {
+          expect(screen.queryByTestId('file-menu')).not.toBe(null);
+        });
+
+        await waitFor(() => {
+          expect(screen.getByTestId('file-item-1')).toHaveFocus();
+        });
+
+        await user.keyboard('{ArrowDown}');
+        await flushMicrotasks();
+        await waitFor(() => {
+          expect(screen.getByTestId('file-item-2')).toHaveFocus();
+        });
+
+        await user.keyboard('{ArrowDown}');
+        await flushMicrotasks();
+        await waitFor(() => {
+          expect(screen.getByTestId('share-trigger')).toHaveFocus();
+        });
+
+        await user.keyboard('{ArrowRight}');
+        await flushMicrotasks();
+
+        await waitFor(() => {
+          expect(screen.queryByTestId('share-menu')).not.toBe(null);
+        });
+
+        const submenuItem = screen.getByTestId('share-item-1');
+        await waitFor(() => {
+          expect(submenuItem).toHaveFocus();
+        });
+      });
+
+      it('should close submenu with left arrow key and return focus to submenu trigger', async () => {
+        const user = userEvent.setup();
+        render(() => <TestMenubar />);
+        await flushMicrotasks();
+
+        const fileTrigger = screen.getByTestId('file-trigger');
+
+        fileTrigger.focus();
+        await flushMicrotasks();
+        await user.keyboard('{Enter}');
+        await flushMicrotasks();
+        await waitFor(() => {
+          expect(screen.getByTestId('file-item-1')).toHaveFocus();
+        });
+
+        await user.keyboard('{ArrowDown}');
+        await flushMicrotasks();
+        await waitFor(() => {
+          expect(screen.getByTestId('file-item-2')).toHaveFocus();
+        });
+
+        await user.keyboard('{ArrowDown}');
+        await flushMicrotasks();
+
+        const shareTrigger = screen.getByTestId('share-trigger');
+        await waitFor(() => {
+          expect(shareTrigger).toHaveFocus();
+        });
+
+        await user.keyboard('{ArrowRight}');
+        await flushMicrotasks();
+        await waitFor(() => {
+          expect(screen.queryByTestId('share-menu')).not.toBe(null);
+        });
+        await waitFor(() => {
+          expect(screen.getByTestId('share-item-1')).toHaveFocus();
+        });
+
+        await user.keyboard('{ArrowLeft}');
+        await flushMicrotasks();
+
+        await waitFor(() => {
+          expect(screen.queryByTestId('share-menu')).toBe(null);
+        });
+
+        await waitFor(() => {
+          expect(shareTrigger).toHaveFocus();
+        });
+      });
+
+      it('should navigate between menus using left/right arrow keys when menus are open', async () => {
+        const user = userEvent.setup();
+        render(() => <TestMenubar />);
+        await flushMicrotasks();
+
+        const fileTrigger = screen.getByTestId('file-trigger');
+
+        fileTrigger.focus();
+        await flushMicrotasks();
+        await user.keyboard('{Enter}');
+        await flushMicrotasks();
+
+        await waitFor(() => {
+          expect(screen.queryByTestId('file-menu')).not.toBe(null);
+        });
+
+        await user.keyboard('{ArrowRight}');
+        await flushMicrotasks();
+
+        await waitFor(() => {
+          expect(screen.queryByTestId('file-menu')).toBe(null);
+        });
+        await waitFor(() => {
+          expect(screen.queryByTestId('edit-menu')).not.toBe(null);
+        });
+      });
+    });
+
+    describe('mixed mouse and keyboard interactions', () => {
+      it('should allow keyboard navigation after opening a menu with mouse click', async () => {
+        const user = userEvent.setup();
+        render(() => <TestMenubar />);
+        await flushMicrotasks();
+
+        const fileTrigger = screen.getByTestId('file-trigger');
+        await user.click(fileTrigger);
+        await flushMicrotasks();
+
+        await waitFor(() => {
+          expect(screen.queryByTestId('file-menu')).not.toBe(null);
+        });
+
+        await user.keyboard('{ArrowDown}');
+        await flushMicrotasks();
+        const firstItem = screen.getByTestId('file-item-1');
+        await waitFor(() => {
+          expect(firstItem).toHaveFocus();
+        });
+
+        await user.keyboard('{ArrowDown}');
+        await flushMicrotasks();
+        const secondItem = screen.getByTestId('file-item-2');
+        await waitFor(() => {
+          expect(secondItem).toHaveFocus();
+        });
+      });
+
+      it('should allow clicking a menu trigger then navigating to another menu with keyboard', async () => {
+        const user = userEvent.setup();
+        render(() => <TestMenubar />);
+        await flushMicrotasks();
+
+        const fileTrigger = screen.getByTestId('file-trigger');
+        await user.click(fileTrigger);
+        await flushMicrotasks();
+
+        await waitFor(() => {
+          expect(screen.queryByTestId('file-menu')).not.toBe(null);
+        });
+
+        await user.keyboard('{ArrowRight}');
+        await flushMicrotasks();
+
+        await waitFor(() => {
+          expect(screen.queryByTestId('file-menu')).toBe(null);
+        });
+        await waitFor(() => {
+          expect(screen.queryByTestId('edit-menu')).not.toBe(null);
+        });
+      });
+    });
+
+    describe('touch interactions', () => {
+      it('closes the entire tree on a single outside press after opening a submenu', async () => {
+        render(() => (
+          <div>
+            <TestMenubar />
+            <button data-testid="outside">Outside</button>
+          </div>
+        ));
+        await flushMicrotasks();
+
+        const fileTrigger = screen.getByTestId('file-trigger');
+
+        fireEvent.pointerDown(fileTrigger, { pointerType: 'touch' });
+        fireEvent.mouseDown(fileTrigger);
+        await flushMicrotasks();
+
+        await waitFor(() => {
+          expect(screen.queryByTestId('file-menu')).not.toBe(null);
+        });
+
+        const shareTrigger = screen.getByTestId('share-trigger');
+        fireEvent.pointerDown(shareTrigger, { pointerType: 'touch' });
+        fireEvent.mouseDown(shareTrigger);
+        await flushMicrotasks();
+
+        await waitFor(() => {
+          expect(screen.queryByTestId('share-menu')).not.toBe(null);
+        });
+
+        const outside = screen.getByTestId('outside');
+        fireEvent.pointerDown(outside, { pointerType: 'touch' });
+        fireEvent.mouseDown(outside);
+        await flushMicrotasks();
+
+        await waitFor(() => {
+          expect(screen.queryByTestId('share-menu')).toBe(null);
+        });
+        await waitFor(() => {
+          expect(screen.queryByTestId('file-menu')).toBe(null);
+        });
+      });
+    });
+
+    describe('prop: loopFocus', () => {
+      describe('when loopFocus == true', () => {
+        it('should loop around to the first item after the last one', async () => {
+          const user = userEvent.setup();
+          render(() => <TestMenubar loopFocus />);
+          await flushMicrotasks();
+
+          const firstItem = screen.getByTestId('file-trigger');
+          firstItem.focus();
+          await flushMicrotasks();
+
+          await user.keyboard('{ArrowRight}');
+          await flushMicrotasks();
+          await user.keyboard('{ArrowRight}');
+          await flushMicrotasks();
+
+          const lastItem = screen.getByTestId('view-trigger');
+          await waitFor(() => {
+            expect(lastItem).toHaveFocus();
+          });
+
+          await user.keyboard('{ArrowRight}');
+          await flushMicrotasks();
+          await waitFor(() => {
+            expect(firstItem).toHaveFocus();
+          });
+        });
+
+        it('should loop around to the last item after the first one', async () => {
+          const user = userEvent.setup();
+          render(() => <TestMenubar loopFocus />);
+          await flushMicrotasks();
+
+          const fileTrigger = screen.getByTestId('file-trigger');
+          fileTrigger.focus();
+          await flushMicrotasks();
+
+          await waitFor(() => {
+            expect(fileTrigger).toHaveFocus();
+          });
+
+          await user.keyboard('{ArrowLeft}');
+          await flushMicrotasks();
+          const lastItem = screen.getByTestId('view-trigger');
+          await waitFor(() => {
+            expect(lastItem).toHaveFocus();
+          });
+        });
+      });
+
+      describe('when loopFocus == false', () => {
+        it('should stay on the last item when navigating beyond it', async () => {
+          const user = userEvent.setup();
+          render(() => <TestMenubar loopFocus={false} />);
+          await flushMicrotasks();
+
+          const fileTrigger = screen.getByTestId('file-trigger');
+          fileTrigger.focus();
+          await flushMicrotasks();
+
+          await user.keyboard('{ArrowRight}');
+          await flushMicrotasks();
+          await waitFor(() => {
+            expect(screen.getByTestId('edit-trigger')).toHaveFocus();
+          });
+
+          await user.keyboard('{ArrowRight}');
+          await flushMicrotasks();
+
+          const lastItem = screen.getByTestId('view-trigger');
+          await waitFor(() => {
+            expect(lastItem).toHaveFocus();
+          });
+
+          await user.keyboard('{ArrowRight}');
+          await flushMicrotasks();
+          await waitFor(() => {
+            expect(lastItem).toHaveFocus();
+          });
+        });
+
+        it('should stay on the first item when navigating before it', async () => {
+          const user = userEvent.setup();
+          render(() => <TestMenubar loopFocus={false} />);
+          await flushMicrotasks();
+
+          const firstItem = screen.getByTestId('file-trigger');
+          firstItem.focus();
+          await flushMicrotasks();
+
+          await user.keyboard('{ArrowLeft}');
+          await flushMicrotasks();
+          expect(firstItem).toHaveFocus();
+        });
+      });
+    });
+
+    describe('prop: disabled', () => {
+      it('disables child menus when menubar is disabled', async () => {
+        const user = userEvent.setup();
+        render(() => <TestMenubar disabled />);
+        await flushMicrotasks();
+
+        const fileTrigger = screen.getByTestId('file-trigger');
+
+        // Trigger should be disabled
+        expect(fileTrigger).toHaveAttribute('disabled');
+
+        // It should not be reachable via Tab
+        await user.tab();
+        await flushMicrotasks();
+        expect(fileTrigger).not.toHaveFocus();
+        expect(document.body).toHaveFocus();
+
+        // Clicking should not open the menu
+        await user.click(fileTrigger);
+        await flushMicrotasks();
+        expect(screen.queryByTestId('file-menu')).toBe(null);
+      });
+    });
+
+    describe('role', () => {
+      it('sets role="menubar" on the root element', async () => {
+        render(() => <TestMenubar />);
+        await flushMicrotasks();
+        expect(screen.queryByRole('menubar')).not.toBe(null);
+      });
+
+      it('sets aria-orientation on the root element', async () => {
+        render(() => <Menubar orientation="vertical" />);
+        await flushMicrotasks();
+        expect(screen.getByRole('menubar')).toHaveAttribute('aria-orientation', 'vertical');
+      });
+
+      it('sets role="menuitem" on menu triggers', async () => {
+        render(() => <TestMenubar />);
+        await flushMicrotasks();
+        const menuItems = screen.getAllByRole('menuitem');
+        expect(menuItems).toHaveLength(3);
+      });
+    });
+  });
+
+  it('renders contained top-level portal ownership as an allowed menubar child', async () => {
+    const user = userEvent.setup();
+    render(() => <ContainedTriggerMenubar />);
+    await flushMicrotasks();
+
+    await user.click(screen.getByTestId('file-trigger'));
+    await flushMicrotasks();
+
+    await waitFor(() => {
+      expect(screen.queryByTestId('file-menu')).not.toBe(null);
+    });
+
+    const fileMenu = screen.getByTestId('file-menu');
+    const fileMenuPortal = fileMenu.closest('[data-base-ui-portal]');
+    const fileMenuPortalId = fileMenuPortal?.id ?? '';
+    const owner = screen.getByRole('menubar').querySelector('span[aria-owns]');
+
+    expect(fileMenuPortalId).not.toBe('');
+    expect(owner).toHaveAttribute('role', 'group');
+    expect(owner).not.toHaveAttribute('aria-hidden');
+    expect(owner).toHaveAttribute('aria-owns', fileMenuPortalId);
+  });
+
+  it('renders detached top-level portal ownership without an accessibility role', async () => {
+    const user = userEvent.setup();
+    render(() => <DetachedTriggerMenubar />);
+    await flushMicrotasks();
+
+    await user.click(screen.getByTestId('file-trigger'));
+    await flushMicrotasks();
+
+    await waitFor(() => {
+      expect(screen.queryByTestId('file-menu')).not.toBe(null);
+    });
+
+    const fileMenu = screen.getByTestId('file-menu');
+    const fileMenuPortal = fileMenu.closest('[data-base-ui-portal]');
+    const fileMenuPortalId = fileMenuPortal?.id ?? '';
+    const owner = fileMenu.ownerDocument.querySelector('span[aria-owns]');
+
+    expect(fileMenuPortalId).not.toBe('');
+    expect(owner).toHaveAttribute('aria-owns', fileMenuPortalId);
+    // The portal renders outside the menubar, so the `group` workaround would only add a stray
+    // accessible group.
+    expect(screen.getByRole('menubar')).not.toContainElement(owner as HTMLElement | null);
+    expect(owner).not.toHaveAttribute('role');
+  });
+
+  describe('disabled state', () => {
+    it('keeps the menubar reachable when the first trigger is disabled', async () => {
+      const user = userEvent.setup();
+      render(() => (
+        <Menubar style={{ display: 'flex' }}>
+          <Menu.Root>
+            <Menu.Trigger disabled data-testid="file-trigger">
+              File
+            </Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Positioner>
+                <Menu.Popup>
+                  <Menu.Item>Open</Menu.Item>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+          <Menu.Root>
+            <Menu.Trigger data-testid="edit-trigger">Edit</Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Positioner>
+                <Menu.Popup>
+                  <Menu.Item>Copy</Menu.Item>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+        </Menubar>
+      ));
+      await flushMicrotasks();
+
+      const fileTrigger = screen.getByTestId('file-trigger');
+      const editTrigger = screen.getByTestId('edit-trigger');
+
+      expect(fileTrigger).toHaveAttribute('disabled');
+      expect(fileTrigger).toHaveAttribute('tabindex', '-1');
+      expect(editTrigger).toHaveAttribute('tabindex', '0');
+
+      // The disabled first trigger must not swallow the only tab stop.
+      await user.tab();
+      await flushMicrotasks();
+      expect(editTrigger).toHaveFocus();
+    });
+
+    it('disables menu items while the menubar is disabled', async () => {
+      const handleClick = vi.fn();
+      const user = userEvent.setup();
+      render(() => (
+        <Menubar disabled>
+          <Menu.Root open>
+            <Menu.Trigger data-testid="file-trigger">File</Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Positioner>
+                <Menu.Popup>
+                  <Menu.Item data-testid="file-item" onClick={handleClick}>
+                    Open
+                  </Menu.Item>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+        </Menubar>
+      ));
+      await flushMicrotasks();
+
+      const item = screen.getByTestId('file-item');
+      expect(item).toHaveAttribute('aria-disabled', 'true');
+
+      await user.click(item);
+      await flushMicrotasks();
+      expect(handleClick).not.toHaveBeenCalled();
+    });
+  });
+});
+
+function ContainedTriggerMenubar(props: Menubar.Props): JSX.Element {
+  return (
+    <Menubar {...props} style={{ 'max-width': '25vw', display: 'flex' }}>
+      <Menu.Root>
+        <Menu.Trigger data-testid="file-trigger">File</Menu.Trigger>
+        <Menu.Portal>
+          <Menu.Positioner data-testid="file-menu">
+            <Menu.Popup>
+              <Menu.Item data-testid="file-item-1">Open</Menu.Item>
+              <Menu.Item data-testid="file-item-2">Save</Menu.Item>
+              <Menu.SubmenuRoot>
+                <Menu.SubmenuTrigger data-testid="share-trigger">Share</Menu.SubmenuTrigger>
+                <Menu.Portal>
+                  <Menu.Positioner data-testid="share-menu">
+                    <Menu.Popup>
+                      <Menu.Item data-testid="share-item-1">Email</Menu.Item>
+                      <Menu.Item data-testid="share-item-2">Print</Menu.Item>
+                    </Menu.Popup>
+                  </Menu.Positioner>
+                </Menu.Portal>
+              </Menu.SubmenuRoot>
+            </Menu.Popup>
+          </Menu.Positioner>
+        </Menu.Portal>
+      </Menu.Root>
+      <Menu.Root>
+        <Menu.Trigger data-testid="edit-trigger">Edit</Menu.Trigger>
+        <Menu.Portal>
+          <Menu.Positioner data-testid="edit-menu">
+            <Menu.Popup>
+              <Menu.Item data-testid="edit-item-1">Copy</Menu.Item>
+              <Menu.Item data-testid="edit-item-2">Paste</Menu.Item>
+            </Menu.Popup>
+          </Menu.Positioner>
+        </Menu.Portal>
+      </Menu.Root>
+      <Menu.Root>
+        <Menu.Trigger data-testid="view-trigger">View</Menu.Trigger>
+        <Menu.Portal>
+          <Menu.Positioner data-testid="view-menu">
+            <Menu.Popup>
+              <Menu.Item data-testid="view-item-1">Zoom In</Menu.Item>
+              <Menu.Item data-testid="view-item-2">Zoom Out</Menu.Item>
+              <Menu.SubmenuRoot>
+                <Menu.SubmenuTrigger data-testid="layout-trigger">Layout</Menu.SubmenuTrigger>
+                <Menu.Portal>
+                  <Menu.Positioner data-testid="layout-menu">
+                    <Menu.Popup>
+                      <Menu.RadioGroup defaultValue="single">
+                        <Menu.RadioItem value="single" data-testid="layout-item-1">
+                          Single column
+                        </Menu.RadioItem>
+                        <Menu.RadioItem value="two" data-testid="layout-item-2">
+                          Two columns
+                        </Menu.RadioItem>
+                      </Menu.RadioGroup>
+                    </Menu.Popup>
+                  </Menu.Positioner>
+                </Menu.Portal>
+              </Menu.SubmenuRoot>
+            </Menu.Popup>
+          </Menu.Positioner>
+        </Menu.Portal>
+      </Menu.Root>
+    </Menubar>
+  );
+}
+
+function DynamicMenu(props: {
+  handle?: MenuHandle<MenuDefinition>;
+  children?: JSX.Element;
+}): JSX.Element {
+  return (
+    <Menu.Root<MenuDefinition> handle={props.handle}>
+      {(arg: { payload: MenuDefinition | undefined }) => (
+        <>
+          {props.children}
+          <Menu.Portal>
+            <Menu.Positioner data-testid={arg.payload?.menuTestId}>
+              <Menu.Popup>
+                {(arg.payload?.items ?? []).map((item) => renderMenuContentItem(item))}
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </>
+      )}
+    </Menu.Root>
+  );
+}
+
+function renderMenuContentItem(item: ContentItem): JSX.Element {
+  switch (item.type) {
+    case 'item':
+      return (
+        <Menu.Item
+          disabled={item.disabled}
+          closeOnClick={item.closeOnClick}
+          onClick={item.onClick}
+          data-testid={item.testId}
+        >
+          {item.label}
+        </Menu.Item>
+      );
+
+    case 'submenu':
+      return (
+        <Menu.SubmenuRoot>
+          <Menu.SubmenuTrigger data-testid={item.testId}>{item.label}</Menu.SubmenuTrigger>
+          <Menu.Portal>
+            <Menu.Positioner data-testid={item.menuTestId}>
+              <Menu.Popup>{item.items.map((subItem) => renderMenuContentItem(subItem))}</Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.SubmenuRoot>
+      );
+    case 'radioGroup':
+      return (
+        <Menu.RadioGroup defaultValue={item.defaultValue}>
+          {item.items.map((radioItem) => renderMenuContentItem(radioItem))}
+        </Menu.RadioGroup>
+      );
+    case 'radioItem':
+      return (
+        <Menu.RadioItem value={item.value} data-testid={item.testId} disabled={item.disabled}>
+          {item.label}
+        </Menu.RadioItem>
+      );
+    default:
+      return null as unknown as JSX.Element;
+  }
+}
+
+type RadioItem = {
+  type: 'radioItem';
+  label: string;
+  value: string;
+  testId?: string;
+  disabled?: boolean;
+};
+
+type ContentItem =
+  | {
+      type: 'item';
+      label: string;
+      testId?: string;
+      disabled?: boolean;
+      closeOnClick?: boolean;
+      onClick?: () => void;
+    }
+  | {
+      type: 'submenu';
+      label: string;
+      testId?: string;
+      disabled?: boolean;
+      menuTestId?: string;
+      items: ContentItem[];
+    }
+  | {
+      type: 'radioGroup';
+      defaultValue?: string;
+      items: RadioItem[];
+    }
+  | RadioItem;
+
+type MenuDefinition = {
+  label: string;
+  triggerTestId?: string;
+  menuTestId?: string;
+  items: ContentItem[];
+};
+
+const menuContents: Record<string, MenuDefinition> = {
+  file: {
+    label: 'File',
+    triggerTestId: 'file-trigger',
+    menuTestId: 'file-menu',
+    items: [
+      { type: 'item', label: 'Open', testId: 'file-item-1' },
+      { type: 'item', label: 'Save', testId: 'file-item-2' },
+      {
+        type: 'submenu',
+        label: 'Share',
+        testId: 'share-trigger',
+        menuTestId: 'share-menu',
+        items: [
+          { type: 'item', label: 'Email', testId: 'share-item-1' },
+          { type: 'item', label: 'Print', testId: 'share-item-2' },
+        ],
+      },
+    ],
+  },
+  edit: {
+    label: 'Edit',
+    triggerTestId: 'edit-trigger',
+    menuTestId: 'edit-menu',
+    items: [
+      { type: 'item', label: 'Copy', testId: 'edit-item-1' },
+      { type: 'item', label: 'Paste', testId: 'edit-item-2' },
+    ],
+  },
+  view: {
+    label: 'View',
+    triggerTestId: 'view-trigger',
+    menuTestId: 'view-menu',
+    items: [
+      { type: 'item', label: 'Zoom In', testId: 'view-item-1' },
+      { type: 'item', label: 'Zoom Out', testId: 'view-item-2' },
+      {
+        type: 'submenu',
+        label: 'Layout',
+        testId: 'layout-trigger',
+        menuTestId: 'layout-menu',
+        items: [
+          {
+            type: 'radioGroup',
+            defaultValue: 'single',
+            items: [
+              {
+                type: 'radioItem',
+                value: 'single',
+                label: 'Single column',
+                testId: 'layout-item-1',
+              },
+              {
+                type: 'radioItem',
+                value: 'two',
+                label: 'Two columns',
+                testId: 'layout-item-2',
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+};
+
+function DetachedTriggerMenubar(props: Menubar.Props): JSX.Element {
+  const testMenuHandle = new MenuHandle<MenuDefinition>();
+
+  return (
+    <>
+      <Menubar {...props} style={{ 'max-width': '25vw', display: 'flex' }}>
+        {Object.values(menuContents).map((menuDef) => (
+          <Menu.Trigger
+            handle={testMenuHandle}
+            payload={menuDef}
+            data-testid={menuDef.triggerTestId}
+          >
+            {menuDef.label}
+          </Menu.Trigger>
+        ))}
+      </Menubar>
+      <DynamicMenu handle={testMenuHandle} />
+    </>
+  );
+}
+
+function MultipleContainedTriggersMenubar(props: Menubar.Props): JSX.Element {
+  return (
+    <Menubar {...props} style={{ 'max-width': '25vw', display: 'flex' }}>
+      <DynamicMenu>
+        {Object.values(menuContents).map((menuDef) => (
+          <Menu.Trigger payload={menuDef} data-testid={menuDef.triggerTestId}>
+            {menuDef.label}
+          </Menu.Trigger>
+        ))}
+      </DynamicMenu>
+    </Menubar>
+  );
+}
