@@ -74,7 +74,6 @@ minimumReleaseAgeExclude:
   # The SolidJS 2.0 port tracks upstream release candidates as they are published.
   - 'solid-js'
   - '@solidjs/*'
-  - 'babel-preset-solid'
   - 'vite-plugin-solid'
 # Drop exemptions from minimumReleaseAgeExclude once the lockfile stops resolving them,
 # so the security-update entries Renovate adds do not accumulate.
