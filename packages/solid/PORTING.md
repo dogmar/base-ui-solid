@@ -200,6 +200,12 @@ Never import React hook modules (`useControlled`, `useMergedRefs`, `useId`,
     `mergeProps(hookA.reference, hookB.reference)`) must go through
     `createMemo` for identity stability, or effects reading and writing the
     store oscillate.
+32a. **Read `props.children` at most once per code path.** The compiled
+    children getter instantiates the subtree on every access; an extra read
+    (e.g. type-checking the value and then re-reading) leaves a discarded
+    copy whose effects stay alive and fight the rendered copy over store
+    state. Capture it in a local (`const children = untrack(() => props.children)`)
+    and use only that local.
 33a. Render dynamic lists of store-backed components with `<For keyed>`
     (e.g. `<For each={manager.toasts} keyed={(t) => t.id}>`), never raw
     `array.map()` in JSX: mapping re-creates every item on any store write,
