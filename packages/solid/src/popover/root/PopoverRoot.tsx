@@ -1,6 +1,6 @@
 import { createRenderEffect, onCleanup, untrack, Show } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import { EMPTY_OBJECT } from '@base-ui/utils/empty';
+import { EMPTY_OBJECT } from '../../base-utils/empty';
 import { useDismiss, FloatingTree } from '../../floating-ui-react';
 import { PopoverRootContext, usePopoverRootContext } from './PopoverRootContext';
 import { PopoverStore } from '../store/PopoverStore';
@@ -120,11 +120,7 @@ function PopoverRootComponent<Payload>(props: PopoverRoot.Props<Payload>): JSX.E
         <Show when={props.handle}>
           {(handle) => <PopupHandleAttachment handle={handle()} store={store} />}
         </Show>
-        <PopoverInteractions
-          store={store}
-          enabled={shouldRenderInteractions()}
-          modal={modal()}
-        />
+        <PopoverInteractions store={store} enabled={shouldRenderInteractions()} modal={modal()} />
         {resolveChildren()}
       </IsolateChildren>
     </PopoverRootContext>
@@ -216,7 +212,7 @@ export interface PopoverRootProps<Payload = unknown> {
    * The content of the popover.
    * This can be a regular node or a render function that receives the `payload` of the active trigger.
    */
-  children?: JSX.Element | PayloadChildRenderFunction<Payload>;
+  children?: JSX.Element | PayloadChildRenderFunction<Payload> | undefined;
 }
 
 export interface PopoverRootActions {

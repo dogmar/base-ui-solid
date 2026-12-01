@@ -1,3 +1,4 @@
+/* eslint-disable react/jsx-fragments */
 import { createMemo, omit, untrack, Show } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { usePopoverRootContext } from '../root/PopoverRootContext';
@@ -34,9 +35,7 @@ export function PopoverTrigger<Payload = unknown>(
   componentProps: PopoverTrigger.Props<Payload>,
 ): JSX.Element {
   const rootStore = usePopoverRootContext(true);
-  const handleStore = usePopupHandleStore<PopoverHandleStore<Payload>>(
-    () => componentProps.handle,
-  );
+  const handleStore = usePopupHandleStore<PopoverHandleStore<Payload>>(() => componentProps.handle);
 
   if (untrack(() => componentProps.handle) === undefined && rootStore === undefined) {
     throw new Error(
@@ -249,6 +248,11 @@ export interface PopoverTriggerState {
 
 export type PopoverTriggerProps<Payload = unknown> = NativeButtonProps &
   BaseUIComponentProps<'button', PopoverTriggerState> & {
+    /**
+     * Whether the trigger is currently disabled.
+     * @default false
+     */
+    disabled?: boolean | undefined;
     /**
      * Whether the component renders a native `<button>` element when replacing it
      * via the `render` prop.

@@ -1,0 +1,131 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { flush } from 'solid-js';
+import { fireEvent, render, screen } from '@solidjs/testing-library';
+import { isJSDOM } from '#test-utils';
+import { Popover } from '..';
+
+async function settle() {
+  flush();
+  await Promise.resolve();
+  flush();
+  await Promise.resolve();
+  flush();
+}
+
+describe.skipIf(!isJSDOM)('<Popover.Popup />', () => {
+  beforeEach(() => {
+    (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = true;
+  });
+
+  it('renders a dialog role with the floating id', async () => {
+    render(() => (
+      <Popover.Root defaultOpen>
+        <Popover.Trigger data-testid="trigger">Trigger</Popover.Trigger>
+        <Popover.Portal>
+          <Popover.Positioner>
+            <Popover.Popup data-testid="popup">Content</Popover.Popup>
+          </Popover.Positioner>
+        </Popover.Portal>
+      </Popover.Root>
+    ));
+    await settle();
+
+    const popup = screen.getByTestId('popup');
+    expect(popup).toHaveAttribute('role', 'dialog');
+    expect(popup.getAttribute('id')).not.toBeNull();
+    expect(popup).toHaveAttribute('tabindex', '-1');
+  });
+
+  it('is labelled by the title and described by the description', async () => {
+    render(() => (
+      <Popover.Root defaultOpen>
+        <Popover.Trigger>Trigger</Popover.Trigger>
+        <Popover.Portal>
+          <Popover.Positioner>
+            <Popover.Popup data-testid="popup">
+              <Popover.Title data-testid="title">The title</Popover.Title>
+              <Popover.Description data-testid="description">The description</Popover.Description>
+            </Popover.Popup>
+          </Popover.Positioner>
+        </Popover.Portal>
+      </Popover.Root>
+    ));
+    await settle();
+
+    const popup = screen.getByTestId('popup');
+    const title = screen.getByTestId('title');
+    const description = screen.getByTestId('description');
+
+    expect(title.tagName).toBe('H2');
+    expect(description.tagName).toBe('P');
+    expect(popup).toHaveAttribute('aria-labelledby', title.getAttribute('id')!);
+    expect(popup).toHaveAttribute('aria-describedby', description.getAttribute('id')!);
+  });
+
+  it('removes the labelling ids when title and description unmount', async () => {
+    render(() => (
+      <Popover.Root defaultOpen>
+        <Popover.Trigger>Trigger</Popover.Trigger>
+        <Popover.Portal keepMounted>
+          <Popover.Positioner>
+            <Popover.Popup data-testid="popup">Content</Popover.Popup>
+          </Popover.Positioner>
+        </Popover.Portal>
+      </Popover.Root>
+    ));
+    await settle();
+
+    const popup = screen.getByTestId('popup');
+    expect(popup).not.toHaveAttribute('aria-labelledby');
+    expect(popup).not.toHaveAttribute('aria-describedby');
+  });
+
+  it('applies transition status data attributes while open and closed', async () => {
+    render(() => (
+      <Popover.Root defaultOpen>
+        <Popover.Trigger data-testid="trigger">Trigger</Popover.Trigger>
+        <Popover.Portal keepMounted>
+          <Popover.Positioner>
+            <Popover.Popup data-testid="popup">Content</Popover.Popup>
+          </Popover.Positioner>
+        </Popover.Portal>
+      </Popover.Root>
+    ));
+    await settle();
+
+    const popup = screen.getByTestId('popup');
+    expect(popup).toHaveAttribute('data-open');
+    expect(popup).not.toHaveAttribute('data-closed');
+
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    await settle();
+
+    expect(popup).toHaveAttribute('data-closed');
+    expect(popup).not.toHaveAttribute('data-open');
+  });
+
+  it('applies data-starting-style while opening with animations enabled', async () => {
+    (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = false;
+
+    render(() => (
+      <Popover.Root>
+        <Popover.Trigger data-testid="trigger">Trigger</Popover.Trigger>
+        <Popover.Portal>
+          <Popover.Positioner>
+            <Popover.Popup data-testid="popup">Content</Popover.Popup>
+          </Popover.Positioner>
+        </Popover.Portal>
+      </Popover.Root>
+    ));
+    await settle();
+
+    fireEvent.click(screen.getByTestId('trigger'));
+    flush();
+
+    const popup = screen.getByTestId('popup');
+    expect(popup).toHaveAttribute('data-starting-style');
+    expect(popup).toHaveAttribute('data-open');
+
+    (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = true;
+  });
+});
