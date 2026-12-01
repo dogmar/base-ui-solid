@@ -215,7 +215,8 @@ export type PopupStoreSelectors = typeof popupStoreSelectors;
  * be durable. Component handle-store views Pick these from their concrete store (preserving its
  * context and selectors) and add any component-specific trigger-invoked members such as `setOpen`.
  */
-export type PopupTriggerStoreKeys = 'context' | 'select' | 'set' | 'state' | 'update' | 'useState';
+export type PopupTriggerStoreKeys =
+  'context' | 'select' | 'set' | 'state' | 'subscribe' | 'update' | 'useState';
 
 /**
  * The subset of a popup store that trigger registration and data forwarding rely on. Narrow enough
