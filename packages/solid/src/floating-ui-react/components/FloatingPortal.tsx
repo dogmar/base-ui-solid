@@ -187,6 +187,13 @@ export function useFloatingPortalNode(
  * potential parent containers that cause clipping (such as `overflow: hidden`),
  * while retaining its location in the component tree.
  * @see https://floating-ui.com/docs/FloatingPortal
+ *
+ * WARNING: do not wrap this component directly in an element-less context
+ * provider. Its focus-guard section exposes live accessors that the provider's
+ * children resolution subscribes to, and each flip re-creates the whole portal
+ * (unbounded remount loop). Portal parts that provide their own context render
+ * `IsolatedFloatingPortalLite` instead and emit the aria-owns owner span
+ * themselves (see MenuPortal).
  * @internal
  */
 export function FloatingPortal(componentProps: FloatingPortal.Props<any>): JSX.Element {

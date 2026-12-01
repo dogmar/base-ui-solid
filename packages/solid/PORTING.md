@@ -201,7 +201,10 @@ If a port needs another pure module from `packages/utils/src`, vendor it into
     `<IsolateChildren>{element}</IsolateChildren>`.
 32. Never conditionally `<Show>`-mount a portal or an interactions component —
     mount it always and gate behavior inside (hook `enabled` flags). Use
-    `IsolatedFloatingPortalLite` for portal parts.
+    `IsolatedFloatingPortalLite` for portal parts; never wrap `FloatingPortal`
+    directly in an element-less context provider (its focus-guard section
+    livelocks the provider's children resolution — see MenuPortal for the
+    safe pattern).
 32b. `createStableChildren` resolves children under the owner captured when
     `useRenderElement` was CALLED, not where its result is placed. A component
     that provides a context its own children consume must therefore invoke
