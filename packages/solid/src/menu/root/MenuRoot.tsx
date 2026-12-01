@@ -1,3 +1,4 @@
+/* eslint-disable react/jsx-fragments */
 import { createEffect, createMemo, createRenderEffect, onCleanup, untrack, Show } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { EMPTY_ARRAY, EMPTY_OBJECT } from '../../base-utils/empty';
@@ -152,10 +153,17 @@ export function MenuRoot<Payload = unknown>(props: MenuRoot.Props<Payload>): JSX
   const floatingParentNodeIdFromContext = useFloatingParentNodeId();
   const nestedFromContext = floatingParentNodeIdFromContext != null;
 
-  // The floating tree is resolved at setup: for submenus it comes from the parent store (fixed at
-  // creation through `parent`), otherwise the store owns its own tree.
-  const floatingTreeRoot = untrack(() => store.select('floatingTreeRoot'));
-  const floatingNodeIdFromContext = useFloatingNodeId(floatingTreeRoot);
+  // The current floating tree. For submenus it comes from the parent store (fixed at creation
+  // through `parent`); a root driven by a detached trigger has that trigger's tree (e.g. a
+  // menubar's) forwarded into the store at open, so reads must stay reactive — mirroring React's
+  // `store.useState('floatingTreeRoot')`. The tree-scoped subtree below is re-created when the
+  // tree changes.
+  const floatingTreeRoot = store.useState('floatingTreeRoot');
+  // The node registration and the nested interaction hooks below bind once, which is safe: they
+  // only matter for nested menus (submenus), whose tree is settled before this component runs
+  // (a submenu subtree is re-created by its root menu's tree-keyed scope when the tree changes).
+  const initialFloatingTreeRoot = untrack(floatingTreeRoot);
+  const floatingNodeIdFromContext = useFloatingNodeId(initialFloatingTreeRoot);
 
   const open = store.useState('open');
   const activeTriggerElement = store.useState('activeTriggerElement');
@@ -504,13 +512,16 @@ export function MenuRoot<Payload = unknown>(props: MenuRoot.Props<Payload>): JSX
       return { escapeKey: (props.closeParentOnEsc ?? false) && parent().type === 'menu' };
     },
     outsidePress() {
-      if (store.select('parent').type !== 'context-menu' || openEventRef.current?.type === 'contextmenu') {
+      if (
+        store.select('parent').type !== 'context-menu' ||
+        openEventRef.current?.type === 'contextmenu'
+      ) {
         return true;
       }
 
       return allowOutsidePressDismissalRef.current;
     },
-    externalTree: nestedFromContext ? floatingTreeRoot : undefined,
+    externalTree: nestedFromContext ? initialFloatingTreeRoot : undefined,
   });
 
   const direction = useDirection();
@@ -551,7 +562,7 @@ export function MenuRoot<Payload = unknown>(props: MenuRoot.Props<Payload>): JSX
     get openOnArrowKeyDown() {
       return parent().type !== 'context-menu';
     },
-    externalTree: nestedFromContext ? floatingTreeRoot : undefined,
+    externalTree: nestedFromContext ? initialFloatingTreeRoot : undefined,
     get focusItemOnHover() {
       return highlightItemOnHover();
     },
@@ -649,7 +660,9 @@ export function MenuRoot<Payload = unknown>(props: MenuRoot.Props<Payload>): JSX
     ),
   );
 
-  const itemProps = createMemo(() => (listNavigation.item as HTMLProps | undefined) ?? EMPTY_OBJECT);
+  const itemProps = createMemo(
+    () => (listNavigation.item as HTMLProps | undefined) ?? EMPTY_OBJECT,
+  );
 
   usePopupInteractionProps(store, {
     get activeTriggerProps() {
@@ -686,38 +699,63 @@ export function MenuRoot<Payload = unknown>(props: MenuRoot.Props<Payload>): JSX
     return children as JSX.Element;
   };
 
-  // Created once, on the first resolution of the provider's children (so the subtree
-  // still sees `MenuRootContext`), then cached: the `FloatingTree` wrapper below makes
-  // the provider's children getter re-runnable from the surrounding insertion scope, and
-  // a non-cached `IsolateChildren`/`resolveChildren()` pair would be re-created (not just
-  // re-read) on each such re-resolution, looping popup mounts.
+  // Created on the first resolution of the provider's children (so the subtree still sees
+  // `MenuRootContext`), then cached: the `FloatingTree` wrapper below makes the provider's
+  // children getter re-runnable from the surrounding insertion scope, and a non-cached
+  // `IsolateChildren`/`resolveChildren()` pair would be re-created (not just re-read) on each
+  // such re-resolution, looping popup mounts. The tree-keyed `Show` below resets the cache when
+  // the floating tree changes: the previous subtree is disposed with its branch, so the new
+  // branch must create a fresh one instead of re-reading the disposed instance.
   let innerCreated = false;
   let innerCache: JSX.Element;
   const renderInner = (): JSX.Element => {
     if (!innerCreated) {
       innerCreated = true;
-      innerCache = (
-        <IsolateChildren>
-          <Show when={props.handle}>
-            {(handle) => <PopupHandleAttachment handle={handle()} store={store} />}
-          </Show>
-          {resolveChildren()}
-        </IsolateChildren>
-      );
+      innerCache = <IsolateChildren>{resolveChildren()}</IsolateChildren>;
     }
     return innerCache;
   };
 
-  const content = (
+  const renderContent = (): JSX.Element => (
     <MenuRootContext value={context as MenuRootContext}>{renderInner()}</MenuRootContext>
   );
 
+  // Kept outside the tree-keyed scope below: re-creating the attachment would detach and
+  // re-attach the root's store mid-open, churning the handle's attachment stack that detached
+  // triggers follow. Rendered before the user children so its render effect runs first.
+  const handleAttachment = (
+    <Show when={props.handle}>
+      {(handle) => <PopupHandleAttachment handle={handle()} store={store} />}
+    </Show>
+  );
+
   if (parentFromContext.type === undefined || parentFromContext.type === 'context-menu') {
-    // set up a FloatingTree to provide the context to nested menus
-    return <FloatingTree externalTree={floatingTreeRoot}>{content}</FloatingTree>;
+    // Set up a FloatingTree to provide the context to nested menus. A detached trigger forwards
+    // its own tree (e.g. the menubar's) into the store at open; React re-reads the store value
+    // on every render, so the Solid port re-creates the tree-scoped subtree when the tree
+    // changes. Everything inside then re-captures the current tree at setup, keeping the tree
+    // the popup's focus manager walks identical to the one nested submenus register in.
+    return (
+      <>
+        {handleAttachment}
+        <Show keyed when={floatingTreeRoot()}>
+          {(tree) => {
+            // A new branch disposed the previous subtree; force a fresh creation bound to the
+            // new tree.
+            innerCreated = false;
+            return <FloatingTree externalTree={tree}>{renderContent()}</FloatingTree>;
+          }}
+        </Show>
+      </>
+    );
   }
 
-  return content;
+  return (
+    <>
+      {handleAttachment}
+      {renderContent()}
+    </>
+  );
 }
 
 export interface MenuRootState {}

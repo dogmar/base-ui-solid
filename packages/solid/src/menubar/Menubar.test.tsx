@@ -229,7 +229,7 @@ describe('<Menubar />', () => {
     { name: 'contained triggers', Component: ContainedTriggerMenubar },
     { name: 'detached triggers', Component: DetachedTriggerMenubar },
     { name: 'multiple contained triggers', Component: MultipleContainedTriggersMenubar },
-  ])('when using $name', ({ name: variantName, Component: TestMenubar }) => {
+  ])('when using $name', ({ Component: TestMenubar }) => {
     describe('focus behavior', () => {
       it('focuses a menubar item without immediately opening the menu', async () => {
         const user = userEvent.setup();
@@ -399,58 +399,55 @@ describe('<Menubar />', () => {
         });
       });
 
-      it(
-        'should close submenu with left arrow key and return focus to submenu trigger',
-        async () => {
-          const user = userEvent.setup();
-          render(() => <TestMenubar />);
-          await flushMicrotasks();
+      it('should close submenu with left arrow key and return focus to submenu trigger', async () => {
+        const user = userEvent.setup();
+        render(() => <TestMenubar />);
+        await flushMicrotasks();
 
-          const fileTrigger = screen.getByTestId('file-trigger');
+        const fileTrigger = screen.getByTestId('file-trigger');
 
-          fileTrigger.focus();
-          await flushMicrotasks();
-          await user.keyboard('{Enter}');
-          await flushMicrotasks();
-          await waitFor(() => {
-            expect(screen.getByTestId('file-item-1')).toHaveFocus();
-          });
+        fileTrigger.focus();
+        await flushMicrotasks();
+        await user.keyboard('{Enter}');
+        await flushMicrotasks();
+        await waitFor(() => {
+          expect(screen.getByTestId('file-item-1')).toHaveFocus();
+        });
 
-          await user.keyboard('{ArrowDown}');
-          await flushMicrotasks();
-          await waitFor(() => {
-            expect(screen.getByTestId('file-item-2')).toHaveFocus();
-          });
+        await user.keyboard('{ArrowDown}');
+        await flushMicrotasks();
+        await waitFor(() => {
+          expect(screen.getByTestId('file-item-2')).toHaveFocus();
+        });
 
-          await user.keyboard('{ArrowDown}');
-          await flushMicrotasks();
+        await user.keyboard('{ArrowDown}');
+        await flushMicrotasks();
 
-          const shareTrigger = screen.getByTestId('share-trigger');
-          await waitFor(() => {
-            expect(shareTrigger).toHaveFocus();
-          });
+        const shareTrigger = screen.getByTestId('share-trigger');
+        await waitFor(() => {
+          expect(shareTrigger).toHaveFocus();
+        });
 
-          await user.keyboard('{ArrowRight}');
-          await flushMicrotasks();
-          await waitFor(() => {
-            expect(screen.queryByTestId('share-menu')).not.toBe(null);
-          });
-          await waitFor(() => {
-            expect(screen.getByTestId('share-item-1')).toHaveFocus();
-          });
+        await user.keyboard('{ArrowRight}');
+        await flushMicrotasks();
+        await waitFor(() => {
+          expect(screen.queryByTestId('share-menu')).not.toBe(null);
+        });
+        await waitFor(() => {
+          expect(screen.getByTestId('share-item-1')).toHaveFocus();
+        });
 
-          await user.keyboard('{ArrowLeft}');
-          await flushMicrotasks();
+        await user.keyboard('{ArrowLeft}');
+        await flushMicrotasks();
 
-          await waitFor(() => {
-            expect(screen.queryByTestId('share-menu')).toBe(null);
-          });
+        await waitFor(() => {
+          expect(screen.queryByTestId('share-menu')).toBe(null);
+        });
 
-          await waitFor(() => {
-            expect(shareTrigger).toHaveFocus();
-          });
-        },
-      );
+        await waitFor(() => {
+          expect(shareTrigger).toHaveFocus();
+        });
+      });
 
       it('should navigate between menus using left/right arrow keys when menus are open', async () => {
         const user = userEvent.setup();
