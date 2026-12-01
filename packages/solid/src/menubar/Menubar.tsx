@@ -136,7 +136,7 @@ export function Menubar(props: Menubar.Props): JSX.Element {
   );
 }
 
-function MenubarContent(props: { children?: JSX.Element }): JSX.Element {
+function MenubarContent(props: { children?: JSX.Element | undefined }): JSX.Element {
   const nodeId = useFloatingNodeId();
   const { events: menuEvents } = useFloatingTree()!;
   const rootContext = useMenubarContext();
