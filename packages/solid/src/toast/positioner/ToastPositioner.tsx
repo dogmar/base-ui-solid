@@ -16,7 +16,6 @@ import { NOOP } from '../../internals/noop';
 import type { ToastObject } from '../useToastManager';
 import { useToastProviderContext } from '../provider/ToastProviderContext';
 import { usePositioner } from '../../utils/popups/positioning/usePositioner';
-import { IsolateChildren } from '../../solid-utils/isolateChildren';
 import * as ToastRootCssVars from '../root/ToastRootCssVars';
 
 /**
@@ -148,7 +147,7 @@ export function ToastPositioner(componentProps: ToastPositioner.Props): JSX.Elem
 
   return (
     <ToastPositionerContext value={contextValue}>
-      <IsolateChildren>
+      <>
         {usePositioner(componentProps, state, {
           get styles(): JSX.CSSProperties {
             return {
@@ -164,7 +163,7 @@ export function ToastPositioner(componentProps: ToastPositioner.Props): JSX.Elem
           props: elementProps,
           refs: [componentProps.ref, setPositionerElement],
         })}
-      </IsolateChildren>
+      </>
     </ToastPositionerContext>
   );
 }

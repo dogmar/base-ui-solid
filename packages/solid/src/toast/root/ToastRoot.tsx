@@ -25,7 +25,6 @@ import {
 } from '../../utils/useSwipeDismiss';
 import { getElementTransform } from '../../utils/getElementTransform';
 import { createRef } from '../../solid-utils/refs';
-import { IsolateChildren } from '../../solid-utils/isolateChildren';
 import * as ToastRootCssVars from './ToastRootCssVars';
 import * as ToastRootDataAttributes from './ToastRootDataAttributes';
 
@@ -522,14 +521,14 @@ export function ToastRoot(componentProps: ToastRoot.Props): JSX.Element {
   // user's children are created under the context provider.
   return (
     <ToastRootContext value={toastRoot}>
-      <IsolateChildren>
+      <>
         {useRenderElement('div', componentProps, {
           ref: [componentProps.ref, rootRef],
           state,
           stateAttributesMapping: toastRootStateAttributesMapping,
           props: [defaultProps, elementProps],
         })}
-      </IsolateChildren>
+      </>
     </ToastRootContext>
   );
 }

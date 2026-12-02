@@ -163,11 +163,7 @@ export function NavigationMenuViewport(componentProps: NavigationMenuViewport.Pr
   });
 
   if (hasPositioner) {
-    return (
-      <Guards>
-        {element}
-      </Guards>
-    );
+    return <Guards>{element}</Guards>;
   }
 
   return element;

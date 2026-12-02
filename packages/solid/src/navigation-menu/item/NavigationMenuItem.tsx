@@ -7,7 +7,6 @@ import {
   type NavigationMenuItemContextValue,
 } from './NavigationMenuItemContext';
 import { useBaseUiId } from '../../internals/useBaseUiId';
-import { IsolateChildren } from '../../solid-utils/isolateChildren';
 
 /**
  * An individual navigation menu item.
@@ -35,12 +34,12 @@ export function NavigationMenuItem(componentProps: NavigationMenuItem.Props): JS
   // user's children are created under the context provider.
   return (
     <NavigationMenuItemContext value={contextValue}>
-      <IsolateChildren>
+      <>
         {useRenderElement('li', componentProps, {
           ref: componentProps.ref,
           props: [elementProps],
         })}
-      </IsolateChildren>
+      </>
     </NavigationMenuItemContext>
   );
 }

@@ -48,11 +48,7 @@ export function TooltipPositioner(componentProps: TooltipPositioner.Props): JSX.
     },
   );
 
-  return (
-    <TooltipPositionerContext value={positioning}>
-      {renderElement()}
-    </TooltipPositionerContext>
-  );
+  return <TooltipPositionerContext value={positioning}>{renderElement()}</TooltipPositionerContext>;
 }
 
 export interface TooltipPositionerState {

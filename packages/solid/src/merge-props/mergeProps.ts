@@ -186,7 +186,10 @@ function isPropsGetter(inputProps: InputProps): inputProps is (props: HTMLProps)
   return typeof inputProps === 'function';
 }
 
-export function mergeEventHandlers(ourHandler: Function | undefined, theirHandler: Function | undefined) {
+export function mergeEventHandlers(
+  ourHandler: Function | undefined,
+  theirHandler: Function | undefined,
+) {
   if (!theirHandler) {
     return ourHandler;
   }

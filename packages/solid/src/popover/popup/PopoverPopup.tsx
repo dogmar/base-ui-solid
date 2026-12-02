@@ -22,7 +22,6 @@ import {
   createDefaultInitialFocus,
 } from '../../utils/popups/popupStoreUtils';
 import { mergeProps } from '../../merge-props';
-import { IsolateChildren } from '../../solid-utils/isolateChildren';
 import type { RefObject } from '../../solid-utils/refs';
 
 /**
@@ -153,7 +152,7 @@ export function PopoverPopup(componentProps: PopoverPopup.Props): JSX.Element {
     });
 
   return (
-    <IsolateChildren>
+    <>
       <FloatingFocusManager
         store={store}
         openInteractionType={openMethod()}
@@ -173,7 +172,7 @@ export function PopoverPopup(componentProps: PopoverPopup.Props): JSX.Element {
       >
         <ClosePartContext value={closePartContext}>{renderElement()}</ClosePartContext>
       </FloatingFocusManager>
-    </IsolateChildren>
+    </>
   );
 }
 

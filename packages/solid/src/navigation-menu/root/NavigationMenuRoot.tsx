@@ -25,7 +25,6 @@ import type { BaseUIChangeEventDetails } from '../../internals/createBaseUIEvent
 import { REASONS } from '../../internals/reasons';
 import { useControlled } from '../../solid-utils/useControlled';
 import { applyRef, createRef, type RefObject } from '../../solid-utils/refs';
-import { IsolateChildren } from '../../solid-utils/isolateChildren';
 import * as NavigationMenuPositionerCssVars from '../positioner/NavigationMenuPositionerCssVars';
 import { setSharedFixedSize } from '../utils/setSharedFixedSize';
 
@@ -383,13 +382,13 @@ function TreeContext<Value>(props: {
   return (
     <NavigationMenuTreeContext value={nodeId}>
       <PopupTreeNode id={nodeId}>
-        <IsolateChildren>
+        <>
           {useRenderElement(nested ? 'div' : 'nav', componentProps, {
             state,
             ref: [componentProps.ref, rootRef],
             props: [elementProps],
           })}
-        </IsolateChildren>
+        </>
       </PopupTreeNode>
     </NavigationMenuTreeContext>
   );

@@ -39,7 +39,6 @@ import { DROPDOWN_COLLISION_AVOIDANCE, POPUP_COLLISION_AVOIDANCE } from '../../i
 import { adaptiveOrigin } from '../../utils/popups/positioning/adaptiveOriginMiddleware';
 import { usePositioner } from '../../utils/popups/positioning/usePositioner';
 import { useTimeout } from '../../solid-utils/timers';
-import { IsolateChildren } from '../../solid-utils/isolateChildren';
 
 /**
  * Positions the navigation menu against the currently active trigger.
@@ -269,7 +268,7 @@ export function NavigationMenuPositioner(
   // user's children are created under the positioner context provider.
   return (
     <NavigationMenuPositionerContext value={positioning}>
-      <IsolateChildren>
+      <>
         {usePositioner(componentProps, state, {
           get styles() {
             return positioning.positionerStyles();
@@ -286,7 +285,7 @@ export function NavigationMenuPositioner(
             return !open();
           },
         })}
-      </IsolateChildren>
+      </>
     </NavigationMenuPositionerContext>
   );
 }

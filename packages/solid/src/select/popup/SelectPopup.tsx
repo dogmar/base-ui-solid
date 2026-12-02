@@ -33,7 +33,6 @@ import { mergeProps } from '../../merge-props';
 import { useSelectFilterImpl } from '../filter-root/SelectFilterContext';
 import { EMPTY_OBJECT } from '../../base-utils/empty';
 import { useAnimationFrame } from '../../solid-utils/timers';
-import { IsolateChildren } from '../../solid-utils/isolateChildren';
 import type { RefObject } from '../../solid-utils/refs';
 import * as SelectPositionerCssVars from '../positioner/SelectPositionerCssVars';
 
@@ -550,7 +549,7 @@ export function SelectPopupPlain(componentProps: SelectPopupPlainProps): JSX.Ele
   return (
     <>
       <Show when={!disableStyleElements}>{styleDisableScrollbar.getElement(nonce)}</Show>
-      <IsolateChildren>
+      <>
         <FloatingFocusManager
           store={store}
           modal={false}
@@ -562,7 +561,7 @@ export function SelectPopupPlain(componentProps: SelectPopupPlainProps): JSX.Ele
         >
           {element}
         </FloatingFocusManager>
-      </IsolateChildren>
+      </>
     </>
   );
 }

@@ -1,7 +1,6 @@
 import { createMemo, createRenderEffect, untrack, Show } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { EMPTY_OBJECT } from '../../base-utils/empty';
-import { IsolateChildren } from '../../solid-utils/isolateChildren';
 import { TooltipRootContext } from './TooltipRootContext';
 import { useClientPoint } from '../../utils/popups/interactions/useClientPoint';
 import { useDismiss } from '../../utils/popups/interactions/useDismiss';
@@ -135,7 +134,7 @@ export function TooltipRoot<Payload = unknown>(props: TooltipRoot.Props<Payload>
 
   return (
     <TooltipRootContext value={store as TooltipRootContext}>
-      <IsolateChildren>
+      <>
         <Show when={props.handle}>
           {(handle) => <PopupHandleAttachment handle={handle()} store={store} />}
         </Show>
@@ -146,7 +145,7 @@ export function TooltipRoot<Payload = unknown>(props: TooltipRoot.Props<Payload>
           trackCursorAxis={trackCursorAxis()}
         />
         {resolveChildren()}
-      </IsolateChildren>
+      </>
     </TooltipRootContext>
   );
 }

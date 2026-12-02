@@ -15,7 +15,6 @@ import {
   type PayloadChildRenderFunction,
 } from '../../utils/popups/popupRoot';
 import { usePopupInteractionProps } from '../../utils/popups/popupStoreUtils';
-import { IsolateChildren } from '../../solid-utils/isolateChildren';
 import type { RefObject } from '../../solid-utils/refs';
 import type { HTMLProps } from '../../internals/types';
 
@@ -68,13 +67,13 @@ function PopoverRootComponent<Payload>(props: PopoverRoot.Props<Payload>): JSX.E
 
   return (
     <PopoverRootContext value={store as PopoverRootContext<unknown>}>
-      <IsolateChildren>
+      <>
         <Show when={props.handle}>
           {(handle) => <PopupHandleAttachment handle={handle()} store={store} />}
         </Show>
         <PopoverInteractions store={store} enabled={shouldRenderInteractions()} modal={modal()} />
         {resolveChildren()}
-      </IsolateChildren>
+      </>
     </PopoverRootContext>
   );
 }

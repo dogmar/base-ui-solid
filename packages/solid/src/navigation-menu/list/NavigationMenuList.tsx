@@ -12,7 +12,6 @@ import { useNavigationMenuRootContext } from '../root/NavigationMenuRootContext'
 import { NAVIGATION_MENU_TRIGGER_IDENTIFIER } from '../utils/constants';
 import { NavigationMenuDismissContext } from './NavigationMenuDismissContext';
 import { useRenderElement } from '../../internals/useRenderElement';
-import { IsolateChildren } from '../../solid-utils/isolateChildren';
 import { applyRef } from '../../solid-utils/refs';
 import { mergeProps } from '../../merge-props';
 
@@ -129,21 +128,21 @@ export function NavigationMenuList(componentProps: NavigationMenuList.Props): JS
     // user's children are created under the dismiss context provider.
     return (
       <NavigationMenuDismissContext value={dismissProps}>
-        <IsolateChildren>
+        <>
           {interactionsMount}
           {useRenderElement('ul', componentProps, {
             state,
             ref: componentProps.ref,
             props,
           })}
-        </IsolateChildren>
+        </>
       </NavigationMenuDismissContext>
     );
   }
 
   return (
     <NavigationMenuDismissContext value={dismissProps}>
-      <IsolateChildren>
+      <>
         {interactionsMount}
         <CompositeRoot
           render={componentProps.render}
@@ -157,7 +156,7 @@ export function NavigationMenuList(componentProps: NavigationMenuList.Props): JS
           orientation={orientation()}
           tag="ul"
         />
-      </IsolateChildren>
+      </>
     </NavigationMenuDismissContext>
   );
 }

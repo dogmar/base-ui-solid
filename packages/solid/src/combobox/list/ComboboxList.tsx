@@ -115,10 +115,7 @@ export function ComboboxList(componentProps: ComboboxList.Props): JSX.Element {
   const renderElement = () =>
     useRenderElement('div', componentProps, {
       state,
-      ref: [
-        setListElement,
-        hasPositionerContext ? null : setPositionerElement,
-      ],
+      ref: [setListElement, hasPositionerContext ? null : setPositionerElement],
       props: [(merged) => mergeProps(merged, listProps()), defaultProps, elementProps],
     });
 

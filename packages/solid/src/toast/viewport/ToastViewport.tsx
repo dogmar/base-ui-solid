@@ -11,7 +11,6 @@ import { useRenderElement } from '../../internals/useRenderElement';
 import { isFocusVisible } from '../utils/focusVisible';
 import { visuallyHidden } from '../../solid-utils/visuallyHidden';
 import { useTimeout } from '../../solid-utils/timers';
-import { IsolateChildren } from '../../solid-utils/isolateChildren';
 import { createTextAnchor } from '../../solid-utils/textAnchor';
 import * as ToastViewportCssVars from './ToastViewportCssVars';
 
@@ -345,7 +344,7 @@ export function ToastViewport(componentProps: ToastViewport.Props): JSX.Element 
   });
 
   return (
-    <IsolateChildren>
+    <>
       <Show when={showFocusGuards()}>
         <FocusGuard onFocus={handleFocusGuard} />
       </Show>
@@ -362,7 +361,7 @@ export function ToastViewport(componentProps: ToastViewport.Props): JSX.Element 
           </For>
         </div>
       </Show>
-    </IsolateChildren>
+    </>
   );
 }
 

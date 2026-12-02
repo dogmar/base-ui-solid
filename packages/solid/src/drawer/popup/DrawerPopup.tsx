@@ -21,7 +21,6 @@ import { getSnapPointSwipeMovement, useDrawerSnapPoints } from '../root/useDrawe
 import { useDrawerViewportContext } from '../viewport/DrawerViewportContext';
 import { FOCUSABLE_POPUP_PROPS } from '../../utils/popups/popupStoreUtils';
 import { mergeProps } from '../../merge-props';
-import { IsolateChildren } from '../../solid-utils/isolateChildren';
 import type { RefObject } from '../../solid-utils/refs';
 
 // Module-level flag to ensure we only register the CSS properties once,
@@ -469,7 +468,7 @@ export function DrawerPopup(componentProps: DrawerPopup.Props): JSX.Element {
   });
 
   return (
-    <IsolateChildren>
+    <>
       <FloatingFocusManager
         store={store}
         openInteractionType={openMethod()}
@@ -482,7 +481,7 @@ export function DrawerPopup(componentProps: DrawerPopup.Props): JSX.Element {
       >
         {element}
       </FloatingFocusManager>
-    </IsolateChildren>
+    </>
   );
 }
 

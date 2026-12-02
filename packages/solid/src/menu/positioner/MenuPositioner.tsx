@@ -23,7 +23,6 @@ import { useTriggerSwitchTransition } from '../../internals/useTriggerSwitchTran
 import { usePopupPositioner } from '../../utils/popups/popupPositioner';
 import { useAnchoredPopupScrollLock } from '../../utils/popups/useAnchoredPopupScrollLock';
 import { useTimeout } from '../../solid-utils/timers';
-import { IsolateChildren } from '../../solid-utils/isolateChildren';
 
 /**
  * Positions the menu popup against the trigger.
@@ -358,7 +357,7 @@ export function MenuPositioner(componentProps: MenuPositioner.Props): JSX.Elemen
 
   return (
     <MenuPositionerContext value={positionerContext}>
-      <IsolateChildren>
+      <>
         <Show when={shouldRenderBackdrop()}>
           <InternalBackdrop
             ref={(el: HTMLDivElement | null) => {
@@ -383,7 +382,7 @@ export function MenuPositioner(componentProps: MenuPositioner.Props): JSX.Elemen
             {renderElement()}
           </CompositeList>
         </PopupTreeNode>
-      </IsolateChildren>
+      </>
     </MenuPositionerContext>
   );
 }
