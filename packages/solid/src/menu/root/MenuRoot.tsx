@@ -1,75 +1,72 @@
 /* eslint-disable react/jsx-fragments */
-import { createEffect, createMemo, createRenderEffect, onCleanup, untrack, Show } from 'solid-js';
+import { createEffect, createMemo, createRenderEffect, createSignal, onCleanup, untrack, Show } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { EMPTY_ARRAY, EMPTY_OBJECT } from '../../base-utils/empty';
-import {
-  FloatingTree,
-  useDismiss,
-  useFloatingNodeId,
-  useFloatingParentNodeId,
-  useListNavigation,
-  useTypeahead,
-} from '../../floating-ui-react';
+import { PopupTreeContext } from '../../utils/popups/tree/PopupTree';
+import { useDismiss } from '../../utils/popups/interactions/useDismiss';
+import { useListNavigation } from '../../utils/popups/interactions/useListNavigation';
+import { useTypeahead } from '../../utils/popups/interactions/useTypeahead';
 import { MenuRootContext, useMenuRootContext } from './MenuRootContext';
-import { MenubarContext, useMenubarContext } from '../../menubar/MenubarContext';
+import type { MenubarContext } from '../../menubar/MenubarContext';
+import { useMenubarContext } from '../../menubar/MenubarContext';
 import { TYPEAHEAD_RESET_MS } from '../../internals/constants';
 import { useDirection } from '../../internals/direction-context/DirectionContext';
-import { useOpenInteractionType } from '../../utils/useOpenInteractionType';
-import {
-  createChangeEventDetails,
-  type BaseUIChangeEventDetails,
+import { useOpenInteractionType } from '../../utils/popups/interactions/useOpenInteractionType';
+import { createGenericEventDetails } from '../../internals/createBaseUIEventDetails';
+import type {
+  BaseUIChangeEventDetails,
+  BaseUIHighlightEventDetails,
 } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
-import {
-  ContextMenuRootContext,
-  useContextMenuRootContext,
-} from '../../context-menu/root/ContextMenuRootContext';
+import { getHighlightReason } from '../../utils/getHighlightReason';
+import type { ContextMenuRootContext } from '../../context-menu/root/ContextMenuRootContext';
+import { useContextMenuRootContext } from '../../context-menu/root/ContextMenuRootContext';
 import { mergeProps } from '../../merge-props';
 import { useAnimationsFinished } from '../../internals/useAnimationsFinished';
-import { MenuStore, type State as MenuStoreState } from '../store/MenuStore';
-import { MenuHandle } from '../store/MenuHandle';
+import { MenuStore } from '../store/MenuStore';
+import type { MenuHandle } from '../store/MenuHandle';
+import type { PayloadChildRenderFunction } from '../../utils/popups/popupRoot';
+import { usePopupRootWithPopupId, PopupHandleAttachment } from '../../utils/popups/popupRoot';
 import {
-  attachPreventUnmountOnClose,
   FOCUSABLE_POPUP_PROPS,
-  PayloadChildRenderFunction,
-  createPopupOpenState,
-  PopupHandleAttachment,
-  useImplicitActiveTrigger,
-  useOpenStateTransitions,
   usePopupInteractionProps,
-  usePopupRootStore,
-} from '../../utils/legacy-popups';
-import { useMenuSubmenuRootContext } from '../submenu-root/MenuSubmenuRootContext';
+} from '../../utils/popups/popupStoreUtils';
 import { useBaseUiId } from '../../internals/useBaseUiId';
-import { applyRef, type RefObject } from '../../solid-utils/refs';
 import { useTimeout } from '../../solid-utils/timers';
 import { IsolateChildren } from '../../solid-utils/isolateChildren';
+import type { RefObject } from '../../solid-utils/refs';
 import type { HTMLProps } from '../../internals/types';
 
 /**
- * Groups all parts of the menu.
- * Doesn't render its own HTML element.
- *
- * Documentation: [Base UI Menu](https://base-ui.com/react/components/menu)
+ * @internal
  */
-export function MenuRoot<Payload = unknown>(props: MenuRoot.Props<Payload>): JSX.Element {
+export function MenuRootInternal<Payload = unknown>(
+  props: MenuRootInternalProps<Payload>,
+): JSX.Element {
   const loopFocus = () => props.loopFocus ?? true;
   const orientation = () => props.orientation ?? 'vertical';
   const highlightItemOnHover = () => props.highlightItemOnHover ?? true;
   const disabledProp = () => props.disabled ?? false;
+  // Internal, static props: read once during setup.
+  const isSubmenu = untrack(() => props.isSubmenu ?? false);
+  const virtualFocus = untrack(() => props.virtualFocus ?? false);
+  const allowEscapeProp = () => props.allowEscape ?? true;
+  const resetOnPointerLeave = () => props.resetOnPointerLeave ?? true;
 
   const contextMenuContext = useContextMenuRootContext(true);
   const parentMenuRootContext = useMenuRootContext(true);
   const menubarContext = useMenubarContext(true);
-  const isSubmenu = useMenuSubmenuRootContext();
+
+  const enclosingMenuStore = parentMenuRootContext?.store;
+  const parentVirtualFocus = parentMenuRootContext?.virtualFocus ?? false;
 
   // Contexts are resolved once per component lifetime in Solid, so this is a
   // plain computation rather than a memo.
   const parentFromContext: MenuParent = (() => {
-    if (isSubmenu && parentMenuRootContext) {
+    if (isSubmenu && enclosingMenuStore) {
       return {
         type: 'menu' as const,
-        store: parentMenuRootContext.store,
+        store: enclosingMenuStore,
       };
     }
 
@@ -83,7 +80,7 @@ export function MenuRoot<Payload = unknown>(props: MenuRoot.Props<Payload>): JSX
     // Ensure this is not a Menu nested inside ContextMenu.Trigger.
     // ContextMenu parentContext is always undefined as ContextMenu.Root is instantiated with
     // <MenuRootContext value={undefined}>
-    if (contextMenuContext && !parentMenuRootContext) {
+    if (contextMenuContext && !enclosingMenuStore) {
       return {
         type: 'context-menu' as const,
         context: contextMenuContext,
@@ -94,6 +91,17 @@ export function MenuRoot<Payload = unknown>(props: MenuRoot.Props<Payload>): JSX
       type: undefined,
     };
   })();
+
+  const rootId = useBaseUiId();
+  const generatedPopupId = useBaseUiId();
+
+  const [renderedPopupId, setRenderedPopupId] = createSignal<string | undefined>(undefined, {
+    ownedWrite: true,
+  });
+
+  // A registered `''` means the popup rendered with an explicitly empty id, so nothing may point
+  // at the generated fallback.
+  const defaultPopupId = () => (renderedPopupId() ?? generatedPopupId()) || undefined;
 
   const parentMenuStore = parentFromContext.type === 'menu' ? parentFromContext.store : undefined;
   // An initially open submenu should animate in only when the user watches it appear, i.e. when
@@ -114,22 +122,12 @@ export function MenuRoot<Payload = unknown>(props: MenuRoot.Props<Payload>): JSX
   // `animateInitialOpen` is only meaningful during setup.
   const seededInstantType = animateInitialOpen ? parentMenuStore?.state.instantType : undefined;
 
-  // `rootId` mirrors the React `useId()` value.
-  const rootId = useBaseUiId();
-
-  // The store is owned by this Root instance and created exactly once. It is not tied to the
-  // handle: the handle attaches to it, so swapping the handle re-attaches rather than recreating
-  // state. Default values are only initial values; controlled values and root state are synced
-  // after creation. Unlike other popups, Menu wires open changes through a `setOpen` event relayed
-  // by the store, handled below.
-  const store = usePopupRootStore(
-    (floatingId, nested) =>
-      new MenuStore<Payload>(
+  const { store, open, payload, transitionStatus } = usePopupRootWithPopupId(
+    props,
+    (initialState, initialPopupId) => {
+      const menuStore = new MenuStore<Payload>(
         untrack(() => ({
-          open: props.defaultOpen ?? false,
-          openProp: props.open,
-          activeTriggerId: props.defaultTriggerId ?? null,
-          triggerIdProp: props.triggerId,
+          ...initialState,
           parent: parentFromContext,
           disabled: disabledProp(),
           highlightItemOnHover: highlightItemOnHover(),
@@ -137,55 +135,30 @@ export function MenuRoot<Payload = unknown>(props: MenuRoot.Props<Payload>): JSX
           rootId: rootId(),
           instantType: seededInstantType,
         })),
-        floatingId,
-        nested,
-      ),
+        initialPopupId,
+      );
+      // A stable ref object, so descendants can read it from the first pass.
+      menuStore.context.virtualFocusRef = untrack(() => props.virtualFocusRef);
+      return menuStore;
+    },
+    defaultPopupId,
+    { animateInitialOpen, ownsTreeNode: true },
   );
 
-  store.useControlledProp('openProp', () => props.open);
-  store.useControlledProp('triggerIdProp', () => props.triggerId);
+  const floatingTreeRoot = store.useState('popupTree');
 
-  store.useContextCallback('onOpenChangeComplete', () => props.onOpenChangeComplete);
-
-  // `floatingId` is generated inside `usePopupRootStore` and stored on the store.
-  const floatingId = untrack(() => store.state.floatingId);
-
-  const floatingParentNodeIdFromContext = useFloatingParentNodeId();
-  const nestedFromContext = floatingParentNodeIdFromContext != null;
-
-  // The current floating tree. For submenus it comes from the parent store (fixed at creation
-  // through `parent`); a root driven by a detached trigger has that trigger's tree (e.g. a
-  // menubar's) forwarded into the store at open, so reads must stay reactive — mirroring React's
-  // `store.useState('floatingTreeRoot')`. The tree-scoped subtree below is re-created when the
-  // tree changes.
-  const floatingTreeRoot = store.useState('floatingTreeRoot');
-  // The node registration and the nested interaction hooks below bind once, which is safe: they
-  // only matter for nested menus (submenus), whose tree is settled before this component runs
-  // (a submenu subtree is re-created by its root menu's tree-keyed scope when the tree changes).
-  const initialFloatingTreeRoot = untrack(floatingTreeRoot);
-  const floatingNodeIdFromContext = useFloatingNodeId(initialFloatingTreeRoot);
-
-  const open = store.useState('open');
   const activeTriggerElement = store.useState('activeTriggerElement');
   const positionerElement = store.useState('positionerElement');
   const hoverEnabled = store.useState('hoverEnabled');
   const disabled = store.useState('disabled');
-  const lastOpenChangeReason = store.useState('lastOpenChangeReason');
   const parent = store.useState('parent');
-
   const activeIndex = store.useState('activeIndex');
-  const payload = store.useState('payload') as () => Payload | undefined;
-  const floatingParentNodeId = store.useState('floatingParentNodeId');
+  const keyboardOpen = store.useState('keyboardOpen');
 
-  const openEventRef: { current: Event | null } = { current: null };
   const allowOutsidePressDismissalRef = {
     current: parentFromContext.type !== 'context-menu',
   };
   const allowOutsidePressDismissalTimeout = useTimeout();
-  const allowTouchToCloseRef = { current: true };
-  const allowTouchToCloseTimeout = useTimeout();
-
-  const nested = () => floatingParentNodeId() != null;
 
   if (process.env.NODE_ENV !== 'production') {
     createRenderEffect(
@@ -220,14 +193,17 @@ export function MenuRoot<Payload = unknown>(props: MenuRoot.Props<Payload>): JSX
     },
   });
 
-  useImplicitActiveTrigger(store);
-  const { forceUnmount, transitionStatus } = useOpenStateTransitions(
-    open,
-    store,
-    () => {
-      store.set('allowMouseEnter', false);
+  const popupNodeId = store.useState('popupNodeId');
+
+  createRenderEffect(
+    () => popupNodeId(),
+    (nodeId) => {
+      if (!nodeId) {
+        return undefined;
+      }
+
+      return store.registerTreeNode(nodeId);
     },
-    animateInitialOpen,
   );
 
   const runOnceAnimationsFinish = useAnimationsFinished(store.context.popupRef);
@@ -279,24 +255,15 @@ export function MenuRoot<Payload = unknown>(props: MenuRoot.Props<Payload>): JSX
     );
   }
 
-  // In the React version this is a layout effect; context values and node ids are available
-  // synchronously during setup in Solid, so the store is seeded before children render.
+  // In the React version this is a layout effect; context values are available synchronously
+  // during setup in Solid, so the store is seeded before children render.
   untrack(() => {
     if (contextMenuContext && !parentMenuRootContext) {
       // This is a context menu root.
       // It doesn't support detached triggers yet, so we have to sync the parent context manually.
-      store.update({
-        parent: {
-          type: 'context-menu',
-          context: contextMenuContext,
-        },
-        floatingNodeId: floatingNodeIdFromContext,
-        floatingParentNodeId: floatingParentNodeIdFromContext,
-      });
-    } else if (parentMenuRootContext) {
-      store.update({
-        floatingNodeId: floatingNodeIdFromContext,
-        floatingParentNodeId: floatingParentNodeIdFromContext,
+      store.set('parent', {
+        type: 'context-menu',
+        context: contextMenuContext,
       });
     }
   });
@@ -305,7 +272,7 @@ export function MenuRoot<Payload = unknown>(props: MenuRoot.Props<Payload>): JSX
     () => ({ open: open(), parentType: parent().type }),
     (current) => {
       if (!current.open) {
-        openEventRef.current = null;
+        store.context.lastOpenChangeEvent = undefined;
       }
 
       if (current.parentType !== 'context-menu') {
@@ -327,6 +294,10 @@ export function MenuRoot<Payload = unknown>(props: MenuRoot.Props<Payload>): JSX
     },
   );
 
+  void onCleanup(() => {
+    store.context.allowTouchToCloseTimeout.clear();
+  });
+
   createRenderEffect(
     () => ({ open: open(), hoverEnabled: hoverEnabled() }),
     (current) => {
@@ -336,160 +307,36 @@ export function MenuRoot<Payload = unknown>(props: MenuRoot.Props<Payload>): JSX
     },
   );
 
-  const setOpen = (
-    nextOpen: boolean,
-    eventDetails: Omit<MenuRoot.ChangeEventDetails, 'preventUnmountOnClose'>,
-  ) => {
-    const reason = eventDetails.reason;
-
-    // Read the store directly, as relayed tree events and stale hover timers can request
-    // a close after the state changed but before dependent effects ran.
-    if (!nextOpen && !store.select('open')) {
-      return;
+  // Registered during setup: the parent context is settled before this component runs.
+  untrack(() => {
+    const unsubscribeFromParentMenu = store.subscribeToParentMenu();
+    if (unsubscribeFromParentMenu) {
+      void onCleanup(unsubscribeFromParentMenu);
     }
-
-    const currentActiveTriggerElement = store.select('activeTriggerElement');
-
-    if (
-      store.select('open') === nextOpen &&
-      eventDetails.trigger === currentActiveTriggerElement &&
-      store.select('lastOpenChangeReason') === reason
-    ) {
-      return;
-    }
-
-    const shouldPreventUnmountOnClose = attachPreventUnmountOnClose(
-      eventDetails as MenuRoot.ChangeEventDetails,
-    );
-
-    // Do not immediately reset the activeTriggerId to allow
-    // exit animations to play and focus to be returned correctly.
-    if (!nextOpen && eventDetails.trigger == null) {
-      eventDetails.trigger = currentActiveTriggerElement ?? undefined;
-    }
-
-    untrack(() => props.onOpenChange)?.(nextOpen, eventDetails as MenuRoot.ChangeEventDetails);
-
-    if (eventDetails.isCanceled) {
-      return;
-    }
-
-    store.state.floatingRootContext.dispatchOpenChange(nextOpen, eventDetails);
-
-    const nativeEvent = eventDetails.event as Event;
-    if (
-      nextOpen === false &&
-      nativeEvent?.type === 'click' &&
-      (nativeEvent as PointerEvent).pointerType === 'touch' &&
-      !allowTouchToCloseRef.current
-    ) {
-      return;
-    }
-
-    // Prevent the menu from closing on mobile devices that have a delayed click event.
-    // In some cases the menu, when tapped, will fire the focus event first and then the click
-    // event. Without this guard, the menu will close immediately after opening.
-    if (nextOpen && reason === REASONS.triggerFocus) {
-      allowTouchToCloseRef.current = false;
-      allowTouchToCloseTimeout.start(300, () => {
-        allowTouchToCloseRef.current = true;
-      });
-    } else {
-      allowTouchToCloseRef.current = true;
-      allowTouchToCloseTimeout.clear();
-    }
-
-    // Keyboard and assistive-technology activations produce `detail === 0` clicks;
-    // mouse-gesture clicks (including the synthesized drag-release click from
-    // `useMenuItemCommonProps`) carry `detail >= 1`.
-    const isKeyboardClick =
-      (reason === REASONS.triggerPress || reason === REASONS.itemPress) &&
-      (nativeEvent as MouseEvent).detail === 0;
-    const isDismissClose = !nextOpen && (reason === REASONS.escapeKey || reason == null);
-
-    openEventRef.current = eventDetails.event ?? null;
-
-    const popupOpenState = createPopupOpenState(
-      store.state,
-      nextOpen,
-      eventDetails.trigger,
-      shouldPreventUnmountOnClose(),
-    ) as ReturnType<typeof createPopupOpenState> & {
-      openChangeReason: MenuRoot.ChangeEventReason | null;
-      instantType: MenuStoreState<Payload>['instantType'];
-    };
-
-    popupOpenState.openChangeReason = reason;
-
-    const currentParent = store.select('parent');
-
-    if (
-      currentParent.type === 'menubar' &&
-      (reason === REASONS.triggerFocus ||
-        reason === REASONS.focusOut ||
-        reason === REASONS.triggerHover ||
-        reason === REASONS.listNavigation ||
-        reason === REASONS.siblingOpen)
-    ) {
-      popupOpenState.instantType = 'group';
-    } else if (isKeyboardClick || isDismissClose) {
-      popupOpenState.instantType = isKeyboardClick ? 'click' : 'dismiss';
-    } else {
-      popupOpenState.instantType = undefined;
-    }
-
-    store.update(popupOpenState);
-  };
-
-  // `usePopupRootStore` already wired `useSyncedFloatingRootContext` with the store's `setOpen`,
-  // which emits `setOpen` events through the floating root context; handle them here. Registered
-  // during setup so emits from imperative `MenuHandle.open()` calls made while this root mounts
-  // are received instead of being silently dropped.
-  const floatingRootContext = store.state.floatingRootContext;
-  const floatingEvents = floatingRootContext.context.events;
-
-  const handleSetOpenEvent = ({
-    open: nextOpen,
-    eventDetails,
-  }: {
-    open: boolean;
-    eventDetails: MenuRoot.ChangeEventDetails;
-  }) => setOpen(nextOpen, eventDetails);
-
-  floatingEvents.on('setOpen', handleSetOpenEvent);
-  void onCleanup(() => {
-    floatingEvents.off('setOpen', handleSetOpenEvent);
   });
 
-  const handleImperativeClose = () => {
-    store.setOpen(false, createChangeEventDetails(REASONS.imperativeAction));
-  };
+  // Repeated open requests are compared against what this Root last committed. Store writes are
+  // synchronous in the Solid port, so the store itself holds the committed state.
+  const getCommittedOpenState = () => ({
+    open: store.select('open'),
+    activeTriggerElement: store.select('activeTriggerElement'),
+    openChangeReason: store.select('lastOpenChangeReason'),
+  });
 
-  const actions: MenuRoot.Actions = {
-    unmount: forceUnmount,
-    close: handleImperativeClose,
-  };
-
-  createRenderEffect(
-    () => props.actionsRef,
-    (actionsRef) => {
-      if (actionsRef) {
-        applyRef(actionsRef, actions);
-        return () => applyRef(actionsRef, null);
-      }
-      return undefined;
-    },
-  );
+  // Open changes are run only while this Root is mounted. A request made after it unmounts is
+  // dropped. Registered during setup so requests made while this root's subtree mounts (e.g.
+  // `handle.open()` from a child's first effect) are received instead of being silently dropped.
+  untrack(() => {
+    store.context.getCommittedOpenState = getCommittedOpenState;
+  });
   void onCleanup(() => {
-    const actionsRef = untrack(() => props.actionsRef);
-    if (actionsRef && actionsRef.current === actions) {
-      applyRef(actionsRef, null);
-    }
+    store.context.getCommittedOpenState = undefined;
   });
 
   let ctx: ContextMenuRootContext | undefined;
-  if (parentFromContext.type === 'context-menu') {
-    ctx = parentFromContext.context;
+  const setupParent = untrack(parent);
+  if (setupParent.type === 'context-menu') {
+    ctx = setupParent.context;
   }
 
   if (ctx) {
@@ -497,14 +344,14 @@ export function MenuRoot<Payload = unknown>(props: MenuRoot.Props<Payload>): JSX
     createRenderEffect(positionerElement, (element) => {
       contextMenuCtx.positionerRef.current = element;
     });
-    contextMenuCtx.actionsRef.current = { setOpen };
+    contextMenuCtx.actionsRef.current = { setOpen: store.setOpen };
     void onCleanup(() => {
       contextMenuCtx.actionsRef.current = null;
       contextMenuCtx.positionerRef.current = null;
     });
   }
 
-  const dismiss = useDismiss(floatingRootContext, {
+  const dismiss = useDismiss(store, {
     get enabled() {
       return !disabled();
     },
@@ -514,26 +361,18 @@ export function MenuRoot<Payload = unknown>(props: MenuRoot.Props<Payload>): JSX
     outsidePress() {
       if (
         store.select('parent').type !== 'context-menu' ||
-        openEventRef.current?.type === 'contextmenu'
+        store.context.lastOpenChangeEvent?.type === 'contextmenu'
       ) {
         return true;
       }
 
       return allowOutsidePressDismissalRef.current;
     },
-    externalTree: nestedFromContext ? initialFloatingTreeRoot : undefined,
   });
 
   const direction = useDirection();
 
-  const setActiveIndex = (index: number | null) => {
-    if (store.select('activeIndex') === index) {
-      return;
-    }
-    store.set('activeIndex', index);
-  };
-
-  const listNavigation = useListNavigation(floatingRootContext, {
+  const listNavigation = useListNavigation(store, {
     get enabled() {
       return !disabled();
     },
@@ -541,30 +380,58 @@ export function MenuRoot<Payload = unknown>(props: MenuRoot.Props<Payload>): JSX
     get activeIndex() {
       return activeIndex();
     },
+    virtual: virtualFocus,
     get nested() {
-      return parent().type !== undefined;
-    },
-    get loopFocus() {
-      return loopFocus();
-    },
-    get orientation() {
-      return orientation();
+      return parent().type === 'menubar' || (!virtualFocus && parent().type !== undefined);
     },
     get parentOrientation() {
       const currentParent = parent();
       return currentParent.type === 'menubar' ? currentParent.context.orientation : undefined;
     },
+    get loopFocus() {
+      return loopFocus();
+    },
+    // Filtered menus keep DOM focus on the input, while keyboard and virtual opens initially
+    // highlight an item as ordinary menus do. The input stays in the arrow-key loop unless the
+    // filter highlights automatically.
+    get focusItemOnOpen() {
+      return virtualFocus ? keyboardOpen() : undefined;
+    },
+    get allowEscape() {
+      return virtualFocus && loopFocus() && allowEscapeProp();
+    },
+    get orientation() {
+      return orientation();
+    },
+    // A virtual-focus list can navigate on either axis, but its trigger always opens on the
+    // vertical one.
+    get triggerOrientation() {
+      return virtualFocus ? 'vertical' : orientation();
+    },
     get rtl() {
       return direction() === 'rtl';
     },
     disabledIndices: EMPTY_ARRAY as ReadonlyArray<number>,
-    onNavigate: setActiveIndex,
-    get openOnArrowKeyDown() {
-      return parent().type !== 'context-menu';
+    onNavigate(nextActiveIndex, event) {
+      store.setActiveIndex(nextActiveIndex, getHighlightReason(event), event);
     },
-    externalTree: nestedFromContext ? initialFloatingTreeRoot : undefined,
+    // A virtual-focus submenu's keyboard opening is orchestrated by its navigation wrapper based
+    // on both menus' orientations; the generic arrow-key opening would also react to the parent's
+    // forwarded cross-axis keys while closed.
+    get openOnArrowKeyDown() {
+      return parent().type !== 'context-menu' && !(virtualFocus && isSubmenu);
+    },
+    // A root context menu's focus manager is modal, so its guard swallows Tab when no item is
+    // tabbable. Close it here instead, as a regular menu closes when Tab moves focus out.
+    get closeOnTab() {
+      return parent().type === 'context-menu';
+    },
+    nestedReturnFocusRef: parentMenuStore?.context.virtualFocusRef,
     get focusItemOnHover() {
       return highlightItemOnHover();
+    },
+    get resetOnPointerLeave() {
+      return resetOnPointerLeave();
     },
   });
 
@@ -572,9 +439,10 @@ export function MenuRoot<Payload = unknown>(props: MenuRoot.Props<Payload>): JSX
     store.context.typingRef.current = nextTyping;
   };
 
-  const typeahead = useTypeahead(floatingRootContext, {
+  const typeahead = useTypeahead(store, {
+    // Under virtual focus the input owns typing, so typeahead would race the filter query.
     get enabled() {
-      return !disabled();
+      return !disabled() && !virtualFocus;
     },
     listRef: store.context.itemLabels,
     elementsRef: store.context.itemDomElements,
@@ -582,18 +450,90 @@ export function MenuRoot<Payload = unknown>(props: MenuRoot.Props<Payload>): JSX
       return activeIndex();
     },
     resetMs: TYPEAHEAD_RESET_MS,
-    onMatch: (index) => {
+    onMatch: (index, event) => {
       if (store.select('open') && index !== store.select('activeIndex')) {
-        store.set('activeIndex', index);
+        store.setActiveIndex(index, REASONS.keyboard, event);
       }
     },
     onTyping,
   });
 
+  const lastHighlightIndexRef = { current: -1 };
+
+  // Runs when `activeIndex` commits and again when the item registry settles, since an index
+  // can come to point at a different element while its value stays the same.
+  const syncHighlightedItem = () => {
+    const index = store.state.activeIndex;
+    const item =
+      index === null ? undefined : (store.context.itemDomElements.current[index] ?? undefined);
+    // An item removed in this commit stays registered until the list flushes, which calls back
+    // here with the settled registry.
+    if (item?.isConnected === false) {
+      return;
+    }
+
+    const itemIndex = item === undefined ? -1 : index!;
+    if (lastHighlightIndexRef.current === itemIndex && store.context.reportedItem === item) {
+      return;
+    }
+
+    lastHighlightIndexRef.current = itemIndex;
+    store.context.reportedItem = item;
+    // Only virtual focus renders from the highlighted element. Publishing it in every menu would
+    // notify each item's subscription on every highlight change.
+    if (virtualFocus) {
+      store.set('highlightedItem', item);
+    }
+    // The tag left by the write that produced this committed value.
+    const { highlightReason, highlightEvent } = store.context;
+    store.context.highlightReason = REASONS.none;
+    store.context.highlightEvent = undefined;
+    const onItemHighlighted = untrack(() => props.onItemHighlighted);
+    if (!onItemHighlighted) {
+      return;
+    }
+    onItemHighlighted(
+      item,
+      createGenericEventDetails(highlightReason, highlightEvent, {
+        label:
+          item === undefined
+            ? undefined
+            : (store.context.itemLabels.current[itemIndex] ?? undefined),
+      }) as MenuRoot.HighlightEventDetails,
+    );
+  };
+
+  createRenderEffect(
+    () => activeIndex(),
+    () => {
+      syncHighlightedItem();
+    },
+  );
+
+  // Under virtual focus an element inside the popup holds real focus, so it takes the
+  // navigation's reference props (`aria-activedescendant` and the key handling) and the trigger
+  // keeps only the props that open the menu.
+  const openTriggerProps = createMemo((): HTMLProps => {
+    if (!virtualFocus) {
+      return listNavigation.reference ?? EMPTY_OBJECT;
+    }
+    if (!listNavigation.trigger) {
+      return EMPTY_OBJECT;
+    }
+    // Focusing the trigger while the menu is open must not seed the virtual highlight. This can
+    // happen before a pointer press closes the menu in Safari.
+    const { onFocus, ...rest } = listNavigation.trigger;
+    return rest;
+  });
+
+  store.useSyncedValue('inputProps', () =>
+    virtualFocus ? ((listNavigation.reference ?? EMPTY_OBJECT) as HTMLProps) : EMPTY_OBJECT,
+  );
+
   const activeTriggerProps = createMemo(() => {
     const mergedProps = mergeProps(
       typeahead.reference,
-      listNavigation.reference,
+      openTriggerProps(),
       dismiss.reference,
       {
         onMouseMove() {
@@ -628,11 +568,6 @@ export function MenuRoot<Payload = unknown>(props: MenuRoot.Props<Payload>): JSX
     mergeProps(
       FOCUSABLE_POPUP_PROPS,
       {
-        id: floatingId,
-        role: 'menu' as const,
-        // `menu` is implicitly vertical, so only the non-default value needs to be rendered.
-        'aria-orientation': orientation() === 'horizontal' ? ('horizontal' as const) : undefined,
-        'aria-labelledby': activeTriggerElement()?.id,
         onMouseMove() {
           store.set('allowMouseEnter', true);
           if (store.select('parent').type === 'menu') {
@@ -682,6 +617,20 @@ export function MenuRoot<Payload = unknown>(props: MenuRoot.Props<Payload>): JSX
   const context: MenuRootContext<Payload> = {
     store,
     parent: parentFromContext,
+    get orientation() {
+      return orientation();
+    },
+    get loopFocus() {
+      return loopFocus();
+    },
+    get allowEscape() {
+      return allowEscapeProp();
+    },
+    generatedPopupId,
+    setRenderedPopupId,
+    virtualFocus,
+    parentVirtualFocus,
+    syncHighlightedItem,
   };
 
   const resolveChildren = (): JSX.Element => {
@@ -700,11 +649,11 @@ export function MenuRoot<Payload = unknown>(props: MenuRoot.Props<Payload>): JSX
   };
 
   // Created on the first resolution of the provider's children (so the subtree still sees
-  // `MenuRootContext`), then cached: the `FloatingTree` wrapper below makes the provider's
+  // `MenuRootContext`), then cached: the tree-keyed `Show` below makes the provider's
   // children getter re-runnable from the surrounding insertion scope, and a non-cached
   // `IsolateChildren`/`resolveChildren()` pair would be re-created (not just re-read) on each
-  // such re-resolution, looping popup mounts. The tree-keyed `Show` below resets the cache when
-  // the floating tree changes: the previous subtree is disposed with its branch, so the new
+  // such re-resolution, looping popup mounts. The tree-keyed `Show` resets the cache when
+  // the popup tree changes: the previous subtree is disposed with its branch, so the new
   // branch must create a fresh one instead of re-reading the disposed instance.
   let innerCreated = false;
   let innerCache: JSX.Element;
@@ -730,11 +679,11 @@ export function MenuRoot<Payload = unknown>(props: MenuRoot.Props<Payload>): JSX
   );
 
   if (parentFromContext.type === undefined || parentFromContext.type === 'context-menu') {
-    // Set up a FloatingTree to provide the context to nested menus. A detached trigger forwards
-    // its own tree (e.g. the menubar's) into the store at open; React re-reads the store value
-    // on every render, so the Solid port re-creates the tree-scoped subtree when the tree
-    // changes. Everything inside then re-captures the current tree at setup, keeping the tree
-    // the popup's focus manager walks identical to the one nested submenus register in.
+    // Provide the popup tree to nested menus. A detached trigger forwards its own tree (e.g. the
+    // menubar's) into the store at open; React re-reads the store value on every render, so the
+    // Solid port re-creates the tree-scoped subtree when the tree changes. Everything inside then
+    // re-captures the current tree at setup, keeping the tree the popup's focus manager walks
+    // identical to the one nested submenus register in.
     return (
       <>
         {handleAttachment}
@@ -743,7 +692,7 @@ export function MenuRoot<Payload = unknown>(props: MenuRoot.Props<Payload>): JSX
             // A new branch disposed the previous subtree; force a fresh creation bound to the
             // new tree.
             innerCreated = false;
-            return <FloatingTree externalTree={tree}>{renderContent()}</FloatingTree>;
+            return <PopupTreeContext value={tree}>{renderContent()}</PopupTreeContext>;
           }}
         </Show>
       </>
@@ -758,7 +707,43 @@ export function MenuRoot<Payload = unknown>(props: MenuRoot.Props<Payload>): JSX
   );
 }
 
+/**
+ * Groups all parts of the menu.
+ * Doesn't render its own HTML element.
+ *
+ * Documentation: [Base UI Menu](https://base-ui.com/react/components/menu)
+ */
+export function MenuRoot<Payload = unknown>(props: MenuRoot.Props<Payload>): JSX.Element {
+  // The Solid port has no Menu filtering yet (`Menu.FilterProvider`), so the Root always renders
+  // the plain implementation.
+  return <MenuRootInternal {...props} />;
+}
+
 export interface MenuRootState {}
+
+interface MenuRootInternalProps<Payload = unknown> extends MenuRoot.Props<Payload> {
+  /**
+   * Marks this root as a submenu of the enclosing menu.
+   */
+  isSubmenu?: boolean | undefined;
+  /**
+   * Keeps real focus on an element inside the popup and navigates the list with
+   * `aria-activedescendant`.
+   */
+  virtualFocus?: boolean | undefined;
+  /**
+   * The element that retains real focus while virtual list navigation is active.
+   */
+  virtualFocusRef?: RefObject<HTMLElement> | undefined;
+  /**
+   * Whether virtual focus can leave the list during arrow navigation.
+   */
+  allowEscape?: boolean | undefined;
+  /**
+   * Whether pointer leave should clear the active item.
+   */
+  resetOnPointerLeave?: boolean | undefined;
+}
 
 export interface MenuRootProps<Payload = unknown> {
   /**
@@ -800,6 +785,23 @@ export interface MenuRootProps<Payload = unknown> {
    */
   onOpenChangeComplete?: ((open: boolean) => void) | undefined;
   /**
+   * Callback fired when an item is highlighted or unhighlighted.
+   * Receives the highlighted item element (or `undefined` if no item is highlighted) and details
+   * containing the reason for the change, the event, and the item's text label.
+   * The `reason` can be:
+   * - `'keyboard'`: the highlight changed due to keyboard navigation.
+   * - `'pointer'`: the highlight changed due to pointer hovering. The event may be a `MouseEvent`
+   *   rather than a `PointerEvent`.
+   * - `'none'`: the highlight changed for another reason, such as automatic highlighting while
+   *   filtering, the item list changing, or the popup opening or closing.
+   */
+  onItemHighlighted?:
+    | ((
+        highlightedItem: HTMLElement | undefined,
+        eventDetails: MenuRoot.HighlightEventDetails,
+      ) => void)
+    | undefined;
+  /**
    * Whether the menu is currently open.
    */
   open?: boolean | undefined;
@@ -822,11 +824,12 @@ export interface MenuRootProps<Payload = unknown> {
   closeParentOnEsc?: boolean | undefined;
   /**
    * A ref to imperative actions.
-   * - `unmount`: Manually unmounts the menu.
-   *   Call this after any externally controlled closing animation finishes.
-   * - `close`: When specified, the menu can be closed imperatively.
+   * - `unmount`: Ends the closing phase of the menu after an externally controlled closing animation finishes.
+   *   Call `preventUnmountOnClose()` in `onOpenChange` first, otherwise the menu completes closing on its own.
+   *   Whether it leaves the DOM is decided by `keepMounted` on the portal.
+   * - `close`: Closes the menu imperatively when called.
    */
-  actionsRef?: RefObject<MenuRoot.Actions | null> | undefined;
+  actionsRef?: RefObject<MenuRoot.Actions> | undefined;
   /**
    * ID of the trigger that the menu is associated with.
    * This is useful in conjunction with the `open` prop to create a controlled menu.
@@ -871,8 +874,22 @@ export type MenuRootChangeEventReason =
   | typeof REASONS.none;
 
 export type MenuRootChangeEventDetails = BaseUIChangeEventDetails<MenuRoot.ChangeEventReason> & {
-  preventUnmountOnClose(): void;
+  /** Prevents the popup from unmounting until the `unmount` action is called. */
+  preventUnmountOnClose: () => void;
 };
+
+export type MenuRootHighlightEventReason =
+  typeof REASONS.keyboard | typeof REASONS.pointer | typeof REASONS.none;
+
+export type MenuRootHighlightEventDetails = BaseUIHighlightEventDetails<
+  MenuRoot.HighlightEventReason,
+  {
+    /**
+     * The highlighted item's `label` prop, or its text content when the prop is not set.
+     */
+    label: string | undefined;
+  }
+>;
 
 export type MenuRootOrientation = 'horizontal' | 'vertical';
 
@@ -904,5 +921,7 @@ export namespace MenuRoot {
   export type Actions = MenuRootActions;
   export type ChangeEventReason = MenuRootChangeEventReason;
   export type ChangeEventDetails = MenuRootChangeEventDetails;
+  export type HighlightEventReason = MenuRootHighlightEventReason;
+  export type HighlightEventDetails = MenuRootHighlightEventDetails;
   export type Orientation = MenuRootOrientation;
 }

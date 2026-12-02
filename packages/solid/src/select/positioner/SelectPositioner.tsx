@@ -1,6 +1,6 @@
 import { createMemo, createRenderEffect, createSignal, omit, untrack, Show } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import { useSelectFloatingContext, useSelectRootContext } from '../root/SelectRootContext';
+import { useSelectRootContext, useSelectSelectionContext } from '../root/SelectRootContext';
 import { CompositeList } from '../../internals/composite/list/CompositeList';
 import type { BaseUIComponentProps } from '../../internals/types';
 import {
@@ -10,14 +10,14 @@ import {
   type UseAnchorPositioningSharedParameters,
 } from '../../internals/useAnchorPositioning';
 import { SelectPositionerContext } from './SelectPositionerContext';
-import { InternalBackdrop } from '../../utils/InternalBackdrop';
+import { InternalBackdrop } from '../../utils/popups/InternalBackdrop';
 import { DROPDOWN_COLLISION_AVOIDANCE } from '../../internals/constants';
 import { clearStyles } from '../popup/utils';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
 import { findItemIndex } from '../../internals/itemEquality';
-import { usePositioner } from '../../utils/usePositioner';
-import { useAnchoredPopupScrollLock } from '../../utils/useAnchoredPopupScrollLock';
+import { usePositioner } from '../../utils/popups/positioning/usePositioner';
+import { useAnchoredPopupScrollLock } from '../../utils/popups/useAnchoredPopupScrollLock';
 import { createRef } from '../../solid-utils/refs';
 import { IsolateChildren } from '../../solid-utils/isolateChildren';
 
@@ -52,19 +52,20 @@ export function SelectPositioner(componentProps: SelectPositioner.Props): JSX.El
     'ref',
   );
 
-  const alignItemWithTrigger = () => componentProps.alignItemWithTrigger ?? true;
-
   const store = useSelectRootContext();
-  const floatingRootContext = useSelectFloatingContext();
+  const selection = useSelectSelectionContext();
+
+  // A filterable popup holds an input above the list, so it never overlaps the trigger.
+  const { filterable } = store.context;
+  const alignItemWithTrigger = () => !filterable && (componentProps.alignItemWithTrigger ?? true);
 
   const open = store.useState('open');
   const mounted = store.useState('mounted');
   const modal = store.useState('modal');
-  const value = store.useState('value');
   const openMethod = store.useState('openMethod');
+  const instantType = store.useState('instantType');
   const positionerElement = store.useState('positionerElement');
   const triggerElement = store.useState('triggerElement');
-  const isItemEqualToValue = store.useState('isItemEqualToValue');
   const transitionStatus = store.useState('transitionStatus');
 
   const scrollUpArrowRef = createRef<HTMLDivElement>();
@@ -105,7 +106,7 @@ export function SelectPositioner(componentProps: SelectPositioner.Props): JSX.El
     get anchor() {
       return componentProps.anchor;
     },
-    floatingRootContext,
+    interactionStore: store,
     get positionMethod() {
       return componentProps.positionMethod;
     },
