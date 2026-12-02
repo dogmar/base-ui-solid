@@ -2,18 +2,16 @@ import { createSignal, omit, untrack } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { MenuRadioGroupContext } from './MenuRadioGroupContext';
 import { MenuGroupContext } from '../group/MenuGroupContext';
+import { useMenuFilterImpl } from '../filter-root/MenuFilterContext';
 import { useRenderElement } from '../../internals/useRenderElement';
 import type { BaseUIComponentProps } from '../../internals/types';
 import type { MenuRoot } from '../root/MenuRoot';
 import { useControlled } from '../../solid-utils/useControlled';
 
 /**
- * Groups related radio items.
- * Renders a `<div>` element.
- *
- * Documentation: [Base UI Menu](https://base-ui.com/react/components/menu)
+ * @internal
  */
-export function MenuRadioGroup<Value = any>(
+export function MenuRadioGroupPlain<Value = any>(
   componentProps: MenuRadioGroup.Props<Value>,
 ): JSX.Element {
   const elementProps = omit(
@@ -95,6 +93,17 @@ export function MenuRadioGroup<Value = any>(
       </MenuRadioGroupContext>
     </MenuGroupContext>
   );
+}
+
+/**
+ * Groups related radio items.
+ * Renders a `<div>` element.
+ *
+ * Documentation: [Base UI Menu](https://base-ui.com/react/components/menu)
+ */
+export function MenuRadioGroup<Value = any>(props: MenuRadioGroup.Props<Value>): JSX.Element {
+  const RadioGroup = useMenuFilterImpl()?.RadioGroup ?? MenuRadioGroupPlain;
+  return <RadioGroup {...(props as MenuRadioGroup.Props)} />;
 }
 
 export interface MenuRadioGroupProps<Value = any> extends BaseUIComponentProps<

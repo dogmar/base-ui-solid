@@ -6,17 +6,12 @@ import { useRenderElement } from '../../internals/useRenderElement';
 import { useBaseUiId } from '../../internals/useBaseUiId';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { resolvePopupLabel } from '../../internals/resolvePopupLabel';
+import { useMenuFilterImpl } from '../filter-root/MenuFilterContext';
 
 /**
- * Groups menu items so other content, such as a filter input, can share the popup.
- * Renders a `<div>` element.
- *
- * Documentation: [Base UI Menu](https://base-ui.com/react/components/menu)
- *
- * Solid port note: the Solid package has no Menu filtering yet, so the plain implementation is
- * the component (React routes through `useMenuFilterImpl()`).
+ * @internal
  */
-export function MenuList(componentProps: MenuList.Props): JSX.Element {
+export function MenuListPlain(componentProps: MenuList.Props): JSX.Element {
   const elementProps = omit(componentProps, 'render', 'className', 'class', 'style', 'id', 'ref');
 
   const rootContext = useMenuRootContext();
@@ -65,6 +60,17 @@ export function MenuList(componentProps: MenuList.Props): JSX.Element {
       elementProps,
     ],
   });
+}
+
+/**
+ * Groups menu items so other content, such as a filter input, can share the popup.
+ * Renders a `<div>` element.
+ *
+ * Documentation: [Base UI Menu](https://base-ui.com/react/components/menu)
+ */
+export function MenuList(props: MenuList.Props): JSX.Element {
+  const List = useMenuFilterImpl()?.List ?? MenuListPlain;
+  return <List {...props} />;
 }
 
 export interface MenuListState {}

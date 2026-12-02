@@ -3,14 +3,12 @@ import type { JSX } from '@solidjs/web';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { MenuGroupContext } from './MenuGroupContext';
+import { useMenuFilterImpl } from '../filter-root/MenuFilterContext';
 
 /**
- * Groups related menu items with the corresponding label.
- * Renders a `<div>` element.
- *
- * Documentation: [Base UI Menu](https://base-ui.com/react/components/menu)
+ * @internal
  */
-export function MenuGroup(componentProps: MenuGroup.Props): JSX.Element {
+export function MenuGroupPlain(componentProps: MenuGroup.Props): JSX.Element {
   const elementProps = omit(componentProps, 'render', 'className', 'class', 'style', 'ref');
 
   const [labelId, setLabelId] = createSignal<string | undefined>(undefined, { ownedWrite: true });
@@ -38,6 +36,17 @@ export function MenuGroup(componentProps: MenuGroup.Props): JSX.Element {
       })}
     </MenuGroupContext>
   );
+}
+
+/**
+ * Groups related menu items with the corresponding label.
+ * Renders a `<div>` element.
+ *
+ * Documentation: [Base UI Menu](https://base-ui.com/react/components/menu)
+ */
+export function MenuGroup(props: MenuGroup.Props): JSX.Element {
+  const Group = useMenuFilterImpl()?.Group ?? MenuGroupPlain;
+  return <Group {...props} />;
 }
 
 export interface MenuGroupProps extends BaseUIComponentProps<'div', MenuGroupState> {

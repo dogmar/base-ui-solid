@@ -1,5 +1,6 @@
-import { omit, untrack } from 'solid-js';
+import { omit, Show, untrack } from 'solid-js';
 import type { JSX } from '@solidjs/web';
+import { useMenuFilterItem } from '../filter-root/MenuFilterContext';
 import { NOOP } from '../../base-utils/empty';
 import { useMenuRootContext } from '../root/MenuRootContext';
 import { useRenderElement } from '../../internals/useRenderElement';
@@ -16,12 +17,9 @@ import type { MenuRoot } from '../root/MenuRoot';
 import { mergeProps } from '../../merge-props';
 
 /**
- * A menu item that works like a radio button in a given group.
- * Renders a `<div>` element.
- *
- * Documentation: [Base UI Menu](https://base-ui.com/react/components/menu)
+ * @internal
  */
-export function MenuRadioItem(componentProps: MenuRadioItem.Props): JSX.Element {
+export function MenuRadioItemPlain(componentProps: MenuRadioItem.Props): JSX.Element {
   const elementProps = omit(
     componentProps,
     'render',
@@ -123,6 +121,27 @@ export function MenuRadioItem(componentProps: MenuRadioItem.Props): JSX.Element 
         ref: [itemRef, listItem.ref],
       })}
     </MenuRadioItemContext>
+  );
+}
+
+/**
+ * A menu item that works like a radio button in a given group.
+ * Renders a `<div>` element.
+ *
+ * Documentation: [Base UI Menu](https://base-ui.com/react/components/menu)
+ */
+export function MenuRadioItem(componentProps: MenuRadioItem.Props): JSX.Element {
+  const filterItem = useMenuFilterItem(componentProps);
+
+  if (filterItem === null) {
+    return <MenuRadioItemPlain {...componentProps} />;
+  }
+
+  const plainProps = omit(componentProps, 'ref');
+  return (
+    <Show when={filterItem.visible()}>
+      <MenuRadioItemPlain {...plainProps} ref={filterItem.ref} />
+    </Show>
   );
 }
 

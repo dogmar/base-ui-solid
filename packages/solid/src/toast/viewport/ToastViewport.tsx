@@ -303,6 +303,14 @@ export function ToastViewport(componentProps: ToastViewport.Props): JSX.Element 
 
   const showFocusGuards = () => !isEmpty() && prevFocusElement() !== null;
 
+  // Solid port note: both inner guards toggle in the same update, and Solid's array reconciliation
+  // replaces (detaches and re-inserts) a lone node sitting between two changed nodes. A toast that
+  // already holds focus (e.g. moved there by a consumer `onFocus` during F6) would then lose it.
+  // Identity-stable empty text nodes around the children keep them in place while the guards
+  // toggle.
+  const childrenStartAnchor = document.createTextNode('');
+  const childrenEndAnchor = document.createTextNode('');
+
   const element = useRenderElement('div', componentProps, {
     ref: [componentProps.ref, store.setViewport],
     state,
@@ -321,7 +329,9 @@ export function ToastViewport(componentProps: ToastViewport.Props): JSX.Element 
                 <FocusGuard onFocus={handleFocusGuard} />
               </Show>
             ),
+            childrenStartAnchor,
             componentProps.children,
+            childrenEndAnchor,
             () => (
               <Show when={showFocusGuards()}>
                 <FocusGuard onFocus={handleFocusGuard} />

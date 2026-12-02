@@ -1,5 +1,6 @@
-import { omit } from 'solid-js';
+import { omit, Show } from 'solid-js';
 import type { JSX } from '@solidjs/web';
+import { useMenuFilterItem } from '../filter-root/MenuFilterContext';
 import { REGULAR_ITEM, useMenuItem } from './useMenuItem';
 import { useMenuRootContext } from '../root/MenuRootContext';
 import { useRenderElement } from '../../internals/useRenderElement';
@@ -9,12 +10,9 @@ import { useCompositeListItem } from '../../internals/composite/list/useComposit
 import { mergeProps } from '../../merge-props';
 
 /**
- * An individual interactive item in the menu.
- * Renders a `<div>` element.
- *
- * Documentation: [Base UI Menu](https://base-ui.com/react/components/menu)
+ * @internal
  */
-export function MenuItem(componentProps: MenuItem.Props): JSX.Element {
+export function MenuItemPlain(componentProps: MenuItem.Props): JSX.Element {
   const elementProps = omit(
     componentProps,
     'render',
@@ -81,6 +79,27 @@ export function MenuItem(componentProps: MenuItem.Props): JSX.Element {
     props: [(merged) => mergeProps(merged, itemProps()), elementProps, getItemProps],
     ref: [itemRef, listItem.ref],
   });
+}
+
+/**
+ * An individual interactive item in the menu.
+ * Renders a `<div>` element.
+ *
+ * Documentation: [Base UI Menu](https://base-ui.com/react/components/menu)
+ */
+export function MenuItem(componentProps: MenuItem.Props): JSX.Element {
+  const filterItem = useMenuFilterItem(componentProps);
+
+  if (filterItem === null) {
+    return <MenuItemPlain {...componentProps} />;
+  }
+
+  const plainProps = omit(componentProps, 'ref');
+  return (
+    <Show when={filterItem.visible()}>
+      <MenuItemPlain {...plainProps} ref={filterItem.ref} />
+    </Show>
+  );
 }
 
 export interface MenuItemState {

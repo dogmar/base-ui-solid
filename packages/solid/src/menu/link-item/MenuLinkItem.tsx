@@ -1,5 +1,6 @@
-import { omit } from 'solid-js';
+import { omit, Show } from 'solid-js';
 import type { JSX } from '@solidjs/web';
+import { useMenuFilterItem } from '../filter-root/MenuFilterContext';
 import { useMenuRootContext } from '../root/MenuRootContext';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { useBaseUiId } from '../../internals/useBaseUiId';
@@ -12,12 +13,9 @@ import { mergeProps } from '../../merge-props';
 import { createRef } from '../../solid-utils/refs';
 
 /**
- * A link in the menu that can be used to navigate to a different page or section.
- * Renders an `<a>` element.
- *
- * Documentation: [Base UI Menu](https://base-ui.com/react/components/menu)
+ * @internal
  */
-export function MenuLinkItem(componentProps: MenuLinkItem.Props): JSX.Element {
+export function MenuLinkItemPlain(componentProps: MenuLinkItem.Props): JSX.Element {
   const elementProps = omit(
     componentProps,
     'render',
@@ -86,6 +84,27 @@ export function MenuLinkItem(componentProps: MenuLinkItem.Props): JSX.Element {
     props: [(merged) => mergeProps(merged, itemProps()), elementProps, getItemProps],
     ref: [linkRef, buttonRef, listItem.ref],
   });
+}
+
+/**
+ * A link in the menu that can be used to navigate to a different page or section.
+ * Renders an `<a>` element.
+ *
+ * Documentation: [Base UI Menu](https://base-ui.com/react/components/menu)
+ */
+export function MenuLinkItem(componentProps: MenuLinkItem.Props): JSX.Element {
+  const filterItem = useMenuFilterItem(componentProps);
+
+  if (filterItem === null) {
+    return <MenuLinkItemPlain {...componentProps} />;
+  }
+
+  const plainProps = omit(componentProps, 'ref');
+  return (
+    <Show when={filterItem.visible()}>
+      <MenuLinkItemPlain {...plainProps} ref={filterItem.ref} />
+    </Show>
+  );
 }
 
 export interface MenuLinkItemState {
