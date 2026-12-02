@@ -54,12 +54,12 @@ export function useMenuItem(params: UseMenuItemParameters): UseMenuItemReturnVal
     return mergeProps(
       commonProps,
       {
-        onMouseEnter() {
+        onMouseEnter(event: MouseEvent) {
           if (itemMetadata.type !== 'submenu-trigger') {
             return;
           }
 
-          itemMetadata.setActive();
+          itemMetadata.setActive(event);
         },
       },
       externalProps,
@@ -122,7 +122,7 @@ export type UseMenuItemMetadata =
   | typeof REGULAR_ITEM
   | {
       type: 'submenu-trigger';
-      setActive: () => void;
+      setActive: (event: MouseEvent) => void;
     };
 
 export interface UseMenuItemReturnValue {

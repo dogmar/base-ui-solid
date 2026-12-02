@@ -6,7 +6,6 @@ import { useRenderElement } from '../../internals/useRenderElement';
 import { useBaseUiId } from '../../internals/useBaseUiId';
 import type { BaseUIComponentProps, NonNativeButtonProps } from '../../internals/types';
 import { useCompositeListItem } from '../../internals/composite/list/useCompositeListItem';
-import { useMenuPositionerContext } from '../positioner/MenuPositionerContext';
 import { mergeProps } from '../../merge-props';
 
 /**
@@ -36,13 +35,13 @@ export function MenuItem(componentProps: MenuItem.Props): JSX.Element {
       return componentProps.label;
     },
   });
-  const menuPositionerContext = useMenuPositionerContext(true);
   const id = useBaseUiId(() => componentProps.id as string | undefined);
 
   const { store } = useMenuRootContext();
   const rootDisabled = store.useState('disabled');
   const disabled = () => (componentProps.disabled ?? false) || rootDisabled();
   const highlighted = store.useState('isActive', listItem.index);
+  const nodeId = store.useState('popupNodeId');
   const itemProps = store.useState('itemProps');
 
   const { getItemProps, itemRef } = useMenuItem({
@@ -63,7 +62,7 @@ export function MenuItem(componentProps: MenuItem.Props): JSX.Element {
       return componentProps.nativeButton ?? false;
     },
     get nodeId() {
-      return menuPositionerContext?.context.nodeId();
+      return nodeId();
     },
     itemMetadata: REGULAR_ITEM,
   });
