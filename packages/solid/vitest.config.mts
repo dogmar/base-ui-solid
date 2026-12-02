@@ -24,7 +24,8 @@ export default defineConfig({
       },
     },
     // `*.ssr.test.*` files run under `vitest.ssr.config.mts` (server build, no DOM).
-    exclude: ['node_modules', 'build', '**/*.spec.*', '**/*.ssr.test.*'],
+    // `scripts/**` tests run with `pnpm test:tools` (plain node).
+    exclude: ['node_modules', 'build', 'scripts/**', '**/*.spec.*', '**/*.ssr.test.*'],
     setupFiles: ['./test/setupVitest.ts'],
     env: {
       VITEST: 'true',

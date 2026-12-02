@@ -308,6 +308,7 @@ export function usePopupViewport(parameters: UsePopupViewportParameters): UsePop
         }}
         data-starting-style={isTransitioning() && showStartingStyleAttribute() ? '' : undefined}
       >
+        {/* solid-port-ignore resolve-children -- rebuilding the children on each content key change is the point: it is the Solid equivalent of React's `key` remount */}
         {parameters.children}
       </div>
     ));

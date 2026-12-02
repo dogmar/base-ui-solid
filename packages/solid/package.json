@@ -47,7 +47,10 @@
     "prepare": "git -C ../.. rev-parse --git-dir >/dev/null 2>&1 && git -C ../.. config core.hooksPath .githooks || true",
     "typescript": "tsc -p tsconfig.json",
     "test": "vitest",
-    "test:ssr": "vitest --config vitest.ssr.config.mts"
+    "test:ssr": "vitest --config vitest.ssr.config.mts",
+    "test:tools": "node scripts/eslint/solidPortRules.test.mjs && node scripts/auditReactChildren.test.mjs",
+    "lint:children": "eslint --config eslint.children.config.mjs --no-inline-config --max-warnings 0 src",
+    "audit:react-children": "node scripts/auditReactChildren.mjs"
   },
   "dependencies": {
     "@floating-ui/dom": "^1.7.4",
@@ -59,7 +62,9 @@
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/user-event": "14.6.13",
     "@types/node": "^22.20.1",
+    "@typescript-eslint/parser": "8.74.0",
     "@vitest/browser-playwright": "4.1.10",
+    "eslint": "10.15.0",
     "jsdom": "^26.1.0",
     "typescript": "^5.9.3",
     "vitest": "4.1.10"
