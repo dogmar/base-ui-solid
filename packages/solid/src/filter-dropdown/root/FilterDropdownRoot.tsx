@@ -251,7 +251,7 @@ export function FilterDropdownRoot(props: FilterDropdownRoot.Props): JSX.Element
 }
 
 export interface FilterDropdownRootProps {
-  children?: JSX.Element;
+  children?: JSX.Element | undefined;
   /**
    * Whether the popup is currently open.
    */

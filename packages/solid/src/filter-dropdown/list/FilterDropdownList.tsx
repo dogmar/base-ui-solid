@@ -63,7 +63,12 @@ export function FilterDropdownList(componentProps: FilterDropdownList.Props): JS
       const owner = context.focusOwnerRef.current;
       const pressed = pointerPress;
       pointerPress = false;
-      if (pressed && owner && event.relatedTarget === owner && getTarget(event) === event.currentTarget) {
+      if (
+        pressed &&
+        owner &&
+        event.relatedTarget === owner &&
+        getTarget(event) === event.currentTarget
+      ) {
         refocusOwner(owner);
       }
     },

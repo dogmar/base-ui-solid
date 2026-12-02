@@ -129,10 +129,7 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
 
   // Calls `onOpenChange` for every open change that isn't ignored, then applies the select's own
   // handling of an accepted change before the store commits it.
-  const handleOpenChange = (
-    nextOpen: boolean,
-    eventDetails: SelectRoot.OpenChangeEventDetails,
-  ) => {
+  const handleOpenChange = (nextOpen: boolean, eventDetails: SelectRoot.OpenChangeEventDetails) => {
     props.onOpenChange?.(nextOpen, eventDetails);
 
     if (eventDetails.isCanceled) {
@@ -527,7 +524,9 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
   });
 
   const syncedInputProps = createMemo(() =>
-    filterable ? ((listNavigation.reference ?? EMPTY_OBJECT) as HTMLProps) : (EMPTY_OBJECT as HTMLProps),
+    filterable
+      ? ((listNavigation.reference ?? EMPTY_OBJECT) as HTMLProps)
+      : (EMPTY_OBJECT as HTMLProps),
   );
   store.useSyncedValue('inputProps', syncedInputProps);
 
@@ -553,7 +552,9 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
     ),
   );
 
-  const itemProps = createMemo(() => (listNavigation.item as HTMLProps | undefined) ?? EMPTY_OBJECT);
+  const itemProps = createMemo(
+    () => (listNavigation.item as HTMLProps | undefined) ?? EMPTY_OBJECT,
+  );
   const itemRoot = createMemo(() => ({
     props: itemProps(),
     multiple: multiple(),
@@ -845,8 +846,7 @@ export interface SelectRootProps<Value, Multiple extends boolean | undefined = f
    * Event handler called when the select popup is opened or closed.
    */
   onOpenChange?:
-    | ((open: boolean, eventDetails: SelectRootOpenChangeEventDetails) => void)
-    | undefined;
+    ((open: boolean, eventDetails: SelectRootOpenChangeEventDetails) => void) | undefined;
   /**
    * Event handler called after any animations complete when the select popup is opened or closed.
    */
@@ -954,9 +954,7 @@ export type SelectRootOpenChangeEventDetails = SelectRootChangeEventDetails & {
 export type SelectRootChangeEventDetails = BaseUIChangeEventDetails<SelectRootChangeEventReason>;
 
 export type SelectRootHighlightEventReason =
-  | typeof REASONS.keyboard
-  | typeof REASONS.pointer
-  | typeof REASONS.none;
+  typeof REASONS.keyboard | typeof REASONS.pointer | typeof REASONS.none;
 
 export type SelectRootHighlightEventDetails = BaseUIHighlightEventDetails<
   SelectRootHighlightEventReason,

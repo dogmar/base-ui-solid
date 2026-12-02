@@ -112,7 +112,7 @@ export function useFilterDropdownItem(
     setRegistered(true);
   });
 
-  onCleanup(() => {
+  void onCleanup(() => {
     observer?.disconnect();
     unregister?.();
     unregister = undefined;

@@ -67,9 +67,7 @@ export function SelectFilterList(componentProps: SelectListProps): JSX.Element {
       const { key } = event;
       if (key === 'ArrowDown' || key === 'ArrowUp' || key === 'Home' || key === 'End') {
         event.stopPropagation();
-        (store.state.inputProps.onKeyDown as ((event: KeyboardEvent) => void) | undefined)?.(
-          event,
-        );
+        (store.state.inputProps.onKeyDown as ((event: KeyboardEvent) => void) | undefined)?.(event);
         if (store.state.activeIndex === null) {
           refocusOwner(owner);
         }
@@ -119,7 +117,7 @@ export function SelectFilterList(componentProps: SelectListProps): JSX.Element {
     store.context.syncHighlight();
   };
 
-  onCleanup(subscribeMapChange(handleItemMapChange));
+  void onCleanup(subscribeMapChange(handleItemMapChange));
 
   const internalProps: HTMLProps = {
     role: 'listbox',

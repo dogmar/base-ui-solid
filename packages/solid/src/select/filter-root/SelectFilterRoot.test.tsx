@@ -378,7 +378,9 @@ describe('<Select.FilterProvider><Select.Root/></Select.FilterProvider>', () => 
     it('clears the query after an item press and reports it as an item press', async () => {
       const user = userEvent.setup();
       const onValueChange = vi.fn();
-      render(() => <Test root={{ defaultOpen: true, multiple: true }} provider={{ onValueChange }} />);
+      render(() => (
+        <Test root={{ defaultOpen: true, multiple: true }} provider={{ onValueChange }} />
+      ));
       await flushMicrotasks();
       const input = screen.getByRole('searchbox', { name: 'Filter countries' });
       await waitFor(() => {

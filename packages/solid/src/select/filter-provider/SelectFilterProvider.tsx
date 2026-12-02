@@ -50,7 +50,7 @@ export interface SelectFilterProviderProps extends SelectFilterProviderOptions {
   /**
    * The `<Select.Root>` to make filterable.
    */
-  children?: JSX.Element;
+  children?: JSX.Element | undefined;
 }
 
 export type SelectFilterProviderChangeEventReason = FilterDropdownRoot.ChangeEventReason;

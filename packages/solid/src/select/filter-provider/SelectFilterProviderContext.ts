@@ -17,7 +17,8 @@ export interface SelectFilterProviderContext {
  * Set only directly below a provider. The root that consumes it resets it.
  * Solid port note: a reset provides `null`, since Solid throws on reading an `undefined` value.
  */
-export const SelectFilterProviderContext = createOptionalContext<SelectFilterProviderContext | null>();
+export const SelectFilterProviderContext =
+  createOptionalContext<SelectFilterProviderContext | null>();
 
 export function useSelectFilterProviderContext(): SelectFilterProviderContext | undefined {
   return useOptionalContext(SelectFilterProviderContext) ?? undefined;

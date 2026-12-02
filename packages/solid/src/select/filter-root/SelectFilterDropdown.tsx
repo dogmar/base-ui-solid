@@ -14,7 +14,7 @@ import { SelectFilterImplContext, SelectFilterNavigationContext } from './Select
 import { SELECT_FILTER_IMPL } from './SelectFilterImpl';
 
 export interface SelectFilterDropdownProps extends SelectFilterProviderOptions {
-  children?: JSX.Element;
+  children?: JSX.Element | undefined;
 }
 
 /**

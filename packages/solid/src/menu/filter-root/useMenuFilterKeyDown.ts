@@ -64,9 +64,7 @@ export function useMenuFilterKeyDown(hasValue: () => boolean) {
           // cursor a second time.
           event.stopPropagation();
         }
-        (store.state.inputProps.onKeyDown as ((event: KeyboardEvent) => void) | undefined)?.(
-          event,
-        );
+        (store.state.inputProps.onKeyDown as ((event: KeyboardEvent) => void) | undefined)?.(event);
         break;
       }
       case 'enter-list': {

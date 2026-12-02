@@ -23,7 +23,7 @@ export interface MenuFilterDropdownProps {
   filter: FilterDropdownFilter | null | undefined;
   autoHighlight: boolean | 'always';
   locale: Intl.LocalesArgument | undefined;
-  children?: JSX.Element;
+  children?: JSX.Element | undefined;
 }
 
 /**

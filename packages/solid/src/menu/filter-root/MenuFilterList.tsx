@@ -117,7 +117,7 @@ export function MenuFilterList(componentProps: MenuList.Props): JSX.Element {
     previousItems = items;
   };
 
-  onCleanup(subscribeMapChange(handleItemMapChange));
+  void onCleanup(subscribeMapChange(handleItemMapChange));
 
   const internalProps: HTMLProps = {
     role: 'menu',

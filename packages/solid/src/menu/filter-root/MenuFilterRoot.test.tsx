@@ -17,7 +17,7 @@ async function flushMicrotasks() {
 function FilterMenu(props: {
   providerProps?: Partial<Menu.FilterProvider.Props>;
   rootProps?: Partial<Menu.Root.Props>;
-  children?: JSX.Element;
+  children?: JSX.Element | undefined;
   beforeList?: JSX.Element;
 }) {
   return (
@@ -678,11 +678,9 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
       { name: 'Empty', part: () => <Menu.Empty /> },
     ])('throws for Menu.$name in a plain menu', ({ name, part }) => {
       const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-      expect(() =>
-        render(() => (
-          <Menu.Root>{part()}</Menu.Root>
-        )),
-      ).toThrow(`Base UI: <Menu.${name}> must be placed in a menu wrapped in <Menu.FilterProvider>.`);
+      expect(() => render(() => <Menu.Root>{part()}</Menu.Root>)).toThrow(
+        `Base UI: <Menu.${name}> must be placed in a menu wrapped in <Menu.FilterProvider>.`,
+      );
       errorSpy.mockRestore();
     });
   });

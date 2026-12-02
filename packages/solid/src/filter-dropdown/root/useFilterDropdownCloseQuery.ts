@@ -55,7 +55,7 @@ export function useFilterDropdownCloseQuery(
     },
   );
 
-  onCleanup(() => {
+  void onCleanup(() => {
     if (pendingReset) {
       settlePendingReset();
     }

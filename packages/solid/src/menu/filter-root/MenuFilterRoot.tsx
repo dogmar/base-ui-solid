@@ -25,10 +25,7 @@ export function MenuFilterRoot<Payload>(props: MenuFilterRootProps<Payload>): JS
   };
 
   return (
-    <MenuRootInternal<Payload>
-      {...(rootProps as MenuRoot.Props<Payload>)}
-      {...filterRootProps}
-    >
+    <MenuRootInternal<Payload> {...(rootProps as MenuRoot.Props<Payload>)} {...filterRootProps}>
       {(payloadArg: Parameters<PayloadChildRenderFunction<Payload>>[0]) => (
         <MenuFilterDropdown {...dropdownProps}>{renderChildren(payloadArg)}</MenuFilterDropdown>
       )}
