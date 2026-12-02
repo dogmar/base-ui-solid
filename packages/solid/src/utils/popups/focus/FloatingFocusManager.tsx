@@ -948,6 +948,15 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): JSX.Elem
         const hasExplicitReturnFocus =
           props.explicitReturnFocus ?? typeof returnFocusValueOrFn !== 'boolean';
 
+        // eslint-disable-next-line no-console
+        console.log('[debug ffm return]', {
+          cancelled: job.cancelled,
+          rf: typeof returnFocusValueOrFn === 'function' ? 'fn' : returnFocusValueOrFn,
+          prevent: preventReturnFocusRef.current,
+          target: (tabbableReturnElement as HTMLElement | null)?.textContent,
+          activeEl: (activeEl as HTMLElement | null)?.tagName,
+          inside: isFocusInsideFloatingTree,
+        });
         if (
           !job.cancelled &&
           returnFocusValueOrFn &&
