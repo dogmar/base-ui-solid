@@ -104,7 +104,7 @@ export function MenuPositioner(componentProps: MenuPositioner.Props): JSX.Elemen
   };
 
   const {
-    element,
+    renderElement,
     positioning: positioner,
     open,
     mounted,
@@ -365,7 +365,7 @@ export function MenuPositioner(componentProps: MenuPositioner.Props): JSX.Elemen
             labelsRef={store.context.itemLabels}
             onMapChange={syncHighlightedItem}
           >
-            {element}
+            {renderElement()}
           </CompositeList>
         </PopupTreeNode>
       </IsolateChildren>

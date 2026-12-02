@@ -72,7 +72,14 @@ export interface UsePopupPositionerOptions<State extends PopupPositionerState> {
 }
 
 export interface UsePopupPositionerReturnValue {
-  element: JSX.Element;
+  /**
+   * Creates the positioner element. Solid port deviation from React (which returns the element
+   * itself): the element's children resolve under the owner active when this is called
+   * (PORTING.md rule 32b), so a part that provides a context its positioner subtree consumes
+   * (such as a positioner context read by an arrow) must invoke it lexically inside that
+   * provider's JSX. Call it exactly once.
+   */
+  renderElement: () => JSX.Element;
   positioning: UseAnchorPositioningReturnValue;
   open: Accessor<boolean>;
   mounted: Accessor<boolean>;
@@ -215,22 +222,23 @@ export function usePopupPositioner<State extends PopupPositionerState>(
       : baseState
   ) as State;
 
-  const element = usePositioner(componentProps, state, {
-    get styles() {
-      return positioning.positionerStyles();
-    },
-    get transitionStatus() {
-      return transitionStatus();
-    },
-    props: elementProps,
-    refs: [componentProps.ref, store.useStateSetter('positionerElement')],
-    get hidden() {
-      return !mounted();
-    },
-    get inert() {
-      return options.inert ?? !open();
-    },
-  });
+  const renderElement = () =>
+    usePositioner(componentProps, state, {
+      get styles() {
+        return positioning.positionerStyles();
+      },
+      get transitionStatus() {
+        return transitionStatus();
+      },
+      props: elementProps,
+      refs: [componentProps.ref, store.useStateSetter('positionerElement')],
+      get hidden() {
+        return !mounted();
+      },
+      get inert() {
+        return options.inert ?? !open();
+      },
+    });
 
-  return { element, positioning, open, mounted };
+  return { renderElement, positioning, open, mounted };
 }

@@ -4,13 +4,12 @@ import type { BaseUIComponentProps, HTMLProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
 import {
   useComboboxDerivedItemsContext,
-  useComboboxFloatingContext,
   useComboboxRootContext,
 } from '../root/ComboboxRootContext';
 import { useComboboxPositionerContext } from '../positioner/ComboboxPositionerContext';
 import { ComboboxCollection } from '../collection/ComboboxCollection';
 import { CompositeList } from '../../internals/composite/list/CompositeList';
-import { stopEvent } from '../../floating-ui-react/utils';
+import { stopEvent } from '../../utils/popups/event';
 import { clickHighlightedItem } from '../utils/parts';
 import { mergeProps } from '../../merge-props';
 import { IsolateChildren } from '../../solid-utils/isolateChildren';
@@ -33,7 +32,6 @@ export function ComboboxList(componentProps: ComboboxList.Props): JSX.Element {
   );
 
   const store = useComboboxRootContext();
-  const floatingRootContext = useComboboxFloatingContext();
   const hasPositionerContext = Boolean(useComboboxPositionerContext(true));
   const derivedItems = useComboboxDerivedItemsContext();
   const hasItems = derivedItems.hasItems;
