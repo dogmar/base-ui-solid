@@ -6,7 +6,6 @@ import type { Align, Side } from '../../internals/useAnchorPositioning';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { popupStateMapping } from '../../utils/popups/popupStateMapping';
 import { useRenderElement } from '../../internals/useRenderElement';
-import { IsolateChildren } from '../../solid-utils/isolateChildren';
 
 /**
  * Displays an element positioned against the popover anchor.
@@ -53,7 +52,7 @@ export function PopoverArrow(componentProps: PopoverArrow.Props): JSX.Element {
 
   // Isolated so re-resolutions of surrounding insertion scopes cannot
   // re-create the arrow element.
-  return <IsolateChildren>{element}</IsolateChildren>;
+  return element;
 }
 
 export interface PopoverArrowState {

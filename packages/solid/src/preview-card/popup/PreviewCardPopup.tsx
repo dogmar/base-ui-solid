@@ -12,7 +12,6 @@ import { getDisabledMountTransitionStyles } from '../../internals/getDisabledMou
 import { useHoverPopupInteraction } from '../../utils/popups/interactions/useHoverPopupInteraction';
 import { FOCUSABLE_POPUP_PROPS } from '../../utils/popups/popupStoreUtils';
 import { mergeProps } from '../../merge-props';
-import { IsolateChildren } from '../../solid-utils/isolateChildren';
 
 /**
  * A container for the preview card contents.
@@ -88,7 +87,7 @@ export function PreviewCardPopup(componentProps: PreviewCardPopup.Props): JSX.El
 
   // Isolated so re-resolutions of surrounding insertion scopes cannot
   // re-create the popup element (which registers itself in the store).
-  return <IsolateChildren>{element}</IsolateChildren>;
+  return element;
 }
 
 export interface PreviewCardPopupState {

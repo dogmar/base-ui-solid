@@ -23,7 +23,6 @@ import { resolveAriaLabelledBy } from '../../utils/resolveAriaLabelledBy';
 import type { Side } from '../../internals/useAnchorPositioning';
 import { createRef } from '../../solid-utils/refs';
 import { useTimeout } from '../../solid-utils/timers';
-import { IsolateChildren } from '../../solid-utils/isolateChildren';
 import { useSelectFilterImpl, useUnfilteredTriggerProps } from '../filter-root/SelectFilterContext';
 import * as SelectTriggerDataAttributes from './SelectTriggerDataAttributes';
 
@@ -289,7 +288,7 @@ export function SelectTrigger(componentProps: SelectTrigger.Props): JSX.Element 
 
   // Isolated so re-resolutions of surrounding insertion scopes cannot re-create
   // the trigger element (whose ref writes reactive state).
-  return <IsolateChildren>{element}</IsolateChildren>;
+  return element;
 }
 
 export interface SelectTriggerState extends FieldRootState {

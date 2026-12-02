@@ -6,7 +6,6 @@ import { useSelectPositionerContext } from '../positioner/SelectPositionerContex
 import { useRenderElement } from '../../internals/useRenderElement';
 import { styleDisableScrollbar } from '../../utils/styles';
 import { LIST_FUNCTIONAL_STYLES } from '../popup/utils';
-import { IsolateChildren } from '../../solid-utils/isolateChildren';
 import { useSelectFilterImpl } from '../filter-root/SelectFilterContext';
 
 export function SelectListPlain(componentProps: SelectList.Props): JSX.Element {
@@ -54,7 +53,7 @@ export function SelectListPlain(componentProps: SelectList.Props): JSX.Element {
 
   // Isolated so re-resolutions of surrounding insertion scopes cannot re-create
   // the list element (whose ref writes reactive state).
-  return <IsolateChildren>{element}</IsolateChildren>;
+  return element;
 }
 
 /**

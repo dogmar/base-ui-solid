@@ -4,7 +4,6 @@ import { useToastPositionerContext } from '../positioner/ToastPositionerContext'
 import type { BaseUIComponentProps } from '../../internals/types';
 import type { Side, Align } from '../../internals/useAnchorPositioning';
 import { useRenderElement } from '../../internals/useRenderElement';
-import { IsolateChildren } from '../../solid-utils/isolateChildren';
 
 /**
  * Displays an element positioned against the toast anchor.
@@ -45,7 +44,7 @@ export function ToastArrow(componentProps: ToastArrow.Props): JSX.Element {
 
   // Isolated so re-resolutions of surrounding insertion scopes cannot
   // re-create the arrow element.
-  return <IsolateChildren>{element}</IsolateChildren>;
+  return element;
 }
 
 export interface ToastArrowState {
