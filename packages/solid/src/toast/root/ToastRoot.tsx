@@ -2,21 +2,27 @@ import { createEffect, createMemo, createSignal, flush, omit, onCleanup, untrack
 import type { JSX } from '@solidjs/web';
 import { addEventListener } from '../../base-utils/addEventListener';
 import { ownerDocument } from '../../base-utils/owner';
-import { activeElement, contains, getTarget } from '../../floating-ui-react/utils';
+import { activeElement, closest, contains, getTarget } from '../../base-utils/shadowDom';
 import type { BaseUIComponentProps, HTMLProps } from '../../internals/types';
 import type { ToastObject as ToastObjectType } from '../useToastManager';
 import { ToastRootContext } from './ToastRootContext';
 import { transitionStatusMapping } from '../../internals/stateAttributesMapping';
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
 import { useToastProviderContext } from '../provider/ToastProviderContext';
-import { StateAttributesMapping } from '../../internals/getStateAttributesProps';
+import type { StateAttributesMapping } from '../../internals/getStateAttributesProps';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { useOpenChangeComplete } from '../../internals/useOpenChangeComplete';
 import {
   BASE_UI_SWIPE_IGNORE_SELECTOR,
   LEGACY_SWIPE_IGNORE_SELECTOR,
 } from '../../internals/constants';
-import { getDisplacement } from '../../utils/useSwipeDismiss';
+import {
+  applyDirectionalDamping,
+  getDismissDirection,
+  getDisplacement,
+  shouldCancelReverseSwipe,
+  updateSwipeCancelBaseline,
+} from '../../utils/useSwipeDismiss';
 import { getElementTransform } from '../../utils/getElementTransform';
 import { createRef } from '../../solid-utils/refs';
 import { IsolateChildren } from '../../solid-utils/isolateChildren';
@@ -31,8 +37,6 @@ export const toastRootStateAttributesMapping: StateAttributesMapping<ToastRootSt
 };
 
 const SWIPE_THRESHOLD = 40;
-const REVERSE_CANCEL_THRESHOLD = 10;
-const OPPOSITE_DIRECTION_DAMPING_FACTOR = 0.5;
 const MIN_DRAG_THRESHOLD = 1;
 const TOAST_SWIPE_IGNORE_SELECTOR = `${BASE_UI_SWIPE_IGNORE_SELECTOR},${LEGACY_SWIPE_IGNORE_SELECTOR}`;
 
@@ -189,24 +193,6 @@ export function ToastRoot(componentProps: ToastRoot.Props): JSX.Element {
     dragAbortController?.abort();
   });
 
-  function applyDirectionalDamping(deltaX: number, deltaY: number) {
-    const directions = untrack(swipeDirections);
-    const damp = (delta: number) =>
-      delta > 0
-        ? delta ** OPPOSITE_DIRECTION_DAMPING_FACTOR
-        : -(Math.abs(delta) ** OPPOSITE_DIRECTION_DAMPING_FACTOR);
-
-    const dampX =
-      (deltaX > 0 && !directions.includes('right')) || (deltaX < 0 && !directions.includes('left'));
-    const dampY =
-      (deltaY > 0 && !directions.includes('down')) || (deltaY < 0 && !directions.includes('up'));
-
-    return {
-      x: dampX ? damp(deltaX) : deltaX,
-      y: dampY ? damp(deltaY) : deltaY,
-    };
-  }
-
   const handleSwipeEnd = (event: PointerEvent) => {
     if (event.pointerId !== activePointerId) {
       return;
@@ -220,24 +206,13 @@ export function ToastRoot(componentProps: ToastRoot.Props): JSX.Element {
     setLockedDirection(null);
 
     const resolvedInitialTransform = initialTransformValue;
-
-    if (event.type === 'pointercancel' || cancelledSwipe) {
-      setResolvedDragOffset({ x: resolvedInitialTransform.x, y: resolvedInitialTransform.y });
-      setCurrentSwipeDirection(undefined);
-      return;
-    }
-
     const resolvedDragOffset = dragOffsetValue;
     const deltaX = resolvedDragOffset.x - resolvedInitialTransform.x;
     const deltaY = resolvedDragOffset.y - resolvedInitialTransform.y;
-    let dismissDirection: 'up' | 'down' | 'left' | 'right' | undefined;
-
-    for (const direction of untrack(swipeDirections)) {
-      if (getDisplacement(direction, deltaX, deltaY) > SWIPE_THRESHOLD) {
-        dismissDirection = direction;
-        break;
-      }
-    }
+    const dismissDirection =
+      event.type === 'pointercancel' || cancelledSwipe
+        ? undefined
+        : getDismissDirection(untrack(swipeDirections), deltaX, deltaY, SWIPE_THRESHOLD);
 
     if (dismissDirection) {
       setCurrentSwipeDirection(dismissDirection);
@@ -259,7 +234,8 @@ export function ToastRoot(componentProps: ToastRoot.Props): JSX.Element {
 
     const target = getTarget(event) as HTMLElement | null;
 
-    const isInteractiveElement = target?.closest(
+    const isInteractiveElement = closest(
+      target,
       `button,a,input,textarea,[role="button"],${TOAST_SWIPE_IGNORE_SELECTOR}`,
     );
 
@@ -318,19 +294,11 @@ export function ToastRoot(componentProps: ToastRoot.Props): JSX.Element {
 
     const { clientY, clientX, movementX, movementY } = event;
 
-    if (
-      (movementY < 0 && clientY > swipeCancelBaseline.y) ||
-      (movementY > 0 && clientY < swipeCancelBaseline.y)
-    ) {
-      swipeCancelBaseline = { x: swipeCancelBaseline.x, y: clientY };
-    }
-
-    if (
-      (movementX < 0 && clientX > swipeCancelBaseline.x) ||
-      (movementX > 0 && clientX < swipeCancelBaseline.x)
-    ) {
-      swipeCancelBaseline = { x: clientX, y: swipeCancelBaseline.y };
-    }
+    swipeCancelBaseline = updateSwipeCancelBaseline(
+      swipeCancelBaseline,
+      { x: clientX, y: clientY },
+      { x: movementX, y: movementY },
+    );
 
     const deltaX = clientX - dragStartPos.x;
     const deltaY = clientY - dragStartPos.y;
@@ -338,39 +306,30 @@ export function ToastRoot(componentProps: ToastRoot.Props): JSX.Element {
     const cancelDeltaX = clientX - swipeCancelBaseline.x;
 
     const directions = untrack(swipeDirections);
+    const hasHorizontal = directions.includes('left') || directions.includes('right');
+    const hasVertical = directions.includes('up') || directions.includes('down');
     let resolvedLockedDirection = untrack(lockedDirection);
 
-    if (!untrack(isRealSwipe)) {
-      const movementDistance = Math.sqrt(deltaX * deltaX + deltaY * deltaY);
-      if (movementDistance >= MIN_DRAG_THRESHOLD) {
-        setIsRealSwipe(true);
-        // `lockedDirection` is always reset alongside `isRealSwipe`, so it is
-        // still `null` here. Locking is only meaningful when both axes are
-        // swipeable; otherwise the single axis already constrains the gesture.
-        const hasHorizontal = directions.includes('left') || directions.includes('right');
-        const hasVertical = directions.includes('up') || directions.includes('down');
-        if (hasHorizontal && hasVertical) {
-          const absX = Math.abs(deltaX);
-          const absY = Math.abs(deltaY);
-          resolvedLockedDirection = absX > absY ? 'horizontal' : 'vertical';
-          setLockedDirection(resolvedLockedDirection);
-        }
+    if (!untrack(isRealSwipe) && Math.hypot(deltaX, deltaY) >= MIN_DRAG_THRESHOLD) {
+      setIsRealSwipe(true);
+      // `lockedDirection` is always reset alongside `isRealSwipe`, so it is
+      // still `null` here. Locking is only meaningful when both axes are
+      // swipeable; otherwise the single axis already constrains the gesture.
+      if (hasHorizontal && hasVertical) {
+        resolvedLockedDirection = Math.abs(deltaX) > Math.abs(deltaY) ? 'horizontal' : 'vertical';
+        setLockedDirection(resolvedLockedDirection);
       }
     }
 
-    let candidate: 'up' | 'down' | 'left' | 'right' | undefined;
     if (!intendedSwipeDirection) {
+      let candidate: 'up' | 'down' | 'left' | 'right' | undefined;
       if (resolvedLockedDirection === 'vertical') {
-        if (deltaY > 0) {
-          candidate = 'down';
-        } else if (deltaY < 0) {
-          candidate = 'up';
+        if (deltaY !== 0) {
+          candidate = deltaY > 0 ? 'down' : 'up';
         }
       } else if (resolvedLockedDirection === 'horizontal') {
-        if (deltaX > 0) {
-          candidate = 'right';
-        } else if (deltaX < 0) {
-          candidate = 'left';
+        if (deltaX !== 0) {
+          candidate = deltaX > 0 ? 'right' : 'left';
         }
       } else if (Math.abs(deltaX) >= Math.abs(deltaY)) {
         candidate = deltaX > 0 ? 'right' : 'left';
@@ -390,28 +349,21 @@ export function ToastRoot(componentProps: ToastRoot.Props): JSX.Element {
       if (currentDisplacement > SWIPE_THRESHOLD) {
         cancelledSwipe = false;
         setCurrentSwipeDirection(direction);
-      } else if (
-        !(directions.includes('left') && directions.includes('right')) &&
-        !(directions.includes('up') && directions.includes('down')) &&
-        maxSwipeDisplacement - currentDisplacement >= REVERSE_CANCEL_THRESHOLD
-      ) {
+      } else if (shouldCancelReverseSwipe(directions, maxSwipeDisplacement, currentDisplacement)) {
         // Mark that a change-of-mind has occurred
         cancelledSwipe = true;
       }
     }
 
-    const dampedDelta = applyDirectionalDamping(deltaX, deltaY);
+    const dampedDelta = applyDirectionalDamping(deltaX, deltaY, directions);
     let newOffsetX = initialTransformValue.x;
     let newOffsetY = initialTransformValue.y;
 
-    const hasHorizontalDir = directions.includes('left') || directions.includes('right');
-    const hasVerticalDir = directions.includes('up') || directions.includes('down');
-
-    if (resolvedLockedDirection !== 'vertical' && hasHorizontalDir) {
+    if (resolvedLockedDirection !== 'vertical' && hasHorizontal) {
       newOffsetX += dampedDelta.x;
     }
 
-    if (resolvedLockedDirection !== 'horizontal' && hasVerticalDir) {
+    if (resolvedLockedDirection !== 'horizontal' && hasVertical) {
       newOffsetY += dampedDelta.y;
     }
 

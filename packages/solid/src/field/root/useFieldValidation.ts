@@ -1,3 +1,4 @@
+import { untrack } from 'solid-js';
 import { EMPTY_OBJECT } from '../../base-utils/empty';
 import { useLabelableContext } from '../../internals/labelable-provider/LabelableContext';
 import { mergeProps } from '../../merge-props';
@@ -135,7 +136,7 @@ export function useFieldValidation(
     }
 
     function makeValidityData(
-      validityState: Record<keyof ValidityState, boolean>,
+      validityState: FieldValidityData['state'],
       errorMessages: string[],
     ): FieldValidityData {
       // `valueMissing` may be suppressed while the native message remains non-empty.
@@ -167,7 +168,7 @@ export function useFieldValidation(
     }
 
     function publish(
-      validityState: Record<keyof ValidityState, boolean>,
+      validityState: FieldValidityData['state'],
       errorMessages: string[],
       externalInvalid?: boolean,
     ) {
@@ -265,7 +266,7 @@ export function useFieldValidation(
     // Do not read Base UI's previous message back as a native constraint.
     clearCustomValidity();
 
-    let nextState = refreshState();
+    let nextState: FieldValidityData['state'] = refreshState();
     let validationErrors = getNativeErrors(element);
 
     const isValidatingOnChange = params.shouldValidateOnChange();
@@ -290,8 +291,17 @@ export function useFieldValidation(
         resultOrPromise !== null &&
         'then' in resultOrPromise
       ) {
-        // Retire a previous async result before an onSubmit validation begins.
-        if (params.validationMode === 'onSubmit') {
+        // Validity is unknown while the validator runs, so go neutral, but keep what must block
+        // submission synchronously: native failures, and a previous custom error outside onSubmit
+        // mode. A previous native error is never kept, since `nextState` already carries the fresh
+        // native verdict.
+        if (nextState.valid === false) {
+          publish(nextState, validationErrors);
+        } else if (
+          params.validationMode === 'onSubmit' ||
+          !untrack(() => params.validityData.state.customError)
+        ) {
+          nextState.valid = null;
           publish(nextState, validationErrors);
         }
 

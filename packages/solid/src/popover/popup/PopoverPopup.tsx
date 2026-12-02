@@ -114,38 +114,43 @@ export function PopoverPopup(componentProps: PopoverPopup.Props): JSX.Element {
     },
   };
 
-  const element = useRenderElement('div', componentProps, {
-    state,
-    ref: [store.context.popupRef, setPopupElement],
-    props: [
-      (merged) => mergeProps(merged, popupProps()),
-      {
-        get id() {
-          return (componentProps.id as string | undefined) ?? defaultPopupId();
+  // Solid port note (PORTING.md rule 32b): the element's children resolve under the owner active
+  // when `useRenderElement` is called, so it is invoked lexically inside the `ClosePartContext`
+  // provider below; otherwise `Popover.Close` parts can't register and modal focus management
+  // never turns on.
+  const renderElement = () =>
+    useRenderElement('div', componentProps, {
+      state,
+      ref: [store.context.popupRef, setPopupElement],
+      props: [
+        (merged) => mergeProps(merged, popupProps()),
+        {
+          get id() {
+            return (componentProps.id as string | undefined) ?? defaultPopupId();
+          },
+          role: 'dialog' as const,
+          ...FOCUSABLE_POPUP_PROPS,
+          get 'aria-labelledby'() {
+            return titleId();
+          },
+          get 'aria-describedby'() {
+            return descriptionId();
+          },
+          onKeyDown(event: KeyboardEvent) {
+            if (insideToolbar && COMPOSITE_KEYS.has(event.key)) {
+              event.stopPropagation();
+            }
+          },
         },
-        role: 'dialog' as const,
-        ...FOCUSABLE_POPUP_PROPS,
-        get 'aria-labelledby'() {
-          return titleId();
+        {
+          get style() {
+            return getDisabledMountTransitionStyles(transitionStatus()).style;
+          },
         },
-        get 'aria-describedby'() {
-          return descriptionId();
-        },
-        onKeyDown(event: KeyboardEvent) {
-          if (insideToolbar && COMPOSITE_KEYS.has(event.key)) {
-            event.stopPropagation();
-          }
-        },
-      },
-      {
-        get style() {
-          return getDisabledMountTransitionStyles(transitionStatus()).style;
-        },
-      },
-      elementProps,
-    ],
-    stateAttributesMapping: popupTransitionStateMapping,
-  });
+        elementProps,
+      ],
+      stateAttributesMapping: popupTransitionStateMapping,
+    });
 
   return (
     <IsolateChildren>
@@ -166,7 +171,7 @@ export function PopoverPopup(componentProps: PopoverPopup.Props): JSX.Element {
         nextFocusableElement={store.context.triggerFocusTargetRef}
         beforeContentFocusGuardRef={store.context.beforeContentFocusGuardRef}
       >
-        <ClosePartContext value={closePartContext}>{element}</ClosePartContext>
+        <ClosePartContext value={closePartContext}>{renderElement()}</ClosePartContext>
       </FloatingFocusManager>
     </IsolateChildren>
   );
