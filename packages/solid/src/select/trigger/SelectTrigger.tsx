@@ -18,7 +18,7 @@ import { createChangeEventDetails } from '../../internals/createBaseUIEventDetai
 import { REASONS } from '../../internals/reasons';
 import { useLabelableId } from '../../internals/labelable-provider/useLabelableId';
 import { resolveAriaLabelledBy } from '../../utils/resolveAriaLabelledBy';
-import type { Side } from '../../internals/useAnchorPositioning';
+import type { Side } from '../../internals/legacyUseAnchorPositioning';
 import { createRef } from '../../solid-utils/refs';
 import { useTimeout } from '../../solid-utils/timers';
 import { IsolateChildren } from '../../solid-utils/isolateChildren';

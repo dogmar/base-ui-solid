@@ -2,7 +2,7 @@ import { omit } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { useTooltipPositionerContext } from '../positioner/TooltipPositionerContext';
 import type { BaseUIComponentProps } from '../../internals/types';
-import type { Side, Align } from '../../internals/useAnchorPositioning';
+import type { Side, Align } from '../../internals/legacyUseAnchorPositioning';
 import { popupStateMapping } from '../../utils/popupStateMapping';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { useTooltipRootContext } from '../root/TooltipRootContext';

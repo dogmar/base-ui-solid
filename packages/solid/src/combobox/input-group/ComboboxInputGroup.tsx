@@ -5,7 +5,7 @@ import type { BaseUIComponentProps } from '../../internals/types';
 import { useFieldRootContext } from '../../internals/field-root-context/FieldRootContext';
 import type { FieldRoot } from '../../field/root/FieldRoot';
 import { useComboboxRootContext } from '../root/ComboboxRootContext';
-import type { Side } from '../../internals/useAnchorPositioning';
+import type { Side } from '../../internals/legacyUseAnchorPositioning';
 import { triggerStateAttributesMapping } from '../utils/stateAttributesMapping';
 import { handleInputPress } from '../utils/handleInputPress';
 import { useListEmpty, usePopupSide } from '../utils/parts';

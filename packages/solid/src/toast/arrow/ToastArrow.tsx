@@ -2,7 +2,7 @@ import { omit } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { useToastPositionerContext } from '../positioner/ToastPositionerContext';
 import type { BaseUIComponentProps } from '../../internals/types';
-import type { Side, Align } from '../../internals/useAnchorPositioning';
+import type { Side, Align } from '../../internals/legacyUseAnchorPositioning';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { IsolateChildren } from '../../solid-utils/isolateChildren';
 

@@ -8,7 +8,7 @@ import { createRef } from '../solid-utils/refs';
 import {
   useAnchorPositioningWithHook,
   type UseAnchorPositioningParameters,
-} from './useAnchorPositioning';
+} from './legacyUseAnchorPositioning';
 
 const shiftSpy = vi.hoisted(() => vi.fn());
 

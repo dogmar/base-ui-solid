@@ -4,7 +4,7 @@ import { useAnimationFrame } from '../solid-utils/timers';
 import { useAnimationsFinished } from '../internals/useAnimationsFinished';
 import { getCssDimensions } from './getCssDimensions';
 import type { Dimensions } from '../floating-ui-react/types';
-import type { Side } from '../internals/useAnchorPositioning';
+import type { Side } from '../internals/legacyUseAnchorPositioning';
 import * as CommonPopupCssVars from './CommonPopupCssVars';
 import * as CommonPositionerCssVars from './CommonPositionerCssVars';
 

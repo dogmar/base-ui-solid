@@ -38,7 +38,7 @@ import {
   useOpenStateTransitions,
   usePopupInteractionProps,
   usePopupRootStore,
-} from '../../utils/popups';
+} from '../../utils/legacy-popups';
 import { useMenuSubmenuRootContext } from '../submenu-root/MenuSubmenuRootContext';
 import { useBaseUiId } from '../../internals/useBaseUiId';
 import { applyRef, type RefObject } from '../../solid-utils/refs';

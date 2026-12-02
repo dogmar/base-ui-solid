@@ -7,35 +7,37 @@ import {
   type Accessor,
 } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import { getSide, getAlignment, type Rect, getSideAxis } from '@floating-ui/utils';
+import { getSide, getAlignment, getSideAxis } from '@floating-ui/utils';
+import type { Rect } from '@floating-ui/utils';
 import { ownerDocument, ownerWindow } from '../base-utils/owner';
-import {
-  autoUpdate,
-  flip,
-  limitShift,
-  offset,
-  shift as floatingShift,
-  size,
-  type UseFloatingOptions,
-  type UseFloatingReturn,
-  type Placement,
-  type FloatingRootContext,
-  type VirtualElement,
-  type Padding,
-  type FloatingContext,
-  type Side as PhysicalSide,
-  type MiddlewareState,
-  type AutoUpdateOptions,
-  type Middleware,
-  type FloatingTreeStore,
-} from '../floating-ui-react';
-import { useBaseUIFloating } from '../floating-ui-react/hooks/useFloating';
+import { autoUpdate, flip, limitShift, offset, shift as floatingShift, size } from '@floating-ui/dom';
+import type {
+  Placement,
+  VirtualElement,
+  Padding,
+  Side as PhysicalSide,
+  MiddlewareState,
+  AutoUpdateOptions,
+  Middleware,
+} from '@floating-ui/dom';
+import type {
+  UseFloatingOptions,
+  UseFloatingReturn,
+  PositioningInteractionStore,
+  PopupPositioningContext,
+} from '../utils/popups/types';
+import { useBaseUIFloating } from '../utils/popups/positioning/useFloating';
 import { useDirection } from './direction-context/DirectionContext';
-import { arrow } from '../floating-ui-react/middleware/arrow';
-import { hide } from '../utils/hideMiddleware';
-import { DEFAULT_SIDES } from '../utils/adaptiveOriginConstants';
-import * as CommonPositionerCssVars from '../utils/CommonPositionerCssVars';
+import { arrow } from '../utils/popups/positioning/arrow';
+import { hide } from '../utils/popups/positioning/hideMiddleware';
+import { DEFAULT_SIDES } from '../utils/popups/positioning/adaptiveOriginConstants';
+import * as CommonPositionerCssVars from '../utils/popups/positioning/CommonPositionerCssVars';
 import { createRef, type RefObject } from '../solid-utils/refs';
+
+export { useFloatingRootStore } from '../utils/popups/floating-root/useFloatingRootStore';
+export type { UseFloatingRootStoreOptions } from '../utils/popups/floating-root/useFloatingRootStore';
+export type { FloatingRootStore } from '../utils/popups/floating-root/FloatingRootStore';
+export type { PositioningInteractionStore } from '../utils/popups/types';
 
 const AVAILABLE_WIDTH_VAR = CommonPositionerCssVars.availableWidth;
 const AVAILABLE_HEIGHT_VAR = CommonPositionerCssVars.availableHeight;
@@ -124,8 +126,6 @@ interface SideShiftMode {
 
 export type CollisionAvoidance = SideFlipMode | SideShiftMode;
 
-type UseFloatingHook = (options: UseFloatingOptions) => UseFloatingReturn;
-
 /**
  * Attaches value-level dependencies to a middleware so the position engine's
  * deep-equal middleware memo invalidates when they change. The Solid stand-in
@@ -141,17 +141,10 @@ function withDeps(middleware: Middleware, deps: unknown[]): Middleware {
  * `useFloating` hook.
  *
  * Solid port notes: `params` should be a reactive object (use getters for reactive values);
- * reactive return values are accessors. `floatingRootContext` and `externalTree` are read once.
+ * reactive return values are accessors. `interactionStore` is read once.
  */
 export function useAnchorPositioning(
-  params: UseAnchorPositioningParameters & { floatingRootContext: FloatingRootContext },
-): UseAnchorPositioningReturnValue {
-  return useAnchorPositioningWithHook(params, useBaseUIFloating as UseFloatingHook);
-}
-
-export function useAnchorPositioningWithHook(
   params: UseAnchorPositioningParameters,
-  useFloatingHook: UseFloatingHook,
 ): UseAnchorPositioningReturnValue {
   // Public parameters
   const positionMethod = () => params.positionMethod ?? 'absolute';
@@ -162,21 +155,32 @@ export function useAnchorPositioningWithHook(
   const disableAnchorTracking = () => params.disableAnchorTracking ?? false;
   // Private parameters
   const keepMounted = () => params.keepMounted ?? false;
-  const floatingRootContext = untrack(() => params.floatingRootContext);
+  const interactionStore = untrack(() => params.interactionStore);
   const mounted = () => params.mounted;
   const lazyFlip = () => params.lazyFlip ?? false;
-  const externalTree = untrack(() => params.externalTree);
 
-  const [mountSide, setMountSide] = createSignal<PhysicalSide | null>(null, { ownedWrite: true });
+  const [mountPlacement, setMountPlacement] = createSignal<Placement | null>(null, {
+    ownedWrite: true,
+  });
 
   createRenderEffect(
     () => mounted(),
     (isMounted) => {
-      if (!isMounted && untrack(mountSide) !== null) {
-        setMountSide(null);
+      if (!isMounted && untrack(mountPlacement) !== null) {
+        setMountPlacement(null);
       }
     },
   );
+
+  const lockAlign = () => lazyFlip() === 'placement';
+  const mountSide = () => {
+    const placementValue = mountPlacement();
+    return placementValue ? getSide(placementValue) : null;
+  };
+  const mountAlign = (): Align | null => {
+    const placementValue = mountPlacement();
+    return placementValue && lockAlign() ? getAlignment(placementValue) || 'center' : null;
+  };
 
   const collisionAvoidanceSide = () => params.collisionAvoidance.side || 'flip';
   const collisionAvoidanceAlign = () => params.collisionAvoidance.align || 'flip';
@@ -200,7 +204,9 @@ export function useAnchorPositioningWithHook(
       } satisfies Record<Side, PhysicalSide>
     )[sideParam()];
 
-  const placement = () => (align() === 'center' ? side() : (`${side()}-${align()}` as Placement));
+  const placementAlign = (): Align => mountAlign() || align();
+  const placement = () =>
+    placementAlign() === 'center' ? side() : (`${side()}-${placementAlign()}` as Placement);
 
   const collisionPadding = (): { top: number; right: number; bottom: number; left: number } => {
     const collisionPaddingParam = params.collisionPadding ?? 5;
@@ -220,19 +226,18 @@ export function useAnchorPositioningWithHook(
     };
   };
 
-  const commonCollisionProps = () =>
-    ({
+  const commonCollisionProps = () => {
+    const collisionBoundary = params.collisionBoundary ?? 'clipping-ancestors';
+    return {
       boundary:
-        params.collisionBoundary === 'clipping-ancestors'
+        collisionBoundary === 'clipping-ancestors'
           ? ('clippingAncestors' as const)
-          : params.collisionBoundary,
+          : collisionBoundary,
       padding: collisionPadding(),
-    }) as const;
+    } as const;
+  };
 
-  // Using a ref assumes that the arrow element is always present in the DOM for the lifetime of the
-  // popup. If this assumption ends up being false, we can switch to state to manage the arrow's
-  // presence.
-  const arrowRef = createRef<Element>();
+  const arrowElementRef = createRef<Element>();
 
   const shiftDisabled = () => collisionAvoidanceAlign() === 'none' && collisionAvoidanceSide() !== 'shift';
   const crossAxisShiftEnabled = () =>
@@ -300,23 +305,33 @@ export function useAnchorPositioningWithHook(
       ),
     );
 
+    const flipOptions = {
+      ...commonCollisionPropsValue,
+      // Ensure the popup flips if it's been limited by its --available-height and it resizes.
+      // Since the size() padding is smaller than the flip() padding, flip() will take precedence.
+      padding: {
+        top: collisionPaddingValue.top + bias + biasTop,
+        right: collisionPaddingValue.right + bias + biasRight,
+        bottom: collisionPaddingValue.bottom + bias + biasBottom,
+        left: collisionPaddingValue.left + bias + biasLeft,
+      },
+      mainAxis: !shiftCrossAxisValue && collisionAvoidanceSideValue === 'flip',
+      crossAxis: collisionAvoidanceAlignValue === 'flip' ? ('alignment' as const) : false,
+      fallbackAxisSideDirection: collisionAvoidanceFallbackAxisSide(),
+    };
     const flipMiddleware =
       collisionAvoidanceSideValue === 'none'
         ? null
-        : flip({
-            ...commonCollisionPropsValue,
-            // Ensure the popup flips if it's been limited by its --available-height and it resizes.
-            // Since the size() padding is smaller than the flip() padding, flip() will take precedence.
-            padding: {
-              top: collisionPaddingValue.top + bias + biasTop,
-              right: collisionPaddingValue.right + bias + biasRight,
-              bottom: collisionPaddingValue.bottom + bias + biasBottom,
-              left: collisionPaddingValue.left + bias + biasLeft,
-            },
-            mainAxis: !shiftCrossAxisValue && collisionAvoidanceSideValue === 'flip',
-            crossAxis: collisionAvoidanceAlignValue === 'flip' ? 'alignment' : false,
-            fallbackAxisSideDirection: collisionAvoidanceFallbackAxisSide(),
-          });
+        : withDeps(
+            flip(
+              // Once size() has run in this pass (it may have raised the cap), accept its new cap.
+              ({ middlewareData }) =>
+                middlewareData.size
+                  ? { ...flipOptions, padding: collisionPaddingValue }
+                  : flipOptions,
+            ),
+            [flipOptions],
+          );
     const shiftMiddleware = shiftDisabled()
       ? null
       : withDeps(
@@ -330,10 +345,10 @@ export function useAnchorPositioningWithHook(
               stickyValue || shiftCrossAxisValue
                 ? undefined
                 : limitShift((limitData) => {
-                    if (!arrowRef.current) {
+                    if (!arrowElementRef.current) {
                       return {};
                     }
-                    const { width, height } = arrowRef.current.getBoundingClientRect();
+                    const { width, height } = arrowElementRef.current.getBoundingClientRect();
                     const sideAxis = getSideAxis(getSide(limitData.placement));
                     const arrowSize = sideAxis === 'y' ? width : height;
                     const currentCollisionPadding = untrack(collisionPadding);
@@ -357,10 +372,12 @@ export function useAnchorPositioningWithHook(
         );
 
     // https://floating-ui.com/docs/flip#combining-with-shift
+    // Keyed on the alignment actually being requested, not the raw prop: a locked alignment can
+    // differ from `align`, and the ordering has to match the placement that is asked for.
     if (
       collisionAvoidanceSideValue === 'shift' ||
       collisionAvoidanceAlignValue === 'shift' ||
-      align() === 'center'
+      placementAlign() === 'center'
     ) {
       middlewareList.push(shiftMiddleware, flipMiddleware);
     } else {
@@ -393,10 +410,9 @@ export function useAnchorPositioningWithHook(
         arrow((state) => ({
           // `transform-origin` calculations rely on an element existing. If the arrow hasn't been set,
           // we'll create a fake element.
-          element: arrowRef.current || ownerDocument(state.elements.floating).createElement('div'),
+          element: arrowElementRef.current || ownerDocument(state.elements.floating).createElement('div'),
           // No padding for the fake arrow: it would displace aligned popups on narrow anchors.
-          padding: arrowRef.current ? untrack(arrowPadding) : 0,
-          offsetParent: 'floating',
+          padding: arrowElementRef.current ? untrack(arrowPadding) : 0,
         })),
         [arrowPadding()],
       ),
@@ -415,7 +431,7 @@ export function useAnchorPositioningWithHook(
           const renderedSide = getSide(renderedPlacement);
           const renderedAlign = getAlignment(renderedPlacement);
           const isVertical = getSideAxis(renderedSide) === 'y';
-          const arrowEl = arrowRef.current;
+          const arrowEl = arrowElementRef.current;
 
           const sideOffsetOption = untrack(readSideOffset);
           const sideOffsetValue =
@@ -477,13 +493,8 @@ export function useAnchorPositioningWithHook(
     (isMounted) => {
       // Ensure positioning doesn't run initially for `keepMounted` elements that
       // aren't initially open.
-      if (!isMounted && floatingRootContext) {
-        floatingRootContext.update({
-          referenceElement: null,
-          floatingElement: null,
-          domReferenceElement: null,
-          positionReference: null,
-        });
+      if (!isMounted) {
+        interactionStore.clearPositioning();
       }
     },
   );
@@ -501,8 +512,8 @@ export function useAnchorPositioningWithHook(
     ...args: [Element | VirtualElement, HTMLElement, () => void]
   ): (() => void) => autoUpdate(...args, untrack(autoUpdateOptions));
 
-  const returnedFloating = useFloatingHook({
-    rootContext: floatingRootContext,
+  const returnedFloating = useBaseUIFloating({
+    rootStore: interactionStore,
     get open() {
       return keepMounted() ? mounted() : undefined;
     },
@@ -518,11 +529,17 @@ export function useAnchorPositioningWithHook(
     get whileElementsMounted() {
       return keepMounted() ? undefined : whileElementsMountedFn;
     },
-    get nodeId() {
-      return params.nodeId;
-    },
-    externalTree,
   });
+
+  // An arrow that mounts or unmounts after the popup is positioned doesn't resize the positioner,
+  // so reposition explicitly. Deferred so an anchor that changed in the same pass is registered
+  // first.
+  const arrowRef = (element: Element | null) => {
+    arrowElementRef.current = element;
+    if (untrack(returnedFloating.isPositioned)) {
+      queueMicrotask(returnedFloating.update);
+    }
+  };
 
   const { refs, elements, update, context } = returnedFloating;
   const isPositioned = returnedFloating.isPositioned;
@@ -644,25 +661,29 @@ export function useAnchorPositioningWithHook(
   const renderedAlign = (): Align => getAlignment(returnedFloating.placement()) || 'center';
   const anchorHidden = () => Boolean(middlewareData().hide?.referenceHidden);
 
-  // Locks the flip (makes it "sticky") so it doesn't prefer a given placement
-  // and flips back lazily, not eagerly. Ideal for filtered lists that change
-  // the size of the popup dynamically to avoid unwanted flipping when typing.
+  // Locks the flipped side, and the alignment too when the consumer opts in, while filtering
+  // resizes the popup.
   createRenderEffect(
     () => ({
       lazyFlip: lazyFlip(),
+      lockAlign: lockAlign(),
       mounted: mounted(),
       isPositioned: isPositioned(),
+      renderedPlacement: returnedFloating.placement(),
       renderedSide: renderedSide(),
+      renderedAlign: renderedAlign(),
       side: side(),
+      placementAlign: placementAlign(),
     }),
     (current) => {
       if (
         current.lazyFlip &&
         current.mounted &&
         current.isPositioned &&
-        current.renderedSide !== current.side
+        (current.renderedSide !== current.side ||
+          (current.lockAlign && current.renderedAlign !== current.placementAlign))
       ) {
-        setMountSide(current.renderedSide);
+        setMountPlacement(current.renderedPlacement);
       }
     },
   );
@@ -850,10 +871,12 @@ export interface UseAnchorPositioningSharedParameters {
 
 export interface UseAnchorPositioningParameters extends UseAnchorPositioningSharedParameters {
   keepMounted?: boolean | undefined;
-  floatingRootContext?: FloatingRootContext | undefined;
+  /**
+   * The interaction store the popup is positioned with. Components without a popup store create
+   * one with `useFloatingRootStore`.
+   */
+  interactionStore: PositioningInteractionStore;
   mounted: boolean;
-  disableAnchorTracking: boolean;
-  nodeId?: string | undefined;
   adaptiveOrigin?: Middleware | undefined;
   collisionAvoidance: CollisionAvoidance;
   shift?:
@@ -862,8 +885,11 @@ export interface UseAnchorPositioningParameters extends UseAnchorPositioningShar
         rootBoundary?: 'layoutViewport' | undefined;
       }
     | undefined;
-  lazyFlip?: boolean | undefined;
-  externalTree?: FloatingTreeStore | undefined;
+  /**
+   * Locks a flipped placement so it doesn't flip back eagerly while filtering resizes the
+   * popup. `true` locks the side only; `'placement'` also locks the alignment.
+   */
+  lazyFlip?: boolean | 'placement' | undefined;
   /**
    * Optional middleware that can replace the measured reference rect before offsets and collision
    * middleware run. Used by Preview Card to position against a specific inline line box.
@@ -874,14 +900,14 @@ export interface UseAnchorPositioningParameters extends UseAnchorPositioningShar
 export interface UseAnchorPositioningReturnValue {
   positionerStyles: Accessor<JSX.CSSProperties>;
   arrowStyles: Accessor<JSX.CSSProperties>;
-  arrowRef: RefObject<Element>;
+  arrowRef: (element: Element | null) => void;
   arrowUncentered: Accessor<boolean>;
   side: Accessor<Side>;
   align: Accessor<Align>;
   physicalSide: Accessor<PhysicalSide>;
   anchorHidden: Accessor<boolean>;
   refs: UseFloatingReturn['refs'];
-  context: FloatingContext;
+  context: PopupPositioningContext;
   isPositioned: Accessor<boolean>;
   update: () => void;
 }

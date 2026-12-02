@@ -8,7 +8,7 @@ import {
   PopupTriggerMap,
   type PopupTriggerStoreKeys,
   updateInlineRectCoords,
-} from '../../utils/popups';
+} from '../../utils/legacy-popups';
 import { type PreviewCardRoot } from '../root/PreviewCardRoot';
 import { REASONS } from '../../internals/reasons';
 import { NullStore } from '../../utils/NullStore';

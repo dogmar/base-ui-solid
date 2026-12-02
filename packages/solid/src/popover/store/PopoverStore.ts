@@ -14,7 +14,7 @@ import {
   PopupTriggerMap,
   type PopupTriggerStoreKeys,
   createPopupOpenState,
-} from '../../utils/popups';
+} from '../../utils/legacy-popups';
 import { PATIENT_CLICK_THRESHOLD } from '../../internals/constants';
 import type { AdaptiveOriginMiddleware } from '../../utils/adaptiveOriginConstants';
 import { Store } from '../../solid-utils/store';

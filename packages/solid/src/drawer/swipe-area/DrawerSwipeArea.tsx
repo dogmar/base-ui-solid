@@ -15,7 +15,7 @@ import * as DrawerPopupDataAttributes from '../popup/DrawerPopupDataAttributes';
 import * as DrawerBackdropCssVars from '../backdrop/DrawerBackdropCssVars';
 import { useDrawerRootContext, type DrawerSwipeDirection } from '../root/DrawerRootContext';
 import { useBaseUiId } from '../../internals/useBaseUiId';
-import { useTriggerRegistration } from '../../utils/popups';
+import { useTriggerRegistration } from '../../utils/legacy-popups';
 import { useDrawerProviderContext } from '../provider/DrawerProviderContext';
 import { isVirtualClick } from '../../floating-ui-react/utils/event';
 import { createRef } from '../../solid-utils/refs';

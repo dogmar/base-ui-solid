@@ -8,7 +8,7 @@ import {
   useAnchorPositioningWithHook,
   type UseAnchorPositioningParameters,
   type UseAnchorPositioningReturnValue,
-} from '../../internals/useAnchorPositioning';
+} from '../../internals/legacyUseAnchorPositioning';
 
 export type UseNavigationMenuAnchorPositioningParameters = Omit<
   UseAnchorPositioningParameters,

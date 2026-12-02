@@ -16,7 +16,7 @@ import {
   usePopupRootStore,
   useOpenStateTransitions,
   usePopupInteractionProps,
-} from '../../utils/popups';
+} from '../../utils/legacy-popups';
 import { PreviewCardHandle } from '../store/PreviewCardHandle';
 import { IsolateChildren } from '../../solid-utils/isolateChildren';
 import { applyRef, type RefObject } from '../../solid-utils/refs';

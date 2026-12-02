@@ -1,4 +1,4 @@
-import type { UseAnchorPositioningReturnValue } from '../../internals/useAnchorPositioning';
+import type { UseAnchorPositioningReturnValue } from '../../internals/legacyUseAnchorPositioning';
 import { createOptionalContext, useOptionalContext } from '../../solid-utils/optionalContext';
 
 export type MenuPositionerContext = Pick<

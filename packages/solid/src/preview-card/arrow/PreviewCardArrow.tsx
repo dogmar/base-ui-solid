@@ -3,7 +3,7 @@ import type { JSX } from '@solidjs/web';
 import { usePreviewCardPositionerContext } from '../positioner/PreviewCardPositionerContext';
 import { usePreviewCardRootContext } from '../root/PreviewCardContext';
 import type { BaseUIComponentProps } from '../../internals/types';
-import type { Align, Side } from '../../internals/useAnchorPositioning';
+import type { Align, Side } from '../../internals/legacyUseAnchorPositioning';
 import { popupStateMapping } from '../../utils/popupStateMapping';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { IsolateChildren } from '../../solid-utils/isolateChildren';

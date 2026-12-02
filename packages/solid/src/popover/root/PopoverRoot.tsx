@@ -18,7 +18,7 @@ import {
   usePopupInteractionProps,
   usePopupRootSync,
   type PayloadChildRenderFunction,
-} from '../../utils/popups';
+} from '../../utils/legacy-popups';
 import { IsolateChildren } from '../../solid-utils/isolateChildren';
 import { applyRef, type RefObject } from '../../solid-utils/refs';
 import type { HTMLProps } from '../../internals/types';

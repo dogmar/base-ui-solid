@@ -60,6 +60,12 @@ overrides:
   'solid-js': '2.0.0-rc.4'
   '@solidjs/web': '2.0.0-rc.4'
   '@solidjs/signals': '2.0.0-rc.4'
+  # The 2.0.x stable compiler emits multi-source spreads as arrays, which the
+  # pinned rc.4 web runtime's `spread()` cannot consume (array props end up as
+  # numeric attributes); keep the compiler on the same RC as the runtime.
+  '@solidjs/compiler': '2.0.0-rc.4'
+  '@solidjs/babel-plugin': '2.0.0-rc.4'
+  '@solidjs/vite-plugin': '3.0.0-next.36'
 engineStrict: true
 updateNotifier: false
 autoDedupe: true

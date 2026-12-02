@@ -1,7 +1,7 @@
 import { createRenderEffect, untrack, type Accessor } from 'solid-js';
 import { isElement } from '@floating-ui/utils/dom';
 import type { BaseUIChangeEventDetails } from '../../internals/createBaseUIEventDetails';
-import type { PopupTriggerMap } from '../../utils/popups';
+import type { PopupTriggerMap } from '../../utils/legacy-popups';
 import { FloatingRootState, FloatingRootStore } from '../components/FloatingRootStore';
 
 /**

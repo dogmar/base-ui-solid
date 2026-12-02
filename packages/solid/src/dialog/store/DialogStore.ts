@@ -11,7 +11,7 @@ import {
   PopupStoreState,
   PopupTriggerMap,
   createPopupOpenState,
-} from '../../utils/popups';
+} from '../../utils/legacy-popups';
 
 export type State<Payload> = PopupStoreState<Payload> & {
   modal: boolean | 'trap-focus';

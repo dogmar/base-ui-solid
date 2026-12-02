@@ -2,7 +2,7 @@ import { omit } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { useNavigationMenuPositionerContext } from '../positioner/NavigationMenuPositionerContext';
 import { useNavigationMenuRootContext } from '../root/NavigationMenuRootContext';
-import type { Align, Side } from '../../internals/useAnchorPositioning';
+import type { Align, Side } from '../../internals/legacyUseAnchorPositioning';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { popupStateMapping } from '../../utils/popupStateMapping';
 import { useRenderElement } from '../../internals/useRenderElement';

@@ -18,7 +18,7 @@ import {
   type Align,
   type Side,
   type UseAnchorPositioningSharedParameters,
-} from '../../internals/useAnchorPositioning';
+} from '../../internals/legacyUseAnchorPositioning';
 import {
   useFloatingRootContextState,
   useNavigationMenuAnchorPositioning,

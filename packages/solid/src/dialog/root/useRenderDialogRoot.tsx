@@ -13,7 +13,7 @@ import {
   usePopupRootStore,
   usePopupRootSync,
   type PayloadChildRenderFunction,
-} from '../../utils/popups';
+} from '../../utils/legacy-popups';
 import { IsolateChildren } from '../../solid-utils/isolateChildren';
 import { applyRef } from '../../solid-utils/refs';
 

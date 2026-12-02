@@ -5,7 +5,7 @@ import { fireEvent, render, screen } from '@solidjs/testing-library';
 import { mergePropsN } from '../../merge-props';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
-import { PopupTriggerMap } from '../../utils/popups';
+import { PopupTriggerMap } from '../../utils/legacy-popups';
 import { FloatingRootStore } from '../components/FloatingRootStore';
 import { useFloating } from '../index';
 import { useClientPoint } from './useClientPoint';

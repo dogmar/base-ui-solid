@@ -8,7 +8,7 @@ import { useBaseUiId } from '../../internals/useBaseUiId';
 import { useNavigationMenuPositionerContext } from '../positioner/NavigationMenuPositionerContext';
 import { useDirection } from '../../internals/direction-context/DirectionContext';
 import { popupTransitionStateMapping } from '../../utils/popupStateMapping';
-import type { Align, Side } from '../../internals/useAnchorPositioning';
+import type { Align, Side } from '../../internals/legacyUseAnchorPositioning';
 import { getDisabledMountTransitionStyles } from '../../internals/getDisabledMountTransitionStyles';
 import { IsolateChildren } from '../../solid-utils/isolateChildren';
 

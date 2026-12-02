@@ -5,7 +5,7 @@ import { useScrollLock } from '../../solid-utils/useScrollLock';
 import { useDismiss } from '../../floating-ui-react';
 import { contains, getTarget } from '../../floating-ui-react/utils/element';
 import { DialogStore } from '../store/DialogStore';
-import { usePopupInteractionProps } from '../../utils/popups';
+import { usePopupInteractionProps } from '../../utils/legacy-popups';
 import type { HTMLProps } from '../../internals/types';
 
 /**

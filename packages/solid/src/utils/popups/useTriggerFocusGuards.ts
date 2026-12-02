@@ -1,18 +1,9 @@
 import { flush } from 'solid-js';
-import {
-  contains,
-  type FocusableElement,
-  getNextTabbable,
-  getTabbableAfterElement,
-  getTabbableBeforeElement,
-  isOutsideEvent,
-} from '../../floating-ui-react/utils';
-import {
-  type BaseUIChangeEventDetails,
-  createChangeEventDetails,
-} from '../../internals/createBaseUIEventDetails';
+import { getTabbableNearElement, isOutsideEvent } from './focus/tabbable';
+import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
+import type { BaseUIChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
-import { createRef, type RefObject } from '../../solid-utils/refs';
+import type { RefObject } from '../../solid-utils/refs';
 
 /**
  * Minimal store interface required by the focus guard hook.
@@ -22,6 +13,11 @@ interface TriggerFocusGuardStore {
   setOpen(open: boolean, eventDetails: BaseUIChangeEventDetails<typeof REASONS.focusOut>): void;
   select(key: 'positionerElement'): HTMLElement | null;
   context: {
+    /**
+     * Shared with the focus manager through `getInsideElements` so that blurring the trigger
+     * onto this guard does not close the popup before the guard's own focus handler runs.
+     */
+    readonly beforeTriggerFocusGuardRef: RefObject<HTMLElement>;
     readonly beforeContentFocusGuardRef: RefObject<HTMLElement>;
     readonly triggerFocusTargetRef: RefObject<HTMLElement>;
   };
@@ -38,21 +34,29 @@ export function useTriggerFocusGuards(
   store: TriggerFocusGuardStore,
   triggerElementRef: RefObject<HTMLElement>,
 ) {
-  const preFocusGuardRef = createRef<HTMLElement>();
+  function closeAndFocus(
+    event: FocusEvent,
+    direction: 1 | -1,
+    positionerElement: HTMLElement | null,
+  ) {
+    const guard = event.currentTarget as HTMLElement;
 
-  function handlePreFocusGuardFocus(event: FocusEvent) {
-    store.setOpen(
-      false,
-      createChangeEventDetails(REASONS.focusOut, event, event.currentTarget as HTMLElement),
-    );
+    store.setOpen(false, createChangeEventDetails(REASONS.focusOut, event, guard));
     // Commit the close synchronously (the Solid equivalent of React's `flushSync`)
     // before moving focus.
     flush();
 
-    const previousTabbable: FocusableElement | null = getTabbableBeforeElement(
-      preFocusGuardRef.current,
-    );
-    previousTabbable?.focus();
+    // The close callback may change the tab order. Resolve it after the flush, using
+    // the trigger as the anchor if the guard unmounted, even when its tabIndex is -1.
+    getTabbableNearElement(
+      guard.isConnected ? guard : triggerElementRef.current,
+      direction,
+      positionerElement,
+    )?.focus();
+  }
+
+  function handlePreFocusGuardFocus(event: FocusEvent) {
+    closeAndFocus(event, -1, store.select('positionerElement'));
   }
 
   function handleFocusTargetFocus(event: FocusEvent) {
@@ -60,29 +64,9 @@ export function useTriggerFocusGuards(
     if (positionerElement && isOutsideEvent(event, positionerElement)) {
       store.context.beforeContentFocusGuardRef.current?.focus();
     } else {
-      store.setOpen(
-        false,
-        createChangeEventDetails(REASONS.focusOut, event, event.currentTarget as HTMLElement),
-      );
-      // Commit the close synchronously (the Solid equivalent of React's `flushSync`)
-      // before moving focus.
-      flush();
-
-      let nextTabbable = getTabbableAfterElement(
-        store.context.triggerFocusTargetRef.current || triggerElementRef.current,
-      );
-
-      while (nextTabbable !== null && contains(positionerElement, nextTabbable)) {
-        const prevTabbable = nextTabbable;
-        nextTabbable = getNextTabbable(nextTabbable);
-        if (nextTabbable === prevTabbable) {
-          break;
-        }
-      }
-
-      nextTabbable?.focus();
+      closeAndFocus(event, 1, positionerElement);
     }
   }
 
-  return { preFocusGuardRef, handlePreFocusGuardFocus, handleFocusTargetFocus };
+  return { handlePreFocusGuardFocus, handleFocusTargetFocus };
 }

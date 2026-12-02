@@ -78,9 +78,10 @@ export function useTransitionStatus(
   );
 
   createEffect(
-    () => open(),
-    (isOpen) => {
-      if (!isOpen || enableIdleState) {
+    () => ({ open: open(), status: transitionStatus() }),
+    (current) => {
+      // Nothing to clear when the element mounted open or reopened after its exit settled.
+      if (!current.open || enableIdleState || current.status === undefined) {
         return undefined;
       }
 

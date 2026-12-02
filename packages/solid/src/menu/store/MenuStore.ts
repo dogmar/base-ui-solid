@@ -14,7 +14,7 @@ import {
   PopupStoreState,
   PopupTriggerMap,
   type PopupTriggerStoreKeys,
-} from '../../utils/popups';
+} from '../../utils/legacy-popups';
 
 export type State<Payload> = PopupStoreState<Payload> & {
   disabled: boolean;

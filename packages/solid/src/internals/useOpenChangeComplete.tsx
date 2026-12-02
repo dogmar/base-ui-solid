@@ -14,7 +14,11 @@ export function useOpenChangeComplete(parameters: UseOpenChangeCompleteParameter
   );
 
   createEffect(
-    () => ({ enabled: parameters.enabled ?? true, open: parameters.open }),
+    () => ({
+      enabled: parameters.enabled ?? true,
+      open: parameters.open,
+      restartKey: parameters.restartKey,
+    }),
     (current) => {
       if (!current.enabled) {
         return undefined;
@@ -51,6 +55,11 @@ export interface UseOpenChangeCompleteParameters {
    * @default false
    */
   batch?: boolean | undefined;
+  /**
+   * Restarts the wait when it changes, such as when the element attaches after the wait started.
+   * Reactive; use a getter.
+   */
+  restartKey?: unknown;
   /**
    * Function to call when the animation completes (or there is no animation).
    */

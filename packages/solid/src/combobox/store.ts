@@ -1,7 +1,7 @@
 import type { InteractionType } from '../base-utils/useEnhancedClickHandler';
 import type { TransitionStatus } from '../internals/useTransitionStatus';
 import type { HTMLProps } from '../internals/types';
-import type { Side } from '../internals/useAnchorPositioning';
+import type { Side } from '../internals/legacyUseAnchorPositioning';
 import { compareItemEquality } from '../internals/itemEquality';
 import { hasNullItemLabel } from '../internals/resolveValueLabel';
 import { Store } from '../solid-utils/store';

@@ -1,7 +1,7 @@
 import type { JSX } from '@solidjs/web';
 import { ComboboxTrigger } from '../../combobox/trigger/ComboboxTrigger';
 import type { FieldRootState } from '../../field/root/FieldRoot';
-import type { Side } from '../../internals/useAnchorPositioning';
+import type { Side } from '../../internals/legacyUseAnchorPositioning';
 import type { BaseUIComponentProps, NativeButtonProps } from '../../internals/types';
 
 /**

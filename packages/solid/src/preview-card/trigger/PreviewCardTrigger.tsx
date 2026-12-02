@@ -11,7 +11,7 @@ import {
   getInlineRectTriggerProps,
   usePopupHandleStore,
   useTriggerDataForwarding,
-} from '../../utils/popups';
+} from '../../utils/legacy-popups';
 import { CLOSE_DELAY, OPEN_DELAY } from '../utils/constants';
 import { safePolygon, useFocus, useHoverReferenceInteraction } from '../../floating-ui-react';
 import { mergeProps } from '../../merge-props';

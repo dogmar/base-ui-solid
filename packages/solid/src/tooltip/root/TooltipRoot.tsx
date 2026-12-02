@@ -15,7 +15,7 @@ import {
   useOpenStateTransitions,
   usePopupInteractionProps,
   type PayloadChildRenderFunction,
-} from '../../utils/popups';
+} from '../../utils/legacy-popups';
 import { mergeProps } from '../../merge-props';
 import { applyRef, type RefObject } from '../../solid-utils/refs';
 import { TooltipStore, type State as TooltipStoreState } from '../store/TooltipStore';

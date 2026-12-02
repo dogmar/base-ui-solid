@@ -44,7 +44,7 @@ import {
 import { useValueChanged } from '../../internals/useValueChanged';
 import { useOpenInteractionType } from '../../utils/useOpenInteractionType';
 import { getMaxScrollOffset, normalizeScrollOffset } from '../../utils/scrollEdges';
-import { FOCUSABLE_POPUP_PROPS } from '../../utils/popups';
+import { FOCUSABLE_POPUP_PROPS } from '../../utils/legacy-popups';
 import { mergeProps } from '../../merge-props';
 import { NOOP } from '../../internals/noop';
 import { Store } from '../../solid-utils/store';

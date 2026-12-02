@@ -1,5 +1,5 @@
 import { createOptionalContext, useOptionalContext } from '../../solid-utils/optionalContext';
-import type { UseAnchorPositioningReturnValue } from '../../internals/useAnchorPositioning';
+import type { UseAnchorPositioningReturnValue } from '../../internals/legacyUseAnchorPositioning';
 
 export type NavigationMenuPositionerContext = UseAnchorPositioningReturnValue;
 

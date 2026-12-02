@@ -1,7 +1,7 @@
 import { expect, test, vi } from 'vitest';
 import { createSignal, flush } from 'solid-js';
 import { render, waitFor } from '@solidjs/testing-library';
-import { PopupTriggerMap } from '../../utils/popups';
+import { PopupTriggerMap } from '../../utils/legacy-popups';
 import { FloatingRootStore } from '../components/FloatingRootStore';
 import { autoUpdate } from '../index';
 import type { UseFloatingReturn, VirtualElement } from '../types';

@@ -18,7 +18,7 @@ import type { StateAttributesMapping } from '../internals/getStateAttributesProp
 import { useDirection } from '../internals/direction-context/DirectionContext';
 import { usePopupAutoResize } from './usePopupAutoResize';
 import type { Dimensions } from '../floating-ui-react/types';
-import type { Side } from '../internals/useAnchorPositioning';
+import type { Side } from '../internals/legacyUseAnchorPositioning';
 import type { Store } from '../solid-utils/store';
 import { adaptiveOrigin } from './adaptiveOriginMiddleware';
 import * as CommonPopupCssVars from './CommonPopupCssVars';
