@@ -324,3 +324,17 @@ Study these before porting anything:
     passes vacuously. Fire `fireEvent.focusIn`/`fireEvent.focusOut` alongside (or use
     `element.focus()`/`user` events, which dispatch both), and break the behavior to confirm the test
     can fail.
+47. **Signal writes are invisible to synchronous reads until the next flush.** An event handler
+    that writes a signal and expects a later handler in the same task to read the new value (e.g.
+    `compositionstart` buffering text that the following `input` handler checks) reads the stale
+    value: React's `useState` closure has the same lag but re-renders between events, Solid 2.0
+    does not. Mirror such handler-to-handler state in a plain `let` and keep the signal only for
+    rendering (see `composing` in `OTPFieldInput`).
+48. **React's conditional prop spread (`...(cond && { tabIndex: -1 })`) is not a getter returning
+    `undefined`.** `mergeProps` copies an own key whose value is `undefined`, so a
+    `get tabindex() { return cond() ? -1 : undefined }` on an early props object silently erases a
+    value an earlier object (e.g. `CompositeItem`'s roving `tabindex`) set. Use a props-getter
+    entry that only assigns the key when the condition holds (see the disabled-group `tabindex` in
+    `RadioRoot`). Likewise, never `{ ...state, disabled }` a getter-based state object: spreading
+    evaluates the getters once; override through `Object.getOwnPropertyDescriptors` instead
+    (see `SliderThumb`).

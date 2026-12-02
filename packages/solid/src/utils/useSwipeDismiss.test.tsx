@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { flush } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import { fireEvent, render, screen } from '@solidjs/testing-library';
+import { createEvent, fireEvent, render, screen } from '@solidjs/testing-library';
 import { isJSDOM } from '#test-utils';
 import { createRef } from '../solid-utils/refs';
 import { getDisplacement, useSwipeDismiss, type UseSwipeDismissOptions } from './useSwipeDismiss';
