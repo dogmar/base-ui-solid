@@ -27,7 +27,7 @@ import { useDialogRootContext } from '../../dialog/root/DialogRootContext';
 import { useRenderDialogRoot } from '../../dialog/root/useRenderDialogRoot';
 import { useDrawerProviderContext } from '../provider/DrawerProviderContext';
 import type { DrawerHandle } from '../handle';
-import type { PayloadChildRenderFunction } from '../../utils/legacy-popups';
+import type { PayloadChildRenderFunction } from '../../utils/popups/popupRoot';
 import type { RefObject } from '../../solid-utils/refs';
 
 /**
