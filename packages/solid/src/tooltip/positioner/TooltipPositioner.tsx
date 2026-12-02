@@ -9,7 +9,6 @@ import type {
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useTooltipPortalContext } from '../portal/TooltipPortalContext';
 import { usePopupPositioner } from '../../utils/popups/popupPositioner';
-import { IsolateChildren } from '../../solid-utils/isolateChildren';
 
 /**
  * Positions the tooltip against the trigger.
@@ -51,7 +50,7 @@ export function TooltipPositioner(componentProps: TooltipPositioner.Props): JSX.
 
   return (
     <TooltipPositionerContext value={positioning}>
-      <IsolateChildren>{renderElement()}</IsolateChildren>
+      {renderElement()}
     </TooltipPositionerContext>
   );
 }

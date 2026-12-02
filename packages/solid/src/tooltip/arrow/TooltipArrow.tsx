@@ -6,7 +6,6 @@ import type { Side, Align } from '../../internals/useAnchorPositioning';
 import { popupStateMapping } from '../../utils/popups/popupStateMapping';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { useTooltipRootContext } from '../root/TooltipRootContext';
-import { IsolateChildren } from '../../solid-utils/isolateChildren';
 
 /**
  * Displays an element positioned against the tooltip anchor.
@@ -58,7 +57,7 @@ export function TooltipArrow(componentProps: TooltipArrow.Props): JSX.Element {
 
   // Isolated so re-resolutions of surrounding insertion scopes cannot
   // re-create the arrow element.
-  return <IsolateChildren>{element}</IsolateChildren>;
+  return element;
 }
 
 export interface TooltipArrowState {

@@ -12,7 +12,6 @@ import {
 } from '../../utils/popups/focus/tabbable';
 import { useNavigationMenuPositionerContext } from '../positioner/NavigationMenuPositionerContext';
 import { useBaseUiId } from '../../internals/useBaseUiId';
-import { IsolateChildren } from '../../solid-utils/isolateChildren';
 
 function Guards(props: { children: JSX.Element }): JSX.Element {
   const {
@@ -166,12 +165,12 @@ export function NavigationMenuViewport(componentProps: NavigationMenuViewport.Pr
   if (hasPositioner) {
     return (
       <Guards>
-        <IsolateChildren>{element}</IsolateChildren>
+        {element}
       </Guards>
     );
   }
 
-  return <IsolateChildren>{element}</IsolateChildren>;
+  return element;
 }
 
 export interface NavigationMenuViewportState {}

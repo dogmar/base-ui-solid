@@ -16,7 +16,6 @@ import { useFocus } from '../../utils/popups/interactions/useFocus';
 import { useHoverTriggerInteraction } from '../../utils/popups/interactions/useHoverTriggerInteraction';
 import { mergeProps } from '../../merge-props';
 import { createRef } from '../../solid-utils/refs';
-import { IsolateChildren } from '../../solid-utils/isolateChildren';
 
 /**
  * A link that opens the preview card.
@@ -148,7 +147,7 @@ function PreviewCardTriggerImpl<Payload>(
 
   // Isolated so re-resolutions of surrounding insertion scopes cannot
   // re-create the trigger element, which would churn trigger registration.
-  return <IsolateChildren>{element}</IsolateChildren>;
+  return element;
 }
 
 export interface PreviewCardTriggerState {

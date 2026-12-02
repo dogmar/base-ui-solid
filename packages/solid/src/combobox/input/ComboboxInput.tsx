@@ -25,7 +25,6 @@ import { REASONS } from '../../internals/reasons';
 import type { Side } from '../../internals/useAnchorPositioning';
 import { useDirection } from '../../internals/direction-context/DirectionContext';
 import { mergeProps } from '../../merge-props';
-import { IsolateChildren } from '../../solid-utils/isolateChildren';
 import { ComboboxInternalDismissButton } from '../utils/ComboboxInternalDismissButton';
 import {
   clickHighlightedItem,
@@ -511,7 +510,7 @@ export function ComboboxInput(componentProps: ComboboxInput.Props): JSX.Element 
       <Show when={open() && focusManagerModal()}>
         <ComboboxInternalDismissButton ref={store.context.startDismissRef} />
       </Show>
-      <IsolateChildren>{renderedInput}</IsolateChildren>
+      {renderedInput}
     </>
   );
 }

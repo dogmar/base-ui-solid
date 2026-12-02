@@ -12,7 +12,6 @@ import { CompositeList } from '../../internals/composite/list/CompositeList';
 import { stopEvent } from '../../utils/popups/event';
 import { clickHighlightedItem } from '../utils/parts';
 import { mergeProps } from '../../merge-props';
-import { IsolateChildren } from '../../solid-utils/isolateChildren';
 
 /**
  * A list container for the items.
@@ -131,14 +130,14 @@ export function ComboboxList(componentProps: ComboboxList.Props): JSX.Element {
   // `virtualized` must be stable for an item's lifetime (mirrors the React note), so the
   // branch is decided once.
   if (untrack(virtualized)) {
-    return <IsolateChildren>{renderElement()}</IsolateChildren>;
+    return renderElement();
   }
 
   // Isolated so re-resolutions of surrounding insertion scopes cannot re-create
   // the list element (whose ref writes reactive state).
   return (
     <CompositeList elementsRef={store.context.listRef} labelsRef={labelsRef()}>
-      <IsolateChildren>{renderElement()}</IsolateChildren>
+      {renderElement()}
     </CompositeList>
   );
 }

@@ -25,7 +25,6 @@ import { useTriggerFocusGuards } from '../../utils/popups/useTriggerFocusGuards'
 import { useOpenMethodTriggerProps } from '../../utils/popups/interactions/useOpenInteractionType';
 import { mergeProps } from '../../merge-props';
 import { createRef } from '../../solid-utils/refs';
-import { IsolateChildren } from '../../solid-utils/isolateChildren';
 import { createTextAnchor } from '../../solid-utils/textAnchor';
 
 /**
@@ -231,7 +230,7 @@ function PopoverTriggerImpl<Payload>(
         />
       </Show>
       {triggerStartAnchor}
-      <IsolateChildren>{element}</IsolateChildren>
+      {element}
       {triggerEndAnchor}
       <Show when={hasFocusGuards()}>
         <FocusGuard

@@ -24,7 +24,6 @@ import { getDelay } from '../../utils/popups/interactions/useHoverShared';
 import { mergeProps } from '../../merge-props';
 import { createRef } from '../../solid-utils/refs';
 import { useTimeout } from '../../solid-utils/timers';
-import { IsolateChildren } from '../../solid-utils/isolateChildren';
 import * as TooltipTriggerDataAttributes from './TooltipTriggerDataAttributes';
 
 import { OPEN_DELAY } from '../utils/constants';
@@ -318,7 +317,7 @@ function TooltipTriggerImpl<Payload>(
   // Isolated so re-resolutions of surrounding insertion scopes (a sibling
   // toggling in the same fragment) cannot re-create the trigger element,
   // which would churn trigger registration.
-  return <IsolateChildren>{element}</IsolateChildren>;
+  return element;
 }
 
 export interface TooltipTriggerState {

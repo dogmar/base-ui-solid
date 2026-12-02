@@ -10,7 +10,6 @@ import { useDirection } from '../../internals/direction-context/DirectionContext
 import { popupTransitionStateMapping } from '../../utils/popups/popupStateMapping';
 import type { Align, Side } from '../../internals/useAnchorPositioning';
 import { getDisabledMountTransitionStyles } from '../../internals/getDisabledMountTransitionStyles';
-import { IsolateChildren } from '../../solid-utils/isolateChildren';
 
 /**
  * A container for the navigation menu contents.
@@ -86,7 +85,7 @@ export function NavigationMenuPopup(componentProps: NavigationMenuPopup.Props): 
     stateAttributesMapping: popupTransitionStateMapping,
   });
 
-  return <IsolateChildren>{element}</IsolateChildren>;
+  return element;
 }
 
 export interface NavigationMenuPopupState {

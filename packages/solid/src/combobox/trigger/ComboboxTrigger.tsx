@@ -25,7 +25,6 @@ import { useListEmpty, usePopupSide } from '../utils/parts';
 import { mergeProps } from '../../merge-props';
 import { createRef } from '../../solid-utils/refs';
 import { useTimeout } from '../../solid-utils/timers';
-import { IsolateChildren } from '../../solid-utils/isolateChildren';
 
 /**
  * A button that opens the popup.
@@ -327,7 +326,7 @@ export function ComboboxTrigger(componentProps: ComboboxTrigger.Props): JSX.Elem
 
   // Isolated so re-resolutions of surrounding insertion scopes cannot re-create
   // the trigger element (whose ref writes reactive state).
-  return <IsolateChildren>{element}</IsolateChildren>;
+  return element;
 }
 
 export interface ComboboxTriggerState extends FieldRootState {
