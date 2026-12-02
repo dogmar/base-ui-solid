@@ -182,7 +182,7 @@ export class Store<
   ): ReturnType<Selectors[Key]>;
 
   select(key: any, ...args: any[]): any {
-    const selector = this.selectors![key as keyof Selectors];
+    const selector = this.selectors![key as string];
     return selector(this.currentState, ...args);
   }
 
@@ -202,7 +202,7 @@ export class Store<
   useState<Key extends keyof State>(key: Key): Accessor<State[Key]>;
 
   useState(key: any, ...args: any[]): any {
-    const selector = this.selectors?.[key as keyof Selectors];
+    const selector = this.selectors?.[key as string];
     // Memoized so downstream computations are only invalidated when the
     // *selected value* changes, not on every store write — the Solid
     // equivalent of `useStore`'s selector equality check in React (without

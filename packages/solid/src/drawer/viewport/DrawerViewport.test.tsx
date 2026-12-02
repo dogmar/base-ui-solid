@@ -85,11 +85,11 @@ describe.skipIf(!isJSDOM)('<Drawer.Viewport />', () => {
       });
     const removeSpy = vi
       .spyOn(document, 'removeEventListener')
-      .mockImplementation(function removeEventListener(this: Document, type, listener) {
+      .mockImplementation(function removeEventListener(this: Document, type, listener, options) {
         if (type === 'touchmove') {
           activeListeners.delete(listener);
         }
-        return EventTarget.prototype.removeEventListener.call(this, type, listener);
+        return EventTarget.prototype.removeEventListener.call(this, type, listener, options);
       });
 
     try {
