@@ -2,14 +2,29 @@ import { createSignal, onCleanup, Show } from 'solid-js';
 import { render, Dynamic } from '@solidjs/web';
 import { Home } from './Home';
 import { routes } from './routes';
+import type { RouteEntry } from './routes';
 import './index.css';
 
+function readPath() {
+  const path = location.hash.slice(1) || '/';
+  const redirect = routes.find((route) => route.type === 'redirect' && route.path === path);
+  if (redirect?.type === 'redirect') {
+    history.replaceState(history.state, '', `#${redirect.to}`);
+    return redirect.to;
+  }
+  return path;
+}
+
 function App() {
-  const [path, setPath] = createSignal(location.hash.slice(1) || '/');
-  const navigate = () => setPath(location.hash.slice(1) || '/');
+  const [path, setPath] = createSignal(readPath());
+  const navigate = () => setPath(readPath());
   window.addEventListener('hashchange', navigate);
   onCleanup(() => window.removeEventListener('hashchange', navigate));
-  const entry = () => routes.find((route) => route.path === path());
+  const entry = () =>
+    routes.find(
+      (route): route is Extract<RouteEntry, { type: 'route' }> =>
+        route.type === 'route' && route.path === path(),
+    );
 
   return (
     <div class="min-h-screen bg-gray-50 text-gray-900">

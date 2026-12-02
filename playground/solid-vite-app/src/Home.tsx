@@ -11,13 +11,21 @@ export function Home() {
       <nav aria-label="Examples">
         <ul class="grid gap-3 sm:grid-cols-3">
           <For each={routes}>
-            {(entry) => (
-              <li>
-                <a class="underline" href={`#${entry.path}`}>
-                  {entry.label}
-                </a>
-              </li>
-            )}
+            {(entry) => {
+              if (entry.type === 'header') {
+                return <li class="col-span-full font-semibold">{entry.label}</li>;
+              }
+              if (entry.type !== 'route' || !entry.showInNav) {
+                return null;
+              }
+              return (
+                <li>
+                  <a class="underline" href={`#${entry.path}`}>
+                    {entry.label}
+                  </a>
+                </li>
+              );
+            }}
           </For>
         </ul>
       </nav>

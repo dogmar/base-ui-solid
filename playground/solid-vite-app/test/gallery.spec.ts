@@ -184,3 +184,11 @@ test('toolbar placeholder link keeps the example mounted on pointer and keyboard
   await expect(page).toHaveURL(/#\/components\/toolbar$/);
   await expect(page.getByRole('toolbar')).toBeVisible();
 });
+
+test('performance shortcut redirects to the default experiment', async ({ page }) => {
+  await page.goto('./');
+  await expect(page.getByText('Performance benchmarks', { exact: true })).toBeVisible();
+  await page.goto('./#/perf');
+  await expect(page).toHaveURL(/#\/perf\/contained-triggers$/);
+  await expect(page.getByRole('button', { name: 'Run 10', exact: true })).toBeVisible();
+});

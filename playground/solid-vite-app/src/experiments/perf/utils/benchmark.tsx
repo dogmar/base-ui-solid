@@ -48,19 +48,21 @@ export default function PerformanceBenchmark(props: { children?: JSX.Element }) 
     });
   }
 
-  async function runBenchmark(iterations: number) {
+  async function runBenchmark(iterations: number, warmupIterations: number) {
     if (isRunning()) {
+      console.warn('Benchmark is already running.');
       return;
     }
+    console.log(`Running benchmark: ${iterations} iterations (+${warmupIterations} warmup)...`);
     setIsRunning(true);
     try {
       const results: number[] = [];
-      for (let i = 0; i < iterations + 5 && !disposed; i += 1) {
+      for (let i = 0; i < iterations + warmupIterations && !disposed; i += 1) {
         setShowBenchmark(false);
         flush();
         // eslint-disable-next-line no-await-in-loop
         const duration = await measureDomSettled();
-        if (i >= 5) {
+        if (i >= warmupIterations) {
           results.push(Math.round(duration * 10) / 10);
         }
       }
@@ -88,7 +90,7 @@ export default function PerformanceBenchmark(props: { children?: JSX.Element }) 
             type="button"
             class={styles.button}
             disabled={isRunning()}
-            onClick={() => runBenchmark(count)}
+            onClick={() => runBenchmark(count, 5)}
           >
             Run {count}
           </button>
