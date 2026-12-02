@@ -40,7 +40,7 @@ export function ToastProvider(props: ToastProvider.Props): JSX.Element {
         if (action === 'promise' && options.promise) {
           store.promiseToast(options.promise, options);
         } else if (action === 'update' && id) {
-          store.updateToast(id, options);
+          store.updateToast(id, options.updates);
         } else if (action === 'close') {
           store.closeToast(id);
         } else {

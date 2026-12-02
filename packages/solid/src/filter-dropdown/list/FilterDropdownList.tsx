@@ -1,4 +1,4 @@
-import { omit } from 'solid-js';
+import { createRenderEffect, omit } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { getTarget } from '../../base-utils/shadowDom';
 import { EMPTY_OBJECT } from '../../base-utils/empty';
@@ -37,6 +37,19 @@ export function FilterDropdownList(componentProps: FilterDropdownList.Props): JS
     context.setRenderedListId,
   );
 
+  // Solid port note: React re-runs the id ref when its identity changes with the id; here the
+  // rendered element re-publishes an id change itself.
+  let listElement: HTMLElement | null = null;
+  const handleListRef = (element: HTMLElement | null) => {
+    listElement = element;
+    registerIdRef(element);
+  };
+  createRenderEffect(id, () => {
+    if (listElement) {
+      registerIdRef(listElement);
+    }
+  });
+
   const defaultProps: HTMLProps = {
     // Chromium includes scrollable elements in sequential focus navigation by default.
     tabindex: -1,
@@ -70,7 +83,7 @@ export function FilterDropdownList(componentProps: FilterDropdownList.Props): JS
   };
 
   return useRenderElement('div', componentProps, {
-    ref: [registerIdRef],
+    ref: [handleListRef],
     props: [
       defaultProps,
       // The host's own props: a props getter keeps them reactive.

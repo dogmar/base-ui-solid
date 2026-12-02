@@ -1,5 +1,5 @@
 import { createOptionalContext, useOptionalContext } from '../../solid-utils/optionalContext';
-import { ToastStore } from '../store';
+import type { ToastStore } from '../store';
 
 export type ToastContext = ToastStore;
 

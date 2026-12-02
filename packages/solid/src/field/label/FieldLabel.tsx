@@ -6,7 +6,6 @@ import { useFieldRootContext } from '../../internals/field-root-context/FieldRoo
 import { fieldValidityMapping } from '../../internals/field-constants/constants';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
-import { useLabelableContext } from '../../internals/labelable-provider/LabelableContext';
 import { useLabel } from '../../internals/labelable-provider/useLabel';
 import { useFieldItemContext } from '../item/FieldItemContext';
 import { createRef } from '../../solid-utils/refs';
@@ -33,7 +32,6 @@ export function FieldLabel(componentProps: FieldLabel.Props): JSX.Element {
 
   const fieldRootContext = useFieldRootContext(false);
   const fieldItemContext = useFieldItemContext();
-  const { labelId } = useLabelableContext();
 
   const state: FieldLabelState = {
     get touched() {
@@ -59,7 +57,7 @@ export function FieldLabel(componentProps: FieldLabel.Props): JSX.Element {
   const labelRef = createRef<HTMLElement>();
   const labelProps = useLabel({
     get id() {
-      return labelId() ?? (typeof componentProps.id === 'string' ? componentProps.id : undefined);
+      return typeof componentProps.id === 'string' ? componentProps.id : undefined;
     },
     get native() {
       return nativeLabel();
