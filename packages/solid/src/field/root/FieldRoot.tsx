@@ -215,6 +215,7 @@ function FieldRootInner(componentProps: FieldRoot.Props): JSX.Element {
     setDirty,
     setFilled,
     setFocused,
+    focusOwnerRef: { current: undefined },
     validationMode,
     shouldValidateOnChange,
     state,
