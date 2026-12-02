@@ -162,11 +162,14 @@ floating node ids that way).
 25. Conditional rendering with reactive conditions must go through JSX
     (`<Show>`, or the `enabled` accessor of `useRenderElement`) — never early
     `return null` based on a reactive read.
-26. `render` prop: function form `(props, state) => JSX` is called **once**, untracked, like a
-    component body; spreading `{...props}` in its JSX keeps everything reactive. A read of
-    `state` at the function's top level is a one-time read: branch in reactive positions
-    (`<Show>`, JSX expressions). The element form accepts a real DOM element
-    (`render={<hr />}`). `React.cloneElement`-based logic does not exist; do not port checks
+26. `render` prop has three tiers, all feeding the same props merge. A tag name (`render="a"`)
+    replaces the default element: attributes, handlers and the ref apply to it, and defaults
+    tied to the default element (`type="button"`, `alt=""`) follow the rendered tag. A component
+    reference (`render={A}`) and a function `(props, state) => JSX` are both called **once**,
+    untracked, through `createComponent`, like a component body; spreading `{...props}` keeps
+    everything reactive. A read of `state` at the function's top level is a one-time read: branch
+    in reactive positions (`<Show>`, JSX expressions). There is no element form
+    (`render={<hr />}`): it relied on `React.cloneElement`, which Solid lacks. Do not port checks
     that rely on element introspection.
     26a. `useRenderElement` resolves element props lazily: each key folds the `props` entries on
     read, with `mergePropsN`'s rules, and nothing is merged eagerly. A function entry (a props
@@ -299,6 +302,18 @@ Study these before porting anything:
   details, state attributes, group context.
 - `src/internals/useRenderElement.tsx`, `src/internals/propsChain.ts`,
   `src/merge-props/mergeProps.ts` — the engine.
+
+## Known divergences from the upstream mirror
+
+Part files mirror `packages/react/src` (paths, names, JSDoc, the order of their behavior code).
+These planned differences don't, so an upstream sync should expect hunks there not to apply:
+
+| Divergence                                       | Files                                                                     | Why                                                                                                                                           |
+| ------------------------------------------------ | ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `nativeButton` inferred from a `render` tag      | the 29 parts that read `nativeButton`, via `utils/resolveNativeButton.ts` | `render="a"` already says the element is not a button, so the flag isn't required                                                             |
+| Overloaded wrapper exports                       | `*/index.parts.ts` and the single-part `index.ts` files (195 parts)       | adds the `render="tag"` signature that re-types attributes for the tag (`internals/polymorphic.ts`) while keeping the `Part.Props` namespaces |
+| `IsolateChildren`/`createStableChildren` removed | the popup, provider and trigger parts that wrapped their output           | Solid-only additions; the lazy engine makes them unnecessary (rule 31), so these files moved back toward upstream                             |
+| No `render` element form                         | `internals/useRenderElement.tsx`, the toast label parts                   | depended on `React.cloneElement` (rule 26)                                                                                                    |
 
 ## New-popup-system ports (v1.9 re-port wave)
 
