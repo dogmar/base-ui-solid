@@ -14,7 +14,7 @@ import { createRef } from '../../solid-utils/refs';
  * Indicates whether the radio button is selected.
  * Renders a `<span>` element.
  *
- * Documentation: [Base UI Radio](https://base-ui.com/react/components/radio)
+ * Documentation: [Base UI Radio](https://base-ui.com/react/components/radio-group)
  */
 export function RadioIndicator(componentProps: RadioIndicator.Props): JSX.Element {
   const elementProps = omit(

@@ -14,21 +14,24 @@ import { ACTIVE_COMPOSITE_ITEM } from '../../internals/composite/constants';
 import { CompositeItem } from '../../internals/composite/item/CompositeItem';
 import type { FieldRootState } from '../../field/root/FieldRoot';
 import { useFieldRootContext } from '../../internals/field-root-context/FieldRootContext';
+import { useSetFieldFocused } from '../../internals/field-root-context/useSetFieldFocused';
 import { useFieldItemContext } from '../../field/item/FieldItemContext';
 import { useLabelableContext } from '../../internals/labelable-provider/LabelableContext';
 import { useAriaLabelledBy } from '../../internals/labelable-provider/useAriaLabelledBy';
+import { resolveRenderedAriaLabel } from '../../internals/resolveRenderedAriaLabel';
 import { useLabelableId } from '../../internals/labelable-provider/useLabelableId';
 import { useRadioGroupContext } from '../../radio-group/RadioGroupContext';
 import { serializeValue } from '../../internals/serializeValue';
+import { handleHiddenInputInvalid } from '../../internals/handleHiddenInputInvalid';
 import { applyRef, createRef, type Ref } from '../../solid-utils/refs';
-import { visuallyHidden, visuallyHiddenInput } from '../../solid-utils/visuallyHidden';
+import { visuallyHiddenInput, visuallyHiddenInputPinned } from '../../solid-utils/visuallyHidden';
 import { RadioRootContext } from './RadioRootContext';
 
 /**
  * Represents the radio button itself.
  * Renders a `<span>` element and a hidden `<input>` beside.
  *
- * Documentation: [Base UI Radio](https://base-ui.com/react/components/radio)
+ * Documentation: [Base UI Radio](https://base-ui.com/react/components/radio-group)
  */
 export function RadioRoot<Value>(componentProps: RadioRoot.Props<Value>): JSX.Element {
   const elementProps = omit(
@@ -84,6 +87,7 @@ export function RadioRoot<Value>(componentProps: RadioRoot.Props<Value>): JSX.El
       : (componentProps.value as unknown) === '';
 
   const radioRef = createRef<HTMLElement>();
+  const setFieldFocused = useSetFieldFocused(disabled, radioRef);
   const inputRef = createRef<HTMLInputElement>();
 
   const registerInput = (element: HTMLInputElement) =>
@@ -133,6 +137,7 @@ export function RadioRoot<Value>(componentProps: RadioRoot.Props<Value>): JSX.El
     inputRef,
     () => !nativeButton(),
     hiddenInputId,
+    () => resolveRenderedAriaLabel(componentProps),
   );
 
   const rootProps: HTMLProps = {
@@ -151,6 +156,15 @@ export function RadioRoot<Value>(componentProps: RadioRoot.Props<Value>): JSX.El
     get id() {
       return nativeButton() ? inputId() : id();
     },
+    // Only a fully disabled group leaves the tab order. A single disabled radio
+    // keeps the composite tab index.
+    ...(groupContext
+      ? {
+          get tabindex() {
+            return groupContext.disabled() ? -1 : undefined;
+          },
+        }
+      : EMPTY_OBJECT),
     onKeyDown(event: KeyboardEvent) {
       if (event.key === 'Enter') {
         // Radio only activates with Space. Preventing the keydown's default
@@ -173,6 +187,8 @@ export function RadioRoot<Value>(componentProps: RadioRoot.Props<Value>): JSX.El
       dispatchClickWithModifiers(input, event);
     },
     onFocus(event: FocusEvent) {
+      setFieldFocused(true);
+
       if (event.defaultPrevented || disabled() || readOnly() || !touched()) {
         return;
       }
@@ -180,6 +196,13 @@ export function RadioRoot<Value>(componentProps: RadioRoot.Props<Value>): JSX.El
       inputRef.current?.click();
 
       setGroupTouched(false);
+    },
+    onBlur() {
+      // A grouped radio's exit is cleared by the group's `contains`-guarded blur handler, so
+      // radio-to-radio moves inside the group don't churn the focused state.
+      if (!groupContext) {
+        setFieldFocused(false);
+      }
     },
   };
 
@@ -342,7 +365,8 @@ export function RadioRoot<Value>(componentProps: RadioRoot.Props<Value>): JSX.El
         id={hiddenInputId()}
         name={name()}
         tabindex={-1}
-        style={name() ? visuallyHiddenInput : visuallyHidden}
+        style={name() ? visuallyHiddenInput : visuallyHiddenInputPinned}
+        onInvalid={handleHiddenInputInvalid}
         aria-hidden="true"
         value={componentProps.value === undefined ? '' : serializeValue(componentProps.value)}
         disabled={disabled()}

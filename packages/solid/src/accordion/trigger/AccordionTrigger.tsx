@@ -107,7 +107,7 @@ export function AccordionTrigger(componentProps: AccordionTrigger.Props): JSX.El
       return state.open;
     },
     get disabled() {
-      return state.disabled;
+      return disabled();
     },
   };
 
