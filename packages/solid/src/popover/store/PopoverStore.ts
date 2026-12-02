@@ -4,7 +4,7 @@ import { NOOP } from '../../base-utils/empty';
 import { type InteractionType } from '../../base-utils/useEnhancedClickHandler';
 import { type PopoverRoot } from '../root/PopoverRoot';
 import { REASONS } from '../../internals/reasons';
-import { NullStore } from '../../utils/NullStore';
+import { NullStore } from '../../utils/popups/NullStore';
 import {
   attachPreventUnmountOnClose,
   createInitialPopupStoreState,
@@ -16,7 +16,7 @@ import {
   createPopupOpenState,
 } from '../../utils/legacy-popups';
 import { PATIENT_CLICK_THRESHOLD } from '../../internals/constants';
-import type { AdaptiveOriginMiddleware } from '../../utils/adaptiveOriginConstants';
+import type { AdaptiveOriginMiddleware } from '../../utils/popups/positioning/adaptiveOriginConstants';
 import { Store } from '../../solid-utils/store';
 import { createRef, type RefObject } from '../../solid-utils/refs';
 

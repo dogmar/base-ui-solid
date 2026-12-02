@@ -1,27 +1,26 @@
 import { createMemo, omit, untrack, Show } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { isElement } from '@floating-ui/utils/dom';
+import { closest, contains, getTarget } from '../../base-utils/shadowDom';
 import { useTooltipRootContext } from '../root/TooltipRootContext';
 import type { BaseUIComponentProps, BaseUIEvent } from '../../internals/types';
-import { triggerOpenStateMapping } from '../../utils/popupStateMapping';
+import { triggerOpenStateMapping } from '../../utils/popups/popupStateMapping';
 import { useRenderElement } from '../../internals/useRenderElement';
-import { usePopupHandleStore, useTriggerDataForwarding } from '../../utils/legacy-popups';
+import { usePopupHandleStore } from '../../utils/popups/usePopupHandleStore';
+import { useTriggerDataForwarding } from '../../utils/popups/popupStoreUtils';
 import { useBaseUiId } from '../../internals/useBaseUiId';
-import { TooltipHandle } from '../store/TooltipHandle';
+import type { TooltipHandle } from '../store/TooltipHandle';
 import type { TooltipHandleStore } from '../store/TooltipStore';
 import { useTooltipProviderContext } from '../provider/TooltipProviderContext';
-import {
-  safePolygon,
-  useDelayGroup,
-  useFocus,
-  useHoverReferenceInteraction,
-} from '../../floating-ui-react';
-import { contains } from '../../floating-ui-react/utils/element';
-import { isMouseLikePointerType } from '../../floating-ui-react/utils/event';
+import { safePolygon } from '../../utils/popups/interactions/safePolygon';
+import { useDelayGroup } from '../../utils/popups/delay-group/FloatingDelayGroup';
+import { useFocus } from '../../utils/popups/interactions/useFocus';
+import { useHoverTriggerInteraction } from '../../utils/popups/interactions/useHoverTriggerInteraction';
+import { isMouseLikePointerType } from '../../utils/popups/event';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
-import { useHoverInteractionSharedState } from '../../floating-ui-react/hooks/useHoverInteractionSharedState';
-import { getDelay } from '../../floating-ui-react/hooks/useHoverShared';
+import { getHoverIntent } from '../../utils/popups/interactions/hoverIntent';
+import { getDelay } from '../../utils/popups/interactions/useHoverShared';
 import { mergeProps } from '../../merge-props';
 import { createRef } from '../../solid-utils/refs';
 import { useTimeout } from '../../solid-utils/timers';
@@ -33,37 +32,8 @@ import { OPEN_DELAY } from '../utils/constants';
 const TOOLTIP_TRIGGER_IDENTIFIER = 'data-base-ui-tooltip-trigger';
 
 function getTargetElement(event: Event): Element | null {
-  if ('composedPath' in event) {
-    const path = event.composedPath();
-    for (let i = 0; i < path.length; i += 1) {
-      const element = path[i];
-      if (isElement(element)) {
-        return element;
-      }
-    }
-  }
-
-  const target = event.target;
-  if (isElement(target)) {
-    return target;
-  }
-
-  return null;
-}
-
-function closestEnabledTooltipTrigger(element: Element | null): Element | null {
-  let current = element;
-  while (current) {
-    const trigger = current.closest(`[${TOOLTIP_TRIGGER_IDENTIFIER}]`);
-    if (trigger) {
-      return trigger;
-    }
-
-    const root = current.getRootNode();
-    current = 'host' in root && isElement(root.host) ? root.host : null;
-  }
-
-  return null;
+  const target = getTarget(event);
+  return isElement(target) ? target : null;
 }
 
 /**
@@ -128,7 +98,6 @@ function TooltipTriggerImpl<Payload>(
   const thisTriggerId = useBaseUiId(() => componentProps.id as string | undefined);
   const isTriggerActive = store.useState('isTriggerActive', thisTriggerId);
   const isOpenedByThisTrigger = store.useState('isOpenedByTrigger', thisTriggerId);
-  const floatingRootContext = store.state.floatingRootContext;
 
   const triggerElementRef = createRef<Element>();
 
@@ -153,20 +122,17 @@ function TooltipTriggerImpl<Payload>(
   );
 
   const providerDelay = useTooltipProviderContext();
-  const { activeIdRef, delayRef, isInstantPhase, hasProvider } = useDelayGroup(
-    floatingRootContext,
-    {
-      get open() {
-        return isOpenedByThisTrigger();
-      },
+  const { activeIdRef, delayRef, isInstantPhase, hasProvider } = useDelayGroup(store, {
+    get open() {
+      return isOpenedByThisTrigger();
     },
-  );
-  const hoverInteraction = useHoverInteractionSharedState(floatingRootContext);
+  });
+  const hoverIntent = getHoverIntent(store);
 
   store.useSyncedValue('isInstantPhase', isInstantPhase);
 
   const rootDisabled = store.useState('disabled');
-  const disabled = () => componentProps.disabled ?? rootDisabled();
+  const disabled = () => (componentProps.disabled ?? false) || rootDisabled();
   const trackCursorAxis = store.useState('trackCursorAxis');
   const disableHoverablePopup = store.useState('disableHoverablePopup');
 
@@ -189,7 +155,7 @@ function TooltipTriggerImpl<Payload>(
       return false;
     }
 
-    const nearestTrigger = closestEnabledTooltipTrigger(target);
+    const nearestTrigger = closest(target, `[${TOOLTIP_TRIGGER_IDENTIFIER}]`);
     return (
       nearestTrigger !== null && nearestTrigger !== triggerEl && contains(triggerEl, nearestTrigger)
     );
@@ -200,15 +166,13 @@ function TooltipTriggerImpl<Payload>(
 
     isNestedTriggerHovered = nestedTriggerHovered;
     if (nestedTriggerHovered) {
-      hoverInteraction.openChangeTimeout.clear();
-      hoverInteraction.restTimeout.clear();
-      hoverInteraction.restTimeoutPending = false;
+      hoverIntent.cancelPendingOpen();
       nestedTriggerOpenTimeout.clear();
     }
     return nestedTriggerHovered;
   }
 
-  const hoverProps = useHoverReferenceInteraction(floatingRootContext, {
+  const hoverProps = useHoverTriggerInteraction(store, {
     get enabled() {
       return !disabled();
     },
@@ -228,13 +192,12 @@ function TooltipTriggerImpl<Payload>(
     get isActiveTrigger() {
       return isTriggerActive();
     },
-    isClosing: () => store.select('transitionStatus') === 'ending',
     shouldOpen() {
       return !isNestedTriggerHovered;
     },
   });
 
-  const focus = useFocus(floatingRootContext, {
+  const focus = useFocus(store, {
     get enabled() {
       return !disabled();
     },
@@ -288,9 +251,10 @@ function TooltipTriggerImpl<Payload>(
     }
   };
 
-  const rootTriggerProps = store.useState('triggerProps', isMountedByThisTrigger);
-  const shouldApplyRootTriggerProps = () =>
-    isMountedByThisTrigger() || trackCursorAxis() !== 'none';
+  const rootTriggerProps = store.useState(
+    'appliedTriggerProps',
+    () => isMountedByThisTrigger() || trackCursorAxis() !== 'none',
+  );
 
   const state: TooltipTriggerState = {
     get open() {
@@ -304,8 +268,7 @@ function TooltipTriggerImpl<Payload>(
     props: [
       hoverProps,
       (merged) => mergeProps(merged, focus.reference),
-      (merged) =>
-        mergeProps(merged, shouldApplyRootTriggerProps() ? rootTriggerProps() : undefined),
+      (merged) => mergeProps(merged, rootTriggerProps()),
       {
         onMouseOver(event: MouseEvent) {
           handleNestedTriggerHover(event);

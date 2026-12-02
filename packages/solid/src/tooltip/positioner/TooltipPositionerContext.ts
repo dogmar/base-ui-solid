@@ -1,5 +1,5 @@
 import { createOptionalContext, useOptionalContext } from '../../solid-utils/optionalContext';
-import type { UseAnchorPositioningReturnValue } from '../../internals/legacyUseAnchorPositioning';
+import type { UseAnchorPositioningReturnValue } from '../../internals/useAnchorPositioning';
 
 export type TooltipPositionerContext = Pick<
   UseAnchorPositioningReturnValue,

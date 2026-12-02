@@ -2,25 +2,26 @@ import { createEffect, createRenderEffect, createSignal, omit, onCleanup, untrac
 import type { JSX } from '@solidjs/web';
 import { isHTMLElement } from '@floating-ui/utils/dom';
 import { ownerDocument } from '../../base-utils/owner';
+import { activeElement, contains } from '../../base-utils/shadowDom';
 import {
-  FloatingNode,
-  FloatingTree,
-  useFloatingNodeId,
-  useFloatingParentNodeId,
-  type FloatingRootContext,
-} from '../../floating-ui-react';
-import { activeElement, contains } from '../../floating-ui-react/utils';
+  PopupTreeNode,
+  PopupTree,
+  usePopupNodeId,
+  usePopupParentNodeId,
+} from '../../utils/popups/tree/PopupTree';
+import type { FloatingRootStore } from '../../utils/popups/floating-root/FloatingRootStore';
 import { useRenderElement } from '../../internals/useRenderElement';
 import {
-  type NavigationMenuPopupAutoSizeResetState,
   NavigationMenuRootContext,
   NavigationMenuTreeContext,
   useNavigationMenuRootContext,
 } from './NavigationMenuRootContext';
+import type { NavigationMenuPopupAutoSizeResetState } from './NavigationMenuRootContext';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useOpenChangeComplete } from '../../internals/useOpenChangeComplete';
-import { useTransitionStatus } from '../../internals/useTransitionStatus';
-import { type BaseUIChangeEventDetails } from '../../internals/createBaseUIEventDetails';
+import { useUnmountAfterClose } from '../../internals/useUnmountAfterClose';
+import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
+import type { BaseUIChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
 import { useControlled } from '../../solid-utils/useControlled';
 import { applyRef, createRef, type RefObject } from '../../solid-utils/refs';
@@ -67,7 +68,7 @@ export function NavigationMenuRoot<Value = any>(
   const closeDelay = () => componentProps.closeDelay ?? 50;
   const orientation = () => componentProps.orientation ?? 'horizontal';
 
-  const nested = useFloatingParentNodeId() != null;
+  const nested = untrack(usePopupParentNodeId()) != null;
   const parentRootContext = useNavigationMenuRootContext(true);
 
   const [value, setValueUnwrapped] = useControlled<NavigationMenuRoot.Value<Value>>({
@@ -98,9 +99,10 @@ export function NavigationMenuRoot<Value = any>(
   const [activationDirection, setActivationDirection] = createSignal<
     'left' | 'right' | 'up' | 'down' | null
   >(null, { ownedWrite: true });
-  const [floatingRootContext, setFloatingRootContext] = createSignal<
-    FloatingRootContext | undefined
-  >(undefined, { ownedWrite: true });
+  const [floatingRootStore, setFloatingRootStore] = createSignal<FloatingRootStore | undefined>(
+    undefined,
+    { ownedWrite: true },
+  );
   const [viewportInert, setViewportInert] = createSignal(false, { ownedWrite: true });
 
   const prevTriggerElementRef: { current: Element | null | undefined } = { current: null };
@@ -118,7 +120,73 @@ export function NavigationMenuRoot<Value = any>(
     },
   };
 
-  const { mounted, setMounted, transitionStatus } = useTransitionStatus(open);
+  const [preventUnmountOnClose, setPreventUnmountOnClose] = createSignal(false, {
+    ownedWrite: true,
+  });
+  const {
+    mounted,
+    transitionStatus,
+    preventUnmountingOnClose,
+    forceUnmount: handleUnmount,
+  } = useUnmountAfterClose({
+    get open() {
+      return open();
+    },
+    ref: {
+      get current() {
+        return popupElement();
+      },
+    },
+    get preventUnmountOnClose() {
+      return preventUnmountOnClose();
+    },
+    setPreventUnmountOnClose,
+    onUnmount() {
+      const doc = ownerDocument(rootRef.current);
+      const activeEl = activeElement(doc);
+      const currentPopupElement = untrack(popupElement);
+
+      const isReturnFocusBlocked = closeReason ? blockedReturnFocusReasons.has(closeReason) : false;
+
+      if (
+        !isReturnFocusBlocked &&
+        isHTMLElement(prevTriggerElementRef.current) &&
+        (activeEl === ownerDocument(currentPopupElement).body ||
+          contains(currentPopupElement, activeEl)) &&
+        currentPopupElement
+      ) {
+        prevTriggerElementRef.current.focus({ preventScroll: true });
+        prevTriggerElementRef.current = undefined;
+      }
+
+      componentProps.onOpenChangeComplete?.(false);
+      setActivationDirection(null);
+      setFloatingRootStore(undefined);
+
+      currentContentRef.current = null;
+      closeReason = undefined;
+    },
+  });
+
+  // The viewport target may be the animated element instead of the popup.
+  useOpenChangeComplete({
+    get enabled() {
+      return mounted() && !open() && !preventUnmountingOnClose();
+    },
+    get open() {
+      return open();
+    },
+    ref: {
+      get current() {
+        return viewportTargetElement();
+      },
+    },
+    onComplete() {
+      if (!untrack(open)) {
+        handleUnmount();
+      }
+    },
+  });
 
   createRenderEffect(
     () => ({
@@ -162,14 +230,23 @@ export function NavigationMenuRoot<Value = any>(
 
   const setValue = (
     nextValue: NavigationMenuRoot.Value<Value>,
-    eventDetails: NavigationMenuRoot.ChangeEventDetails,
+    eventDetails: Omit<NavigationMenuRoot.ChangeEventDetails, 'preventUnmountOnClose'>,
   ) => {
     if (nextValue == null) {
       closeReason = eventDetails.reason;
     }
 
-    if (nextValue !== untrack(value)) {
-      componentProps.onValueChange?.(nextValue, eventDetails);
+    const changeEventDetails = eventDetails as NavigationMenuRoot.ChangeEventDetails;
+    // Navigation Menu only takes the request from `onValueChange` itself, not after an `await`.
+    let unmountPrevented = false;
+    changeEventDetails.preventUnmountOnClose = () => {
+      unmountPrevented = true;
+    };
+
+    const currentValue = untrack(value);
+
+    if (nextValue !== currentValue) {
+      componentProps.onValueChange?.(nextValue, changeEventDetails);
     }
 
     if (eventDetails.isCanceled) {
@@ -177,8 +254,13 @@ export function NavigationMenuRoot<Value = any>(
     }
 
     if (nextValue == null) {
+      // A redundant close (for example the trigger's blur after an imperative close) skips
+      // `onValueChange`, so it can't opt out again and must not discard the recorded opt-out.
+      if (currentValue != null) {
+        setPreventUnmountOnClose(unmountPrevented);
+      }
       setActivationDirection(null);
-      setFloatingRootContext(undefined);
+      setFloatingRootStore(undefined);
     }
 
     setValueUnwrapped(() => nextValue);
@@ -193,35 +275,10 @@ export function NavigationMenuRoot<Value = any>(
     }
   };
 
-  const handleUnmount = () => {
-    const doc = ownerDocument(rootRef.current);
-    const activeEl = activeElement(doc);
-    const currentPopupElement = untrack(popupElement);
-
-    const isReturnFocusBlocked = closeReason ? blockedReturnFocusReasons.has(closeReason) : false;
-
-    if (
-      !isReturnFocusBlocked &&
-      isHTMLElement(prevTriggerElementRef.current) &&
-      (activeEl === ownerDocument(currentPopupElement).body ||
-        contains(currentPopupElement, activeEl)) &&
-      currentPopupElement
-    ) {
-      prevTriggerElementRef.current.focus({ preventScroll: true });
-      prevTriggerElementRef.current = undefined;
-    }
-
-    setMounted(false);
-    componentProps.onOpenChangeComplete?.(false);
-    setActivationDirection(null);
-    setFloatingRootContext(undefined);
-
-    currentContentRef.current = null;
-    closeReason = undefined;
+  const actions: NavigationMenuRoot.Actions = {
+    unmount: handleUnmount,
+    close: () => setValue(null, createChangeEventDetails(REASONS.imperativeAction)),
   };
-
-  // Providing `actionsRef` opts into manual unmounting, so close completion hooks leave it mounted.
-  const actions: NavigationMenuRoot.Actions = { unmount: handleUnmount };
   createRenderEffect(
     () => componentProps.actionsRef,
     (actionsRef) => {
@@ -237,44 +294,6 @@ export function NavigationMenuRoot<Value = any>(
     if (actionsRef && actionsRef.current === actions) {
       applyRef(actionsRef, null);
     }
-  });
-
-  useOpenChangeComplete({
-    get enabled() {
-      return !componentProps.actionsRef;
-    },
-    get open() {
-      return open();
-    },
-    ref: {
-      get current() {
-        return popupElement();
-      },
-    },
-    onComplete() {
-      if (!untrack(open)) {
-        handleUnmount();
-      }
-    },
-  });
-
-  useOpenChangeComplete({
-    get enabled() {
-      return !componentProps.actionsRef;
-    },
-    get open() {
-      return open();
-    },
-    ref: {
-      get current() {
-        return viewportTargetElement();
-      },
-    },
-    onComplete() {
-      if (!untrack(open)) {
-        handleUnmount();
-      }
-    },
   });
 
   const contextValue: NavigationMenuRootContext<Value> = {
@@ -293,8 +312,8 @@ export function NavigationMenuRoot<Value = any>(
     setViewportTargetElement,
     activationDirection: () => (open() ? activationDirection() : null),
     setActivationDirection,
-    floatingRootContext,
-    setFloatingRootContext,
+    floatingRootStore,
+    setFloatingRootStore,
     currentContentRef,
     nested,
     rootRef,
@@ -318,8 +337,8 @@ export function NavigationMenuRoot<Value = any>(
   );
 
   if (!nested) {
-    // FloatingTree provides context to nested menus
-    return <FloatingTree>{jsx()}</FloatingTree>;
+    // PopupTree provides context to nested menus
+    return <PopupTree>{jsx()}</PopupTree>;
   }
 
   return jsx();
@@ -347,7 +366,9 @@ function TreeContext<Value>(props: {
     'ref',
   );
 
-  const nodeId = useFloatingNodeId();
+  const nodeIdAccessor = usePopupNodeId();
+  // The generated id is stable for the component's lifetime.
+  const nodeId = untrack(nodeIdAccessor);
   const { rootRef, nested, open } = useNavigationMenuRootContext();
 
   const state: NavigationMenuRootState = {
@@ -361,7 +382,7 @@ function TreeContext<Value>(props: {
   // user's children are created under the tree context providers.
   return (
     <NavigationMenuTreeContext value={nodeId}>
-      <FloatingNode id={nodeId}>
+      <PopupTreeNode id={nodeId}>
         <IsolateChildren>
           {useRenderElement(nested ? 'div' : 'nav', componentProps, {
             state,
@@ -369,7 +390,7 @@ function TreeContext<Value>(props: {
             props: [elementProps],
           })}
         </IsolateChildren>
-      </FloatingNode>
+      </PopupTreeNode>
     </NavigationMenuTreeContext>
   );
 }
@@ -391,8 +412,12 @@ export interface NavigationMenuRootProps<Value = any> extends BaseUIComponentPro
 > {
   /**
    * A ref to imperative actions.
+   * - `unmount`: Ends the closing phase of the navigation menu popup after an externally controlled closing animation finishes.
+   * Call `preventUnmountOnClose()` in `onValueChange` first, otherwise the navigation menu popup completes closing on its own.
+   * Whether it leaves the DOM is decided by `keepMounted` on the portal.
+   * - `close`: Closes the navigation menu imperatively when called.
    */
-  actionsRef?: RefObject<NavigationMenuRoot.Actions | null> | undefined;
+  actionsRef?: RefObject<NavigationMenuRoot.Actions> | undefined;
   /**
    * Event handler called after any animations complete when the navigation menu is closed.
    */
@@ -437,6 +462,7 @@ export interface NavigationMenuRootProps<Value = any> extends BaseUIComponentPro
 
 export interface NavigationMenuRootActions {
   unmount: () => void;
+  close: () => void;
 }
 
 export type NavigationMenuRootChangeEventReason =
@@ -447,10 +473,14 @@ export type NavigationMenuRootChangeEventReason =
   | typeof REASONS.focusOut
   | typeof REASONS.escapeKey
   | typeof REASONS.linkPress
+  | typeof REASONS.imperativeAction
   | typeof REASONS.none;
 
 export type NavigationMenuRootChangeEventDetails =
-  BaseUIChangeEventDetails<NavigationMenuRoot.ChangeEventReason>;
+  BaseUIChangeEventDetails<NavigationMenuRoot.ChangeEventReason> & {
+    /** Prevents the popup from unmounting until the `unmount` action is called. */
+    preventUnmountOnClose: () => void;
+  };
 
 export namespace NavigationMenuRoot {
   export type State = NavigationMenuRootState;
