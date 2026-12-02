@@ -1,4 +1,4 @@
-import { createRenderEffect, createSignal, omit } from 'solid-js';
+import { omit } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { useRenderElement } from '../../internals/useRenderElement';
 import type { BaseUIComponentProps } from '../../internals/types';
@@ -18,31 +18,11 @@ export function ComboboxChips(componentProps: ComboboxChips.Props): JSX.Element 
 
   const store = useComboboxRootContext();
 
-  const open = store.useState('open');
   const hasSelectionChips = store.useState('hasSelectionChips');
-
-  const [highlightedChipIndex, setHighlightedChipIndex] = createSignal<number | undefined>(
-    undefined,
-    { ownedWrite: true },
-  );
-
-  // The chip highlight is a closed-popup affordance: opening the popup drops it.
-  createRenderEffect(
-    () => ({ open: open(), highlightedChipIndex: highlightedChipIndex() }),
-    (current) => {
-      if (current.open && current.highlightedChipIndex !== undefined) {
-        setHighlightedChipIndex(undefined);
-      }
-    },
-  );
 
   const chipsRef = { current: [] as Array<HTMLButtonElement | null> };
 
-  const contextValue: ComboboxChipsContext = {
-    highlightedChipIndex,
-    setHighlightedChipIndex,
-    chipsRef,
-  };
+  const contextValue: ComboboxChipsContext = { chipsRef };
 
   // `useRenderElement` is called inside the providers so the chips rendered as children
   // resolve the chips and composite-list contexts.

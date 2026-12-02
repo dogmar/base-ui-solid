@@ -6,7 +6,7 @@ import { useComboboxChipsContext } from '../chips/ComboboxChipsContext';
 import { useComboboxRootContext } from '../root/ComboboxRootContext';
 import { useCompositeListItem } from '../../internals/composite/list/useCompositeListItem';
 import { ComboboxChipContext } from './ComboboxChipContext';
-import { stopEvent } from '../../floating-ui-react/utils';
+import { stopEvent } from '../../utils/popups/event';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
 import { useDirection } from '../../internals/direction-context/DirectionContext';
@@ -22,7 +22,7 @@ export function ComboboxChip(componentProps: ComboboxChip.Props): JSX.Element {
   const elementProps = omit(componentProps, 'render', 'className', 'class', 'style', 'ref');
 
   const store = useComboboxRootContext();
-  const { setHighlightedChipIndex, chipsRef } = useComboboxChipsContext()!;
+  const { chipsRef } = useComboboxChipsContext()!;
   const direction = useDirection();
 
   const disabled = store.useState('disabled');
@@ -56,21 +56,26 @@ export function ComboboxChip(componentProps: ComboboxChip.Props): JSX.Element {
 
       stopEvent(event);
 
+      // Commit the removal before focusing so `chipsRef` reflects the remaining chips.
       store.context.setIndices({
         activeIndex: null,
         selectedIndex: null,
         type: REASONS.keyboard,
+        event,
       });
       store.context.setSelectedValue(
         currentSelectedValue.filter((_: any, i: number) => i !== currentIndex),
         createChangeEventDetails(REASONS.none, event),
       );
+      flush();
     } else if (event.key === 'Enter' || event.key === ' ') {
       stopEvent(event);
       nextIndex = undefined;
     } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       stopEvent(event);
-      store.context.setOpen(true, createChangeEventDetails(REASONS.listNavigation, event));
+      // The input may mount when opening.
+      store.setOpen(true, createChangeEventDetails(REASONS.listNavigation, event));
+      flush();
       nextIndex = undefined;
     } else if (
       // Check for printable characters (letters, numbers, symbols)
@@ -117,9 +122,6 @@ export function ComboboxChip(componentProps: ComboboxChip.Props): JSX.Element {
               }
 
               const nextIndex = handleKeyDown(event);
-
-              setHighlightedChipIndex(nextIndex);
-              flush();
 
               if (nextIndex === undefined) {
                 store.context.inputRef.current?.focus();
