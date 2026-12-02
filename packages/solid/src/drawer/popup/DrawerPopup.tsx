@@ -220,8 +220,16 @@ export function DrawerPopup(componentProps: DrawerPopup.Props): JSX.Element {
     onPopupHeightChange(nextHeight);
   };
 
+  // The popup element attaches after this effect first runs, so it must be a tracked source:
+  // reading `popupRef.current` alone would leave the height unmeasured until `mounted` changes.
+  const popupElementState = store.useState('popupElement');
+
   createRenderEffect(
-    () => ({ mounted: mounted(), nestedDrawerOpen: nestedDrawerOpen() }),
+    () => ({
+      mounted: mounted(),
+      nestedDrawerOpen: nestedDrawerOpen(),
+      popupElement: popupElementState(),
+    }),
     (current) => {
       if (!current.mounted) {
         popupHeightCurrent = 0;
@@ -230,7 +238,7 @@ export function DrawerPopup(componentProps: DrawerPopup.Props): JSX.Element {
         return undefined;
       }
 
-      const popupElement = popupRef.current;
+      const popupElement = current.popupElement;
       if (!popupElement) {
         return undefined;
       }
@@ -252,14 +260,13 @@ export function DrawerPopup(componentProps: DrawerPopup.Props): JSX.Element {
   );
 
   createRenderEffect(
-    () => null,
-    () => {
-      const syncNestedSwipeProgress = () => {
-        const popupElement = popupRef.current;
-        if (!popupElement) {
-          return;
-        }
+    () => popupElementState(),
+    (popupElement) => {
+      if (!popupElement) {
+        return undefined;
+      }
 
+      const syncNestedSwipeProgress = () => {
         const progress = nestedSwipeProgressStore.getSnapshot();
         if (progress > 0) {
           popupElement.style.setProperty(DrawerBackdropCssVars.swipeProgress, `${progress}`);
@@ -270,13 +277,10 @@ export function DrawerPopup(componentProps: DrawerPopup.Props): JSX.Element {
 
       syncNestedSwipeProgress();
       const unsubscribe = nestedSwipeProgressStore.subscribe(syncNestedSwipeProgress);
-      const popupElement = popupRef.current;
 
       return () => {
         unsubscribe();
-        if (popupElement) {
-          popupElement.style.setProperty(DrawerBackdropCssVars.swipeProgress, '0');
-        }
+        popupElement.style.setProperty(DrawerBackdropCssVars.swipeProgress, '0');
       };
     },
   );

@@ -1,4 +1,4 @@
-import { createRenderEffect, omit } from 'solid-js';
+import { createRenderEffect, createSignal, omit } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { BaseUIComponentProps } from '../../internals/types';
 import type { StateAttributesMapping } from '../../internals/getStateAttributesProps';
@@ -33,11 +33,15 @@ export function DrawerIndent(componentProps: DrawerIndent.Props): JSX.Element {
   const visualStateStore = providerContext?.visualStateStore;
 
   const indentRef = createRef<HTMLDivElement>();
+  // The element attaches after this effect first runs, so it must be a tracked source; reading
+  // `indentRef.current` alone would leave the indent unsubscribed from the visual state.
+  const [indentElement, setIndentElement] = createSignal<HTMLDivElement | null>(null, {
+    ownedWrite: true,
+  });
 
   createRenderEffect(
-    () => null,
-    () => {
-      const element = indentRef.current;
+    () => indentElement(),
+    (element) => {
       if (!element || !visualStateStore) {
         return undefined;
       }
@@ -75,7 +79,7 @@ export function DrawerIndent(componentProps: DrawerIndent.Props): JSX.Element {
   };
 
   return useRenderElement('div', componentProps, {
-    ref: [indentRef],
+    ref: [indentRef, setIndentElement],
     state,
     props: [
       {

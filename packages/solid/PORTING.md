@@ -353,3 +353,12 @@ Study these before porting anything:
     React's merge implies (just before `elementProps`, so consumer handlers still run first). A
     value React forces over the consumer's (e.g. `role="dialog"`) goes in a getter entry after
     `elementProps`.
+51. **A render effect can't wait for a ref by reading `.current`.** `createRenderEffect` runs
+    during render, before `useRenderElement` attaches the element's ref. An effect with a source
+    that doesn't track the element (`() => null`, or unrelated state) that reads `someRef.current`
+    and returns early when it is `null` runs once, finds nothing, and never runs again: a
+    `ResizeObserver` is never created, a store is never subscribed. Make the element a tracked
+    source instead: read the store's element state (`store.useState('popupElement')`) or keep it in
+    a signal set by the ref (`ref: [elementRef, setElement]`), and take the element from the
+    effect's source value. `createEffect` runs after mount, so reading a ref there is fine; so is
+    deferring the read to a microtask as `SliderThumb` does.
