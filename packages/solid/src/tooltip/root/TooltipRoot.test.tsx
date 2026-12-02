@@ -515,9 +515,10 @@ describe.skipIf(!isJSDOM)('<Tooltip.Root />', () => {
         });
 
         it('keeps the tooltip disabled when the root is disabled and the trigger opts back in', async () => {
+          const onOpenChange = vi.fn();
           render(() => (
             <TestTooltip
-              rootProps={{ disabled: true }}
+              rootProps={{ disabled: true, onOpenChange }}
               triggerProps={{ disabled: false, delay: 0 }}
             />
           ));
@@ -525,12 +526,13 @@ describe.skipIf(!isJSDOM)('<Tooltip.Root />', () => {
 
           const trigger = screen.getByTestId('trigger');
 
-          expect(trigger).not.toHaveAttribute('data-trigger-disabled');
+          expect(trigger).toHaveAttribute('data-trigger-disabled');
 
           hoverTrigger(trigger);
           await settle();
 
           expect(screen.queryByText('Content')).toBe(null);
+          expect(onOpenChange).not.toHaveBeenCalled();
         });
       });
 

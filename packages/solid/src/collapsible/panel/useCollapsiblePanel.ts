@@ -437,7 +437,7 @@ export function useCollapsiblePanel(
         // be zero-sized at that point and the match highlight is dropped, so drop
         // those styles synchronously here.
         const hadStartingStyle = panel.hasAttribute(CollapsiblePanelDataAttributes.startingStyle);
-
+        panel.removeAttribute(CollapsiblePanelDataAttributes.startingStyle);
 
         parameters.setOpen(true);
 
