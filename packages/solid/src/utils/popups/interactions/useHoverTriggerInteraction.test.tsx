@@ -267,7 +267,7 @@ describe.skipIf(!isJSDOM)('useHoverTriggerInteraction', () => {
 
   it('reopens immediately for same trigger in delegated wrapper mode during close transition', async () => {
     const onOpenChange = vi.fn();
-    let closeFromHover: (() => void) | null = null;
+    const closeFromHoverRef: { current: (() => void) | null } = { current: null };
 
     function App() {
       const [open, setOpen] = createSignal(true, { ownedWrite: true });
@@ -282,7 +282,7 @@ describe.skipIf(!isJSDOM)('useHoverTriggerInteraction', () => {
         },
       });
 
-      closeFromHover = () => {
+      closeFromHoverRef.current = () => {
         context.rootStore.setOpen(
           false,
           createChangeEventDetails(
@@ -339,7 +339,7 @@ describe.skipIf(!isJSDOM)('useHoverTriggerInteraction', () => {
     const wrapper = screen.getByTestId('wrapper');
     await settle();
 
-    closeFromHover?.();
+    closeFromHoverRef.current?.();
     await settle();
     expect(screen.queryByRole('tooltip')).toBe(null);
 
