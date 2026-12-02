@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Show, createRenderEffect, createSignal, flush } from 'solid-js';
+import { Show, createEffect, createSignal, flush } from 'solid-js';
 import { render, waitFor } from '@solidjs/testing-library';
 import { useImplicitActiveTrigger } from './popupRoot';
 import { createPopupOpenState } from './store';
