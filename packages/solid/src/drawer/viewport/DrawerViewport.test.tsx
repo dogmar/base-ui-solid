@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { flush } from 'solid-js';
+import { createSignal, flush } from 'solid-js';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
 import { isJSDOM } from '#test-utils';
 import { Drawer } from '..';
@@ -70,6 +70,52 @@ describe.skipIf(!isJSDOM)('<Drawer.Viewport />', () => {
     expect(viewport).toHaveAttribute('data-open');
     // The drawer viewport suppresses the generic nested dialog attribute.
     expect(viewport).not.toHaveAttribute('data-nested-dialog-open');
+  });
+
+  it('registers the non-passive document touchmove listener only while open', async () => {
+    const [open, setOpen] = createSignal(false);
+    const activeListeners = new Set<EventListenerOrEventListenerObject>();
+    const addSpy = vi
+      .spyOn(document, 'addEventListener')
+      .mockImplementation(function addEventListener(this: Document, type, listener, options) {
+        if (type === 'touchmove' && typeof options === 'object' && options.passive === false) {
+          activeListeners.add(listener);
+        }
+        return EventTarget.prototype.addEventListener.call(this, type, listener, options);
+      });
+    const removeSpy = vi
+      .spyOn(document, 'removeEventListener')
+      .mockImplementation(function removeEventListener(this: Document, type, listener) {
+        if (type === 'touchmove') {
+          activeListeners.delete(listener);
+        }
+        return EventTarget.prototype.removeEventListener.call(this, type, listener);
+      });
+
+    try {
+      render(() => (
+        <Drawer.Root open={open()}>
+          <Drawer.Portal keepMounted>
+            <Drawer.Viewport>
+              <Drawer.Popup>Drawer</Drawer.Popup>
+            </Drawer.Viewport>
+          </Drawer.Portal>
+        </Drawer.Root>
+      ));
+      await settle();
+      expect(activeListeners.size).toBe(0);
+
+      setOpen(true);
+      await settle();
+      expect(activeListeners.size).toBe(1);
+
+      setOpen(false);
+      await settle();
+      expect(activeListeners.size).toBe(0);
+    } finally {
+      addSpy.mockRestore();
+      removeSpy.mockRestore();
+    }
   });
 
   it('dismisses the drawer with a mouse swipe past the threshold', async () => {

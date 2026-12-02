@@ -60,7 +60,14 @@ export class Store<
    */
   readonly context: Context;
 
-  private selectors: Selectors | undefined;
+  // The private fields are typed loosely (`any` in place of the generic parameters) on purpose:
+  // private property types still take part in structural assignability between two
+  // instantiations of the same class, and generic parameters in contravariant or invariant
+  // positions (function-typed properties, `Set`) would otherwise make a concrete store, such as
+  // `MenuStore`, unassignable to the base-shaped store type that shared popup utilities accept
+  // (`Store<PopupStoreState<unknown>, PopupStoreContext<never>, PopupStoreSelectors>`).
+  // The public, strictly typed API is unaffected.
+  private selectors: Record<string, SelectorFunction<any>> | undefined;
 
   /**
    * The current state, updated synchronously by `setState`/`set`/`update`.
@@ -70,9 +77,9 @@ export class Store<
 
   private readonly trackedState: Accessor<State>;
 
-  private readonly writeTrackedState: (state: State) => void;
+  private readonly writeTrackedState: (state: any) => void;
 
-  private listeners: Set<Listener<State>>;
+  private listeners: Set<Listener<any>>;
 
   // Internal state to handle recursive `setState()` calls
   private updateTick: number;
