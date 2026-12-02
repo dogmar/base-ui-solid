@@ -11,7 +11,6 @@ import { isInteractiveElement } from '../../utils/popups/element';
 import { findScrollableTouchTarget } from '../../utils/scrollable';
 import { getElementAtPoint } from '../../utils/getElementAtPoint';
 import { useAnimationFrame, useTimeout } from '../../solid-utils/timers';
-import { IsolateChildren } from '../../solid-utils/isolateChildren';
 import * as DrawerViewportCssVars from '../viewport/DrawerViewportCssVars';
 import {
   DrawerVirtualKeyboardContext,
@@ -748,7 +747,7 @@ export function DrawerVirtualKeyboardProvider(
 
   return (
     <DrawerVirtualKeyboardContext value={contextValue}>
-      <IsolateChildren>{props.children}</IsolateChildren>
+      <>{props.children}</>
     </DrawerVirtualKeyboardContext>
   );
 }

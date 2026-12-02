@@ -4,7 +4,6 @@ import { getFilter } from '../../internals/filter';
 import { useBaseUiId } from '../../internals/useBaseUiId';
 import { useItemRegistry } from '../../internals/useItemRegistry';
 import { useOptionalContext } from '../../solid-utils/optionalContext';
-import { IsolateChildren } from '../../solid-utils/isolateChildren';
 import { createRef, type RefObject } from '../../solid-utils/refs';
 import {
   FilterDropdownRootContext,
@@ -243,7 +242,7 @@ export function FilterDropdownRoot(props: FilterDropdownRoot.Props): JSX.Element
     <FilterDropdownItemContext value={itemContextValue}>
       <FilterDropdownRootContext value={contextValue}>
         <FilterDropdownValueContext value={value}>
-          <IsolateChildren>{props.children}</IsolateChildren>
+          <>{props.children}</>
         </FilterDropdownValueContext>
       </FilterDropdownRootContext>
     </FilterDropdownItemContext>

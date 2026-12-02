@@ -78,7 +78,6 @@ import {
 import { useControlled } from '../../solid-utils/useControlled';
 import { applyRef, createRef, type RefInput, type RefObject } from '../../solid-utils/refs';
 import { visuallyHiddenInput, visuallyHiddenInputPinned } from '../../solid-utils/visuallyHidden';
-import { IsolateChildren } from '../../solid-utils/isolateChildren';
 
 type InternalAriaComboboxProps<Value, Mode extends SelectionMode, Item = Value> = AriaComboboxProps<
   Value,
@@ -1823,7 +1822,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
       <ComboboxHasItemsContext value={hasItems}>
         <ComboboxDerivedItemsContext value={itemsContextValue}>
           <ComboboxInputValueContext value={inputValue}>
-            <IsolateChildren>{props.children}</IsolateChildren>
+            <>{props.children}</>
             <input
               {...hiddenInputExtraProps()}
               id={id() && hiddenInputName() == null ? `${id()}-hidden-input` : undefined}

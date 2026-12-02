@@ -45,7 +45,6 @@ import {
 } from '../../utils/popups/popupStoreUtils';
 import { useBaseUiId } from '../../internals/useBaseUiId';
 import { useTimeout } from '../../solid-utils/timers';
-import { IsolateChildren } from '../../solid-utils/isolateChildren';
 import type { RefObject } from '../../solid-utils/refs';
 import type { HTMLProps } from '../../internals/types';
 
@@ -666,8 +665,8 @@ export function MenuRootInternal<Payload = unknown>(
   // Created on the first resolution of the provider's children (so the subtree still sees
   // `MenuRootContext`), then cached: the tree-keyed `Show` below makes the provider's
   // children getter re-runnable from the surrounding insertion scope, and a non-cached
-  // `IsolateChildren`/`resolveChildren()` pair would be re-created (not just re-read) on each
-  // such re-resolution, looping popup mounts. The tree-keyed `Show` resets the cache when
+  // `resolveChildren()` would be re-created (not just re-read) on each such re-resolution,
+  // looping popup mounts. The tree-keyed `Show` resets the cache when
   // the popup tree changes: the previous subtree is disposed with its branch, so the new
   // branch must create a fresh one instead of re-reading the disposed instance.
   let innerCreated = false;
@@ -675,7 +674,7 @@ export function MenuRootInternal<Payload = unknown>(
   const renderInner = (): JSX.Element => {
     if (!innerCreated) {
       innerCreated = true;
-      innerCache = <IsolateChildren>{resolveChildren()}</IsolateChildren>;
+      innerCache = untrack(resolveChildren);
     }
     return innerCache;
   };
