@@ -1,7 +1,7 @@
 import type { Accessor } from 'solid-js';
 import { useComboboxDerivedItemsContext } from '../root/ComboboxRootContext';
 import type { ComboboxStore } from '../store';
-import type { Side } from '../../internals/legacyUseAnchorPositioning';
+import type { Side } from '../../internals/useAnchorPositioning';
 
 /**
  * The popup side is only meaningful while the positioner is mounted, as the store retains the

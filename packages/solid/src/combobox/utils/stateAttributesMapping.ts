@@ -1,6 +1,6 @@
-import { pressableTriggerOpenStateMapping } from '../../utils/popupStateMapping';
+import { pressableTriggerOpenStateMapping } from '../../utils/popups/popupStateMapping';
 import { StateAttributesMapping } from '../../internals/getStateAttributesProps';
-import type { Side } from '../../internals/legacyUseAnchorPositioning';
+import type { Side } from '../../internals/useAnchorPositioning';
 import { fieldValidityMapping } from '../../internals/field-constants/constants';
 import * as ComboboxInputDataAttributes from '../input/ComboboxInputDataAttributes';
 

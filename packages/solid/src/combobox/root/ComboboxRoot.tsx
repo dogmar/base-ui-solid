@@ -118,7 +118,7 @@ export type ComboboxRootProps<
    * Whether it leaves the DOM is decided by `keepMounted` on the portal.
    * - `close`: Closes the combobox imperatively when called.
    */
-  actionsRef?: RefObject<ComboboxRoot.Actions | null> | undefined;
+  actionsRef?: RefObject<ComboboxRoot.Actions> | undefined;
   /**
    * Event handler called when the popup is opened or closed.
    */

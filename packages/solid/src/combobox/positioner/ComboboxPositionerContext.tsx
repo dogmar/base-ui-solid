@@ -1,4 +1,4 @@
-import type { UseAnchorPositioningReturnValue } from '../../internals/legacyUseAnchorPositioning';
+import type { UseAnchorPositioningReturnValue } from '../../internals/useAnchorPositioning';
 import { createOptionalContext, useOptionalContext } from '../../solid-utils/optionalContext';
 
 export type ComboboxPositionerContext = Pick<

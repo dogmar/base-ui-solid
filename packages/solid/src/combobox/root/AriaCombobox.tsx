@@ -1976,7 +1976,7 @@ interface ComboboxRootProps<ItemValue, Item = ItemValue> {
    * Whether it leaves the DOM is decided by `keepMounted` on the portal.
    * - `close`: Closes the combobox imperatively when called.
    */
-  actionsRef?: RefObject<AriaCombobox.Actions | null> | undefined;
+  actionsRef?: RefObject<AriaCombobox.Actions> | undefined;
   /**
    * Callback fired when an item is highlighted or unhighlighted.
    * Receives the highlighted item value (or `undefined` if no item is highlighted) and event details with a `reason` property describing why the highlight changed.
