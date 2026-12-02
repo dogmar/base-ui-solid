@@ -310,6 +310,8 @@ export default defineConfig(
         ),
       ),
       'react-hooks/exhaustive-deps': 'off',
+      // A context value constructed in Solid component setup has a stable identity.
+      'react/jsx-no-constructed-context-values': 'off',
       // Solid uses DOM property names and shorthand fragments, with no React runtime.
       'react/no-unknown-property': 'off',
       'react/jsx-fragments': 'off',

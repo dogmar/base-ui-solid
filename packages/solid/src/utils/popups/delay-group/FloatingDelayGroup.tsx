@@ -99,7 +99,6 @@ export function FloatingDelayGroup(props: FloatingDelayGroupProps): JSX.Element 
 
   // Solid components run once, so the context value is constructed a single
   // time; the React re-render concern behind this rule does not apply.
-  // eslint-disable-next-line react/jsx-no-constructed-context-values
   const contextValue: ContextValue = {
     hasProvider: true,
     get timeoutMs() {

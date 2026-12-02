@@ -12,6 +12,8 @@ import { Tooltip } from '@base-ui/solid/tooltip';
 import { Dialog } from '@base-ui/solid/dialog';
 import { Autocomplete } from '@base-ui/solid/autocomplete';
 import { Combobox } from '@base-ui/solid/combobox';
+import { useCompositeListItem } from '../../src/internals/composite/list/useCompositeListItem';
+import { CompositeList } from '../../src/internals/composite/list/CompositeList';
 import { useFormatLocale } from '../../src/utils/useFormatLocale';
 import { useIsHydrating } from '../../src/utils/useIsHydrating';
 import { useButton } from '../../src/internals/use-button/useButton';
@@ -342,5 +344,20 @@ export function ComboboxLabel() {
       <Combobox.Trigger data-testid="trigger">Open</Combobox.Trigger>
       <Combobox.Input data-testid="input" />
     </Combobox.Root>
+  );
+}
+
+export function CompositeListItems(props: {
+  elementsRef?: { current: Array<HTMLElement | null> };
+}) {
+  function Item(item: { label: string }) {
+    const { ref, index } = useCompositeListItem();
+    return <div ref={ref} data-testid={item.label} data-index={index()} />;
+  }
+  return (
+    <CompositeList elementsRef={props.elementsRef ?? { current: [] }}>
+      <Item label="a" />
+      <Item label="b" />
+    </CompositeList>
   );
 }

@@ -4,6 +4,7 @@ import {
   CheckboxSharedField,
   CheckboxFieldItem,
   CheckboxFieldGroup,
+  CompositeListItems,
   SelectAriaInput,
   ComboboxAriaInput,
   ComboboxAriaTrigger,
@@ -42,6 +43,7 @@ export function renderFixtures() {
   }
   return {
     ...checkboxFixtures,
+    CompositeListItems: renderToString(() => createComponent(CompositeListItems, {})),
     ComboboxLabel: renderToString(() => createComponent(ComboboxLabel, {})),
     ComboboxAriaTrigger: renderToString(() => createComponent(ComboboxAriaTrigger, {})),
     ComboboxAriaInput: renderToString(() => createComponent(ComboboxAriaInput, {})),
