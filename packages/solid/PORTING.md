@@ -162,10 +162,22 @@ floating node ids that way).
 25. Conditional rendering with reactive conditions must go through JSX
     (`<Show>`, or the `enabled` accessor of `useRenderElement`) — never early
     `return null` based on a reactive read.
-26. `render` prop: function form `(props, state) => JSX` is called **once**;
-    spreading `{...props}` in its JSX keeps everything reactive. The element form
-    accepts a real DOM element (`render={<hr />}`). `React.cloneElement`-based
-    logic does not exist; do not port checks that rely on element introspection.
+26. `render` prop: function form `(props, state) => JSX` is called **once**, untracked, like a
+    component body; spreading `{...props}` in its JSX keeps everything reactive. A read of
+    `state` at the function's top level is a one-time read: branch in reactive positions
+    (`<Show>`, JSX expressions). The element form accepts a real DOM element
+    (`render={<hr />}`). `React.cloneElement`-based logic does not exist; do not port checks
+    that rely on element introspection.
+    26a. `useRenderElement` resolves element props lazily: each key folds the `props` entries on
+    read, with `mergePropsN`'s rules, and nothing is merged eagerly. A function entry (a props
+    getter such as `getButtonProps`) runs in its own memo over the entries to its left and
+    receives a plain copy it may mutate and return; it re-runs only when one of those keys
+    changes. The element is created once inside a memo that tracks only `enabled` and `render`,
+    so the engine's output never needs wrapping to stay stable.
+    26b. An object you hand to Solid's `merge`/`spread` whose keys can change must answer
+    `$PROXY in obj` (see `createView` in `internals/propsChain.ts`). Solid treats any other
+    object as having a fixed key set, and a merge over one caches its key table: attributes
+    that appear later are never applied.
 
 ## Types
 
@@ -230,10 +242,13 @@ If a port needs another pure module from `packages/utils/src`, vendor it into
     `usePopupRootStore`; reuse the ported `utils/popups/popupStoreUtils.ts`
     helpers (`useOpenStateTransitions`, `usePopupInteractionProps`,
     `useTriggerRegistration`, ...).
-31. A Root that renders no element of its own must wrap its provider children
-    in `IsolateChildren` (`solid-utils/isolateChildren.tsx`); components whose
-    refs write reactive state (trigger, positioner, popup) should return
-    `<IsolateChildren>{element}</IsolateChildren>`.
+31. A Root that renders no element of its own renders its provider children directly, and a
+    part returns its `useRenderElement` result as is: each is a memo that creates its element
+    once, so re-resolving the surrounding insertion point re-reads cached values. Wrap only
+    plain function children (thunks that build JSX on every call) in a memo of their own.
+    `IsolateChildren` remains in one place, `IsolatedFloatingPortalLite`'s portalled children,
+    where lazy evaluation makes a part outside its required context report the error through
+    the reactive system.
 32. Never conditionally `<Show>`-mount a portal or an interactions component —
     mount it always and gate behavior inside (hook `enabled` flags). Use
     `IsolatedFloatingPortalLite` for portal parts; never wrap `FloatingPortal`
@@ -244,7 +259,9 @@ If a port needs another pure module from `packages/utils/src`, vendor it into
     `useRenderElement` was CALLED, not where its result is placed. It reads
     the children expression in its own memo, so a children expression that
     reads a signal at its top level (`{arg.payload ?? 'none'}`) stays reactive,
-    while element prop changes never re-create the subtree. A component
+    while element prop changes never re-create the subtree. Each top-level function child gets
+    its own memo: Solid resolves an array of function children in one computation, so without
+    them a toggling sibling (a focus guard) re-creates or re-inserts the others and drops focus. A component
     that provides a context its own children consume must therefore invoke
     `useRenderElement` lexically inside the provider JSX (rule 24's mechanism),
     and must read `props.children` only inside that deferred position — a body
@@ -280,7 +297,8 @@ Study these before porting anything:
 - `src/separator/Separator.tsx` — minimal component, render/class/style handling.
 - `src/toggle/Toggle.tsx` — interactive: `useControlled`, `useButton`, event
   details, state attributes, group context.
-- `src/internals/useRenderElement.tsx`, `src/merge-props/mergeProps.ts` — the engine.
+- `src/internals/useRenderElement.tsx`, `src/internals/propsChain.ts`,
+  `src/merge-props/mergeProps.ts` — the engine.
 
 ## New-popup-system ports (v1.9 re-port wave)
 

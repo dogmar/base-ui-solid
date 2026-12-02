@@ -32,23 +32,12 @@ function wrapItem(item: unknown): () => unknown {
  * Isolates each child (recursively through arrays) in its own memo, so a
  * reactive child only re-creates itself.
  *
- * Solid resolves the children of an insertion point (a fragment, a context
- * provider without an element, `children()`) inside a single tracked
- * computation that re-invokes **every** function child whenever any child's
- * resolved value changes. `useRenderElement` produces non-memoized render
- * thunks that build a fresh DOM element on every call, so without isolation a
- * sibling toggling (a popup opening) re-creates unrelated elements — and when
- * those elements register themselves in reactive state from refs (popup
- * triggers, positioners), the re-creation feeds back into the resolution scope
- * and loops.
- *
- * `useRenderElement` applies the same isolation to its own element children
- * via `createStableChildren`; this component covers the two remaining spots:
- * providers that render no element of their own, and the render thunk a
- * component returns into arbitrary user-controlled surroundings.
- *
- * The children structure is evaluated once (untracked); reactivity inside each
- * child is preserved through its per-child memo.
+ * The children structure is evaluated once (untracked), lazily on first read; reactivity inside
+ * each child is preserved through its per-child memo. `useRenderElement` creates its element
+ * once inside a memo, so parts and providers no longer need this. It remains around
+ * `IsolatedFloatingPortalLite`'s portalled children, where the lazy evaluation makes a part
+ * rendered outside its required context report the error through the reactive system instead of
+ * throwing out of the caller's `render`.
  */
 export function IsolateChildren(props: { children: JSX.Element }): JSX.Element {
   const items = untrack(() => {
