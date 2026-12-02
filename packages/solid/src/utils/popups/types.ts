@@ -116,6 +116,11 @@ export interface PopupInteractionReactiveReader {
   (key: 'anchorElement'): Accessor<Element | null>;
   (key: 'anchor'): Accessor<ReferenceType | null>;
   (key: 'positionerElement'): Accessor<HTMLElement | null>;
+  /**
+   * The registered popup element, when the store tracks it. `FloatingRootStore` doesn't, and
+   * returns `null`.
+   */
+  (key: 'popupElement'): Accessor<HTMLElement | null>;
   (key: 'defaultPopupId'): Accessor<string | undefined>;
   (key: 'popupTree'): Accessor<PopupTreeRegistry | null>;
   (key: 'popupNodeId'): Accessor<string | undefined>;

@@ -396,3 +396,18 @@ Study these before porting anything:
     a signal set by the ref (`ref: [elementRef, setElement]`), and take the element from the
     effect's source value. `createEffect` runs after mount, so reading a ref there is fine; so is
     deferring the read to a microtask as `SliderThumb` does.
+52. **Under Solid 2.0.4, setup can't read a store memo, and a ref can't see its parent.** Two
+    behaviors the 2.0.0 RC didn't have:
+    - Reading a memo whose source has a pending write marks the computation that read it to
+      re-derive when the write lands, even through `untrack`. During component setup that
+      computation is the component itself (dev builds and tests wrap every component in a memo),
+      so the whole component is rebuilt, and the old instance's `onCleanup` runs after the new one
+      set up. A root that writes its store during setup and then does
+      `untrack(store.useState('parent'))` gets rebuilt this way; a context menu then lost its
+      `actionsRef` and never opened. For a one-time setup read, use the store's synchronous
+      `store.state.key` (or `store.select(...)`), never `untrack(memo)`.
+    - A ref attaches when its element is created, before it is inserted into its parent. A memo
+      that finds one registered element by searching another's DOM (`positioner.querySelector`)
+      runs while the two are still detached and never re-runs: an initially open menu focused its
+      positioner instead of its popup. Pass the registered element instead of finding it in the
+      DOM (see `getFloatingFocusElement(positioner, popupElement)`).

@@ -69,6 +69,8 @@ const selectors = {
   anchorElement: (state: FloatingRootState) => state.anchorElement,
   anchor: (state: FloatingRootState) => state.anchorOverride ?? state.anchorElement,
   positionerElement: (state: FloatingRootState) => state.positionerElement,
+  // Owners only sync the positioner; the focus manager finds the popup inside it.
+  popupElement: (): HTMLElement | null => null,
   defaultPopupId: (state: FloatingRootState) => state.defaultPopupId,
   popupTree: (state: FloatingRootState) => state.popupTree,
   popupNodeId: (state: FloatingRootState) => state.popupNodeId,

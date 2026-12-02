@@ -346,7 +346,10 @@ export function MenuRootInternal<Payload = unknown>(
   });
 
   let ctx: ContextMenuRootContext | undefined;
-  const setupParent = untrack(parent);
+  // Read from the synchronous state, not the `parent` memo: setup has already written the store,
+  // and reading a memo with a pending write re-derives the computation that read it, which here
+  // is the component itself (PORTING.md rule 52).
+  const setupParent = store.state.parent;
   if (setupParent.type === 'context-menu') {
     ctx = setupParent.context;
   }

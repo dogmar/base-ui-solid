@@ -326,7 +326,11 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): JSX.Elem
   const restoreFocusFrame = useAnimationFrame();
 
   const isInsidePortal = portalContext != null;
-  const floatingFocusElement = createMemo(() => getFloatingFocusElement(floating()));
+  const popupElement = store.useState('popupElement');
+  // Pass the registered popup: it is not inside the positioner yet when its ref attaches.
+  const floatingFocusElement = createMemo(() =>
+    getFloatingFocusElement(floating(), popupElement()),
+  );
 
   const getTabbableContent = (container: Element | null = floatingFocusElement()) => {
     return container ? tabbable(container) : [];

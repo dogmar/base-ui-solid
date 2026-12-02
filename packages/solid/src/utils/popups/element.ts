@@ -79,8 +79,14 @@ export function matchesFocusVisible(element: Element | null) {
   }
 }
 
+/**
+ * @param popupElement The registered popup element, when known. Solid attaches an element's ref
+ * before inserting it into its parent, so while the popup is mounting it is not yet inside the
+ * positioner and the DOM query below can't find it.
+ */
 export function getFloatingFocusElement(
   positionerElement: HTMLElement | null | undefined,
+  popupElement?: HTMLElement | null,
 ): HTMLElement | null {
   if (!positionerElement) {
     return null;
@@ -89,7 +95,11 @@ export function getFloatingFocusElement(
   // This indicates the floating element is acting as a positioning wrapper, and
   // so focus should be managed on the child element with the event handlers and
   // aria props.
-  return positionerElement.hasAttribute(FOCUSABLE_ATTRIBUTE)
-    ? positionerElement
-    : positionerElement.querySelector(`[${FOCUSABLE_ATTRIBUTE}]`) || positionerElement;
+  if (positionerElement.hasAttribute(FOCUSABLE_ATTRIBUTE)) {
+    return positionerElement;
+  }
+  if (popupElement?.hasAttribute(FOCUSABLE_ATTRIBUTE)) {
+    return popupElement;
+  }
+  return positionerElement.querySelector(`[${FOCUSABLE_ATTRIBUTE}]`) || positionerElement;
 }
