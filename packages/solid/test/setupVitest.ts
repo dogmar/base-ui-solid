@@ -1,4 +1,4 @@
-import { afterEach, vi } from 'vitest';
+import { afterEach, beforeEach, vi } from 'vitest';
 import { reset } from '../src/base-utils/error';
 import { resetAnimationFrameScheduler } from '../src/base-utils/useAnimationFrame';
 import type {} from '@vitest/browser-playwright';
@@ -70,4 +70,11 @@ afterEach(() => {
   reset();
   resetAnimationFrameScheduler();
   (globalThis as { BASE_UI_ANIMATIONS_DISABLED?: boolean }).BASE_UI_ANIMATIONS_DISABLED = true;
+});
+
+beforeEach(async () => {
+  if (!/jsdom/i.test(navigator.userAgent)) {
+    const { userEvent } = await import('vitest/browser');
+    await userEvent.unhover(document.body);
+  }
 });

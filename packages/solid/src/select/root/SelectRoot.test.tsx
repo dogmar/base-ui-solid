@@ -1,6 +1,11 @@
-import { popupListConformanceTests } from '#test-utils';
-import { hiddenInputSizeTests } from '#test-utils';
-import { isJSDOM , createRenderer , act } from '#test-utils';
+import {
+  popupConformanceTests,
+  popupListConformanceTests,
+  hiddenInputSizeTests,
+  isJSDOM,
+  createRenderer,
+  act,
+} from '#test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSignal, flush } from 'solid-js';
 import type { JSX } from '@solidjs/web';
@@ -43,6 +48,7 @@ function BasicSelect(props: TestSelectProps): JSX.Element {
 }
 
 describe('<Select.Root />', () => {
+  const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as any).BASE_UI_ANIMATIONS_DISABLED = true;
   });
@@ -127,7 +133,6 @@ describe('<Select.Root />', () => {
       await flushMicrotasks();
       expect(screen.getByRole('listbox')).toBeVisible();
     });
-  
 
     it('should open the select by default', async () => {
       await renderUpstream(() => (
@@ -151,7 +156,6 @@ describe('<Select.Root />', () => {
       // `listbox` is implicitly vertical.
       expect(listbox).not.toHaveAttribute('aria-orientation');
     });
-  
 
     it('should select an item and close when clicked while opened by default', async () => {
       const handleValueChange = vi.fn();
@@ -187,8 +191,7 @@ describe('<Select.Root />', () => {
         expect(screen.queryByRole('listbox')).toBe(null);
       });
     });
-  
-});
+  });
 
   describe('prop: open (controlled)', () => {
     it('follows the controlled open prop', async () => {
@@ -256,7 +259,6 @@ describe('<Select.Root />', () => {
         '',
       );
     });
-  
 
     it('should select the item by default', async () => {
       await renderUpstream(() => (
@@ -286,8 +288,7 @@ describe('<Select.Root />', () => {
         '',
       );
     });
-  
-});
+  });
 
   describe('prop: value', () => {
     it('selects the item specified by the value prop', async () => {
@@ -362,7 +363,6 @@ describe('<Select.Root />', () => {
       expect(onValueChange.mock.calls.length).toBe(0);
       expect(trigger).toHaveTextContent('a');
     });
-  
 
     it('should select the item specified by the value prop', async () => {
       await renderUpstream(() => (
@@ -392,7 +392,6 @@ describe('<Select.Root />', () => {
         '',
       );
     });
-  
 
     it('selects the controlled value when the popup is mounted on the initial render', async () => {
       await renderUpstream(() => (
@@ -419,7 +418,6 @@ describe('<Select.Root />', () => {
         'data-selected',
       );
     });
-  
 
     it('should not update the internal value if the controlled value prop does not change', async () => {
       const onValueChange = vi.fn();
@@ -458,8 +456,7 @@ describe('<Select.Root />', () => {
       expect(await screen.findByRole('option', { name: 'a' })).toHaveAttribute('data-selected');
       expect(screen.getByRole('option', { name: 'b' })).not.toHaveAttribute('data-selected');
     });
-  
-});
+  });
 
   describe('prop: onValueChange', () => {
     it('is called with the new value and event details when an item is clicked', async () => {
@@ -646,7 +643,6 @@ describe('<Select.Root />', () => {
         );
       });
     });
-  
 
     it('matches an item by its label when the rendered text differs', async () => {
       const { user } = await renderUpstream(() => (
@@ -687,7 +683,6 @@ describe('<Select.Root />', () => {
         expect(screen.getByRole('option', { name: 'Option 2' })).toHaveFocus();
       });
     });
-  
 
     it('starts a new search after focus leaves the select', async () => {
       const { user } = await renderUpstream(() => (
@@ -726,7 +721,6 @@ describe('<Select.Root />', () => {
 
       expect(screen.getByTestId('value').textContent).toBe('avocado');
     });
-  
 
     it.skipIf(isJSDOM)(
       'does not trigger selection when Space is pressed during text navigation',
@@ -770,7 +764,6 @@ describe('<Select.Root />', () => {
         });
       },
     );
-  
 
     it.skipIf(isJSDOM)(
       'skips disabled items when highlighting via typeahead on an open popup',
@@ -810,8 +803,7 @@ describe('<Select.Root />', () => {
         expect(apricot).not.toHaveAttribute('data-highlighted');
       },
     );
-  
-});
+  });
 
   describe('prop: disabled', () => {
     it('does not open the popup when disabled', async () => {
@@ -826,7 +818,6 @@ describe('<Select.Root />', () => {
 
       expect(screen.queryByRole('listbox')).toBeNull();
     });
-  
 
     it('sets the disabled state', async () => {
       const handleOpenChange = vi.fn();
@@ -857,8 +848,7 @@ describe('<Select.Root />', () => {
       await user.click(trigger);
       expect(handleOpenChange.mock.calls.length).toBe(0);
     });
-  
-});
+  });
 
   describe('prop: readOnly', () => {
     it('opens the popup but does not commit a value', async () => {
@@ -879,7 +869,6 @@ describe('<Select.Root />', () => {
 
       expect(onValueChange).not.toHaveBeenCalled();
     });
-  
 
     it('sets the readOnly state', async () => {
       const { user } = await renderUpstream(() => (
@@ -897,7 +886,6 @@ describe('<Select.Root />', () => {
       await user.keyboard('[Tab]');
       expect(trigger).toHaveFocus();
     });
-  
 
     it('opens the popup when clicked', async () => {
       const handleOpenChange = vi.fn();
@@ -923,7 +911,6 @@ describe('<Select.Root />', () => {
       expect(listbox).toHaveAttribute('aria-readonly', 'true');
       expect(handleOpenChange.mock.calls.length).toBe(1);
     });
-  
 
     it('marks the listbox as readonly when rendered with Select.List', async () => {
       const { user } = await renderUpstream(() => (
@@ -947,7 +934,6 @@ describe('<Select.Root />', () => {
 
       expect(await screen.findByRole('listbox')).toHaveAttribute('aria-readonly', 'true');
     });
-  
 
     it.each([
       { name: 'ArrowDown', key: '{ArrowDown}' },
@@ -980,7 +966,6 @@ describe('<Select.Root />', () => {
       expect(await screen.findByRole('listbox')).not.toBe(null);
       expect(handleOpenChange.mock.calls.length).toBe(1);
     });
-  
 
     it('does not commit a value when an item is clicked in a popup the user opened', async () => {
       const handleValueChange = vi.fn();
@@ -1009,7 +994,6 @@ describe('<Select.Root />', () => {
       expect(optionB).not.toHaveAttribute('data-selected');
       expect(screen.getByTestId('value').textContent).toBe('');
     });
-  
 
     it('does not commit a value with Enter on a highlighted item', async () => {
       const handleValueChange = vi.fn();
@@ -1040,7 +1024,6 @@ describe('<Select.Root />', () => {
       expect(handleValueChange.mock.calls.length).toBe(0);
       expect(screen.getByTestId('value').textContent).toBe('');
     });
-  
 
     it('does not commit a value with typeahead on a closed trigger', async () => {
       const handleValueChange = vi.fn();
@@ -1069,7 +1052,6 @@ describe('<Select.Root />', () => {
       expect(handleValueChange.mock.calls.length).toBe(0);
       expect(screen.getByTestId('value').textContent).toBe('');
     });
-  
 
     it.skipIf(isJSDOM)('moves the highlight with typeahead while the popup is open', async () => {
       const handleValueChange = vi.fn();
@@ -1104,8 +1086,7 @@ describe('<Select.Root />', () => {
       expect(handleValueChange.mock.calls.length).toBe(0);
       expect(screen.getByTestId('value').textContent).toBe('');
     });
-  
-});
+  });
 
   describe('prop: multiple', () => {
     function MultipleSelect(props: { rootProps?: Select.Root.Props<string, true> }): JSX.Element {
@@ -1194,7 +1175,6 @@ describe('<Select.Root />', () => {
       );
       expect(hiddenInputs.map((input) => input.value)).toEqual(['a', 'c']);
     });
-  
 
     it('keeps the active index on a deselected item in multiple mode', async () => {
       const { user } = await renderUpstream(() => (
@@ -1232,7 +1212,6 @@ describe('<Select.Root />', () => {
         expect(optionB).toHaveAttribute('data-highlighted');
       });
     });
-  
 
     it.skipIf(isJSDOM)(
       'aligns the first selected item with the trigger when alignItemWithTrigger is active',
@@ -1289,7 +1268,6 @@ describe('<Select.Root />', () => {
         });
       },
     );
-  
 
     it('continues arrow navigation from the anchor rather than the top of the list', async () => {
       const { user } = await renderUpstream(() => (
@@ -1331,7 +1309,6 @@ describe('<Select.Root />', () => {
         expect(optionB).toHaveAttribute('data-highlighted');
       });
     });
-  
 
     it('keeps the highlight on an item deselected with the keyboard', async () => {
       const { user } = await renderUpstream(() => (
@@ -1367,7 +1344,6 @@ describe('<Select.Root />', () => {
       });
       expect(optionB).toHaveAttribute('data-highlighted');
     });
-  
 
     it('anchors to the first selected item in rendered order across groups', async () => {
       // `spinach` renders first but is not the last value, so anchoring to the rendered order
@@ -1404,7 +1380,6 @@ describe('<Select.Root />', () => {
       });
       expect(screen.getByRole('option', { name: 'plum' })).not.toHaveAttribute('data-highlighted');
     });
-  
 
     it.skipIf(isJSDOM)(
       'scrolls the first selected item into view on open',
@@ -1446,7 +1421,6 @@ describe('<Select.Root />', () => {
         });
       },
     );
-  
 
     it('should handle defaultValue as array in multiple mode', async () => {
       await renderUpstream(() => (
@@ -1475,7 +1449,6 @@ describe('<Select.Root />', () => {
       expect(screen.getByRole('option', { name: 'b' })).not.toHaveAttribute('data-selected');
       expect(screen.getByRole('option', { name: 'c' })).toHaveAttribute('data-selected', '');
     });
-  
 
     it('should serialize empty array as empty string in multiple mode', async () => {
       const { container } = await renderUpstream(() => (
@@ -1506,7 +1479,6 @@ describe('<Select.Root />', () => {
       expect(mainInput).not.toBe(null);
       expect(mainInput?.value).toBe('');
     });
-  
 
     it('does not mark the hidden input as required when selection exists', async () => {
       await renderUpstream(() => (
@@ -1521,7 +1493,6 @@ describe('<Select.Root />', () => {
       expect(hiddenInput).not.toBe(null);
       expect(hiddenInput).not.toHaveAttribute('required');
     });
-  
 
     it('keeps the hidden input required when no selection exists', async () => {
       await renderUpstream(() => (
@@ -1536,7 +1507,6 @@ describe('<Select.Root />', () => {
       expect(hiddenInput).not.toBe(null);
       expect(hiddenInput).toHaveAttribute('required');
     });
-  
 
     it('should not close popup when selecting items in multiple mode', async () => {
       const { user } = await renderUpstream(() => (
@@ -1577,7 +1547,6 @@ describe('<Select.Root />', () => {
 
       expect(screen.getByRole('listbox')).not.toBe(null);
     });
-  
 
     it('should close popup in single select mode', async () => {
       const { user } = await renderUpstream(() => (
@@ -1614,8 +1583,7 @@ describe('<Select.Root />', () => {
         expect(screen.queryByRole('listbox')).toBe(null);
       });
     });
-  
-});
+  });
 
   describe('form integration', () => {
     it('serializes the value into the hidden input', async () => {
@@ -1766,7 +1734,6 @@ describe('<Select.Root />', () => {
 
       expect(trigger).toHaveAttribute('data-touched', '');
     });
-  
 
     it('applies the root id to the trigger', async () => {
       await renderUpstream(() => (
@@ -1783,7 +1750,6 @@ describe('<Select.Root />', () => {
       expect(screen.getByTestId('trigger')).toHaveAttribute('id', 'test-id');
       expect(screen.getByTestId('label')).toHaveAttribute('for', 'test-id');
     });
-  
 
     it('should receive disabled prop from Field.Root', async () => {
       await renderUpstream(() => (
@@ -1807,7 +1773,6 @@ describe('<Select.Root />', () => {
       const trigger = screen.getByTestId('trigger');
       expect(trigger).toHaveAttribute('disabled');
     });
-  
 
     it('should receive name prop from Field.Root', async () => {
       await renderUpstream(() => (
@@ -1831,8 +1796,7 @@ describe('<Select.Root />', () => {
       const hiddenInput = screen.getByRole('textbox', { hidden: true });
       expect(hiddenInput).toHaveAttribute('name', 'field-select');
     });
-  
-});
+  });
 
   describe('transition status', () => {
     it('applies data-starting-style and data-open on open', async () => {
@@ -1870,7 +1834,6 @@ describe('<Select.Root />', () => {
 
       expect(screen.queryByRole('listbox')).toBeNull();
     });
-  
 
     it('unmounts the select when the `unmount` method is called', async () => {
       const actionsRef = {
@@ -1920,7 +1883,6 @@ describe('<Select.Root />', () => {
         expect(screen.queryByRole('listbox')).toBe(null);
       });
     });
-  
 
     it('clears scroll arrow visibility when manually unmounted', async () => {
       const actionsRef = {
@@ -1992,7 +1954,6 @@ describe('<Select.Root />', () => {
         expect(downArrow).not.toHaveAttribute('data-visible');
       });
     });
-  
 
     it('does not leave a tabbable option while closed and kept mounted after tabbing out', async () => {
       const actionsRef = {
@@ -2045,8 +2006,7 @@ describe('<Select.Root />', () => {
       expect(screen.getByRole('listbox')).not.toHaveAttribute('data-open');
       expect(option).toHaveAttribute('tabindex', '-1');
     });
-  
-});
+  });
 
   describe('prop: onItemHighlighted', () => {
     it('reports the highlighted value and index with the reason for each change', async () => {
@@ -2218,15 +2178,6 @@ describe('<Select.Root />', () => {
     });
   });
 
-  const { render: renderUpstream } = createRenderer();
-  
-
-  
-
-  
-
-  
-
   describe('prop: itemToStringValue', () => {
     it('uses itemToStringValue for form submission', async () => {
       const items = [
@@ -2262,7 +2213,6 @@ describe('<Select.Root />', () => {
       });
       expect(hiddenInput).toHaveValue('US');
     });
-  
 
     it('uses itemToStringValue for multiple selection form submission', async () => {
       const items = [
@@ -2300,7 +2250,6 @@ describe('<Select.Root />', () => {
       expect(hiddenInputs[0]).toHaveValue('US');
       expect(hiddenInputs[1]).toHaveValue('CA');
     });
-  
 
     it('does not invoke itemToStringValue with the value array in multiple mode', async () => {
       const items = [
@@ -2339,16 +2288,7 @@ describe('<Select.Root />', () => {
       expect(hiddenInputs[0]).toHaveValue('US');
       expect(hiddenInputs[1]).toHaveValue('CA');
     });
-  
-});
-
-  
-
-  
-
-  
-
-  
+  });
 
   it('should handle browser autofill', async () => {
     const { user } = await renderUpstream(() => (
@@ -2957,7 +2897,6 @@ describe('<Select.Root />', () => {
 
       expect(positioner.previousElementSibling).toHaveAttribute('role', 'presentation');
     });
-  
 
     it('should not render an internal backdrop when `false`', async () => {
       const { user } = await renderUpstream(() => (
@@ -2988,16 +2927,7 @@ describe('<Select.Root />', () => {
 
       expect(positioner.previousElementSibling).toBe(null);
     });
-  
-});
-
-  
-
-  
-
-  
-
-  
+  });
 
   describe('scroll arrows', () => {
     it('normalizes overlapping fractional scroll ranges when toggling scroll arrow visibility', async () => {
@@ -3062,7 +2992,6 @@ describe('<Select.Root />', () => {
       });
       expect(upArrow).not.toHaveAttribute('data-visible');
     });
-  
 
     it.skipIf(isJSDOM)(
       'keeps a scroll arrow mounted while its exit animation runs',
@@ -3089,7 +3018,7 @@ describe('<Select.Root />', () => {
 
         await renderUpstream(() => (
           <div>
-            { }
+            {}
             <style innerHTML={style} />
             <Select.Root open>
               <Select.Trigger>Open</Select.Trigger>
@@ -3152,28 +3081,7 @@ describe('<Select.Root />', () => {
         });
       },
     );
-  
-});
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
+  });
 
   describe('prop: id', () => {
     it('sets the id on the trigger', async () => {
@@ -3196,7 +3104,6 @@ describe('<Select.Root />', () => {
       const trigger = screen.getByRole('combobox');
       expect(trigger).toHaveAttribute('id', 'test-id');
     });
-  
 
     it('sets a hidden input id when name is not provided', async () => {
       const { container } = await renderUpstream(() => (
@@ -3212,7 +3119,6 @@ describe('<Select.Root />', () => {
       expect(hiddenInput).toHaveAttribute('id', 'test-id-hidden-input');
       expect(hiddenInput).not.toHaveAttribute('name');
     });
-  
 
     it('does not set a hidden input id when name is provided', async () => {
       await renderUpstream(() => (
@@ -3227,18 +3133,7 @@ describe('<Select.Root />', () => {
       expect(hiddenInput).toHaveAttribute('name', 'country');
       expect(hiddenInput).not.toHaveAttribute('id');
     });
-  
-});
-
-  
-
-  
-
-  
-
-  
-
-  
+  });
 
   describe('Field', () => {
     it('[data-touched]', async () => {
@@ -3269,7 +3164,6 @@ describe('<Select.Root />', () => {
 
       expect(trigger).toHaveAttribute('data-touched', '');
     });
-  
 
     describe('[data-filled]', () => {
       it('adds [data-filled] attribute when already filled', async () => {
@@ -3292,7 +3186,6 @@ describe('<Select.Root />', () => {
 
         expect(trigger).toHaveAttribute('data-filled');
       });
-    
 
       it('does not add [data-filled] attribute when single value serializes to empty string', async () => {
         await renderUpstream(() => (
@@ -3313,7 +3206,6 @@ describe('<Select.Root />', () => {
 
         expect(screen.getByTestId('trigger')).not.toHaveAttribute('data-filled');
       });
-    
 
       it('does not add [data-filled] attribute when a non-string value serializes to empty string', async () => {
         const emptyValue = { id: 1, label: 'Empty option' };
@@ -3340,15 +3232,7 @@ describe('<Select.Root />', () => {
 
         expect(screen.getByTestId('trigger')).not.toHaveAttribute('data-filled');
       });
-    
-});
-  
-
-    
-  
-
-    
-  
+    });
 
     it('[data-focused]', async () => {
       await renderUpstream(() => (
@@ -3379,7 +3263,6 @@ describe('<Select.Root />', () => {
 
       expect(trigger).not.toHaveAttribute('data-focused');
     });
-  
 
     it('prop: validate', async () => {
       await renderUpstream(() => (
@@ -3404,7 +3287,6 @@ describe('<Select.Root />', () => {
 
       expect(trigger).toHaveAttribute('aria-invalid', 'true');
     });
-  
 
     it('passes raw value to validate when itemToStringValue is provided', async () => {
       const items = [
@@ -3443,7 +3325,6 @@ describe('<Select.Root />', () => {
       });
       expect(trigger).toHaveAttribute('aria-invalid', 'true');
     });
-  
 
     it('Field.Label', async () => {
       await renderUpstream(() => (
@@ -3463,7 +3344,6 @@ describe('<Select.Root />', () => {
         screen.getByTestId('label').id,
       );
     });
-  
 
     it('Select.Label', async () => {
       await renderUpstream(() => (
@@ -3481,7 +3361,6 @@ describe('<Select.Root />', () => {
         screen.getByTestId('label').id,
       );
     });
-  
 
     it('does not set fallback aria-labelledby when no label is rendered', async () => {
       await renderUpstream(() => (
@@ -3497,7 +3376,6 @@ describe('<Select.Root />', () => {
         expect(screen.getByTestId('trigger')).not.toHaveAttribute('aria-labelledby');
       });
     });
-  
 
     it('Select.Label focuses trigger without opening', async () => {
       const { user } = await renderUpstream(() => (
@@ -3522,7 +3400,6 @@ describe('<Select.Root />', () => {
       expect(screen.getByTestId('trigger')).toHaveFocus();
       expect(screen.queryByRole('listbox')).toBe(null);
     });
-  
 
     it('Field.Description', async () => {
       await renderUpstream(() => (
@@ -3542,62 +3419,7 @@ describe('<Select.Root />', () => {
         `external-description ${screen.getByTestId('description').id}`,
       );
     });
-  
-});
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
+  });
 
   describe('prop: isItemEqualToValue', () => {
     it('matches object values using the provided comparator', async () => {
@@ -3637,7 +3459,6 @@ describe('<Select.Root />', () => {
         expect(screen.getByRole('option', { name: 'Bob' })).toHaveAttribute('data-selected', '');
       });
     });
-  
 
     it('matches object values when the popup is mounted on the initial render', async () => {
       const users = [
@@ -3671,7 +3492,6 @@ describe('<Select.Root />', () => {
       expect(screen.getByRole('option', { name: 'Bob' })).toHaveAttribute('data-selected', '');
       expect(screen.getByRole('option', { name: 'Alice' })).not.toHaveAttribute('data-selected');
     });
-  
 
     it('passes item as the first comparator argument in multiple mode', async () => {
       const users = [
@@ -3714,12 +3534,7 @@ describe('<Select.Root />', () => {
         expect(screen.getByRole('option', { name: 'Bob' })).not.toHaveAttribute('data-selected');
       });
     });
-  
-});
-
-  
-
-  
+  });
 
   describe('prop: highlightItemOnHover', () => {
     it('highlights an item on mouse move by default', async () => {
@@ -3747,7 +3562,6 @@ describe('<Select.Root />', () => {
         expect(optionB).toHaveAttribute('data-highlighted');
       });
     });
-  
 
     it.skipIf(isJSDOM)(
       'highlights the first item after opening when alignItemWithTrigger is active and no value is selected',
@@ -3782,7 +3596,6 @@ describe('<Select.Root />', () => {
         });
       },
     );
-  
 
     it('does not highlight items from mouse movement when disabled', async () => {
       const { user } = await renderUpstream(() => (
@@ -3809,7 +3622,6 @@ describe('<Select.Root />', () => {
 
       expect(optionB).not.toHaveAttribute('data-highlighted');
     });
-  
 
     it('does not remove highlight when mousing out of popup when disabled', async () => {
       const { user } = await renderUpstream(() => (
@@ -3849,14 +3661,7 @@ describe('<Select.Root />', () => {
         expect(optionA).toHaveAttribute('data-highlighted');
       });
     });
-  
-});
-
-  
-
-  
-
-  
+  });
 
   describe('groups', () => {
     it('navigates across groups without stopping on labels or separators', async () => {
@@ -3954,44 +3759,65 @@ describe('<Select.Root />', () => {
 });
 
 hiddenInputSizeTests({
-    render: createRenderer().render,
-    createComponent: (props) => (
-      <Select.Root {...props}>
-        <Select.Trigger>
-          <Select.Value />
-        </Select.Trigger>
-      </Select.Root>
-    ),
-  });
+  render: createRenderer().render,
+  createComponent: (props) => (
+    <Select.Root {...props}>
+      <Select.Trigger>
+        <Select.Value />
+      </Select.Trigger>
+    </Select.Root>
+  ),
+});
 
 popupListConformanceTests({
-      createComponent: ({ root, items, disabledItems, scrollerStyle, itemStyle, onItemClick }) => (
-        <Select.Root {...root}>
-          <Select.Trigger data-testid="trigger">
-            <Select.Value />
-          </Select.Trigger>
-          <Select.Portal>
-            <Select.Positioner alignItemWithTrigger={false}>
-              <Select.Popup data-testid="popup">
-                <Select.List data-testid="scroller" style={scrollerStyle}>
-                  {items.map((item) => (
-                    <Select.Item
-                      value={item}
-                      disabled={disabledItems.includes(item)}
-                      style={itemStyle}
-                      onClick={onItemClick}
-                    >
-                      <Select.ItemText>{item}</Select.ItemText>
-                    </Select.Item>
-                  ))}
-                </Select.List>
-              </Select.Popup>
-            </Select.Positioner>
-          </Select.Portal>
-        </Select.Root>
-      ),
-      render: createRenderer().render,
-      itemRole: 'option',
-      selectable: true,
-      listEnd: 'stop',
-    });
+  createComponent: ({ root, items, disabledItems, scrollerStyle, itemStyle, onItemClick }) => (
+    <Select.Root {...root}>
+      <Select.Trigger data-testid="trigger">
+        <Select.Value />
+      </Select.Trigger>
+      <Select.Portal>
+        <Select.Positioner alignItemWithTrigger={false}>
+          <Select.Popup data-testid="popup">
+            <Select.List data-testid="scroller" style={scrollerStyle}>
+              {items.map((item) => (
+                <Select.Item
+                  value={item}
+                  disabled={disabledItems.includes(item)}
+                  style={itemStyle}
+                  onClick={onItemClick}
+                >
+                  <Select.ItemText>{item}</Select.ItemText>
+                </Select.Item>
+              ))}
+            </Select.List>
+          </Select.Popup>
+        </Select.Positioner>
+      </Select.Portal>
+    </Select.Root>
+  ),
+  render: createRenderer().render,
+  itemRole: 'option',
+  selectable: true,
+  listEnd: 'stop',
+});
+
+popupConformanceTests({
+  createComponent: (props) => (
+    <Select.Root {...props.root}>
+      <Select.Trigger {...props.trigger}>
+        <Select.Value />
+      </Select.Trigger>
+      <Select.Portal {...props.portal}>
+        <Select.Positioner>
+          <Select.Popup {...props.popup}>
+            <Select.Item>Item</Select.Item>
+          </Select.Popup>
+        </Select.Positioner>
+      </Select.Portal>
+    </Select.Root>
+  ),
+  render: createRenderer().render,
+  triggerMouseAction: 'click',
+  expectedPopupRole: 'listbox',
+  alwaysMounted: 'only-after-open',
+});

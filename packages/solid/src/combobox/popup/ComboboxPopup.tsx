@@ -177,7 +177,11 @@ export function ComboboxPopup(componentProps: ComboboxPopup.Props): JSX.Element 
         <>
           {element}
           <Show when={focusManagerModal()}>
-            <ComboboxInternalDismissButton ref={(element) => { store.context.endDismissRef.current = element; }} />
+            <ComboboxInternalDismissButton
+              ref={(element) => {
+                store.context.endDismissRef.current = element;
+              }}
+            />
           </Show>
         </>
       </FloatingFocusManager>

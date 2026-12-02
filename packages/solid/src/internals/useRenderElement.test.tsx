@@ -1,3 +1,4 @@
+import { captureRenderError } from '#test-utils';
 import { describe, it, expect } from 'vitest';
 import { createSignal, flush } from 'solid-js';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
@@ -362,10 +363,10 @@ describe('useRenderElement inputs', () => {
 });
 
 describe('invalid render values', () => {
-  it('throws a descriptive error for an element passed to `render`', () => {
+  it('throws a descriptive error for an element passed to `render`', async () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
-      expect(() => render(() => <Separator render={(<hr />) as any} />)).toThrow(
+      expect(await captureRenderError(() => <Separator render={(<hr />) as any} />)).toThrow(
         'Base UI: The `render` prop was provided an invalid value.',
       );
     } finally {

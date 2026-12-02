@@ -14,6 +14,7 @@ async function flushMicrotasks() {
 }
 
 describe('<Autocomplete.Value />', () => {
+  const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as any).BASE_UI_ANIMATIONS_DISABLED = true;
   });
@@ -65,7 +66,6 @@ describe('<Autocomplete.Value />', () => {
     expect(screen.getByTestId('value').textContent).toBe('static');
   });
 
-  const { render: renderUpstream } = createRenderer();
   describe('prop: children', () => {
     it('renders current input value via function child', async () => {
       await renderUpstream(() => (
@@ -88,7 +88,6 @@ describe('<Autocomplete.Value />', () => {
 
       expect(screen.getByTestId('value')).toHaveTextContent('hel');
     });
-  
 
     it('renders function child with empty string when no value typed', async () => {
       await renderUpstream(() => (
@@ -110,7 +109,6 @@ describe('<Autocomplete.Value />', () => {
 
       expect(screen.getByTestId('value')).toHaveTextContent('empty');
     });
-  
 
     it('overrides the display when children is a static ReactNode', async () => {
       await renderUpstream(() => (
@@ -130,7 +128,6 @@ describe('<Autocomplete.Value />', () => {
 
       expect(screen.getByText('Custom Display Text')).not.toBe(null);
     });
-  
 
     it('renders complex ReactNode children', async () => {
       await renderUpstream(() => (
@@ -156,12 +153,5 @@ describe('<Autocomplete.Value />', () => {
       expect(element.querySelector('strong')).toHaveTextContent('Bold');
       expect(element.querySelector('em')).toHaveTextContent('italic');
     });
-  
-});
-
-  
-
-  
-
-  
+  });
 });

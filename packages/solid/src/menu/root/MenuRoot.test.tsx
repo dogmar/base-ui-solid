@@ -1,5 +1,4 @@
-import { popupListConformanceTests } from '#test-utils';
-import { createRenderer } from '#test-utils';
+import { popupConformanceTests, popupListConformanceTests, createRenderer } from '#test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSignal, flush, Show } from 'solid-js';
 import type { JSX } from '@solidjs/web';
@@ -47,6 +46,7 @@ function BasicMenu(props: TestMenuProps): JSX.Element {
 }
 
 describe('<Menu.Root />', () => {
+  const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as any).BASE_UI_ANIMATIONS_DISABLED = true;
   });
@@ -1030,7 +1030,6 @@ describe('<Menu.Root />', () => {
     });
   });
 
-  const { render: renderUpstream } = createRenderer();
   it('keeps focus in the menu when a Shift+Tab close is canceled', async () => {
     const { user } = await renderUpstream(() => (
       <Menu.Root
@@ -1092,7 +1091,6 @@ describe('<Menu.Root />', () => {
         event: expect.any(Event),
       });
     });
-  
 
     it('does not highlight items from mouse movement when disabled', async () => {
       await renderUpstream(() => (
@@ -1116,10 +1114,7 @@ describe('<Menu.Root />', () => {
 
       expect(item2).not.toHaveFocus();
     });
-  
-});
-
-  
+  });
 
   describe('trigger render cost', () => {
     it('does not re-render the trigger while navigating the list', async () => {
@@ -1164,29 +1159,47 @@ describe('<Menu.Root />', () => {
 });
 
 popupListConformanceTests({
-    createComponent: ({ root, items, disabledItems, scrollerStyle, itemStyle, onItemClick }) => (
-      <Menu.Root {...root}>
-        <Menu.Trigger data-testid="trigger">Open menu</Menu.Trigger>
-        <Menu.Portal>
-          <Menu.Positioner>
-            <Menu.Popup data-testid="popup">
-              <Menu.List data-testid="scroller" style={scrollerStyle}>
-                {items.map((item) => (
-                  <Menu.Item
-                    disabled={disabledItems.includes(item)}
-                    style={itemStyle}
-                    onClick={onItemClick}
-                  >
-                    <span>{item}</span>
-                  </Menu.Item>
-                ))}
-              </Menu.List>
-            </Menu.Popup>
-          </Menu.Positioner>
-        </Menu.Portal>
-      </Menu.Root>
-    ),
-    render: createRenderer().render,
-    itemRole: 'menuitem',
-    listEnd: 'wrap',
-  });
+  createComponent: ({ root, items, disabledItems, scrollerStyle, itemStyle, onItemClick }) => (
+    <Menu.Root {...root}>
+      <Menu.Trigger data-testid="trigger">Open menu</Menu.Trigger>
+      <Menu.Portal>
+        <Menu.Positioner>
+          <Menu.Popup data-testid="popup">
+            <Menu.List data-testid="scroller" style={scrollerStyle}>
+              {items.map((item) => (
+                <Menu.Item
+                  disabled={disabledItems.includes(item)}
+                  style={itemStyle}
+                  onClick={onItemClick}
+                >
+                  <span>{item}</span>
+                </Menu.Item>
+              ))}
+            </Menu.List>
+          </Menu.Popup>
+        </Menu.Positioner>
+      </Menu.Portal>
+    </Menu.Root>
+  ),
+  render: createRenderer().render,
+  itemRole: 'menuitem',
+  listEnd: 'wrap',
+});
+
+popupConformanceTests({
+  createComponent: (props) => (
+    <Menu.Root {...props.root}>
+      <Menu.Trigger {...props.trigger}>Open menu</Menu.Trigger>
+      <Menu.Portal {...props.portal}>
+        <Menu.Positioner>
+          <Menu.Popup {...props.popup}>
+            <Menu.Item>Item</Menu.Item>
+          </Menu.Popup>
+        </Menu.Positioner>
+      </Menu.Portal>
+    </Menu.Root>
+  ),
+  render: createRenderer().render,
+  triggerMouseAction: 'click',
+  expectedPopupRole: 'menu',
+});

@@ -1,4 +1,4 @@
-import { describeConformance } from '#test-utils';
+import { captureRenderError, describeConformance } from '#test-utils';
 import { expect, vi, describe, it } from 'vitest';
 import { flush, omit } from 'solid-js';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
@@ -31,11 +31,11 @@ describe('<Slider.Control />', () => {
     expect(screen.getByTestId('control')).not.toHaveAttribute('tabindex');
   });
 
-  it('throws a descriptive error when rendered outside <Slider.Root>', () => {
+  it('throws a descriptive error when rendered outside <Slider.Root>', async () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     try {
-      expect(() => render(() => <Slider.Control />)).toThrow(
+      expect(await captureRenderError(() => <Slider.Control />)).toThrow(
         'Base UI: SliderRootContext is missing. Slider parts must be placed within <Slider.Root>.',
       );
     } finally {

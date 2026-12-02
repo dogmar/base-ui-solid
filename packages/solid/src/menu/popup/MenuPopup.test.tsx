@@ -1,4 +1,10 @@
-import { createRenderer , act , describeConformance } from '#test-utils';
+import {
+  captureRenderError,
+  popupFocusPropsTests,
+  createRenderer,
+  act,
+  describeConformance,
+} from '#test-utils';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { flush } from 'solid-js';
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
@@ -13,6 +19,7 @@ async function flushMicrotasks() {
 }
 
 describe('<Menu.Popup />', () => {
+  const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as any).BASE_UI_ANIMATIONS_DISABLED = true;
   });
@@ -106,18 +113,17 @@ describe('<Menu.Popup />', () => {
     }),
   );
 
-  const { render: renderUpstream } = createRenderer();
   it('throws when rendered outside Menu.Positioner', async () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     try {
       await expect(
-        renderUpstream(() => (
+        await captureRenderError(() => (
           <Menu.Root open>
             <Menu.Popup />
           </Menu.Root>
         )),
-      ).rejects.toThrow(
+      ).toThrow(
         'Base UI: MenuPositionerContext is missing. MenuPositioner parts must be placed within <Menu.Positioner>.',
       );
     } finally {
@@ -289,5 +295,25 @@ describe('<Menu.Popup />', () => {
       });
       expect(finalFocus).toHaveBeenLastCalledWith('keyboard');
     });
+  });
+});
+
+describe('focus conformance', () => {
+  popupFocusPropsTests({
+    render: createRenderer().render,
+    initialFocus: false,
+    createComponent: ({ children, finalFocus }) => (
+      <Menu.Root>
+        <Menu.Trigger>Open</Menu.Trigger>
+        <Menu.Portal>
+          <Menu.Positioner>
+            <Menu.Popup finalFocus={finalFocus}>
+              {children}
+              <Menu.Item>Close</Menu.Item>
+            </Menu.Popup>
+          </Menu.Positioner>
+        </Menu.Portal>
+      </Menu.Root>
+    ),
   });
 });

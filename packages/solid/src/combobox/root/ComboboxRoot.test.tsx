@@ -1,11 +1,17 @@
-import { popupListConformanceTests } from '#test-utils';
-import { hiddenInputSizeTests } from '#test-utils';
-import { createRenderer , isJSDOM , act } from '#test-utils';
-import { fireEvent , render, screen, waitFor } from '@solidjs/testing-library';
+import {
+  popupConformanceTests,
+  popupListConformanceTests,
+  hiddenInputSizeTests,
+  createRenderer,
+  isJSDOM,
+  act,
+} from '#test-utils';
+import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSignal, flush } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import userEvent from '@testing-library/user-event';
+import { REASONS } from '../../internals/reasons';
 import { Combobox } from '..';
 import { Field } from '../../field';
 
@@ -39,6 +45,7 @@ function BasicCombobox(props: TestComboboxProps): JSX.Element {
 }
 
 describe('<Combobox.Root />', () => {
+  const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as any).BASE_UI_ANIMATIONS_DISABLED = true;
   });
@@ -88,7 +95,6 @@ describe('<Combobox.Root />', () => {
       await flushMicrotasks();
       expect(screen.getByRole('listbox')).toHaveAttribute('aria-multiselectable', 'true');
     });
-  
 
     it('sets all aria attributes on the input when closed', async () => {
       await renderUpstream(() => (
@@ -109,7 +115,6 @@ describe('<Combobox.Root />', () => {
       expect(input).not.toHaveAttribute('aria-controls');
       expect(input).not.toHaveAttribute('aria-activedescendant');
     });
-  
 
     it('sets aria-expanded on the input when rendered inline and open', async () => {
       await renderUpstream(() => (
@@ -126,7 +131,6 @@ describe('<Combobox.Root />', () => {
       expect(input).toHaveAttribute('aria-expanded', 'true');
       expect(input).toHaveAttribute('aria-controls', listbox.id);
     });
-  
 
     it('sets the popup type on the input when rendered inline as a grid', async () => {
       await renderUpstream(() => (
@@ -143,7 +147,6 @@ describe('<Combobox.Root />', () => {
       expect(input).toHaveAttribute('aria-haspopup', 'grid');
       expect(input).toHaveAttribute('aria-controls', grid.id);
     });
-  
 
     it('keeps the input expanded when rendered inline without the `open` prop', async () => {
       const { user } = await renderUpstream(() => (
@@ -168,7 +171,6 @@ describe('<Combobox.Root />', () => {
       expect(input).toHaveAttribute('aria-expanded', 'true');
       expect(input).toHaveAttribute('aria-controls', listbox.id);
     });
-  
 
     it('sets correct attributes on the item when highlighted', async () => {
       const { user } = await renderUpstream(() => (
@@ -212,7 +214,6 @@ describe('<Combobox.Root />', () => {
       });
       expect(screen.getByRole('option', { name: 'b' })).toHaveAttribute('aria-selected', 'false');
     });
-  
 
     it('sets aria-controls to the dialog popup on trigger', async () => {
       const { user } = await renderUpstream(() => (
@@ -245,7 +246,6 @@ describe('<Combobox.Root />', () => {
       });
       expect(trigger).not.toHaveAttribute('aria-controls');
     });
-  
 
     it('points aria-controls at a custom popup id on the trigger', async () => {
       await renderUpstream(() => (
@@ -270,7 +270,6 @@ describe('<Combobox.Root />', () => {
       expect(popup.id).toBe('custom-popup-id');
       expect(trigger).toHaveAttribute('aria-controls', 'custom-popup-id');
     });
-  
 
     it('points aria-controls at a popup id supplied through the render prop', async () => {
       await renderUpstream(() => (
@@ -295,8 +294,7 @@ describe('<Combobox.Root />', () => {
       expect(popup.id).toBe('custom-render-id');
       expect(trigger).toHaveAttribute('aria-controls', 'custom-render-id');
     });
-  
-});
+  });
 
   describe('open state', () => {
     it('opens the popup when typing into the input', async () => {
@@ -787,7 +785,6 @@ describe('<Combobox.Root />', () => {
 
       expect(screen.queryByRole('listbox')).toBeNull();
     });
-  
 
     it('focuses first item on ArrowDown and last item on ArrowUp', async () => {
       const { user } = await renderUpstream(() => (
@@ -830,7 +827,6 @@ describe('<Combobox.Root />', () => {
         expect(input).toHaveAttribute('aria-activedescendant', last.id);
       });
     });
-  
 
     it('opens, navigates with ArrowDown, and Enter selects', async () => {
       const items = ['apple', 'banana', 'cherry'];
@@ -862,7 +858,6 @@ describe('<Combobox.Root />', () => {
       expect(screen.queryByRole('listbox')).toBe(null);
       expect(input).toHaveValue('apple');
     });
-  
 
     it('Enter selects with manual indices provided to items', async () => {
       const items = ['apple', 'banana', 'cherry'];
@@ -901,7 +896,6 @@ describe('<Combobox.Root />', () => {
         expect(input).toHaveValue('cherry');
       });
     });
-  
 
     it('clicking on "listbox" keeps the focus on the input', async () => {
       const items = ['apple', 'banana', 'cherry'];
@@ -939,7 +933,6 @@ describe('<Combobox.Root />', () => {
         expect(input).toHaveValue('apple');
       });
     });
-  
 
     it('Escape closes the popup without committing when nothing highlighted', async () => {
       const { user } = await renderUpstream(() => (
@@ -965,7 +958,6 @@ describe('<Combobox.Root />', () => {
       expect(screen.queryByRole('listbox')).toBe(null);
       expect(input).toHaveValue('');
     });
-  
 
     it('bubbles Escape key when rendered inline without Positioner/Popup', async () => {
       const onOuterKeyDown = vi.fn();
@@ -1000,7 +992,6 @@ describe('<Combobox.Root />', () => {
 
       expect(onOuterKeyDown.mock.calls.length).toBe(1);
     });
-  
 
     it('keeps input value on Enter when inline and no item is highlighted', async () => {
       const { user } = await renderUpstream(() => (
@@ -1024,7 +1015,6 @@ describe('<Combobox.Root />', () => {
 
       expect(input).toHaveValue('Ba');
     });
-  
 
     it('bubbles Escape key when list is empty and popup hidden with CSS', async () => {
       const onOuterKeyDown = vi.fn();
@@ -1061,7 +1051,6 @@ describe('<Combobox.Root />', () => {
 
       expect(onOuterKeyDown.mock.calls.length).toBe(1);
     });
-  
 
     it('does not bubble Escape key when Empty component is present', async () => {
       const onOuterKeyDown = vi.fn();
@@ -1099,8 +1088,7 @@ describe('<Combobox.Root />', () => {
 
       expect(onOuterKeyDown.mock.calls.length).toBe(0);
     });
-  
-});
+  });
 
   describe('multiple selection', () => {
     function MultipleCombobox(props: { rootProps?: any }): JSX.Element {
@@ -1652,7 +1640,6 @@ describe('<Combobox.Root />', () => {
     });
   });
 
-  const { render: renderUpstream } = createRenderer();
   describe('IME composition', () => {
     it('does not select the highlighted item with an Enter that commits IME text', async () => {
       const onValueChange = vi.fn();
@@ -1688,7 +1675,6 @@ describe('<Combobox.Root />', () => {
       expect(input).toHaveAttribute('aria-expanded', 'true');
       expect(optionA).toHaveAttribute('data-highlighted');
     });
-  
 
     it('does not move the highlight with arrow keys that pick an IME candidate', async () => {
       const { user } = await renderUpstream(() => (
@@ -1722,10 +1708,7 @@ describe('<Combobox.Root />', () => {
 
       expect(optionA).toHaveAttribute('data-highlighted');
     });
-  
-});
-
-  
+  });
 
   it('calls onOpenChangeComplete after the closed popup resets the input', async () => {
     const calls: string[] = [];
@@ -1832,7 +1815,6 @@ describe('<Combobox.Root />', () => {
       expect(banana).toHaveAttribute('aria-selected', 'true');
       await waitFor(() => expect(banana).toHaveAttribute('data-highlighted'));
     });
-  
 
     it('discards an uncommitted query on Escape and preserves the selection', async () => {
       const onValueChange = vi.fn();
@@ -1877,7 +1859,6 @@ describe('<Combobox.Root />', () => {
       );
       expect(await screen.findByRole('option', { name: 'Banana' })).not.toBe(null);
     });
-  
 
     it('keeps filtering responsive when the selection close is canceled', async () => {
       const { user } = await renderUpstream(() => (
@@ -1919,12 +1900,7 @@ describe('<Combobox.Root />', () => {
       expect(await screen.findByRole('option', { name: 'Banana' })).not.toBe(null);
       expect(screen.queryByRole('option', { name: 'Apple' })).toBe(null);
     });
-  
-});
-
-  
-
-  
+  });
 
   it('does not aria-hide the input group when the input is outside the popup', async () => {
     const { user } = await renderUpstream(() => (
@@ -2146,7 +2122,6 @@ describe('<Combobox.Root />', () => {
         });
         expect(input).toHaveAttribute('aria-expanded', 'false');
       });
-    
 
       it('should not auto-close popup when open state is controlled', async () => {
         const items = ['apple', 'banana', 'cherry'];
@@ -2170,7 +2145,6 @@ describe('<Combobox.Root />', () => {
         await user.click(screen.getByText('apple'));
         expect(screen.getByRole('listbox')).not.toBe(null);
       });
-    
 
       it('should show all items when query is empty with enhanced filter', async () => {
         const items = ['apple', 'banana', 'cherry'];
@@ -2194,7 +2168,6 @@ describe('<Combobox.Root />', () => {
         expect(screen.queryByText('banana')).not.toBe(null);
         expect(screen.queryByText('cherry')).not.toBe(null);
       });
-    
 
       it('should show all items when query matches current selection', async () => {
         const items = ['apple', 'banana', 'cherry'];
@@ -2231,7 +2204,6 @@ describe('<Combobox.Root />', () => {
         expect(await screen.findByText('banana')).not.toBe(null);
         expect(await screen.findByText('cherry')).not.toBe(null);
       });
-    
 
       it('should reset input value to selected value when popup closes without selection', async () => {
         const items = ['apple', 'banana', 'cherry'];
@@ -2272,7 +2244,6 @@ describe('<Combobox.Root />', () => {
         expect(onInputValueChange.mock.lastCall?.[0]).toBe('apple');
         expect(onInputValueChange.mock.lastCall?.[1].reason).toBe('none');
       });
-    
 
       it('should not auto-close during browser autofill', async () => {
         const items = ['apple', 'banana', 'cherry'];
@@ -2301,7 +2272,6 @@ describe('<Combobox.Root />', () => {
 
         expect(screen.getByRole('listbox')).not.toBe(null);
       });
-    
 
       it.skipIf(isJSDOM)(
         'highlights and scrolls the selected item into view on first open (no items prop)',
@@ -2342,7 +2312,6 @@ describe('<Combobox.Root />', () => {
           expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest', inline: 'nearest' });
         },
       );
-    
 
       it.skipIf(isJSDOM)(
         'highlights and scrolls the selected item into view on mount when inline (items prop)',
@@ -2373,7 +2342,6 @@ describe('<Combobox.Root />', () => {
           });
         },
       );
-    
 
       it.skipIf(isJSDOM)(
         'does not snap the highlight to a stale index while filtering an inline list (items prop)',
@@ -2417,7 +2385,6 @@ describe('<Combobox.Root />', () => {
           );
         },
       );
-    
 
       it.skipIf(isJSDOM)(
         'does not transfer a stale highlight when clearing an inline list without a selection (items prop)',
@@ -2448,7 +2415,6 @@ describe('<Combobox.Root />', () => {
           );
         },
       );
-    
 
       it.skipIf(isJSDOM)(
         'highlights the first selected item on mount and keeps the highlight when toggling in a multiple inline list (items prop)',
@@ -2490,7 +2456,6 @@ describe('<Combobox.Root />', () => {
           expect(input).not.toHaveAttribute('aria-activedescendant', apple.id);
         },
       );
-    
 
       it.skipIf(isJSDOM)(
         'does not highlight a non-selected item when an initial input value pre-filters the inline list (items prop)',
@@ -2523,7 +2488,6 @@ describe('<Combobox.Root />', () => {
           expect(input).not.toHaveAttribute('aria-activedescendant');
         },
       );
-    
 
       it.skipIf(isJSDOM)(
         'emits the selected item index to onItemHighlighted on mount when inline and virtualized (items prop)',
@@ -2559,7 +2523,6 @@ describe('<Combobox.Root />', () => {
           });
         },
       );
-    
 
       it.skipIf(isJSDOM)(
         'restores the highlight and scroll to the selected item when the query is cleared',
@@ -2611,7 +2574,6 @@ describe('<Combobox.Root />', () => {
           });
         },
       );
-    
 
       it('restores the selected item with the input outside the popup', async () => {
         const { user } = await renderUpstream(() => (
@@ -2639,7 +2601,6 @@ describe('<Combobox.Root />', () => {
         await waitFor(() => expect(banana).toHaveAttribute('data-highlighted'));
         expect(input).toHaveAttribute('aria-activedescendant', banana.id);
       });
-    
 
       it.skipIf(isJSDOM)(
         'scrolls to programmatic highlights after the filtered list changes',
@@ -2700,7 +2661,6 @@ describe('<Combobox.Root />', () => {
           });
         },
       );
-    
 
       it('restores the selected item instead of the first item when clearing with autoHighlight', async () => {
         const { user } = await renderUpstream(() => (
@@ -2742,57 +2702,7 @@ describe('<Combobox.Root />', () => {
           'data-highlighted',
         );
       });
-    
-});
-  
-
-    
-  
-
-    
-  
-
-    
-  
-
-    
-  
-
-    
-  
-
-    
-  
-
-    
-  
-
-    
-  
-
-    
-  
-
-    
-  
-
-    
-  
-
-    
-  
-
-    
-  
-
-    
-  
-
-    
-  
-
-    
-  
+    });
 
     describe('multiple', () => {
       it('should handle multiple selection', async () => {
@@ -2821,7 +2731,6 @@ describe('<Combobox.Root />', () => {
         expect(handleValueChange.mock.calls.length).toBe(2);
         expect(handleValueChange.mock.calls[1][0]).toEqual(['a', 'b']);
       });
-    
 
       it('anchors to the first selected item in rendered order across groups', async () => {
         // `spinach` renders first but is not the last value, so anchoring to the rendered order
@@ -2864,7 +2773,6 @@ describe('<Combobox.Root />', () => {
           'data-highlighted',
         );
       });
-    
 
       it('restores the highlight when clearing with the input outside the popup', async () => {
         const { user } = await renderUpstream(() => (
@@ -2898,7 +2806,6 @@ describe('<Combobox.Root />', () => {
         await waitFor(() => expect(apple).toHaveAttribute('data-highlighted'));
         expect(input).toHaveAttribute('aria-activedescendant', apple.id);
       });
-    
 
       it('should create multiple hidden inputs for form submission', async () => {
         const items = ['a', 'b', 'c'];
@@ -2924,7 +2831,6 @@ describe('<Combobox.Root />', () => {
           expect(input.tagName).toBe('INPUT');
         });
       });
-    
 
       it('does not submit multiple values when disabled', async () => {
         await renderUpstream(() => (
@@ -2939,7 +2845,6 @@ describe('<Combobox.Root />', () => {
 
         expect(new FormData(form).getAll('x')).toEqual([]);
       });
-    
 
       it('should handle disabled state with chips', async () => {
         const { user } = await renderUpstream(() => (
@@ -2976,7 +2881,6 @@ describe('<Combobox.Root />', () => {
         await user.click(removeA);
         expect(screen.getByTestId('chip-a')).not.toBe(null);
       });
-    
 
       it('should handle readOnly state with chips', async () => {
         const { user } = await renderUpstream(() => (
@@ -3012,108 +2916,8 @@ describe('<Combobox.Root />', () => {
         await user.click(removeA);
         expect(screen.getByTestId('chip-a')).not.toBe(null);
       });
-    
-});
-  
-
-    
-  
-
-    
-  
-
-    
-  
-
-    
-  
-
-    
-  
-
-    
-  
-});
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
+    });
+  });
 
   it('shows all items when opening after browser autofill', async () => {
     const items = ['a', 'b', 'c'];
@@ -3559,7 +3363,6 @@ describe('<Combobox.Root />', () => {
         expect(input).toHaveAttribute('id', 'test-id');
       });
     });
-  
 
     it('sets the id on the trigger when the input is inside the popup', async () => {
       await renderUpstream(() => (
@@ -3585,10 +3388,7 @@ describe('<Combobox.Root />', () => {
       expect(trigger).toHaveAttribute('id', 'test-id');
       expect(input).not.toHaveAttribute('id', 'test-id');
     });
-  
-});
-
-  
+  });
 
   describe('prop: disabled', () => {
     it('should render disabled state on all interactive components', async () => {
@@ -3623,7 +3423,6 @@ describe('<Combobox.Root />', () => {
       await user.click(trigger);
       expect(screen.queryByRole('listbox')).toBe(null);
     });
-  
 
     it('should not open popup when disabled', async () => {
       const { user } = await renderUpstream(() => (
@@ -3652,7 +3451,6 @@ describe('<Combobox.Root />', () => {
       await user.click(trigger);
       expect(screen.queryByRole('listbox')).toBe(null);
     });
-  
 
     it('should prevent keyboard interactions when disabled', async () => {
       const { user } = await renderUpstream(() => (
@@ -3676,7 +3474,6 @@ describe('<Combobox.Root />', () => {
       await user.type(input, 'a');
       expect(screen.queryByRole('listbox')).toBe(null);
     });
-  
 
     it('should set disabled attribute on hidden input', async () => {
       await renderUpstream(() => (
@@ -3697,14 +3494,7 @@ describe('<Combobox.Root />', () => {
       const hiddenInput = screen.getByRole('textbox', { hidden: true });
       expect(hiddenInput).toHaveAttribute('disabled');
     });
-  
-});
-
-  
-
-  
-
-  
+  });
 
   describe('prop: required', () => {
     it('does not mark the hidden input as required when selection exists in multiple mode', async () => {
@@ -3718,7 +3508,6 @@ describe('<Combobox.Root />', () => {
       expect(hiddenInput).not.toBe(null);
       expect(hiddenInput).not.toHaveAttribute('required');
     });
-  
 
     it('keeps the hidden input required when no selection exists in multiple mode', async () => {
       await renderUpstream(() => (
@@ -3731,10 +3520,7 @@ describe('<Combobox.Root />', () => {
       expect(hiddenInput).not.toBe(null);
       expect(hiddenInput).toHaveAttribute('required');
     });
-  
-});
-
-  
+  });
 
   describe('prop: readOnly', () => {
     it('should render readOnly state on the input', async () => {
@@ -3749,7 +3535,6 @@ describe('<Combobox.Root />', () => {
       expect(input).toHaveAttribute('aria-readonly', 'true');
       expect(input).toHaveAttribute('readonly');
     });
-  
 
     it('should expose aria-autocomplete="none" when readOnly', async () => {
       await renderUpstream(() => (
@@ -3760,7 +3545,6 @@ describe('<Combobox.Root />', () => {
 
       expect(screen.getByTestId('input')).toHaveAttribute('aria-autocomplete', 'none');
     });
-  
 
     it('should open the popup from the input and the trigger when readOnly', async () => {
       const { user } = await renderUpstream(() => (
@@ -3791,7 +3575,6 @@ describe('<Combobox.Root />', () => {
       await user.click(screen.getByTestId('trigger'));
       expect(await screen.findByRole('listbox')).not.toBe(null);
     });
-  
 
     it('should browse the items with the arrow keys when readOnly', async () => {
       const { user } = await renderUpstream(() => (
@@ -3824,7 +3607,6 @@ describe('<Combobox.Root />', () => {
         expect(screen.getByRole('option', { name: 'b' })).toHaveAttribute('data-highlighted');
       });
     });
-  
 
     it('should not change the input value when typing while readOnly', async () => {
       const onInputValueChange = vi.fn();
@@ -3851,7 +3633,6 @@ describe('<Combobox.Root />', () => {
       expect(input).toHaveValue('');
       expect(onInputValueChange).not.toHaveBeenCalled();
     });
-  
 
     it('should set readOnly attribute on hidden input', async () => {
       await renderUpstream(() => (
@@ -3872,7 +3653,6 @@ describe('<Combobox.Root />', () => {
       const hiddenInput = screen.getByRole('textbox', { hidden: true });
       expect(hiddenInput).toHaveAttribute('readonly');
     });
-  
 
     it('should prevent value changes when readOnly with items', async () => {
       const handleValueChange = vi.fn();
@@ -3901,7 +3681,6 @@ describe('<Combobox.Root />', () => {
 
       expect(handleValueChange.mock.calls.length).toBe(0);
     });
-  
 
     it('should not submit the form with Enter on a highlighted item when readOnly', async () => {
       const onSubmit = vi.fn();
@@ -3941,7 +3720,6 @@ describe('<Combobox.Root />', () => {
 
       expect(onSubmit).not.toHaveBeenCalled();
     });
-  
 
     it('should report arrow-key highlights as keyboard-driven when readOnly', async () => {
       const onItemHighlighted = vi.fn();
@@ -3975,7 +3753,6 @@ describe('<Combobox.Root />', () => {
         );
       });
     });
-  
 
     it('should not commit a value with Enter on a highlighted item when readOnly', async () => {
       const handleValueChange = vi.fn();
@@ -4009,26 +3786,7 @@ describe('<Combobox.Root />', () => {
       expect(handleValueChange.mock.calls.length).toBe(0);
       expect(input).toHaveValue('');
     });
-  
-});
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
+  });
 
   describe('initial input value derivation', () => {
     it('derives input from defaultValue on first mount when unspecified', async () => {
@@ -4040,7 +3798,6 @@ describe('<Combobox.Root />', () => {
 
       expect(screen.getByRole('combobox')).toHaveValue('apple');
     });
-  
 
     it('derives input from defaultValue on first mount with items prop', async () => {
       const items = [{ value: 'apple', label: 'Apple' }];
@@ -4052,7 +3809,6 @@ describe('<Combobox.Root />', () => {
 
       expect(screen.getByRole('combobox')).toHaveValue('Apple');
     });
-  
 
     it('derives input from controlled value on first mount when unspecified', async () => {
       await renderUpstream(() => (
@@ -4063,7 +3819,6 @@ describe('<Combobox.Root />', () => {
 
       expect(screen.getByRole('combobox')).toHaveValue('banana');
     });
-  
 
     it('defaultInputValue overrides derivation when provided', async () => {
       await renderUpstream(() => (
@@ -4074,7 +3829,6 @@ describe('<Combobox.Root />', () => {
 
       expect(screen.getByRole('combobox')).toHaveValue('x');
     });
-  
 
     it('inputValue overrides derivation when provided', async () => {
       await renderUpstream(() => (
@@ -4085,7 +3839,6 @@ describe('<Combobox.Root />', () => {
 
       expect(screen.getByRole('combobox')).toHaveValue('x');
     });
-  
 
     it('multiple mode initial input remains empty', async () => {
       const items = [
@@ -4102,7 +3855,6 @@ describe('<Combobox.Root />', () => {
 
       expect(input).toHaveValue('');
     });
-  
 
     it('does not set input value for input-inside-popup pattern', async () => {
       await renderUpstream(() => (
@@ -4122,20 +3874,7 @@ describe('<Combobox.Root />', () => {
 
       expect(input).toHaveValue('');
     });
-  
-});
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
+  });
 
   describe.skipIf(isJSDOM)('browser behavior', () => {
     describe('reopening during the close animation', () => {
@@ -4220,7 +3959,6 @@ describe('<Combobox.Root />', () => {
       const cells = screen.getAllByRole('gridcell');
       expect(cells).toHaveLength(6);
     });
-  
 
     it('arrow keys navigate across rows and columns in grid mode', async () => {
       const onItemHighlighted = vi.fn();
@@ -4270,7 +4008,6 @@ describe('<Combobox.Root />', () => {
       await user.keyboard('{ArrowUp}');
       await waitFor(() => expect(onItemHighlighted.mock.lastCall?.[0]).toBe('2'));
     });
-  
 
     it('does not re-report the highlight on keys the grid does not handle', async () => {
       const onItemHighlighted = vi.fn();
@@ -4314,7 +4051,6 @@ describe('<Combobox.Root />', () => {
       await waitFor(() => expect(onItemHighlighted.mock.lastCall?.[0]).toBe('2'));
       expect(onItemHighlighted).toHaveBeenCalledTimes(1);
     });
-  
 
     it('moves the input caret on ArrowLeft when no item is highlighted in grid mode', async () => {
       const onItemHighlighted = vi.fn();
@@ -4351,7 +4087,6 @@ describe('<Combobox.Root />', () => {
       expect(input.selectionEnd).toBe(2);
       expect(onItemHighlighted).not.toHaveBeenCalled();
     });
-  
 
     it('moves the input caret on ArrowRight when no item is highlighted in grid mode', async () => {
       const onItemHighlighted = vi.fn();
@@ -4388,7 +4123,6 @@ describe('<Combobox.Root />', () => {
       expect(input.selectionEnd).toBe(2);
       expect(onItemHighlighted).not.toHaveBeenCalled();
     });
-  
 
     it('keeps grid navigation when autoHighlight surfaces an item before typing arrow keys', async () => {
       const onItemHighlighted = vi.fn();
@@ -4420,7 +4154,6 @@ describe('<Combobox.Root />', () => {
       await user.keyboard('{ArrowRight}');
       await waitFor(() => expect(onItemHighlighted.mock.lastCall?.[0]).toBe('2'));
     });
-  
 
     it('supports uneven rows navigation', async () => {
       const onItemHighlighted = vi.fn();
@@ -4489,7 +4222,6 @@ describe('<Combobox.Root />', () => {
       await user.keyboard('{ArrowUp}');
       await waitFor(() => expect(onItemHighlighted.mock.lastCall?.[0]).toBe('4'));
     });
-  
 
     it('supports uneven rows navigation within groups', async () => {
       const onItemHighlighted = vi.fn();
@@ -4554,7 +4286,6 @@ describe('<Combobox.Root />', () => {
       await user.keyboard('{ArrowDown}');
       await waitFor(() => expect(onItemHighlighted.mock.lastCall?.[0]).toBe('7'));
     });
-  
 
     it('does not render aria-orientation on the grid role', async () => {
       await renderUpstream(() => (
@@ -4579,7 +4310,6 @@ describe('<Combobox.Root />', () => {
       const grid = screen.getByRole('grid');
       expect(grid).not.toHaveAttribute('aria-orientation');
     });
-  
 
     it('renders groups with the rowgroup role', async () => {
       await renderUpstream(() => (
@@ -4608,26 +4338,7 @@ describe('<Combobox.Root />', () => {
       expect(screen.queryByRole('group')).toBeNull();
       expect(screen.getByRole('rowgroup')).toHaveAccessibleName('Fruits');
     });
-  
-});
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
+  });
 
   describe('prop: multiple', () => {
     it('"single" selects and closes, then reopens with selection focused', async () => {
@@ -4657,7 +4368,6 @@ describe('<Combobox.Root />', () => {
       await waitFor(() => expect(screen.getByRole('listbox')).not.toBe(null));
       expect(screen.getByRole('option', { name: 'b' })).toHaveAttribute('aria-selected', 'true');
     });
-  
 
     it('"multiple" clears uncontrolled input after select when filtering', async () => {
       const { user } = await renderUpstream(() => (
@@ -4685,7 +4395,6 @@ describe('<Combobox.Root />', () => {
       // After selecting while filtering, uncontrolled input clears
       expect(input).toHaveValue('');
     });
-  
 
     it('marks the close-path clear as an item press only when an item press closed the popup (input outside popup)', async () => {
       const onInputValueChange = vi.fn();
@@ -4731,7 +4440,6 @@ describe('<Combobox.Root />', () => {
         false,
       );
     });
-  
 
     it('keeps the filter text when the selection clear is canceled (input inside popup)', async () => {
       const { user } = await renderUpstream(() => (
@@ -4767,7 +4475,6 @@ describe('<Combobox.Root />', () => {
       expect(input).toHaveValue('app');
       expect(screen.queryByRole('listbox')).not.toBe(null);
     });
-  
 
     it('keeps the filter text in an inline list when the selection clear is canceled', async () => {
       const { user } = await renderUpstream(() => (
@@ -4801,7 +4508,6 @@ describe('<Combobox.Root />', () => {
         'true',
       );
     });
-  
 
     it('still clears the kept filter text once the popup closes', async () => {
       const { user } = await renderUpstream(() => (
@@ -4850,7 +4556,6 @@ describe('<Combobox.Root />', () => {
 
       expect(await screen.findByTestId('input')).toHaveValue('');
     });
-  
 
     it('does not close popup when filtering with input inside popup in multiple mode', async () => {
       const items = ['apple', 'apricot', 'banana'];
@@ -4884,7 +4589,6 @@ describe('<Combobox.Root />', () => {
       });
       expect(input).toHaveValue('');
     });
-  
 
     it('keeps the popup input focused through keyboard selection and restores the last selection', async () => {
       const items = ['apple', 'apricot', 'banana'];
@@ -4933,22 +4637,7 @@ describe('<Combobox.Root />', () => {
       expect(selectedOption).toHaveAttribute('aria-selected', 'true');
       await waitFor(() => expect(selectedOption).toHaveAttribute('data-highlighted'));
     });
-  
-});
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
+  });
 
   describe('prop: filter', () => {
     it('uses custom filter to narrow results', async () => {
@@ -5016,7 +4705,6 @@ describe('<Combobox.Root />', () => {
       expect(cherry).not.toHaveAttribute('data-highlighted');
       expect(onItemHighlighted.mock.lastCall?.[0]).toBe('Apple');
     });
-  
 
     it('resets an initially empty external result when opening a grouped selection', async () => {
       const groups = [
@@ -5056,7 +4744,6 @@ describe('<Combobox.Root />', () => {
         'true',
       );
     });
-  
 
     it('does not re-render the list while typing when the external result is unchanged', async () => {
       const items = ['apple', 'banana', 'cherry'];
@@ -5087,12 +4774,7 @@ describe('<Combobox.Root />', () => {
       expect(screen.getAllByRole('option')).toHaveLength(3);
       expect(renderItem).not.toHaveBeenCalled();
     });
-  
-});
-
-  
-
-  
+  });
 
   describe('prop: openOnInputClick', () => {
     it('keeps the popup open on a second input click by default', async () => {
@@ -5119,7 +4801,6 @@ describe('<Combobox.Root />', () => {
       await user.click(input);
       await waitFor(() => expect(screen.getByRole('listbox')).not.toBe(null));
     });
-  
 
     it('does not open on input click when false, but opens on typing', async () => {
       const { user } = await renderUpstream(() => (
@@ -5144,10 +4825,7 @@ describe('<Combobox.Root />', () => {
       await user.type(input, 'a');
       expect(screen.queryByRole('listbox')).not.toBe(null);
     });
-  
-});
-
-  
+  });
 
   describe('scroll reset on input value change', () => {
     it.skipIf(isJSDOM)(
@@ -5221,7 +4899,6 @@ describe('<Combobox.Root />', () => {
       });
       expect(apple).toHaveAttribute('data-highlighted');
     });
-  
 
     it('does not auto-highlight on initial open when no selection', async () => {
       await renderUpstream(() => (
@@ -5243,7 +4920,6 @@ describe('<Combobox.Root />', () => {
       expect(screen.getByRole('listbox')).not.toBe(null);
       expect(input).not.toHaveAttribute('aria-activedescendant');
     });
-  
 
     it('shows the selected item as selected on initial open (no active highlight)', async () => {
       await renderUpstream(() => (
@@ -5273,7 +4949,6 @@ describe('<Combobox.Root />', () => {
       // Highlight is applied only after filtering begins
       expect(input).not.toHaveAttribute('aria-activedescendant');
     });
-  
 
     it('highlights the first matching item after typing (single mode)', async () => {
       const { user } = await renderUpstream(() => (
@@ -5297,7 +4972,6 @@ describe('<Combobox.Root />', () => {
       const cherry = await screen.findByRole('option', { name: 'cherry' });
       expect(input).toHaveAttribute('aria-activedescendant', cherry.id);
     });
-  
 
     it('highlights the first matching item after IME composition', async () => {
       await renderUpstream(() => (
@@ -5324,7 +4998,6 @@ describe('<Combobox.Root />', () => {
       const cherry = await screen.findByRole('option', { name: 'cherry' });
       await waitFor(() => expect(input).toHaveAttribute('aria-activedescendant', cherry.id));
     });
-  
 
     it('highlights the first matching item for a static list without the items prop', async () => {
       const { user } = await renderUpstream(() => (
@@ -5355,7 +5028,6 @@ describe('<Combobox.Root />', () => {
       expect(alpha).toHaveAttribute('data-highlighted');
       expect(input).toHaveAttribute('aria-activedescendant', alpha.id);
     });
-  
 
     it('keeps gridcell typeahead active across Space in row mode without selecting', async () => {
       const onValueChange = vi.fn();
@@ -5394,7 +5066,6 @@ describe('<Combobox.Root />', () => {
       expect(input).toHaveValue('new ');
       expect(onValueChange.mock.calls.length > 0).toBe(false);
     });
-  
 
     it('retains highlight when query is cleared back to empty', async () => {
       const { user } = await renderUpstream(() => (
@@ -5424,7 +5095,6 @@ describe('<Combobox.Root />', () => {
       await waitFor(() => expect(screen.getByRole('listbox')).not.toBe(null));
       await waitFor(() => expect(input).toHaveAttribute('aria-activedescendant'));
     });
-  
 
     it('retains highlight when clearing the query with input-change behavior', async () => {
       const { user } = await renderUpstream(() => (
@@ -5456,7 +5126,6 @@ describe('<Combobox.Root />', () => {
       await waitFor(() => expect(screen.getByRole('listbox')).not.toBe(null));
       await waitFor(() => expect(input).toHaveAttribute('aria-activedescendant'));
     });
-  
 
     it('highlights the first matching item after typing (multiple mode)', async () => {
       const { user } = await renderUpstream(() => (
@@ -5486,7 +5155,6 @@ describe('<Combobox.Root />', () => {
       const activeEl = document.getElementById(activeId!);
       expect(activeEl?.textContent).toBe('banana');
     });
-  
 
     it('keeps the active item highlighted after clearing the last selected value', async () => {
       const items = [
@@ -5549,7 +5217,6 @@ describe('<Combobox.Root />', () => {
         expect(input).toHaveAttribute('aria-activedescendant', rubyOption.id);
       });
     });
-  
 
     it('does not shift highlight to the previous selected item on Enter deselect', async () => {
       const items = [
@@ -5595,7 +5262,6 @@ describe('<Combobox.Root />', () => {
       });
       expect(input).toHaveAttribute('aria-activedescendant', typeScriptOption.id);
     });
-  
 
     it('keeps highlight in sync after selecting then backspacing to a single match', async () => {
       const items = ['alpha', 'beta', 'gamma', 'delta', 'epsilon'];
@@ -5632,7 +5298,6 @@ describe('<Combobox.Root />', () => {
       // With autoHighlight, the first (and only) item should be highlighted
       await waitFor(() => expect(input).toHaveAttribute('aria-activedescendant', epsilon.id));
     });
-  
 
     it('navigates on first ArrowDown after editing selection to a new matching query', async () => {
       const { user } = await renderUpstream(() => (
@@ -5673,7 +5338,6 @@ describe('<Combobox.Root />', () => {
       await user.keyboard('{ArrowDown}');
       await waitFor(() => expect(input).toHaveAttribute('aria-activedescendant', grapefruit.id));
     });
-  
 
     it('updates highlighted callback with newly filtered first item', async () => {
       const onItemHighlighted = vi.fn();
@@ -5723,7 +5387,6 @@ describe('<Combobox.Root />', () => {
       expect(data.reason).toBe('none');
       expect(data.index).toBe(0);
     });
-  
 
     it('fires a single clearing highlight on Enter selection', async () => {
       const onItemHighlighted = vi.fn();
@@ -5765,38 +5428,7 @@ describe('<Combobox.Root />', () => {
       );
       expect(postClearCalls.every((c) => c[0] === undefined)).toBe(true);
     });
-  
-});
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
+  });
 
   describe('prop: onItemHighlighted', () => {
     it('fires on keyboard navigation', async () => {
@@ -5833,7 +5465,6 @@ describe('<Combobox.Root />', () => {
       expect(eventDetails.event).toBeInstanceOf(KeyboardEvent);
       expect(eventDetails.event.key).toBe('ArrowDown');
     });
-  
 
     it('passes native mouse and pointer events for pointer highlights', async () => {
       const items = ['a', 'b', 'c'];
@@ -5881,10 +5512,7 @@ describe('<Combobox.Root />', () => {
       });
       expect(onItemHighlighted.mock.lastCall?.[1].event).toBe(leaveEvent);
     });
-  
-});
-
-  
+  });
 
   describe('highlight restoration when clearing the query', () => {
     it('returns the highlight to the selected item when the input is cleared', async () => {
@@ -5918,7 +5546,6 @@ describe('<Combobox.Root />', () => {
       const activeId = input.getAttribute('aria-activedescendant');
       expect(document.getElementById(activeId!)?.textContent).toBe('cherry');
     });
-  
 
     it('returns the highlight to the selected item without the items prop', async () => {
       const { user } = await renderUpstream(() => (
@@ -5953,7 +5580,6 @@ describe('<Combobox.Root />', () => {
       const activeId = input.getAttribute('aria-activedescendant');
       expect(document.getElementById(activeId!)?.textContent).toBe('cherry');
     });
-  
 
     it('restores an array-valued single selection when the query is cleared', async () => {
       const items = [
@@ -5998,7 +5624,6 @@ describe('<Combobox.Root />', () => {
       await waitFor(() => expect(restored).toHaveAttribute('data-highlighted'));
       await waitFor(() => expect(input).toHaveAttribute('aria-activedescendant', restored.id));
     });
-  
 
     it('does not highlight anything when there is no selected item', async () => {
       const { user } = await renderUpstream(() => (
@@ -6028,14 +5653,7 @@ describe('<Combobox.Root />', () => {
 
       expect(input).not.toHaveAttribute('aria-activedescendant');
     });
-  
-});
-
-  
-
-  
-
-  
+  });
 
   describe('prop: open', () => {
     it('keeps filtering responsive after selection when inline and open is controlled', async () => {
@@ -6067,7 +5685,6 @@ describe('<Combobox.Root />', () => {
         expect(screen.getByRole('option', { name: 'Banana' })).not.toBe(null);
       });
     });
-  
 
     it('releases filtering when a controlled popup ignores a close request', async () => {
       const items = ['Apple', 'Apricot', 'Banana', 'Grape', 'Orange'];
@@ -6111,10 +5728,7 @@ describe('<Combobox.Root />', () => {
       });
       expect(screen.queryByRole('option', { name: 'Apple' })).toBe(null);
     });
-  
-});
-
-  
+  });
 
   describe('prop: onOpenChange', () => {
     it('fires when opening and closing', async () => {
@@ -6177,7 +5791,6 @@ describe('<Combobox.Root />', () => {
       expect(screen.queryByRole('option', { name: 'date' })).toBe(null);
       expect(screen.queryByRole('option', { name: 'elderberry' })).toBe(null);
     });
-  
 
     it('limits the number of items displayed when groups are used', async () => {
       const items = [
@@ -6226,7 +5839,6 @@ describe('<Combobox.Root />', () => {
       expect(screen.getByText('citrus')).not.toBe(null);
       expect(screen.getByText('berries')).not.toBe(null);
     });
-  
 
     it('respects limit when filtering items', async () => {
       const items = ['apple', 'apricot', 'avocado', 'banana', 'blueberry'];
@@ -6258,7 +5870,6 @@ describe('<Combobox.Root />', () => {
       expect(screen.queryByRole('option', { name: 'banana' })).toBe(null);
       expect(screen.queryByRole('option', { name: 'blueberry' })).toBe(null);
     });
-  
 
     it('stops filtering grouped items once the limit is reached', async () => {
       const items = [
@@ -6310,7 +5921,6 @@ describe('<Combobox.Root />', () => {
       expect(screen.queryByRole('option', { name: 'avocado' })).toBe(null);
       expect(screen.queryByRole('option', { name: 'artichoke' })).toBe(null);
     });
-  
 
     it('shows all items when limit is -1 (default)', async () => {
       const items = ['apple', 'banana', 'cherry', 'date', 'elderberry'];
@@ -6336,7 +5946,6 @@ describe('<Combobox.Root />', () => {
       expect(screen.getByRole('option', { name: 'date' })).not.toBe(null);
       expect(screen.getByRole('option', { name: 'elderberry' })).not.toBe(null);
     });
-  
 
     it('handles limit of 0 gracefully', async () => {
       const items = ['apple', 'banana', 'cherry'];
@@ -6360,7 +5969,6 @@ describe('<Combobox.Root />', () => {
       expect(screen.queryByRole('option', { name: 'banana' })).toBe(null);
       expect(screen.queryByRole('option', { name: 'cherry' })).toBe(null);
     });
-  
 
     it('preserves order of items when applying limit across groups', async () => {
       const items = [
@@ -6403,7 +6011,6 @@ describe('<Combobox.Root />', () => {
       expect(screen.queryByRole('option', { name: 'B2' })).toBe(null);
       expect(screen.queryByRole('option', { name: 'B3' })).toBe(null);
     });
-  
 
     it('does not limit items when not using items prop', async () => {
       await renderUpstream(() => (
@@ -6432,22 +6039,7 @@ describe('<Combobox.Root />', () => {
       expect(screen.getByRole('option', { name: 'date' })).not.toBe(null);
       expect(screen.getByRole('option', { name: 'elderberry' })).not.toBe(null);
     });
-  
-});
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
+  });
 
   describe('Form', () => {
     describe('serialization for object values', () => {
@@ -6515,7 +6107,6 @@ describe('<Combobox.Root />', () => {
       const trigger = screen.getByTestId('trigger');
       expect(trigger).toHaveAttribute('disabled');
     });
-  
 
     it('should receive name prop from Field.Root', async () => {
       await renderUpstream(() => (
@@ -6539,7 +6130,6 @@ describe('<Combobox.Root />', () => {
       const hiddenInput = screen.getByRole('textbox', { hidden: true });
       expect(hiddenInput).toHaveAttribute('name', 'field-combobox');
     });
-  
 
     it('does not apply validation ARIA attributes to input inside popup', async () => {
       const { user } = await renderUpstream(() => (
@@ -6585,7 +6175,6 @@ describe('<Combobox.Root />', () => {
       expect(input).not.toHaveAttribute('data-filled');
       expect(input).not.toHaveAttribute('data-focused');
     });
-  
 
     it('Combobox.Label links to Combobox.Trigger when input is inside popup and trigger has an explicit id', async () => {
       await renderUpstream(() => (
@@ -6616,7 +6205,6 @@ describe('<Combobox.Root />', () => {
       });
       expect(trigger).toHaveAttribute('id', 'x-id');
     });
-  
 
     it('Combobox.Label focuses trigger without opening when input is inside popup', async () => {
       const { user } = await renderUpstream(() => (
@@ -6642,7 +6230,6 @@ describe('<Combobox.Root />', () => {
       expect(screen.getByTestId('trigger')).toHaveFocus();
       expect(screen.queryByRole('dialog')).toBe(null);
     });
-  
 
     it('[data-touched]', async () => {
       await renderUpstream(() => (
@@ -6678,7 +6265,6 @@ describe('<Combobox.Root />', () => {
       expect(input).toHaveAttribute('data-touched', '');
       expect(trigger).toHaveAttribute('data-touched', '');
     });
-  
 
     it('removes [data-dirty] in multiple mode after returning to the initial value', async () => {
       const { user } = await renderUpstream(() => (
@@ -6725,7 +6311,6 @@ describe('<Combobox.Root />', () => {
         expect(trigger).not.toHaveAttribute('data-dirty');
       });
     });
-  
 
     it('removes [data-dirty] when an equal object value is reselected (different reference)', async () => {
       const options = [
@@ -6779,7 +6364,6 @@ describe('<Combobox.Root />', () => {
         expect(trigger).not.toHaveAttribute('data-dirty');
       });
     });
-  
 
     it('keeps [data-dirty] when the same values are reselected in a different order', async () => {
       const { user } = await renderUpstream(() => (
@@ -6816,7 +6400,6 @@ describe('<Combobox.Root />', () => {
       await user.click(screen.getByRole('option', { name: 'a' }));
       expect(trigger).toHaveAttribute('data-dirty', '');
     });
-  
 
     describe('[data-filled]', () => {
       it('adds [data-filled] attribute when already filled', async () => {
@@ -6845,7 +6428,6 @@ describe('<Combobox.Root />', () => {
         expect(trigger).toHaveAttribute('data-filled');
       });
     });
-  
 
     it('[data-focused]', async () => {
       await renderUpstream(() => (
@@ -6883,7 +6465,6 @@ describe('<Combobox.Root />', () => {
       expect(input).not.toHaveAttribute('data-focused');
       expect(trigger).not.toHaveAttribute('data-focused');
     });
-  
 
     it('[data-invalid]', async () => {
       await renderUpstream(() => (
@@ -6910,7 +6491,6 @@ describe('<Combobox.Root />', () => {
       expect(input).toHaveAttribute('data-invalid', '');
       expect(trigger).toHaveAttribute('data-invalid', '');
     });
-  
 
     it('[data-valid]', async () => {
       const { user } = await renderUpstream(() => (
@@ -6952,7 +6532,6 @@ describe('<Combobox.Root />', () => {
       expect(input).not.toHaveAttribute('data-invalid');
       expect(trigger).not.toHaveAttribute('data-invalid');
     });
-  
 
     it('prop: validate', async () => {
       await renderUpstream(() => (
@@ -6977,7 +6556,6 @@ describe('<Combobox.Root />', () => {
 
       expect(input).toHaveAttribute('aria-invalid', 'true');
     });
-  
 
     it('passes raw value to validate when itemToStringValue is provided', async () => {
       const items = [
@@ -7015,7 +6593,6 @@ describe('<Combobox.Root />', () => {
       });
       expect(input).toHaveAttribute('aria-invalid', 'true');
     });
-  
 
     it.skipIf(!isJSDOM)('prop: validationMode=onChange', async () => {
       const { user } = await renderUpstream(() => (
@@ -7054,7 +6631,6 @@ describe('<Combobox.Root />', () => {
 
       expect(input).toHaveAttribute('aria-invalid', 'true');
     });
-  
 
     it.skipIf(!isJSDOM)('prop: validationMode=onBlur', async () => {
       const { user } = await renderUpstream(() => (
@@ -7103,7 +6679,6 @@ describe('<Combobox.Root />', () => {
         expect(input).toHaveAttribute('aria-invalid', 'true');
       });
     });
-  
 
     it('Field.Label', async () => {
       await renderUpstream(() => (
@@ -7123,7 +6698,6 @@ describe('<Combobox.Root />', () => {
         screen.getByTestId('label').id,
       );
     });
-  
 
     it('Combobox.Label does not label Combobox.Input and warns when input is the form control', async () => {
       const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -7148,7 +6722,6 @@ describe('<Combobox.Root />', () => {
       expect(screen.getByTestId('input')).not.toHaveAttribute('aria-labelledby');
       errorSpy.mockRestore();
     });
-  
 
     it('does not set fallback aria-labelledby when no label is rendered', async () => {
       await renderUpstream(() => (
@@ -7164,7 +6737,6 @@ describe('<Combobox.Root />', () => {
       // fallback would already be set here.
       expect(screen.getByTestId('input')).not.toHaveAttribute('aria-labelledby');
     });
-  
 
     it('Field.Description', async () => {
       await renderUpstream(() => (
@@ -7184,48 +6756,7 @@ describe('<Combobox.Root />', () => {
         `external-description ${screen.getByTestId('description').id}`,
       );
     });
-  
-});
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
+  });
 
   describe('prop: isItemEqualToValue', () => {
     it('matches object values using the provided comparator', async () => {
@@ -7262,7 +6793,6 @@ describe('<Combobox.Root />', () => {
       expect(screen.getByTestId('value')).toHaveTextContent('Bob');
       expect(screen.getByRole('option', { name: 'Bob' })).toHaveAttribute('aria-selected', 'true');
     });
-  
 
     it('properly deselects object values using the provided comparator', async () => {
       const users = [
@@ -7307,7 +6837,6 @@ describe('<Combobox.Root />', () => {
         );
       });
     });
-  
 
     it('passes item as the first comparator argument in multiple mode', async () => {
       const users = [
@@ -7352,12 +6881,7 @@ describe('<Combobox.Root />', () => {
         );
       });
     });
-  
-});
-
-  
-
-  
+  });
 
   describe('prop: highlightItemOnHover', () => {
     it('highlights an item on mouse move by default', async () => {
@@ -7385,7 +6909,6 @@ describe('<Combobox.Root />', () => {
       await waitFor(() => expect(banana).toHaveAttribute('data-highlighted'));
       expect(input.getAttribute('aria-activedescendant')).toBe(banana.id);
     });
-  
 
     it('does not highlight items from mouse movement when disabled', async () => {
       const { user } = await renderUpstream(() => (
@@ -7412,10 +6935,7 @@ describe('<Combobox.Root />', () => {
       await waitFor(() => expect(input).not.toHaveAttribute('aria-activedescendant'));
       expect(banana).not.toHaveAttribute('data-highlighted');
     });
-  
-});
-
-  
+  });
 
   describe('prop: loopFocus', () => {
     it('loops focus from last to first item with ArrowDown by default', async () => {
@@ -7462,7 +6982,6 @@ describe('<Combobox.Root />', () => {
         expect(input).toHaveAttribute('aria-activedescendant', options[0].id);
       });
     });
-  
 
     it('loops focus from first to last item with ArrowUp by default', async () => {
       const { user } = await renderUpstream(() => (
@@ -7508,7 +7027,6 @@ describe('<Combobox.Root />', () => {
         expect(input).toHaveAttribute('aria-activedescendant', options[2].id);
       });
     });
-  
 
     it('does not loop focus from last to first with ArrowDown when loopFocus={false}', async () => {
       const { user } = await renderUpstream(() => (
@@ -7547,7 +7065,6 @@ describe('<Combobox.Root />', () => {
         expect(input).toHaveAttribute('aria-activedescendant', options[2].id);
       });
     });
-  
 
     it('does not loop focus from first to last with ArrowUp when loopFocus={false}', async () => {
       const { user } = await renderUpstream(() => (
@@ -7586,14 +7103,7 @@ describe('<Combobox.Root />', () => {
         expect(input).toHaveAttribute('aria-activedescendant', options[0].id);
       });
     });
-  
-});
-
-  
-
-  
-
-  
+  });
 
   describe('coverage edge cases', () => {
     it('handles closing after a changed query is cleared', async () => {
@@ -7619,7 +7129,6 @@ describe('<Combobox.Root />', () => {
 
       expect(screen.queryByRole('listbox')).toBe(null);
     });
-  
 
     it('clears a multiple inline query on close', async () => {
       const { user } = await renderUpstream(() => (
@@ -7638,7 +7147,6 @@ describe('<Combobox.Root />', () => {
 
       expect(input).toHaveValue('');
     });
-  
 
     it('normalizes a controlled null value when selecting in multiple mode', async () => {
       const onValueChange = vi.fn();
@@ -7655,7 +7163,6 @@ describe('<Combobox.Root />', () => {
 
       expect(onValueChange).toHaveBeenCalledWith(['apple'], expect.anything());
     });
-  
 
     it('omits groups with no matching items', async () => {
       const items = [
@@ -7683,7 +7190,6 @@ describe('<Combobox.Root />', () => {
       expect(screen.getByText('fruit')).not.toBe(null);
       expect(screen.queryByText('vegetables')).toBe(null);
     });
-  
 
     it('ignores unmatched browser autofill in single mode', async () => {
       const onValueChange = vi.fn();
@@ -7701,59 +7207,74 @@ describe('<Combobox.Root />', () => {
 
       expect(onValueChange).not.toHaveBeenCalled();
     });
-  
-});
-
-  
-
-  
-
-  
-
-  
+  });
 });
 
 hiddenInputSizeTests({
-    render: createRenderer().render,
-    createComponent: (props) => (
-      <Combobox.Root {...props}>
-        <Combobox.Input />
-      </Combobox.Root>
-    ),
-  });
+  render: createRenderer().render,
+  createComponent: (props) => (
+    <Combobox.Root {...props}>
+      <Combobox.Input />
+    </Combobox.Root>
+  ),
+});
 
 popupListConformanceTests({
-    createComponent: ({ root, items, disabledItems, scrollerStyle, itemStyle, onItemClick }) => (
-      <Combobox.Root items={items} {...root}>
-        <Combobox.Input data-testid="trigger" />
-        <Combobox.Portal>
-          <Combobox.Positioner>
-            <Combobox.Popup data-testid="popup">
-              <Combobox.List data-testid="scroller" style={scrollerStyle}>
-                {(item: string) => (
-                  <Combobox.Item
-                    value={item}
-                    disabled={disabledItems.includes(item)}
-                    style={itemStyle}
-                    onClick={onItemClick}
-                  >
-                    <span>{item}</span>
-                  </Combobox.Item>
-                )}
-              </Combobox.List>
-            </Combobox.Popup>
-          </Combobox.Positioner>
-        </Combobox.Portal>
-      </Combobox.Root>
-    ),
-    render: createRenderer().render,
-    itemRole: 'option',
-    focusModel: 'virtual',
-    homeEnd: false,
-    selectable: true,
-    enterSpaceOpen: false,
-    typeahead: false,
-    modal: false,
-    triggerClickCloses: false,
-    listEnd: 'escape',
-  });
+  createComponent: ({ root, items, disabledItems, scrollerStyle, itemStyle, onItemClick }) => (
+    <Combobox.Root items={items} {...root}>
+      <Combobox.Input data-testid="trigger" />
+      <Combobox.Portal>
+        <Combobox.Positioner>
+          <Combobox.Popup data-testid="popup">
+            <Combobox.List data-testid="scroller" style={scrollerStyle}>
+              {(item: string) => (
+                <Combobox.Item
+                  value={item}
+                  disabled={disabledItems.includes(item)}
+                  style={itemStyle}
+                  onClick={onItemClick}
+                >
+                  <span>{item}</span>
+                </Combobox.Item>
+              )}
+            </Combobox.List>
+          </Combobox.Popup>
+        </Combobox.Positioner>
+      </Combobox.Portal>
+    </Combobox.Root>
+  ),
+  render: createRenderer().render,
+  itemRole: 'option',
+  focusModel: 'virtual',
+  homeEnd: false,
+  selectable: true,
+  enterSpaceOpen: false,
+  typeahead: false,
+  modal: false,
+  triggerClickCloses: false,
+  listEnd: 'escape',
+});
+
+popupConformanceTests({
+  createComponent: (props) => (
+    <Combobox.Root {...props.root}>
+      <Combobox.Input data-testid="trigger" />
+      <Combobox.Portal {...props.portal}>
+        <Combobox.Positioner>
+          <Combobox.Popup>
+            <Combobox.List {...props.popup}>
+              <Combobox.Item value="item">Item</Combobox.Item>
+            </Combobox.List>
+          </Combobox.Popup>
+        </Combobox.Positioner>
+      </Combobox.Portal>
+    </Combobox.Root>
+  ),
+  render: createRenderer().render,
+  triggerMouseAction: 'click',
+  expectedPopupRole: 'listbox',
+  combobox: true,
+  openReason: REASONS.inputPress,
+  // The `popup` props go to the List (it carries the listbox role), which has no exit state.
+  exitAnimation: false,
+});

@@ -1,4 +1,4 @@
-import { createRenderer , isJSDOM , describeConformance } from '#test-utils';
+import { createRenderer, isJSDOM, describeConformance } from '#test-utils';
 import { expect, vi, describe, beforeAll, it } from 'vitest';
 import { flush } from 'solid-js';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
@@ -22,6 +22,7 @@ async function settle() {
 }
 
 describe('<Slider.Thumb />', () => {
+  const { render: renderUpstream } = createRenderer();
   beforeAll(() => {
     (window as any).PointerEvent = window.MouseEvent;
   });
@@ -411,7 +412,6 @@ describe('<Slider.Thumb />', () => {
       expect(thumb.querySelector('input[type="range"]')).toBe(screen.getByRole('slider'));
       expect(thumb.querySelector('[data-testid="child"]')).toBe(screen.getByTestId('child'));
     });
-  
 
     it('renders the nested input when using the short form render prop', async () => {
       await renderUpstream(() => (
@@ -428,7 +428,6 @@ describe('<Slider.Thumb />', () => {
       expect(thumb.querySelector('input[type="range"]')).toBe(screen.getByRole('slider'));
       expect(thumb.querySelector('[data-testid="child"]')).toBe(screen.getByTestId('child'));
     });
-  
 
     it('renders the nested input when using the long form render prop', async () => {
       await renderUpstream(() => (
@@ -445,8 +444,7 @@ describe('<Slider.Thumb />', () => {
       expect(thumb.querySelector('input[type="range"]')).toBe(screen.getByRole('slider'));
       expect(thumb.querySelector('[data-testid="child"]')).toBe(screen.getByTestId('child'));
     });
-  
-});
+  });
 
   describe('prop: inputRef', () => {
     it('can focus the input element', async () => {
@@ -561,7 +559,6 @@ describe('<Slider.Thumb />', () => {
     }),
   );
 
-  const { render: renderUpstream } = createRenderer();
   describe.skipIf(isJSDOM)('browser behavior', () => {
     describe('events', () => {
       describe('focus and blur', () => {
@@ -592,7 +589,6 @@ describe('<Slider.Thumb />', () => {
           expect(focusAndBlurSpy.mock.calls.length).toBe(2);
           expect(focusAndBlurSpy.mock.results.at(-1)?.value).toBe(input);
         });
-      
 
         it('multiple thumbs', async () => {
           const focusSpy = vi.fn((event) => event.target);
@@ -629,22 +625,7 @@ describe('<Slider.Thumb />', () => {
           expect(blurSpy.mock.results.at(-1)?.value).toBe(slider2);
           expect(document.body).toHaveFocus();
         });
-      
-});
-    
-
-      
-    
-});
-  
-
-    
-  
-});
-
-  
-
-  
-
-  
+      });
+    });
+  });
 });

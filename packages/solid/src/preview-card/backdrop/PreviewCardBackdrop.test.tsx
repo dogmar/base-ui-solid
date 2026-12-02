@@ -6,16 +6,19 @@ import { createRenderer, describeConformance } from '#test-utils';
 describe('<PreviewCard.Backdrop />', () => {
   const { render } = createRenderer();
 
-  describeConformance((props) => <PreviewCard.Backdrop {...props} />, () => ({
-    refInstanceof: window.HTMLDivElement,
-    render(node) {
-      return render(() => <PreviewCard.Root open>{node()}</PreviewCard.Root>);
-    },
-  }));
+  describeConformance(
+    (props) => <PreviewCard.Backdrop {...props} />,
+    () => ({
+      refInstanceof: window.HTMLDivElement,
+      render(node) {
+        return render(() => <PreviewCard.Root open>{node()}</PreviewCard.Root>);
+      },
+    }),
+  );
 
   it('sets `pointer-events: none` style', async () => {
-    const { user } = await render(
-      () => <PreviewCard.Root>
+    const { user } = await render(() => (
+      <PreviewCard.Root>
         <PreviewCard.Trigger delay={0} closeDelay={0}>
           Open
         </PreviewCard.Trigger>
@@ -25,8 +28,8 @@ describe('<PreviewCard.Backdrop />', () => {
             <PreviewCard.Popup />
           </PreviewCard.Positioner>
         </PreviewCard.Portal>
-      </PreviewCard.Root>,
-    );
+      </PreviewCard.Root>
+    ));
 
     await user.hover(screen.getByText('Open'));
 

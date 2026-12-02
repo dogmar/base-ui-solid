@@ -1,4 +1,4 @@
-import { isJSDOM , createRenderer , act , describeConformance } from '#test-utils';
+import { isJSDOM, createRenderer, act, describeConformance } from '#test-utils';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { flush } from 'solid-js';
 import type { JSX } from '@solidjs/web';
@@ -35,6 +35,7 @@ function TestCombobox(props: { rootProps?: any; triggerProps?: any }): JSX.Eleme
 }
 
 describe('<Combobox.Trigger />', () => {
+  const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as any).BASE_UI_ANIMATIONS_DISABLED = true;
   });
@@ -121,7 +122,6 @@ describe('<Combobox.Trigger />', () => {
     }),
   );
 
-  const { render: renderUpstream } = createRenderer();
   it('sets tabIndex to -1 when not used as the main anchor', async () => {
     const { user } = await renderUpstream(() => (
       <Combobox.Root>
@@ -155,7 +155,6 @@ describe('<Combobox.Trigger />', () => {
       const trigger = screen.getByTestId('trigger');
       expect(trigger).toHaveAttribute('disabled');
     });
-  
 
     it('should inherit disabled state from ComboboxRoot', async () => {
       await renderUpstream(() => (
@@ -167,7 +166,6 @@ describe('<Combobox.Trigger />', () => {
       const trigger = screen.getByTestId('trigger');
       expect(trigger).toHaveAttribute('disabled');
     });
-  
 
     it('should not open popup when disabled', async () => {
       const { user } = await renderUpstream(() => (
@@ -193,7 +191,6 @@ describe('<Combobox.Trigger />', () => {
 
       expect(screen.queryByRole('listbox')).toBe(null);
     });
-  
 
     it('ignores native keydown events on a disabled non-native trigger', async () => {
       const onOpenChange = vi.fn();
@@ -212,7 +209,6 @@ describe('<Combobox.Trigger />', () => {
 
       expect(onOpenChange).not.toHaveBeenCalled();
     });
-  
 
     it('should prioritize local disabled over root disabled', async () => {
       await renderUpstream(() => (
@@ -226,16 +222,7 @@ describe('<Combobox.Trigger />', () => {
       const trigger = screen.getByTestId('trigger');
       expect(trigger).toHaveAttribute('disabled');
     });
-  
-});
-
-  
-
-  
-
-  
-
-  
+  });
 
   describe('prop: readOnly', () => {
     it('opens the popup when readOnly', async () => {
@@ -260,7 +247,6 @@ describe('<Combobox.Trigger />', () => {
 
       expect(await screen.findByRole('listbox')).toHaveAttribute('aria-readonly', 'true');
     });
-  
 
     it.each([
       { name: 'ArrowDown', key: '{ArrowDown}' },
@@ -292,7 +278,6 @@ describe('<Combobox.Trigger />', () => {
       expect(onOpenChange).toHaveBeenCalledTimes(1);
       expect(await screen.findByRole('listbox')).not.toBe(null);
     });
-  
 
     it('does not commit a value with typeahead on a closed trigger', async () => {
       const onValueChange = vi.fn();
@@ -321,7 +306,6 @@ describe('<Combobox.Trigger />', () => {
       expect(onValueChange).not.toHaveBeenCalled();
       expect(trigger).toHaveAttribute('data-placeholder');
     });
-  
 
     it('should not toggle when readOnly=false (control)', async () => {
       const { user } = await renderUpstream(() => (
@@ -343,14 +327,7 @@ describe('<Combobox.Trigger />', () => {
       await user.click(trigger);
       expect(await screen.findByRole('listbox')).not.toBe(null);
     });
-  
-});
-
-  
-
-  
-
-  
+  });
 
   describe('interaction behavior', () => {
     it('should toggle popup when enabled', async () => {
@@ -381,7 +358,6 @@ describe('<Combobox.Trigger />', () => {
         expect(screen.queryByRole('listbox')).toBe(null);
       });
     });
-  
 
     it('closes a popup opened with an arrow key', async () => {
       const { user } = await renderUpstream(() => (
@@ -413,7 +389,6 @@ describe('<Combobox.Trigger />', () => {
         expect(screen.queryByRole('listbox')).toBe(null);
       });
     });
-  
 
     it('should call onOpenChange when toggling', async () => {
       const handleOpenChange = vi.fn();
@@ -441,7 +416,6 @@ describe('<Combobox.Trigger />', () => {
       });
       expect(handleOpenChange.mock.calls[0][0]).toBe(true);
     });
-  
 
     it('opens popup when pressing ArrowDown or ArrowUp', async () => {
       const { user } = await renderUpstream(() => (
@@ -478,7 +452,6 @@ describe('<Combobox.Trigger />', () => {
       expect(screen.queryByRole('listbox')).not.toBe(null);
       expect(screen.getByRole('combobox')).toHaveFocus();
     });
-  
 
     it('does not open on ArrowDown/ArrowUp when reference is a textarea', async () => {
       const { user } = await renderUpstream(() => (
@@ -495,16 +468,7 @@ describe('<Combobox.Trigger />', () => {
       await user.keyboard('{ArrowUp}');
       expect(screen.queryByRole('listbox')).toBe(null);
     });
-  
-});
-
-  
-
-  
-
-  
-
-  
+  });
 
   describe('drag selection', () => {
     it('commits selection when the input is outside the popup', async () => {
@@ -544,7 +508,6 @@ describe('<Combobox.Trigger />', () => {
       });
       expect(handleValueChange.mock.calls[0][0]).toBe('beta');
     });
-  
 
     it('commits selection when the input is inside the popup and the pointer is released over an item', async () => {
       const handleValueChange = vi.fn();
@@ -583,7 +546,6 @@ describe('<Combobox.Trigger />', () => {
       });
       expect(handleValueChange.mock.calls[0][0]).toBe('beta');
     });
-  
 
     it.skipIf(isJSDOM)(
       'does not double-commit when a non-primary touch lands on another item',
@@ -634,7 +596,6 @@ describe('<Combobox.Trigger />', () => {
         expect(handleValueChange.mock.calls[0][0]).toBe('alpha');
       },
     );
-  
 
     it.skipIf(isJSDOM)(
       'commits a later drag-select onto an item whose earlier pointerdown never released',
@@ -690,7 +651,6 @@ describe('<Combobox.Trigger />', () => {
         expect(handleValueChange.mock.calls[0][0]).toBe('alpha');
       },
     );
-  
 
     it('does not commit selection if the pointer never hovers the item', async () => {
       const handleValueChange = vi.fn();
@@ -725,16 +685,7 @@ describe('<Combobox.Trigger />', () => {
         expect(handleValueChange.mock.calls.length).toBe(0);
       });
     });
-  
-});
-
-  
-
-  
-
-  
-
-  
+  });
 
   describe('cancel-open', () => {
     it('keeps the popup open when mouseup remains near the trigger bounds', async () => {
@@ -778,7 +729,6 @@ describe('<Combobox.Trigger />', () => {
 
       expect(listbox.isConnected).toBe(true);
     });
-  
 
     it('closes the popup when the release is more than 5px outside the trigger bounds', async () => {
       await renderUpstream(() => (
@@ -811,10 +761,7 @@ describe('<Combobox.Trigger />', () => {
         expect(screen.queryByRole('listbox')).toBe(null);
       });
     });
-  
-});
-
-  
+  });
 
   describe('aria attributes', () => {
     it('sets aria-required attribute when required (input inside popup)', async () => {
@@ -827,7 +774,6 @@ describe('<Combobox.Trigger />', () => {
       const trigger = screen.getByTestId('trigger');
       expect(trigger).toHaveAttribute('aria-required', 'true');
     });
-  
 
     it('does not set aria-required attribute when the input is outside the popup', async () => {
       await renderUpstream(() => (
@@ -840,7 +786,6 @@ describe('<Combobox.Trigger />', () => {
       const trigger = screen.getByTestId('trigger');
       expect(trigger).not.toHaveAttribute('aria-required');
     });
-  
 
     it('sets aria-readonly attribute when readOnly (input inside popup)', async () => {
       await renderUpstream(() => (
@@ -853,7 +798,6 @@ describe('<Combobox.Trigger />', () => {
       expect(trigger).toHaveAttribute('role', 'combobox');
       expect(trigger).toHaveAttribute('aria-readonly', 'true');
     });
-  
 
     it('does not set aria-readonly attribute when the input is outside the popup', async () => {
       await renderUpstream(() => (
@@ -870,7 +814,6 @@ describe('<Combobox.Trigger />', () => {
       expect(trigger).not.toHaveAttribute('aria-readonly');
       expect(screen.getByTestId('input')).toHaveAttribute('aria-readonly', 'true');
     });
-  
 
     it('sets all aria attributes on the input when closed', async () => {
       await renderUpstream(() => (
@@ -893,7 +836,6 @@ describe('<Combobox.Trigger />', () => {
       expect(trigger).toHaveAttribute('aria-haspopup', 'dialog');
       expect(trigger).not.toHaveAttribute('aria-controls');
     });
-  
 
     it('sets all aria attributes on the trigger when open', async () => {
       const { user } = await renderUpstream(() => (
@@ -921,18 +863,7 @@ describe('<Combobox.Trigger />', () => {
       expect(popup.id).not.toBe('');
       expect(trigger).toHaveAttribute('aria-controls', popup.id);
     });
-  
-});
-
-  
-
-  
-
-  
-
-  
-
-  
+  });
 
   describe('typeahead', () => {
     it('selects item when typing on focused trigger (input inside popup)', async () => {
@@ -965,7 +896,6 @@ describe('<Combobox.Trigger />', () => {
       expect(trigger).toHaveTextContent('apple');
       expect(screen.queryByRole('listbox')).toBe(null);
     });
-  
 
     it('selects item when typing after the popup has been opened and closed (items prop)', async () => {
       const { user } = await renderUpstream(() => (
@@ -1006,7 +936,6 @@ describe('<Combobox.Trigger />', () => {
         expect(trigger).toHaveTextContent('banana');
       });
     });
-  
 
     it.each([false, true])(
       'cycles to the next matching item when typing after open/close (no items prop, keepMounted %s)',
@@ -1049,12 +978,7 @@ describe('<Combobox.Trigger />', () => {
         });
       },
     );
-  
-});
-
-  
-
-  
+  });
 
   describe('data state attributes', () => {
     it.skipIf(isJSDOM)('sets data-popup-side to the current popup side', async () => {
@@ -1086,7 +1010,6 @@ describe('<Combobox.Trigger />', () => {
       await waitFor(() => expect(screen.queryByRole('listbox')).toBe(null));
       expect(trigger).not.toHaveAttribute('data-popup-side');
     });
-  
 
     it('toggles data-list-empty when the filtered list is empty', async () => {
       const { user } = await renderUpstream(() => (
@@ -1121,7 +1044,6 @@ describe('<Combobox.Trigger />', () => {
 
       expect(trigger).not.toHaveAttribute('data-list-empty');
     });
-  
 
     it('has data-placeholder when no value is selected', async () => {
       await renderUpstream(() => (
@@ -1144,7 +1066,6 @@ describe('<Combobox.Trigger />', () => {
       const trigger = screen.getByTestId('trigger');
       expect(trigger).toHaveAttribute('data-placeholder');
     });
-  
 
     it('does not have data-placeholder when value is selected', async () => {
       await renderUpstream(() => (
@@ -1167,7 +1088,6 @@ describe('<Combobox.Trigger />', () => {
       const trigger = screen.getByTestId('trigger');
       expect(trigger).not.toHaveAttribute('data-placeholder');
     });
-  
 
     it('has data-placeholder when multiple mode has empty array', async () => {
       await renderUpstream(() => (
@@ -1190,7 +1110,6 @@ describe('<Combobox.Trigger />', () => {
       const trigger = screen.getByTestId('trigger');
       expect(trigger).toHaveAttribute('data-placeholder');
     });
-  
 
     it('does not have data-placeholder when multiple mode has a default value', async () => {
       await renderUpstream(() => (
@@ -1213,16 +1132,5 @@ describe('<Combobox.Trigger />', () => {
       const trigger = screen.getByTestId('trigger');
       expect(trigger).not.toHaveAttribute('data-placeholder');
     });
-  
-});
-
-  
-
-  
-
-  
-
-  
-
-  
+  });
 });

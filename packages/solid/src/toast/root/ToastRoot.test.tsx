@@ -1,4 +1,4 @@
-import { isJSDOM , createRenderer , act , describeConformance } from '#test-utils';
+import { isJSDOM, createRenderer, act, describeConformance } from '#test-utils';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createSignal, flush, For, Show } from 'solid-js';
 import { Portal } from '@solidjs/web';
@@ -89,6 +89,7 @@ function simulateSwipe(
 }
 
 describe('<Toast.Root />', () => {
+  const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = true;
   });
@@ -482,7 +483,6 @@ describe('<Toast.Root />', () => {
     }),
   );
 
-  const { render: renderUpstream } = createRenderer();
   it.skipIf(isJSDOM)('closes when pressing escape', async () => {
     const { user } = await renderUpstream(() => (
       <Toast.Provider>

@@ -6,10 +6,13 @@ import { createRenderer, describeConformance } from '#test-utils';
 describe('<Combobox.Portal />', () => {
   const { render } = createRenderer();
 
-  describeConformance((props) => <Combobox.Portal {...props} />, () => ({
-    refInstanceof: window.HTMLDivElement,
-    render(node) {
-      return render(() => <Combobox.Root open>{node()}</Combobox.Root>);
-    },
-  }));
+  describeConformance(
+    (props) => <Combobox.Portal {...props} />,
+    () => ({
+      refInstanceof: window.HTMLDivElement,
+      render(node) {
+        return render(() => <Combobox.Root open>{node()}</Combobox.Root>);
+      },
+    }),
+  );
 });

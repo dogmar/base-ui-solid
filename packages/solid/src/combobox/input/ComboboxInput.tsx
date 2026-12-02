@@ -507,7 +507,11 @@ export function ComboboxInput(componentProps: ComboboxInput.Props): JSX.Element 
   return (
     <>
       <Show when={open() && focusManagerModal()}>
-        <ComboboxInternalDismissButton ref={(element) => { store.context.startDismissRef.current = element; }} />
+        <ComboboxInternalDismissButton
+          ref={(element) => {
+            store.context.startDismissRef.current = element;
+          }}
+        />
       </Show>
       {renderedInput}
     </>

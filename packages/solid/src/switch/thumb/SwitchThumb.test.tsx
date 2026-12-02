@@ -1,4 +1,4 @@
-import { describeConformance } from '#test-utils';
+import { captureRenderError, describeConformance } from '#test-utils';
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@solidjs/testing-library';
 import { Switch } from '../index';
@@ -40,11 +40,11 @@ describe('<Switch.Thumb />', () => {
     expect(ref.current).toBeInstanceOf(HTMLSpanElement);
   });
 
-  it('throws a descriptive error when rendered outside <Switch.Root>', () => {
+  it('throws a descriptive error when rendered outside <Switch.Root>', async () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     try {
-      expect(() => render(() => <Switch.Thumb />)).toThrow(
+      expect(await captureRenderError(() => <Switch.Thumb />)).toThrow(
         'Base UI: SwitchRootContext is missing. Switch parts must be placed within <Switch.Root>.',
       );
     } finally {

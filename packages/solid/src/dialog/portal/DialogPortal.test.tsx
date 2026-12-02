@@ -1,7 +1,7 @@
+import { captureRenderError, describeConformance, isJSDOM } from '#test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flush } from 'solid-js';
 import { render, screen } from '@solidjs/testing-library';
-import { describeConformance, isJSDOM } from '#test-utils';
 import { Dialog } from '..';
 
 async function settle() {
@@ -17,10 +17,10 @@ describe.skipIf(!isJSDOM)('<Dialog.Portal />', () => {
     (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = true;
   });
 
-  it('throws a descriptive error when a portaled part is rendered without <Dialog.Portal>', () => {
+  it('throws a descriptive error when a portaled part is rendered without <Dialog.Portal>', async () => {
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
-    expect(() =>
-      render(() => (
+    expect(
+      await captureRenderError(() => (
         <Dialog.Root defaultOpen>
           <Dialog.Popup />
         </Dialog.Root>

@@ -1,4 +1,4 @@
-import { describeConformance } from '#test-utils';
+import { captureRenderError, describeConformance } from '#test-utils';
 import { expect, vi, it } from 'vitest';
 import { flush } from 'solid-js';
 import { render, screen } from '@solidjs/testing-library';
@@ -34,12 +34,12 @@ describe.skipIf(isWebKit)('<NumberField.ScrubAreaCursor />', () => {
     expect(screen.queryByRole('presentation')).not.toBe(null);
   });
 
-  it('throws a descriptive error when rendered outside <NumberField.ScrubArea>', () => {
+  it('throws a descriptive error when rendered outside <NumberField.ScrubArea>', async () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     try {
-      expect(() =>
-        render(() => (
+      expect(
+        await captureRenderError(() => (
           <NumberField.Root>
             <NumberField.ScrubAreaCursor />
           </NumberField.Root>

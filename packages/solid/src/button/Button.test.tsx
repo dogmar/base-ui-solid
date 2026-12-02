@@ -1,10 +1,11 @@
-import { createRenderer , describeConformance } from '#test-utils';
-import { waitFor , fireEvent , screen, render } from '@solidjs/testing-library';
+import { createRenderer, describeConformance } from '#test-utils';
+import { waitFor, fireEvent, screen, render } from '@solidjs/testing-library';
 import { describe, it, expect } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { Button } from '.';
 
 describe('<Button />', () => {
+  const { render: renderUpstream } = createRenderer();
   it('renders a native button with type="button"', () => {
     render(() => <Button>Click</Button>);
     const button = screen.getByRole('button');
@@ -67,7 +68,6 @@ describe('<Button />', () => {
     }),
   );
 
-  const { render: renderUpstream } = createRenderer();
   describe('prop: nativeButton', () => {
     it('custom link element: Space activates the link without scrolling the page', async () => {
       const handleClick = vi.fn();
@@ -93,7 +93,6 @@ describe('<Button />', () => {
         expect(window.location.hash).toBe('#target');
       });
     });
-  
 
     it('custom element: applies button semantics and dispatches real clicks from keyboard activation', async () => {
       const handleClick = vi.fn();
@@ -136,7 +135,6 @@ describe('<Button />', () => {
       expect(handleClick).toHaveBeenCalledTimes(2);
       expect(handleAncestorClick).toHaveBeenCalledTimes(2);
     });
-  
 
     it('custom element: keyboard activation clicks carry modifier key state', async () => {
       const handleClick = vi.fn();
@@ -157,10 +155,5 @@ describe('<Button />', () => {
       expect(handleClick).toHaveBeenCalledTimes(1);
       expect(handleClick.mock.calls[0][0].shiftKey).toBe(true);
     });
-  
-});
-
-  
-
-  
+  });
 });

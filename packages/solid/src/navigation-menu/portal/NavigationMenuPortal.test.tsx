@@ -6,10 +6,13 @@ import { createRenderer, describeConformance } from '#test-utils';
 describe('<NavigationMenu.Portal />', () => {
   const { render } = createRenderer();
 
-  describeConformance((props) => <NavigationMenu.Portal {...props} />, () => ({
-    refInstanceof: window.HTMLDivElement,
-    render(node) {
-      return render(() => <NavigationMenu.Root value="item">{node()}</NavigationMenu.Root>);
-    },
-  }));
+  describeConformance(
+    (props) => <NavigationMenu.Portal {...props} />,
+    () => ({
+      refInstanceof: window.HTMLDivElement,
+      render(node) {
+        return render(() => <NavigationMenu.Root value="item">{node()}</NavigationMenu.Root>);
+      },
+    }),
+  );
 });

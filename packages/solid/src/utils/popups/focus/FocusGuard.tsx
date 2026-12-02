@@ -1,4 +1,4 @@
-import { createSignal, omit, onSettled } from 'solid-js';
+import { createMemo, createSignal, omit, onCleanup, onSettled, untrack } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { platform } from '../../../base-utils/platform';
 import { visuallyHidden } from '../../../solid-utils/visuallyHidden';
@@ -23,11 +23,13 @@ export function FocusGuard(props: FocusGuard.Props): JSX.Element {
   });
 
   const elementProps = omit(props, 'ref');
+  const forwardedRef = createMemo(() => props.ref);
+  void onCleanup(() => applyRef(untrack(forwardedRef), null));
 
   return (
     <span
       {...elementProps}
-      ref={(el: HTMLSpanElement | null) => applyRef(props.ref, el)}
+      ref={(el: HTMLSpanElement | null) => applyRef(untrack(forwardedRef), el)}
       style={visuallyHidden}
       aria-hidden={role() ? undefined : 'true'}
       tabindex="0"

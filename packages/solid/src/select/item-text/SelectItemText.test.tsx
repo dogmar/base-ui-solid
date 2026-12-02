@@ -1,4 +1,4 @@
-import { createRenderer , describeConformance } from '#test-utils';
+import { captureRenderError, describeConformance } from '#test-utils';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { flush } from 'solid-js';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
@@ -60,20 +60,19 @@ describe('<Select.ItemText />', () => {
     }),
   );
 
-  const { render: renderUpstream } = createRenderer();
   it('throws a descriptive error when rendered outside <Select.Item>', async () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     try {
       await expect(
-        renderUpstream(() => (
+        await captureRenderError(() => (
           <Select.Root open>
             <Select.Positioner>
               <Select.ItemText />
             </Select.Positioner>
           </Select.Root>
         )),
-      ).rejects.toThrow(
+      ).toThrow(
         'Base UI: SelectItemContext is missing. SelectItem parts must be placed within <Select.Item>.',
       );
     } finally {

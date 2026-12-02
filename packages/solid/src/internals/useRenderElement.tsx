@@ -9,7 +9,7 @@ import type { StateAttributesMapping } from './getStateAttributesProps';
 import { resolveClassName } from '../utils/resolveClassName';
 import { resolveStyle } from '../utils/resolveStyle';
 import { isEventHandler, mergeSolidClasses, mergeStyles } from '../merge-props/mergeProps';
-import { applyRef } from '../solid-utils/refs';
+import { applyRef, clearRef } from '../solid-utils/refs';
 import type { Ref, RefInput } from '../solid-utils/refs';
 import { createPropsChain, createView } from './propsChain';
 import { createStableChildren } from '../solid-utils/stableChildren';
@@ -36,7 +36,7 @@ export function useRenderElement<
   RenderedElementType extends Element,
   TagName extends IntrinsicTagName | undefined,
 >(
-  element: TagName,
+  element: TagName | Accessor<TagName>,
   componentProps: UseRenderElementComponentProps<State>,
   params: UseRenderElementParameters<State, RenderedElementType, TagName> = {},
 ): JSX.Element {
@@ -77,7 +77,10 @@ export function useRenderElement<
   // The element actually rendered: a `render` tag string replaces the default one.
   const renderedTag = () => {
     const renderProp = componentProps.render;
-    return typeof renderProp === 'string' ? renderProp : element;
+    if (typeof renderProp === 'string') {
+      return renderProp;
+    }
+    return typeof element === 'function' ? element() : element;
   };
 
   // State `data-*` attributes first, then the props chain, as in `{ ...stateProps, ...props }`.
@@ -158,7 +161,9 @@ export function useRenderElement<
     return dispatcher;
   }
 
+  let renderedElement: RenderedElementType | null = null;
   const composedRef = (el: RenderedElementType | null) => {
+    renderedElement = el;
     // The ref present in the merged props (from internal prop objects).
     const innerRef = untrack(() => chain.get('ref')) as Ref<RenderedElementType> | undefined;
     applyRef(innerRef, el);
@@ -167,7 +172,10 @@ export function useRenderElement<
   };
 
   void onCleanup(() => {
-    composedRef(null);
+    const innerRef = untrack(() => chain.get('ref')) as Ref<RenderedElementType> | undefined;
+    clearRef(innerRef, renderedElement);
+    clearRef(params.ref, renderedElement);
+    clearRef(componentProps.ref, renderedElement);
   });
 
   // Read once, under this component's owner, with each top-level function child in its own memo.
@@ -210,6 +218,7 @@ export function useRenderElement<
 
     const renderProp = componentProps.render;
 
+    const tag = renderedTag();
     return untrack(() => {
       if (typeof renderProp === 'function') {
         // A render function and a component reference share one path: called once, untracked,
@@ -237,7 +246,6 @@ export function useRenderElement<
         );
       }
 
-      const tag = typeof renderProp === 'string' ? renderProp : element;
       if (typeof tag === 'string') {
         // `component` comes after the spread so `Dynamic` finds it without asking `renderProps`
         // for its keys inside its own memo, which would re-create the element on key changes.

@@ -1,10 +1,8 @@
-import { createRenderer } from '#test-utils';
-import { dialogRootSharedTests } from '#test-utils';
+import { popupConformanceTests, createRenderer, dialogRootSharedTests, isJSDOM } from '#test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSignal, flush } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
-import { isJSDOM } from '#test-utils';
 import { Dialog } from '..';
 import type { DialogRoot } from './DialogRoot';
 import type { DialogTrigger } from '../trigger/DialogTrigger';
@@ -502,3 +500,17 @@ describe.skipIf(!isJSDOM)('<Dialog.Root />', () => {
 });
 
 dialogRootSharedTests({ parts: Dialog, popupRole: 'dialog', render: createRenderer().render });
+
+popupConformanceTests({
+  createComponent: (props) => (
+    <Dialog.Root {...props.root}>
+      <Dialog.Trigger {...props.trigger}>Open dialog</Dialog.Trigger>
+      <Dialog.Portal {...props.portal}>
+        <Dialog.Popup {...props.popup}>Dialog</Dialog.Popup>
+      </Dialog.Portal>
+    </Dialog.Root>
+  ),
+  render: createRenderer().render,
+  triggerMouseAction: 'click',
+  expectedPopupRole: 'dialog',
+});

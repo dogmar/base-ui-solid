@@ -1,4 +1,4 @@
-import { createRenderer , flushMicrotasks , isJSDOM } from '#test-utils';
+import { popupConformanceTests, createRenderer, flushMicrotasks, isJSDOM } from '#test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRenderEffect, createSignal, flush } from 'solid-js';
 import type { JSX } from '@solidjs/web';
@@ -102,6 +102,7 @@ function hoverTrigger(trigger: Element) {
 }
 
 describe.skipIf(!isJSDOM)('<PreviewCard.Root />', () => {
+  const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = true;
     vi.useFakeTimers();
@@ -523,7 +524,6 @@ describe.skipIf(!isJSDOM)('<PreviewCard.Root />', () => {
     });
   });
 
-  const { render: renderUpstream } = createRenderer();
   describe('nested preview card interactions', () => {
     it('keeps the parent preview card open when clicking nested trigger', async () => {
       function Test() {
@@ -563,7 +563,6 @@ describe.skipIf(!isJSDOM)('<PreviewCard.Root />', () => {
       // Parent popup should still be open after clicking the child trigger
       expect(screen.queryByTestId('parent-popup')).not.toBe(null);
     });
-  
 
     it('keeps the parent preview card open when press starts in nested popup and ends outside', async () => {
       function Test() {
@@ -612,7 +611,6 @@ describe.skipIf(!isJSDOM)('<PreviewCard.Root />', () => {
       });
       expect(screen.queryByTestId('child-popup')).not.toBe(null);
     });
-  
 
     it('keeps the parent preview card open when hovering nested trigger', async () => {
       function Test() {
@@ -658,12 +656,7 @@ describe.skipIf(!isJSDOM)('<PreviewCard.Root />', () => {
       // Parent popup should still be open after hovering the child trigger
       expect(screen.queryByTestId('parent-popup')).not.toBe(null);
     });
-  
-});
-
-  
-
-  
+  });
 });
 
 describe.skipIf(!isJSDOM)('<PreviewCard.Root /> with real timers', () => {
@@ -909,4 +902,21 @@ describe.skipIf(!isJSDOM)('<PreviewCard.Root /> with real timers', () => {
       });
     });
   });
+});
+
+popupConformanceTests({
+  createComponent: (props) => (
+    <PreviewCard.Root {...props.root}>
+      <PreviewCard.Trigger href="#" {...props.trigger}>
+        Link
+      </PreviewCard.Trigger>
+      <PreviewCard.Portal {...props.portal}>
+        <PreviewCard.Positioner>
+          <PreviewCard.Popup {...props.popup}>Content</PreviewCard.Popup>
+        </PreviewCard.Positioner>
+      </PreviewCard.Portal>
+    </PreviewCard.Root>
+  ),
+  render: createRenderer().render,
+  triggerMouseAction: 'hover',
 });

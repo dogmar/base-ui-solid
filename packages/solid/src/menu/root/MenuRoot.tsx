@@ -515,7 +515,7 @@ export function MenuRootInternal<Payload = unknown>(
     );
   };
 
-  createRenderEffect(
+  createEffect(
     () => activeIndex(),
     () => {
       syncHighlightedItem();
@@ -650,7 +650,7 @@ export function MenuRootInternal<Payload = unknown>(
     // instantiates the subtree per access, and a discarded extra copy keeps
     // its effects alive, fighting the rendered copy over store state.
     const children = untrack(() => props.children);
-    if (typeof children === 'function') {
+    if (typeof children === 'function' && children.length > 0) {
       return (children as PayloadChildRenderFunction<Payload>)({
         get payload() {
           return payload();

@@ -1,4 +1,4 @@
-import { createRenderer , describeConformance } from '#test-utils';
+import { createRenderer, describeConformance } from '#test-utils';
 import { describe, it, expect } from 'vitest';
 import { flush } from 'solid-js';
 import { render, screen } from '@solidjs/testing-library';
@@ -12,6 +12,7 @@ async function settle() {
 }
 
 describe('<Accordion.Trigger />', () => {
+  const { render: renderUpstream } = createRenderer();
   it('renders a button with type="button"', async () => {
     render(() => (
       <Accordion.Root>
@@ -186,7 +187,6 @@ describe('<Accordion.Trigger />', () => {
     }),
   );
 
-  const { render: renderUpstream } = createRenderer();
   describe('prop: render', () => {
     it('labels the panel with the id of the render element', async () => {
       await renderUpstream(() => (
@@ -205,7 +205,6 @@ describe('<Accordion.Trigger />', () => {
       expect(screen.getByRole('button', { name: 'Trigger' })).toHaveAttribute('id', 'custom');
       expect(screen.getByText('Panel')).toHaveAttribute('aria-labelledby', 'custom');
     });
-  
 
     // Deliberately skipped: the same-named upstream test is in ../../../../react/src/accordion/trigger/AccordionTrigger.test.tsx.
     // React inspects render={<tag id={undefined} />} to suppress its generated id.
@@ -230,8 +229,5 @@ describe('<Accordion.Trigger />', () => {
       expect(screen.getByRole('button', { name: 'Trigger' })).not.toHaveAttribute('id');
       expect(screen.getByText('Panel')).not.toHaveAttribute('aria-labelledby');
     });
-  
-});
-
-  
+  });
 });

@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { useComboboxFilter, useCoreFilter } from './useFilter';
 
 describe('useComboboxFilter', () => {
+  const { render: renderUpstream } = createRenderer();
   it('matches case-insensitively with contains', () => {
     const filter = useComboboxFilter({ multiple: true });
     expect(filter.contains('Banana', 'ban')).toBe(true);
@@ -43,7 +44,6 @@ describe('useComboboxFilter', () => {
     expect(filter.contains('banana', 'apple')).toBe(false);
   });
 
-  const { render: renderUpstream } = createRenderer();
   it('uses default options when called without arguments', async () => {
     function TestFilter() {
       const filter = useComboboxFilter();

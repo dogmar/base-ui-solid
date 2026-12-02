@@ -1,4 +1,4 @@
-import { isJSDOM , createRenderer , describeConformance } from '#test-utils';
+import { isJSDOM, createRenderer, describeConformance } from '#test-utils';
 import { describe, beforeEach, afterEach, it, expect } from 'vitest';
 import { createSignal, flush } from 'solid-js';
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
@@ -69,6 +69,7 @@ function mockImageLoading({ completeOnSet = false, naturalWidth = 100 } = {}) {
 }
 
 describe('<Avatar.Image />', () => {
+  const { render: renderUpstream } = createRenderer();
   let restoreImage: () => void;
 
   function installImageMock(options?: Parameters<typeof mockImageLoading>[0]) {
@@ -86,7 +87,8 @@ describe('<Avatar.Image />', () => {
     restoreImage();
   });
 
-  it('passes native image props to the rendered image', () => {
+  // Match React's jsdom-only fixture: native network events would race the simulated image event.
+  it.skipIf(!isJSDOM)('passes native image props to the rendered image', () => {
     render(() => (
       <Avatar.Root>
         <Avatar.Image
@@ -121,7 +123,8 @@ describe('<Avatar.Image />', () => {
     expect(screen.queryByText('JD')).toBe(null);
   });
 
-  it('passes responsive image props to the loading probe', () => {
+  // Match React's jsdom-only fixture: native network events would race the simulated image event.
+  it.skipIf(!isJSDOM)('passes responsive image props to the loading probe', () => {
     const imageMock = installImageMock();
 
     render(() => (
@@ -136,7 +139,8 @@ describe('<Avatar.Image />', () => {
     expect(imageMock.images[0].src).toBe('fallback.png');
   });
 
-  describe('prop: onLoadingStatusChange', () => {
+  // Matches the upstream jsdom-only mocked image-loading suite.
+  describe.skipIf(!isJSDOM)('prop: onLoadingStatusChange', () => {
     it('fires when the image loads', async () => {
       const imageMock = installImageMock();
       const onLoadingStatusChange = vi.fn();
@@ -209,7 +213,8 @@ describe('<Avatar.Image />', () => {
   });
 
   describe('prop: keepMounted', () => {
-    it('mounts the image while loading without preloading it', async () => {
+    // Match React's jsdom-only fixture: native network events would race the simulated image event.
+    it.skipIf(!isJSDOM)('mounts the image while loading without preloading it', async () => {
       const imageMock = installImageMock();
 
       render(() => (
@@ -225,7 +230,8 @@ describe('<Avatar.Image />', () => {
       expect(imageMock.images.length).toBe(0);
     });
 
-    it('derives the status from the rendered element load event', async () => {
+    // Match React's jsdom-only fixture: native network events would race the simulated image event.
+    it.skipIf(!isJSDOM)('derives the status from the rendered element load event', async () => {
       const onLoadingStatusChange = vi.fn();
 
       render(() => (
@@ -253,7 +259,8 @@ describe('<Avatar.Image />', () => {
       ]);
     });
 
-    it('keeps the image mounted when it fails to load', async () => {
+    // Match React's jsdom-only fixture: native network events would race the simulated image event.
+    it.skipIf(!isJSDOM)('keeps the image mounted when it fails to load', async () => {
       const onLoadingStatusChange = vi.fn();
 
       render(() => (
@@ -283,7 +290,8 @@ describe('<Avatar.Image />', () => {
       expect(screen.getByText('JD')).not.toBe(null);
     });
 
-    it('calls the user onError handler', async () => {
+    // Match React's jsdom-only fixture: native network events would race the simulated image event.
+    it.skipIf(!isJSDOM)('calls the user onError handler', async () => {
       const onError = vi.fn();
 
       render(() => (
@@ -303,7 +311,8 @@ describe('<Avatar.Image />', () => {
       expect(screen.getByText('JD')).not.toBe(null);
     });
 
-    it('calls the user onLoad handler', async () => {
+    // Match React's jsdom-only fixture: native network events would race the simulated image event.
+    it.skipIf(!isJSDOM)('calls the user onLoad handler', async () => {
       const onLoad = vi.fn();
 
       render(() => (
@@ -325,7 +334,8 @@ describe('<Avatar.Image />', () => {
       });
     });
 
-    it('lets a user handler prevent the status update', async () => {
+    // Match React's jsdom-only fixture: native network events would race the simulated image event.
+    it.skipIf(!isJSDOM)('lets a user handler prevent the status update', async () => {
       const onLoadingStatusChange = vi.fn();
 
       render(() => (
@@ -350,7 +360,8 @@ describe('<Avatar.Image />', () => {
       expect(onLoadingStatusChange.mock.calls.map(([status]) => status)).toEqual(['loading']);
     });
 
-    it('resets the status when the src prop changes', async () => {
+    // Match React's jsdom-only fixture: native network events would race the simulated image event.
+    it.skipIf(!isJSDOM)('resets the status when the src prop changes', async () => {
       const onLoadingStatusChange = vi.fn();
       const [src, setSrc] = createSignal('avatar-1.png');
 
@@ -396,7 +407,8 @@ describe('<Avatar.Image />', () => {
       ]);
     });
 
-    it('hides the image from assistive technology until it loads', async () => {
+    // Match React's jsdom-only fixture: native network events would race the simulated image event.
+    it.skipIf(!isJSDOM)('hides the image from assistive technology until it loads', async () => {
       render(() => (
         <Avatar.Root>
           <Avatar.Image alt="Jane Doe" data-testid="image" keepMounted src="avatar.png" />
@@ -463,7 +475,8 @@ describe('<Avatar.Image />', () => {
       });
     });
 
-    it('preserves an explicitly provided aria-hidden value', async () => {
+    // Match React's jsdom-only fixture: native network events would race the simulated image event.
+    it.skipIf(!isJSDOM)('preserves an explicitly provided aria-hidden value', async () => {
       render(() => (
         <Avatar.Root>
           <Avatar.Image
@@ -489,7 +502,8 @@ describe('<Avatar.Image />', () => {
       expect(screen.getByTestId('image')).toHaveAttribute('aria-hidden', 'false');
     });
 
-    it('marks the not-loaded states with data attributes', async () => {
+    // Match React's jsdom-only fixture: native network events would race the simulated image event.
+    it.skipIf(!isJSDOM)('marks the not-loaded states with data attributes', async () => {
       render(() => (
         <Avatar.Root>
           <Avatar.Image data-testid="image" keepMounted src="avatar.png" />
@@ -516,7 +530,8 @@ describe('<Avatar.Image />', () => {
       });
     });
 
-    it('does not override source props in a render callback', () => {
+    // Match React's jsdom-only fixture: native network events would race the simulated image event.
+    it.skipIf(!isJSDOM)('does not override source props in a render callback', () => {
       render(() => (
         <Avatar.Root>
           <Avatar.Image
@@ -572,7 +587,8 @@ describe('<Avatar.Image />', () => {
     });
   });
 
-  it('shows the image immediately for a cached src', () => {
+  // Match React's jsdom-only fixture: native network events would race the simulated image event.
+  it.skipIf(!isJSDOM)('shows the image immediately for a cached src', () => {
     render(() => (
       <Avatar.Root>
         <Avatar.Image src="https://example.com/cached-avatar.png" alt="Jane Doe" />
@@ -595,7 +611,6 @@ describe('<Avatar.Image />', () => {
     }),
   );
 
-  const { render: renderUpstream } = createRenderer();
   it.skipIf(!isJSDOM)('shows the image when only srcSet is provided', async () => {
     await renderUpstream(() => (
       <Avatar.Root>

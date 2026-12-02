@@ -1,4 +1,4 @@
-import { isJSDOM , createRenderer , act , describeConformance } from '#test-utils';
+import { isJSDOM, createRenderer, act, describeConformance } from '#test-utils';
 import { expect, vi, describe, it } from 'vitest';
 import { Show, createSignal, flush } from 'solid-js';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
@@ -19,6 +19,7 @@ async function flushMicrotasks() {
 }
 
 describe('<RadioGroup />', () => {
+  const { render: renderUpstream } = createRenderer();
   it('renders a `radiogroup`', async () => {
     render(() => <RadioGroup aria-label="My Radio Group" />);
     await flushMicrotasks();
@@ -212,7 +213,6 @@ describe('<RadioGroup />', () => {
       expect(group).not.toHaveAttribute('data-dirty');
       expect(group).not.toHaveAttribute('data-filled');
     });
-  
 
     it('should report keyboard modifier event properties when calling onCheckedChange', async () => {
       const handleChange = vi.fn((value, eventDetails) => eventDetails);
@@ -232,8 +232,7 @@ describe('<RadioGroup />', () => {
       expect(handleChange.mock.calls.length).toBe(1);
       expect(handleChange.mock.results[0]?.value.event.shiftKey).toBe(true);
     });
-  
-});
+  });
 
   describe('prop: value', () => {
     it('controls the checked state', async () => {
@@ -989,7 +988,6 @@ describe('<RadioGroup />', () => {
       expect(changeSpy.mock.calls.length).toBe(2);
       expect(changeSpy.mock.results.at(-1)?.value).toBe('banana');
     });
-  
 
     it('associates implicitly', async () => {
       const changeSpy = vi.fn((newValue) => newValue);
@@ -1017,8 +1015,7 @@ describe('<RadioGroup />', () => {
       expect(changeSpy.mock.calls.length).toBe(2);
       expect(changeSpy.mock.results.at(-1)?.value).toBe('banana');
     });
-  
-});
+  });
 
   describe('Field', () => {
     describe('[data-focused] without a blur event', () => {
@@ -1381,7 +1378,6 @@ describe('<RadioGroup />', () => {
         expect(validate.mock.calls[0][0]).toBe('a');
         expect(group).toHaveAttribute('aria-invalid', 'true');
       });
-    
 
       it('onSubmit', async () => {
         const { user } = await renderUpstream(() => (
@@ -1427,9 +1423,7 @@ describe('<RadioGroup />', () => {
         expect(radioB).toHaveAttribute('data-checked', '');
         expect(radioGroup).not.toHaveAttribute('aria-invalid');
       });
-    
-});
-  
+    });
 
     describe('Field.Root', () => {
       it('should receive name prop from Field.Root', async () => {
@@ -1449,7 +1443,6 @@ describe('<RadioGroup />', () => {
         expect(input).toHaveAttribute('name', 'field-radio');
       });
     });
-  
 
     describe('Field.Label', () => {
       it('associates implicitly', async () => {
@@ -1484,7 +1477,6 @@ describe('<RadioGroup />', () => {
         expect(changeSpy.mock.results.at(-1)?.value).toBe('apple');
       });
     });
-  
 
     describe('Field.Description', () => {
       it('links the group and individual radios', async () => {
@@ -1523,11 +1515,7 @@ describe('<RadioGroup />', () => {
         );
       });
     });
-  
-
-    
-  
-});
+  });
 
   describe('Form', () => {
     it('triggers native HTML validation on submit', async () => {
@@ -1711,9 +1699,6 @@ describe('<RadioGroup />', () => {
     }),
   );
 
-  const { render: renderUpstream } = createRenderer();
-  
-
   it.skipIf(isJSDOM)(
     'should return null when no radio is selected (matching native behavior)',
     async () => {
@@ -1825,14 +1810,4 @@ describe('<RadioGroup />', () => {
       expect(indicatorB).toHaveAttribute('data-unchecked', '');
     });
   });
-
-  
-
-  
-
-  
-
-  
-
-  
 });

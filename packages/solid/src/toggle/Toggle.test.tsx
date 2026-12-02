@@ -1,4 +1,4 @@
-import { createRenderer , act , describeConformance } from '#test-utils';
+import { createRenderer, act, describeConformance } from '#test-utils';
 import { describe, it, expect } from 'vitest';
 import { createSignal, flush } from 'solid-js';
 import { screen, render } from '@solidjs/testing-library';
@@ -6,6 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { Toggle } from '.';
 
 describe('<Toggle />', () => {
+  const { render: renderUpstream } = createRenderer();
   it('renders a button with type="button" and aria-pressed', () => {
     render(() => <Toggle />);
     const button = screen.getByRole('button');
@@ -102,7 +103,6 @@ describe('<Toggle />', () => {
     }),
   );
 
-  const { render: renderUpstream } = createRenderer();
   describe('pressed state', () => {
     it('uncontrolled', async () => {
       await renderUpstream(() => <Toggle defaultPressed={false} />);
@@ -139,7 +139,6 @@ describe('<Toggle />', () => {
       expect(handlePressed.mock.calls.length).toBe(1);
       expect(handlePressed.mock.calls[0][0]).toBe(true);
     });
-  
 
     it('does not change the pressed state when the event is canceled', async () => {
       await renderUpstream(() => (
@@ -159,10 +158,7 @@ describe('<Toggle />', () => {
 
       expect(button).toHaveAttribute('aria-pressed', 'false');
     });
-  
-});
-
-  
+  });
 
   describe('prop: disabled', () => {
     it('disables the component', async () => {

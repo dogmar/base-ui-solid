@@ -23,7 +23,7 @@ export function useRender<
     RenderedElementType,
     keyof JSX.IntrinsicElements
   >;
-  return useRenderElement(params.defaultTagName ?? 'div', params, elementParams);
+  return useRenderElement(() => params.defaultTagName ?? 'div', params, elementParams);
 }
 
 export type UseRenderRenderProp<State = Record<string, unknown>> =

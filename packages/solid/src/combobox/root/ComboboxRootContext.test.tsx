@@ -1,10 +1,8 @@
+import { captureRenderError } from '#test-utils';
 import { expect, vi, describe, it } from 'vitest';
-import { createRenderer } from '#test-utils';
 import { useComboboxDerivedItemsContext, useComboboxRootContext } from './ComboboxRootContext';
 
 describe('ComboboxRootContext', () => {
-  const { render } = createRenderer();
-
   const cases = [
     {
       name: 'useComboboxRootContext',
@@ -29,7 +27,7 @@ describe('ComboboxRootContext', () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     try {
-      await expect(render(() => <Consumer />)).rejects.toThrow(message);
+      await expect(await captureRenderError(() => <Consumer />)).toThrow(message);
     } finally {
       errorSpy.mockRestore();
     }

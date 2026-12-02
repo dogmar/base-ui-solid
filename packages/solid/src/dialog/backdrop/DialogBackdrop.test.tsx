@@ -1,4 +1,4 @@
-import { createRenderer , describeConformance, isJSDOM } from '#test-utils';
+import { createRenderer, describeConformance, isJSDOM } from '#test-utils';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { flush } from 'solid-js';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
@@ -13,6 +13,7 @@ async function settle() {
 }
 
 describe.skipIf(!isJSDOM)('<Dialog.Backdrop />', () => {
+  const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = true;
   });
@@ -99,7 +100,6 @@ describe.skipIf(!isJSDOM)('<Dialog.Backdrop />', () => {
 
       expect(screen.getByTestId('nested-backdrop')).toBeInTheDocument();
     });
-  
 
     it('always renders by default when not nested', async () => {
       await renderUpstream(() => (
@@ -113,8 +113,7 @@ describe.skipIf(!isJSDOM)('<Dialog.Backdrop />', () => {
 
       expect(screen.getByTestId('backdrop')).not.toBe(null);
     });
-  
-});
+  });
 
   describeConformance(
     (props) => <Dialog.Backdrop {...props} />,
@@ -130,7 +129,6 @@ describe.skipIf(!isJSDOM)('<Dialog.Backdrop />', () => {
     }),
   );
 
-  const { render: renderUpstream } = createRenderer();
   it('has role="presentation"', async () => {
     await renderUpstream(() => (
       <Dialog.Root open>
@@ -140,6 +138,4 @@ describe.skipIf(!isJSDOM)('<Dialog.Backdrop />', () => {
 
     expect(screen.getByTestId('backdrop')).toHaveAttribute('role', 'presentation');
   });
-
-  
 });

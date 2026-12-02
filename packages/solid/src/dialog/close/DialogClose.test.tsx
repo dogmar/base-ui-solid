@@ -1,4 +1,4 @@
-import { createRenderer , describeConformance, isJSDOM } from '#test-utils';
+import { createRenderer, describeConformance, isJSDOM } from '#test-utils';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { flush } from 'solid-js';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
@@ -13,6 +13,7 @@ async function settle() {
 }
 
 describe.skipIf(!isJSDOM)('<Dialog.Close />', () => {
+  const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = true;
   });
@@ -59,7 +60,6 @@ describe.skipIf(!isJSDOM)('<Dialog.Close />', () => {
 
       expect(screen.getByTestId('popup')).toBeInTheDocument();
     });
-  
 
     it('disables the button', async () => {
       const handleOpenChange = vi.fn();
@@ -90,7 +90,6 @@ describe.skipIf(!isJSDOM)('<Dialog.Close />', () => {
 
       expect(handleOpenChange.mock.calls.length).toBe(1);
     });
-  
 
     it('custom element', async () => {
       const handleOpenChange = vi.fn();
@@ -124,8 +123,7 @@ describe.skipIf(!isJSDOM)('<Dialog.Close />', () => {
 
       expect(handleOpenChange.mock.calls.length).toBe(1);
     });
-  
-});
+  });
 
   describeConformance(
     (props) => <Dialog.Close {...props} />,
@@ -144,11 +142,6 @@ describe.skipIf(!isJSDOM)('<Dialog.Close />', () => {
       },
     }),
   );
-
-  const { render: renderUpstream } = createRenderer();
-  
-
-  
 
   it('closes the dialog when undefined is passed to the `onClick` prop', async () => {
     const handleOpenChange = vi.fn();

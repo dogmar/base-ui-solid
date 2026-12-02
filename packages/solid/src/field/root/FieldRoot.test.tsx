@@ -1,4 +1,4 @@
-import { isJSDOM , createRenderer , act , describeConformance } from '#test-utils';
+import { isJSDOM, createRenderer, act, describeConformance } from '#test-utils';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { createSignal, flush, Show } from 'solid-js';
 import { render, screen, waitFor, fireEvent } from '@solidjs/testing-library';
@@ -16,6 +16,7 @@ async function flushMicrotasks() {
 }
 
 describe('<Field.Root />', () => {
+  const { render: renderUpstream } = createRenderer();
   it('renders a div', () => {
     render(() => <Field.Root data-testid="field" />);
     expect(screen.getByTestId('field').tagName).toBe('DIV');
@@ -64,7 +65,6 @@ describe('<Field.Root />', () => {
       expect(screen.getByTestId('field')).not.toHaveAttribute('data-valid');
       expect(screen.getByTestId('field')).not.toHaveAttribute('data-invalid');
     });
-  
 
     it('should add data-disabled style hook to all components', async () => {
       await renderUpstream(() => (
@@ -85,7 +85,6 @@ describe('<Field.Root />', () => {
       expect(label).toHaveAttribute('data-disabled', '');
       expect(message).toHaveAttribute('data-disabled', '');
     });
-  
 
     it('keeps a disabled field with form errors marked invalid', async () => {
       await renderUpstream(() => (
@@ -102,8 +101,7 @@ describe('<Field.Root />', () => {
       // It does not participate in native constraint validation.
       expect(control).not.toHaveAttribute('aria-invalid');
     });
-  
-});
+  });
 
   describe('prop: validate', () => {
     it('does not run by default when not validating on change', () => {
@@ -502,7 +500,6 @@ describe('<Field.Root />', () => {
         expect(root).toHaveAttribute('data-valid', '');
         expect(screen.queryByTestId('error')).toBe(null);
       });
-    
 
       it.each(['onSubmit', 'onChange', 'onBlur'] as const)(
         'publishes neutral validity while a validator is in flight in %s mode',
@@ -556,7 +553,6 @@ describe('<Field.Root />', () => {
           expect(screen.getByTestId('error')).toHaveTextContent('Username is taken');
         },
       );
-    
 
       it.each(['onChange', 'onBlur'] as const)(
         'retires a previously valid result to neutral while revalidating in %s mode',
@@ -611,9 +607,7 @@ describe('<Field.Root />', () => {
           expect(screen.getByTestId('error')).toHaveTextContent('Username is taken');
         },
       );
-    
-});
-  
+    });
 
     it('when not in <Form> the function does not run by default', async () => {
       const validateSpy = vi.fn(() => 'error');
@@ -638,7 +632,6 @@ describe('<Field.Root />', () => {
       expect(validateSpy.mock.calls.length).toBe(0);
       expect(screen.queryByText('error')).toBe(null);
     });
-  
 
     it('runs after native validations', async () => {
       await renderUpstream(() => (
@@ -672,13 +665,6 @@ describe('<Field.Root />', () => {
       expect(screen.queryByText('value missing')).not.toBe(null);
       // expect(screen.queryByText('custom error')).toBe(null);
     });
-  
-
-    
-  
-
-    
-  
 
     it('should apply aria-invalid prop to control once validation finishes', async () => {
       await renderUpstream(() => (
@@ -697,8 +683,7 @@ describe('<Field.Root />', () => {
       fireEvent.click(screen.getByText('submit'));
       expect(control).toHaveAttribute('aria-invalid', 'true');
     });
-  
-});
+  });
 
   describe('prop: validationMode', () => {
     describe('onChange', () => {
@@ -806,7 +791,6 @@ describe('<Field.Root />', () => {
 
         expect(control).not.toHaveAttribute('data-invalid');
       });
-    
 
       it('should apply [data-field] style hooks to field components', async () => {
         await renderUpstream(() => (
@@ -853,7 +837,6 @@ describe('<Field.Root />', () => {
         expect(description).toHaveAttribute('data-valid', '');
         expect(error).toBe(null);
       });
-    
 
       describe('revalidation', () => {
         it('handles both `required` and `typeMismatch`', async () => {
@@ -892,7 +875,6 @@ describe('<Field.Root />', () => {
 
           expect(control).not.toHaveAttribute('aria-invalid');
         });
-      
 
         it('revalidates on change when clearing a type mismatch leaves only `valueMissing`', async () => {
           await renderUpstream(() => (
@@ -922,7 +904,6 @@ describe('<Field.Root />', () => {
           expect(screen.queryByTestId('type-error')).toBe(null);
           expect(screen.getByTestId('required-error')).not.toBe(null);
         });
-      
 
         it('clears valueMissing on change but defers other native errors like typeMismatch until blur when both are active', async () => {
           await renderUpstream(() => (
@@ -972,15 +953,7 @@ describe('<Field.Root />', () => {
           expect(control).not.toHaveAttribute('aria-invalid', 'true');
           expect(screen.queryByTestId('error')).toBe(null);
         });
-      
-});
-    
-
-      
-    
-
-      
-    
+      });
 
       describe('computed validity state', () => {
         it('should not mark field as invalid for valueMissing if not dirty', async () => {
@@ -998,7 +971,6 @@ describe('<Field.Root />', () => {
           expect(control).not.toHaveAttribute('data-invalid');
           expect(control).not.toHaveAttribute('aria-invalid');
         });
-      
 
         it('should mark field as invalid for valueMissing if dirty', async () => {
           await renderUpstream(() => (
@@ -1019,7 +991,6 @@ describe('<Field.Root />', () => {
           expect(control).toHaveAttribute('data-invalid', '');
           expect(control).toHaveAttribute('aria-invalid', 'true');
         });
-      
 
         it('should mark field as invalid for other errors (e.g., typeMismatch) even if not dirty', async () => {
           await renderUpstream(() => (
@@ -1038,17 +1009,8 @@ describe('<Field.Root />', () => {
           expect(control).toHaveAttribute('data-invalid', '');
           expect(control).toHaveAttribute('aria-invalid', 'true');
         });
-      
-});
-    
-
-      
-    
-
-      
-    
-});
-  
+      });
+    });
 
     describe('onSubmit', () => {
       it('should validate the field on submit', async () => {
@@ -1070,7 +1032,6 @@ describe('<Field.Root />', () => {
 
         expect(screen.queryByText('error')).not.toBe(null);
       });
-    
 
       it('revalidates on change', async () => {
         await renderUpstream(() => (
@@ -1093,34 +1054,8 @@ describe('<Field.Root />', () => {
         fireEvent.input(control, { target: { value: 'http://example' } });
         expect(screen.queryByTestId('error')).toBe(null);
       });
-    
-});
-  
-
-    
-  
-
-    
-  
-
-    
-  
-
-    
-  
-
-    
-  
-
-    
-  
-
-    
-  
-
-    
-  
-});
+    });
+  });
 
   describe('prop: validationDebounceTime', () => {
     beforeEach(() => {
@@ -1188,7 +1123,6 @@ describe('<Field.Root />', () => {
         expect(label).toHaveAttribute('data-touched', '');
         expect(description).toHaveAttribute('data-touched', '');
       });
-    
 
       it('should apply [data-touched] style hook to all components when touched', async () => {
         await renderUpstream(() => (
@@ -1221,8 +1155,7 @@ describe('<Field.Root />', () => {
         expect(description).toHaveAttribute('data-touched', '');
         expect(error).toBe(null);
       });
-    
-});
+    });
 
     describe('dirty', () => {
       it('applies [data-dirty] style hook to all components when dirty', () => {
@@ -1249,7 +1182,6 @@ describe('<Field.Root />', () => {
         expect(root).not.toHaveAttribute('data-dirty');
         expect(control).not.toHaveAttribute('data-dirty');
       });
-    
 
       it('should apply [data-dirty] style hook to all components when dirty', async () => {
         await renderUpstream(() => (
@@ -1285,8 +1217,7 @@ describe('<Field.Root />', () => {
         expect(label).not.toHaveAttribute('data-dirty');
         expect(description).not.toHaveAttribute('data-dirty');
       });
-    
-});
+    });
 
     describe('filled', () => {
       it('applies [data-filled] style hook to all components when filled', () => {
@@ -1323,7 +1254,6 @@ describe('<Field.Root />', () => {
         flush();
         expect(screen.getByTestId('root')).toHaveAttribute('data-filled', '');
       });
-    
 
       it('should apply [data-filled] style hook to all components when filled', async () => {
         await renderUpstream(() => (
@@ -1359,8 +1289,7 @@ describe('<Field.Root />', () => {
         expect(label).not.toHaveAttribute('data-filled');
         expect(description).not.toHaveAttribute('data-filled');
       });
-    
-});
+    });
 
     describe('focused', () => {
       it('applies [data-focused] style hook to all components when focused', () => {
@@ -1387,7 +1316,6 @@ describe('<Field.Root />', () => {
         expect(root).not.toHaveAttribute('data-focused');
         expect(control).not.toHaveAttribute('data-focused');
       });
-    
 
       it('should apply [data-focused] style hook to all components when focused', async () => {
         await renderUpstream(() => (
@@ -1423,22 +1351,8 @@ describe('<Field.Root />', () => {
         expect(label).not.toHaveAttribute('data-focused');
         expect(description).not.toHaveAttribute('data-focused');
       });
-    
-});
-  
-
-    
-  
-
-    
-  
-
-    
-  
-
-    
-  
-});
+    });
+  });
 
   describe('prop: dirty', () => {
     it('controls the dirty state', () => {
@@ -1471,7 +1385,6 @@ describe('<Field.Root />', () => {
 
       expect(screen.getByTestId('root')).not.toHaveAttribute('data-dirty');
     });
-  
 
     it('uses the controlled dirty state for required validation', async () => {
       await renderUpstream(() => (
@@ -1489,8 +1402,7 @@ describe('<Field.Root />', () => {
       expect(control).toHaveAttribute('aria-invalid', 'true');
       expect(screen.getByTestId('error')).not.toBe(null);
     });
-  
-});
+  });
 
   describe('prop: touched', () => {
     it('controls the touched state', () => {
@@ -1622,39 +1534,6 @@ describe('<Field.Root />', () => {
     }),
   );
 
-  const { render: renderUpstream } = createRenderer();
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
   describe('custom validity ownership', () => {
     it('keeps a message set outside the field when submitting', async () => {
       const onFormSubmit = vi.fn();
@@ -1678,7 +1557,6 @@ describe('<Field.Root />', () => {
       expect(control.validationMessage).toBe('external error');
       expect(screen.getByTestId('error')).toHaveTextContent('external error');
     });
-  
 
     it('keeps a message set outside the field when validating on change', async () => {
       await renderUpstream(() => (
@@ -1697,7 +1575,6 @@ describe('<Field.Root />', () => {
       expect(control).toHaveAttribute('data-invalid', '');
       expect(screen.getByTestId('error')).toHaveTextContent('external error');
     });
-  
 
     it('keeps a message set outside the field when revalidating on change', async () => {
       await renderUpstream(() => (
@@ -1722,7 +1599,6 @@ describe('<Field.Root />', () => {
       expect(control).toHaveAttribute('data-invalid', '');
       expect(screen.getByTestId('error')).toHaveTextContent('external error');
     });
-  
 
     it('keeps other native errors deferred while a message set outside the field survives', async () => {
       const handleValidity = vi.fn();
@@ -1753,7 +1629,6 @@ describe('<Field.Root />', () => {
       expect(handleValidity.mock.lastCall?.[0].validity.valid).toBe(false);
       expect(handleValidity.mock.lastCall?.[0].errors).toEqual(['external error']);
     });
-  
 
     it('clears the message it set itself', async () => {
       await renderUpstream(() => (
@@ -1777,7 +1652,6 @@ describe('<Field.Root />', () => {
       expect(control.validationMessage).toBe('');
       expect(screen.queryByTestId('error')).toBe(null);
     });
-  
 
     it('restores a message its own one displaced', async () => {
       await renderUpstream(() => (
@@ -1802,7 +1676,6 @@ describe('<Field.Root />', () => {
       expect(control.validationMessage).toBe('external error');
       expect(screen.getByTestId('error')).toHaveTextContent('external error');
     });
-  
 
     it('does not restore a message that was withdrawn while its own one was installed', async () => {
       await renderUpstream(() => (
@@ -1829,7 +1702,6 @@ describe('<Field.Root />', () => {
       expect(control.validationMessage).toBe('');
       expect(screen.queryByTestId('error')).toBe(null);
     });
-  
 
     it('does not adopt a native message as the message it displaced', async () => {
       await renderUpstream(() => (
@@ -1851,7 +1723,6 @@ describe('<Field.Root />', () => {
       expect(control.validity.customError).toBe(false);
       expect(control.validationMessage).toBe('');
     });
-  
 
     it.skipIf(isJSDOM)(
       'ignores a message set outside the field on a control barred from validation',
@@ -1882,32 +1753,5 @@ describe('<Field.Root />', () => {
         expect(onFormSubmit).toHaveBeenCalledTimes(1);
       },
     );
-  
-});
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
+  });
 });

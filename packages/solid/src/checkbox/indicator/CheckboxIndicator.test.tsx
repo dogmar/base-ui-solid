@@ -1,4 +1,4 @@
-import { describeConformance } from '#test-utils';
+import { captureRenderError, describeConformance } from '#test-utils';
 import { describe, beforeEach, it, expect } from 'vitest';
 import { render, screen } from '@solidjs/testing-library';
 import { Checkbox } from '../index';
@@ -45,11 +45,11 @@ describe('<Checkbox.Indicator />', () => {
     expect(ref.current).toBeInstanceOf(HTMLSpanElement);
   });
 
-  it('throws a descriptive error when rendered outside <Checkbox.Root>', () => {
+  it('throws a descriptive error when rendered outside <Checkbox.Root>', async () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     try {
-      expect(() => render(() => <Checkbox.Indicator />)).toThrow(
+      expect(await captureRenderError(() => <Checkbox.Indicator />)).toThrow(
         'Base UI: CheckboxRootContext is missing. Checkbox parts must be placed within <Checkbox.Root>.',
       );
     } finally {

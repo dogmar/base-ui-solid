@@ -1,5 +1,5 @@
-import { isJSDOM , createRenderer , act } from '#test-utils';
-import { fireEvent , render, screen, waitFor } from '@solidjs/testing-library';
+import { isJSDOM, createRenderer, act } from '#test-utils';
+import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSignal, flush } from 'solid-js';
 import type { JSX } from '@solidjs/web';
@@ -36,6 +36,7 @@ function BasicAutocomplete(props: TestAutocompleteProps): JSX.Element {
 }
 
 describe('<Autocomplete.Root />', () => {
+  const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as any).BASE_UI_ANIMATIONS_DISABLED = true;
   });
@@ -228,7 +229,6 @@ describe('<Autocomplete.Root />', () => {
       expect(screen.getByRole('listbox')).toBeVisible();
       expect(input).not.toHaveAttribute('aria-activedescendant');
     });
-  
 
     it('calls onItemHighlighted when the popup auto highlights on open', async () => {
       const onItemHighlighted = vi.fn();
@@ -266,7 +266,6 @@ describe('<Autocomplete.Root />', () => {
         expect(firstOption).toHaveAttribute('data-highlighted');
       });
     });
-  
 
     it('does not highlight on open via click or when pressing arrow keys initially', async () => {
       const { user } = await renderUpstream(() => (
@@ -311,7 +310,6 @@ describe('<Autocomplete.Root />', () => {
         expect(input).toHaveAttribute('aria-activedescendant');
       });
     });
-  
 
     it('highlights the first item when opening via ArrowDown', async () => {
       const { user } = await renderUpstream(() => (
@@ -338,7 +336,6 @@ describe('<Autocomplete.Root />', () => {
       expect(firstOption).toHaveAttribute('data-highlighted');
       expect(input.getAttribute('aria-activedescendant')).toBe(firstOption.id);
     });
-  
 
     it('links aria-activedescendant to the highlighted item after filtering', async () => {
       const { user } = await renderUpstream(() => (
@@ -371,7 +368,6 @@ describe('<Autocomplete.Root />', () => {
       expect(fixOption).toHaveAttribute('data-highlighted');
       expect(input.getAttribute('aria-activedescendant')).toBe(fixOption.id);
     });
-  
 
     it('does not highlight first/last item when pressing ArrowDown/ArrowUp initially', async () => {
       const { user } = await renderUpstream(() => (
@@ -404,7 +400,6 @@ describe('<Autocomplete.Root />', () => {
         expect(input).toHaveAttribute('aria-activedescendant');
       });
     });
-  
 
     it('retains highlight when clearing the query with autoHighlight enabled', async () => {
       const { user } = await renderUpstream(() => (
@@ -438,7 +433,6 @@ describe('<Autocomplete.Root />', () => {
       await waitFor(() => expect(screen.getByRole('listbox')).not.toBe(null));
       expect(input.getAttribute('aria-activedescendant')).toBe(highlightedBefore);
     });
-  
 
     it('highlights the first item immediately when behavior is "always"', async () => {
       await renderUpstream(() => (
@@ -462,8 +456,7 @@ describe('<Autocomplete.Root />', () => {
       expect(input).toHaveAttribute('aria-activedescendant', firstOption.id);
       expect(firstOption).toHaveAttribute('data-highlighted');
     });
-  
-});
+  });
 
   describe('prop: mode', () => {
     it('mode="none": items are static (not filtered)', async () => {
@@ -513,7 +506,6 @@ describe('<Autocomplete.Root />', () => {
 
       expect(input.value).toBe('');
     });
-  
 
     it.each(['list', 'both'] as const)(
       'mode="%s": uses the locale when applying the default filter',
@@ -542,7 +534,6 @@ describe('<Autocomplete.Root />', () => {
         expect(screen.getByRole('option', { name: 'İzmir' })).not.toBe(null);
       },
     );
-  
 
     it('mode="list" (default): no inline overlay, consumer handles filtering', async () => {
       const items = ['apple', 'banana', 'cherry'];
@@ -574,7 +565,6 @@ describe('<Autocomplete.Root />', () => {
       expect(input.value).toBe('a');
       expect(screen.getAllByRole('option')).toHaveLength(2);
     });
-  
 
     it('mode="both": inline overlay + autocomplete handles filtering', async () => {
       const items = ['apple', 'banana', 'cherry'];
@@ -606,7 +596,6 @@ describe('<Autocomplete.Root />', () => {
       expect(input.value).toBe('apple');
       expect(screen.getAllByRole('option')).toHaveLength(2);
     });
-  
 
     it('mode="both": hovering items should not change the inline overlay (preserve temporary value)', async () => {
       const items = ['alpha', 'alpine', 'beta'];
@@ -636,7 +625,6 @@ describe('<Autocomplete.Root />', () => {
       await user.hover(screen.getByRole('option', { name: 'alpine' }));
       expect(input.value).toBe('alpha');
     });
-  
 
     it('mode="inline": static items with inline overlay', async () => {
       const { user } = await renderUpstream(() => (
@@ -675,7 +663,6 @@ describe('<Autocomplete.Root />', () => {
       expect(input.value).toBe('appleb');
       expect(screen.getAllByRole('option')).toHaveLength(3);
     });
-  
 
     it('mode="none": static items without inline overlay', async () => {
       const { user } = await renderUpstream(() => (
@@ -709,8 +696,7 @@ describe('<Autocomplete.Root />', () => {
       expect(input.value).toBe('x');
       expect(screen.getAllByRole('option')).toHaveLength(3);
     });
-  
-});
+  });
 
   describe('onItemHighlighted', () => {
     it('reports keyboard highlights', async () => {
@@ -952,7 +938,6 @@ describe('<Autocomplete.Root />', () => {
     });
   });
 
-  const { render: renderUpstream } = createRenderer();
   describe('keyboard interactions', () => {
     it('closes popup on Tab after selecting with Enter and typing again', async () => {
       const { user } = await renderUpstream(() => (
@@ -1166,20 +1151,6 @@ describe('<Autocomplete.Root />', () => {
     });
   });
 
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
   describe('prop: keepHighlight', () => {
     it('keeps the current highlight when the pointer leaves the list', async () => {
       const { user } = await renderUpstream(() => (
@@ -1214,7 +1185,6 @@ describe('<Autocomplete.Root />', () => {
       await waitFor(() => expect(apple).toHaveAttribute('data-highlighted'));
       outside.remove();
     });
-  
 
     it('clears the highlight when the pointer leaves the list without keepHighlight', async () => {
       const { user } = await renderUpstream(() => (
@@ -1248,7 +1218,6 @@ describe('<Autocomplete.Root />', () => {
       await waitFor(() => expect(apple).not.toHaveAttribute('data-highlighted'));
       outside.remove();
     });
-  
 
     it('continues keyboard navigation from the kept highlight after pointer leave', async () => {
       const { user } = await renderUpstream(() => (
@@ -1286,24 +1255,7 @@ describe('<Autocomplete.Root />', () => {
       await waitFor(() => expect(banana).toHaveAttribute('data-highlighted'));
       outside.remove();
     });
-  
-});
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
+  });
 
   describe('scroll reset on input value change', () => {
     it.skipIf(isJSDOM)('resets the list scroll position to the top when typing', async () => {
@@ -1365,7 +1317,6 @@ describe('<Autocomplete.Root />', () => {
       expect(screen.getAllByRole('option')).toHaveLength(2);
       expect(filter).not.toHaveBeenCalled();
     });
-  
 
     it.each(['list', 'both'] as const)(
       'mode="%s": uses a custom filter instead of the locale-aware default',
@@ -1395,7 +1346,6 @@ describe('<Autocomplete.Root />', () => {
         expect(screen.queryByRole('option', { name: 'İzmir' })).toBe(null);
       },
     );
-  
 
     it.each(['list', 'both'] as const)(
       'mode="%s": does not apply default filtering when filter is null',
@@ -1445,12 +1395,7 @@ describe('<Autocomplete.Root />', () => {
         expect(screen.getByRole('option', { name: 'The Dark Knight' })).not.toBe(null);
       },
     );
-  
-});
-
-  
-
-  
+  });
 
   describe('object item stringification', () => {
     it('filters and displays using label for {label} objects', async () => {
@@ -1485,7 +1430,6 @@ describe('<Autocomplete.Root />', () => {
 
       expect(input).toHaveValue('Canada');
     });
-  
 
     it('uses itemToStringValue when object lacks label', async () => {
       const items = [{ country: 'United States' }, { country: 'Canada' }, { country: 'Australia' }];
@@ -1520,7 +1464,6 @@ describe('<Autocomplete.Root />', () => {
 
       expect(input).toHaveValue('Canada');
     });
-  
 
     it('filters and displays using value for {value} objects', async () => {
       const items = [{ value: 'United States' }, { value: 'Canada' }, { value: 'Australia' }];
@@ -1552,10 +1495,5 @@ describe('<Autocomplete.Root />', () => {
 
       expect(input).toHaveValue('Canada');
     });
-  
-});
-
-  
-
-  
+  });
 });

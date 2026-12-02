@@ -1,4 +1,4 @@
-import { createRenderer , describeConformance, isJSDOM } from '#test-utils';
+import { captureRenderError, describeConformance, isJSDOM } from '#test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flush } from 'solid-js';
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
@@ -28,11 +28,13 @@ describe.skipIf(!isJSDOM)('<PreviewCard.Trigger />', () => {
     vi.useRealTimers();
   });
 
-  it('throws a descriptive error when rendered without a root or a handle', () => {
+  it('throws a descriptive error when rendered without a root or a handle', async () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     try {
-      expect(() => render(() => <PreviewCard.Trigger href="#">Link</PreviewCard.Trigger>)).toThrow(
+      expect(
+        await captureRenderError(() => <PreviewCard.Trigger href="#">Link</PreviewCard.Trigger>),
+      ).toThrow(
         'Base UI: <PreviewCard.Trigger> must be either used within a <PreviewCard.Root> component or provided with a handle.',
       );
     } finally {
@@ -92,12 +94,11 @@ describe.skipIf(!isJSDOM)('<PreviewCard.Trigger />', () => {
     }),
   );
 
-  const { render: renderUpstream } = createRenderer();
   it('throws without PreviewCard.Root or a handle', async () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     try {
-      await expect(renderUpstream(() => <PreviewCard.Trigger />)).rejects.toThrow(
+      await expect(await captureRenderError(() => <PreviewCard.Trigger />)).toThrow(
         'Base UI: <PreviewCard.Trigger> must be either used within a <PreviewCard.Root> component or provided with a handle.',
       );
     } finally {

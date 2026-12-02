@@ -1,8 +1,8 @@
+import { captureRenderError, describeConformance, isJSDOM } from '#test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSignal, flush } from 'solid-js';
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
-import { describeConformance, isJSDOM } from '#test-utils';
 import { Tooltip } from '..';
 import type { TooltipRoot } from '../root/TooltipRoot';
 
@@ -15,11 +15,11 @@ async function settle() {
 }
 
 describe.skipIf(!isJSDOM)('<Tooltip.Trigger />', () => {
-  it('throws a descriptive error when rendered without a root or a handle', () => {
+  it('throws a descriptive error when rendered without a root or a handle', async () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     try {
-      expect(() => render(() => <Tooltip.Trigger>Trigger</Tooltip.Trigger>)).toThrow(
+      expect(await captureRenderError(() => <Tooltip.Trigger>Trigger</Tooltip.Trigger>)).toThrow(
         'Base UI: <Tooltip.Trigger> must be either used within a <Tooltip.Root> component or provided with a handle.',
       );
     } finally {

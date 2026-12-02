@@ -1,5 +1,5 @@
-import { createRenderer , describeConformance } from '#test-utils';
-import { waitFor , fireEvent , render, screen } from '@solidjs/testing-library';
+import { createRenderer, describeConformance } from '#test-utils';
+import { waitFor, fireEvent, render, screen } from '@solidjs/testing-library';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flush } from 'solid-js';
 import { Portal } from '@solidjs/web';
@@ -50,6 +50,7 @@ function ChipsCombobox(props: { rootProps?: any }): JSX.Element {
 }
 
 describe('<Combobox.Chips />', () => {
+  const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as any).BASE_UI_ANIMATIONS_DISABLED = true;
   });
@@ -170,7 +171,6 @@ describe('<Combobox.Chips />', () => {
     }),
   );
 
-  const { render: renderUpstream } = createRenderer();
   it('does not set role="toolbar" when there are no chips', async () => {
     await renderUpstream(() => (
       <Combobox.Root multiple>

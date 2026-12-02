@@ -1,5 +1,5 @@
-import { isJSDOM , createRenderer , act , describeConformance } from '#test-utils';
-import { waitFor , fireEvent, render, screen } from '@solidjs/testing-library';
+import { captureRenderError, isJSDOM, createRenderer, act, describeConformance } from '#test-utils';
+import { waitFor, fireEvent, render, screen } from '@solidjs/testing-library';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { flush } from 'solid-js';
 import type { JSX } from '@solidjs/web';
@@ -31,6 +31,7 @@ function BasicMenu(props: { triggerProps?: Menu.Trigger.Props | undefined }): JS
 }
 
 describe('<Menu.Trigger />', () => {
+  const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as any).BASE_UI_ANIMATIONS_DISABLED = true;
   });
@@ -73,8 +74,8 @@ describe('<Menu.Trigger />', () => {
     expect(screen.queryByRole('menu')).toBeNull();
   });
 
-  it('throws when rendered without a root or handle', () => {
-    expect(() => render(() => <Menu.Trigger>Toggle</Menu.Trigger>)).toThrow();
+  it('throws when rendered without a root or handle', async () => {
+    expect(await captureRenderError(() => <Menu.Trigger>Toggle</Menu.Trigger>)).toThrow();
   });
 
   it('opens the menu via a detached trigger with a handle', async () => {
@@ -145,12 +146,11 @@ describe('<Menu.Trigger />', () => {
     }),
   );
 
-  const { render: renderUpstream } = createRenderer();
   it('throws without Menu.Root or a handle', async () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     try {
-      await expect(renderUpstream(() => <Menu.Trigger />)).rejects.toThrow(
+      await expect(await captureRenderError(() => <Menu.Trigger />)).toThrow(
         'Base UI: <Menu.Trigger> must be either used within a <Menu.Root> component or provided with a handle.',
       );
     } finally {
@@ -169,7 +169,6 @@ describe('<Menu.Trigger />', () => {
       const button = screen.getByRole('button');
       expect(button).toHaveProperty('disabled', true);
     });
-  
 
     it('should not open the menu when clicked', async () => {
       const { user } = await renderUpstream(() => (
@@ -188,10 +187,7 @@ describe('<Menu.Trigger />', () => {
 
       expect(screen.queryByRole('menu', { hidden: false })).toBe(null);
     });
-  
-});
-
-  
+  });
 
   it('removes the hover mouseup listener when unmounted before mouseup', async () => {
     const addEventListenerSpy = vi.spyOn(document, 'addEventListener');
@@ -384,7 +380,6 @@ describe('<Menu.Trigger />', () => {
 
       expect(screen.queryByRole('menu', { hidden: false })).toBe(null);
     });
-  
 
     it('prevents opening the menu with keyboard when `preventBaseUIHandler` is called in onClick', async () => {
       const { user } = await renderUpstream(() => (
@@ -407,8 +402,5 @@ describe('<Menu.Trigger />', () => {
 
       expect(screen.queryByRole('menu', { hidden: false })).toBe(null);
     });
-  
-});
-
-  
+  });
 });

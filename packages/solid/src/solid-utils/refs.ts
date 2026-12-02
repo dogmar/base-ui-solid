@@ -20,6 +20,10 @@ export type Ref<T> = RefCallback<T> | RefObject<T> | null | undefined;
  */
 export type RefInput<T> = Ref<T> | RefInput<T>[];
 
+const callbackElements = new WeakMap<object, unknown>();
+
+export function createRef<T>(initial: T): { current: T };
+export function createRef<T>(initial?: T | null): RefObject<T>;
 export function createRef<T>(initial: T | null = null): RefObject<T> {
   return { current: initial };
 }
@@ -38,10 +42,27 @@ export function applyRef<T>(ref: RefInput<T> | undefined, value: T | null): void
     return;
   }
   if (typeof ref === 'function') {
+    callbackElements.set(ref, value);
     ref(value);
     return;
   }
   ref.current = value;
+}
+
+/** Release an element without clearing a ref already claimed by its replacement. */
+export function clearRef<T>(ref: RefInput<T> | undefined, element: T | null): void {
+  if (Array.isArray(ref)) {
+    for (const inner of ref) {
+      clearRef(inner, element);
+    }
+  } else if (typeof ref === 'function') {
+    if (callbackElements.get(ref) === element) {
+      callbackElements.delete(ref);
+      ref(null);
+    }
+  } else if (ref && ref.current === element) {
+    ref.current = null;
+  }
 }
 
 /**

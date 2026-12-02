@@ -454,6 +454,9 @@ export function useListNavigation(
         ) {
           let runs = 0;
           const waitForListPopulated = () => {
+            if (!latestOpen()) {
+              return;
+            }
             if (props.listRef.current[0] == null) {
               // Avoid letting the browser paint if possible on the first try,
               // otherwise use rAF. Don't try more than twice, since something
@@ -482,7 +485,9 @@ export function useListNavigation(
             }
           };
 
-          waitForListPopulated();
+          // Solid render effects run before hidden/inert attributes have reached the DOM.
+          // Resolve the first navigable item after that commit, especially for kept-mounted lists.
+          queueMicrotask(waitForListPopulated);
         }
       } else if (!isIndexOutOfListBounds(props.listRef.current, activeIndex)) {
         indexRef.current = activeIndex;
@@ -545,6 +550,11 @@ export function useListNavigation(
 
     const index = props.listRef.current.indexOf(event.currentTarget as HTMLElement | null);
     if (index !== -1 && (indexRef.current !== index || props.activeIndex !== index)) {
+      // Moving to a different item supersedes deferred focus from opening the list.
+      // Otherwise that frame can run after a submenu opens and steal its initial focus.
+      focusFrame.cancel();
+      cancelQueuedFocusRef.current?.();
+      cancelQueuedFocusRef.current = null;
       indexRef.current = index;
       onNavigate(event);
     }

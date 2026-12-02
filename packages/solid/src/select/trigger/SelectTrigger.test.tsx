@@ -1,5 +1,5 @@
-import { isJSDOM , createRenderer , describeConformance } from '#test-utils';
-import { waitFor , fireEvent, render, screen } from '@solidjs/testing-library';
+import { captureRenderError, isJSDOM, createRenderer, describeConformance } from '#test-utils';
+import { waitFor, fireEvent, render, screen } from '@solidjs/testing-library';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { flush } from 'solid-js';
 import type { JSX } from '@solidjs/web';
@@ -36,6 +36,7 @@ function TestSelect(props: {
 }
 
 describe('<Select.Trigger />', () => {
+  const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as any).BASE_UI_ANIMATIONS_DISABLED = true;
   });
@@ -181,12 +182,11 @@ describe('<Select.Trigger />', () => {
     }),
   );
 
-  const { render: renderUpstream } = createRenderer();
   it('throws a descriptive error when rendered outside <Select.Root>', async () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     try {
-      await expect(renderUpstream(() => <Select.Trigger />)).rejects.toThrow(
+      await expect(await captureRenderError(() => <Select.Trigger />)).toThrow(
         'Base UI: SelectRootContext is missing. Select parts must be placed within <Select.Root>.',
       );
     } finally {
@@ -206,7 +206,6 @@ describe('<Select.Trigger />', () => {
 
       expect(screen.getByTestId('trigger')).toHaveAttribute('tabindex', '-1');
     });
-  
 
     it('cannot be focused when disabled', async () => {
       const { user } = await renderUpstream(() => (
@@ -232,7 +231,6 @@ describe('<Select.Trigger />', () => {
 
       expect(trigger).not.toHaveFocus();
     });
-  
 
     it('does not toggle the popup when disabled', async () => {
       const handleOpenChange = vi.fn();
@@ -261,12 +259,7 @@ describe('<Select.Trigger />', () => {
       });
       expect(handleOpenChange.mock.calls.length).toBe(0);
     });
-  
-});
-
-  
-
-  
+  });
 
   describe('placeholder state', () => {
     it('should have the data-placeholder attribute when provided `null` value', async () => {
@@ -292,7 +285,6 @@ describe('<Select.Trigger />', () => {
       expect(trigger).toHaveAttribute('data-placeholder');
       expect(value).toHaveAttribute('data-placeholder');
     });
-  
 
     it('should have the data-placeholder attribute when provided custom property with `itemToStringValue`', async () => {
       const shippingMethods = [
@@ -321,7 +313,6 @@ describe('<Select.Trigger />', () => {
       expect(value).toHaveAttribute('data-placeholder');
       expect(value.textContent).toBe('Default');
     });
-  
 
     it('should have the data-placeholder attribute when provided { value: null }', async () => {
       const fonts = [{ label: 'Select font', value: null }];
@@ -341,7 +332,6 @@ describe('<Select.Trigger />', () => {
       expect(value).toHaveAttribute('data-placeholder');
       expect(value.textContent).toBe('Select font');
     });
-  
 
     it('should not have the data-placeholder attribute when provided a value', async () => {
       await renderUpstream(() => (
@@ -358,7 +348,6 @@ describe('<Select.Trigger />', () => {
       expect(trigger).not.toHaveAttribute('data-placeholder');
       expect(value).not.toHaveAttribute('data-placeholder');
     });
-  
 
     it('should not have the data-placeholder attribute when multiple mode has a default value', async () => {
       await renderUpstream(() => (
@@ -375,16 +364,7 @@ describe('<Select.Trigger />', () => {
       expect(trigger).not.toHaveAttribute('data-placeholder');
       expect(value).not.toHaveAttribute('data-placeholder');
     });
-  
-});
-
-  
-
-  
-
-  
-
-  
+  });
 
   describe('style hooks', () => {
     it.skipIf(isJSDOM)('sets data-popup-side to the current popup side', async () => {
@@ -414,7 +394,6 @@ describe('<Select.Trigger />', () => {
       await waitFor(() => expect(screen.queryByRole('listbox')).toBe(null));
       expect(trigger).not.toHaveAttribute('data-popup-side');
     });
-  
 
     it.skipIf(isJSDOM)(
       'sets data-popup-side to the resolved side when alignItemWithTrigger is active',
@@ -449,7 +428,6 @@ describe('<Select.Trigger />', () => {
         });
       },
     );
-  
 
     it('should have the data-popup-open and data-pressed attributes when open', async () => {
       const { user } = await renderUpstream(() => (
@@ -467,12 +445,7 @@ describe('<Select.Trigger />', () => {
       });
       expect(trigger).toHaveAttribute('data-pressed');
     });
-  
-});
-
-  
-
-  
+  });
 
   describe('prop: required', () => {
     it('sets aria-required attribute when required', async () => {

@@ -1,4 +1,4 @@
-import { isJSDOM , createRenderer } from '#test-utils';
+import { captureRenderError, isJSDOM, createRenderer } from '#test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flush, For } from 'solid-js';
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
@@ -61,6 +61,7 @@ function optionNames() {
 }
 
 describe('<Select.FilterProvider><Select.Root/></Select.FilterProvider>', () => {
+  const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as any).BASE_UI_ANIMATIONS_DISABLED = true;
   });
@@ -114,7 +115,6 @@ describe('<Select.FilterProvider><Select.Root/></Select.FilterProvider>', () => 
       expect(screen.getByRole('listbox')).not.toBe(null);
       expect(screen.queryByRole('dialog')).toBe(null);
     });
-  
 
     it('leaves a plain select nested inside the popup unfiltered', async () => {
       await renderUpstream(() => (
@@ -156,8 +156,7 @@ describe('<Select.FilterProvider><Select.Root/></Select.FilterProvider>', () => 
       expect(screen.getByTestId('nested-popup')).not.toHaveAttribute('role', 'dialog');
       expect(screen.getByTestId('nested-trigger')).toHaveAttribute('role', 'combobox');
     });
-  
-});
+  });
 
   describe('filtering', () => {
     it('filters the options and shows the empty state', async () => {
@@ -249,7 +248,6 @@ describe('<Select.FilterProvider><Select.Root/></Select.FilterProvider>', () => 
         expect(optionNames()).toEqual(['Australia']);
       });
     });
-  
 
     it('matches items on their label', async () => {
       const { user } = await renderUpstream(() => (
@@ -284,8 +282,7 @@ describe('<Select.FilterProvider><Select.Root/></Select.FilterProvider>', () => 
         'Germany',
       ]);
     });
-  
-});
+  });
 
   describe('value retention', () => {
     it('keeps the selected label while the selected option is filtered out', async () => {
@@ -431,7 +428,6 @@ describe('<Select.FilterProvider><Select.Root/></Select.FilterProvider>', () => 
         expect(trigger).toHaveFocus();
       });
     });
-  
 
     it.skipIf(isJSDOM)('scrolls the selected option into view on open', async () => {
       const manyCountries = Array.from({ length: 60 }, (_, index) => ({
@@ -476,8 +472,7 @@ describe('<Select.FilterProvider><Select.Root/></Select.FilterProvider>', () => 
       expect(selectedRect.top).toBeGreaterThanOrEqual(listRect.top);
       expect(selectedRect.bottom).toBeLessThanOrEqual(listRect.bottom);
     });
-  
-});
+  });
 
   describe('prop: autoHighlight', () => {
     it('highlights the first match after typing', async () => {
@@ -534,7 +529,6 @@ describe('<Select.FilterProvider><Select.Root/></Select.FilterProvider>', () => 
         'true',
       );
     });
-  
 
     it('keeps a toggled null item highlighted after the query clears', async () => {
       const { user } = await renderUpstream(() => (
@@ -571,8 +565,7 @@ describe('<Select.FilterProvider><Select.Root/></Select.FilterProvider>', () => 
         );
       });
     });
-  
-});
+  });
 
   describe('query lifecycle', () => {
     it('clears the query when the popup closes', async () => {
@@ -616,16 +609,15 @@ describe('<Select.FilterProvider><Select.Root/></Select.FilterProvider>', () => 
       { name: 'Input', part: () => <Select.Input /> },
       { name: 'Clear', part: () => <Select.Clear /> },
       { name: 'Empty', part: () => <Select.Empty /> },
-    ])('throws for Select.$name in a plain select', ({ name, part }) => {
+    ])('throws for Select.$name in a plain select', async ({ name, part }) => {
       const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-      expect(() => render(() => <Select.Root>{part()}</Select.Root>)).toThrow(
+      expect(await captureRenderError(() => <Select.Root>{part()}</Select.Root>)).toThrow(
         `Base UI: <Select.${name}> must be placed in a select wrapped in <Select.FilterProvider>.`,
       );
       errorSpy.mockRestore();
     });
   });
 
-  const { render: renderUpstream } = createRenderer();
   it('resolves a function className on the list alongside scroll arrows', async () => {
     await renderUpstream(() => (
       <Select.FilterProvider>
@@ -652,14 +644,6 @@ describe('<Select.FilterProvider><Select.Root/></Select.FilterProvider>', () => 
     });
     expect(list).toHaveClass('list-class');
   });
-
-  
-
-  
-
-  
-
-  
 
   describe('forms', () => {
     it('serializes the value through itemToStringValue while the selected option is filtered out', async () => {

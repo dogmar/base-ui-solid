@@ -1,9 +1,10 @@
-import { isJSDOM , createRenderer , act , describeConformance } from '#test-utils';
+import { captureRenderError, isJSDOM, createRenderer, act, describeConformance } from '#test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flush } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
+import { platform } from '../../base-utils/platform';
 import { Menu } from '..';
 
 async function flushMicrotasks() {
@@ -55,6 +56,7 @@ function NestedMenu(props: {
 }
 
 describe('<Menu.SubmenuTrigger />', () => {
+  const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as any).BASE_UI_ANIMATIONS_DISABLED = true;
   });
@@ -99,7 +101,11 @@ describe('<Menu.SubmenuTrigger />', () => {
     await flushMicrotasks();
 
     expect(screen.getByTestId('submenu-popup')).not.toBeNull();
-    expect(submenuTrigger).toHaveAttribute('aria-expanded', 'true');
+    await waitFor(() =>
+      expect(submenuTrigger.getAttribute('aria-expanded')).toBe(
+        platform.screenReader.voiceOver ? null : 'true',
+      ),
+    );
     await waitFor(() => {
       expect(screen.getByTestId('subitem-1')).toHaveFocus();
     });
@@ -373,7 +379,6 @@ describe('<Menu.SubmenuTrigger />', () => {
     }),
   );
 
-  const { render: renderUpstream } = createRenderer();
   it('keeps a submenu open on direct trigger focus but closes it on guard return', async () => {
     const { user } = await renderUpstream(() => (
       <Menu.Root>
@@ -525,7 +530,7 @@ describe('<Menu.SubmenuTrigger />', () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     try {
-      await expect(renderUpstream(() => <Menu.SubmenuTrigger />)).rejects.toThrow(
+      await expect(await captureRenderError(() => <Menu.SubmenuTrigger />)).toThrow(
         'Base UI: <Menu.SubmenuTrigger> must be placed in <Menu.SubmenuRoot>.',
       );
     } finally {
@@ -538,12 +543,12 @@ describe('<Menu.SubmenuTrigger />', () => {
 
     try {
       await expect(
-        renderUpstream(() => (
+        await captureRenderError(() => (
           <Menu.SubmenuRoot>
             <Menu.SubmenuTrigger>More</Menu.SubmenuTrigger>
           </Menu.SubmenuRoot>
         )),
-      ).rejects.toThrow('Base UI: MenuRootContext is missing.');
+      ).toThrow('Base UI: MenuRootContext is missing.');
     } finally {
       errorSpy.mockRestore();
     }
@@ -613,7 +618,6 @@ describe('<Menu.SubmenuTrigger />', () => {
       expect(submenuTrigger).toHaveAttribute('data-disabled');
       expect(submenuTrigger).toHaveAttribute('aria-disabled', 'true');
     });
-  
 
     it('does not open on hover when disabled', async () => {
       const { user } = await renderUpstream(() => (
@@ -648,7 +652,6 @@ describe('<Menu.SubmenuTrigger />', () => {
 
       expect(screen.queryByTestId('submenu-popup')).toBe(null);
     });
-  
 
     it('should warn when a disabled element is detected via render function', async () => {
       const warnSpy = vi
@@ -663,7 +666,10 @@ describe('<Menu.SubmenuTrigger />', () => {
               <Menu.Popup>
                 <Menu.Item>1</Menu.Item>
                 <Menu.SubmenuRoot>
-                  <Menu.SubmenuTrigger nativeButton render={(props) => <button {...props} type="button" disabled />}>
+                  <Menu.SubmenuTrigger
+                    nativeButton
+                    render={(props) => <button {...props} type="button" disabled />}
+                  >
                     Open submenu
                   </Menu.SubmenuTrigger>
                 </Menu.SubmenuRoot>
@@ -673,7 +679,9 @@ describe('<Menu.SubmenuTrigger />', () => {
         </Menu.Root>
       ));
 
-      expect(warnSpy.mock.calls.filter(([message]) => String(message).startsWith('Base UI:'))).toHaveLength(1);
+      expect(
+        warnSpy.mock.calls.filter(([message]) => String(message).startsWith('Base UI:')),
+      ).toHaveLength(1);
       expect(warnSpy).toHaveBeenCalledWith(
         expect.stringContaining(
           'Base UI: A disabled element was detected on <Menu.SubmenuTrigger>. To properly disable the trigger, use the `disabled` prop on the component instead of setting it on the rendered element.',
@@ -681,10 +689,5 @@ describe('<Menu.SubmenuTrigger />', () => {
       );
       expect(warnSpy.mock.lastCall?.[0]).not.toContain('undefined');
     });
-  
-});
-
-  
-
-  
+  });
 });

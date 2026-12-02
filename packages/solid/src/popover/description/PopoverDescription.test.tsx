@@ -1,4 +1,4 @@
-import { createRenderer , describeConformance, isJSDOM } from '#test-utils';
+import { createRenderer, describeConformance, isJSDOM } from '#test-utils';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createSignal, flush, Show } from 'solid-js';
 import { render, screen } from '@solidjs/testing-library';
@@ -13,6 +13,7 @@ async function settle() {
 }
 
 describe.skipIf(!isJSDOM)('<Popover.Description />', () => {
+  const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = true;
   });
@@ -132,7 +133,6 @@ describe.skipIf(!isJSDOM)('<Popover.Description />', () => {
     }),
   );
 
-  const { render: renderUpstream } = createRenderer();
   describe('prop: render', () => {
     it('describes the popup with the id of the render element', async () => {
       await renderUpstream(() => (
@@ -153,7 +153,6 @@ describe.skipIf(!isJSDOM)('<Popover.Description />', () => {
       expect(screen.getByText('Description')).toHaveAttribute('id', 'custom');
       expect(screen.getByRole('dialog')).toHaveAttribute('aria-describedby', 'custom');
     });
-  
 
     // Deliberately skipped: the same-named upstream test is in ../../../../react/src/popover/description/PopoverDescription.test.tsx.
     // React inspects render={<tag id={undefined} />} to suppress its generated id.
@@ -180,8 +179,5 @@ describe.skipIf(!isJSDOM)('<Popover.Description />', () => {
       expect(screen.getByText('Description')).not.toHaveAttribute('id');
       expect(screen.getByRole('dialog')).not.toHaveAttribute('aria-describedby');
     });
-  
-});
-
-  
+  });
 });

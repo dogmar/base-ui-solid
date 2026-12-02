@@ -1,4 +1,4 @@
-import { createRenderer , describeConformance } from '#test-utils';
+import { captureRenderError, createRenderer, describeConformance } from '#test-utils';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { flush } from 'solid-js';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
@@ -13,6 +13,7 @@ async function flushMicrotasks() {
 }
 
 describe('<Select.GroupLabel />', () => {
+  const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as any).BASE_UI_ANIMATIONS_DISABLED = true;
   });
@@ -86,7 +87,6 @@ describe('<Select.GroupLabel />', () => {
     }),
   );
 
-  const { render: renderUpstream } = createRenderer();
   it('is hidden from the accessibility tree by default', async () => {
     await renderUpstream(() => (
       <Select.Root open>
@@ -116,12 +116,12 @@ describe('<Select.GroupLabel />', () => {
 
     try {
       await expect(
-        renderUpstream(() => (
+        await captureRenderError(() => (
           <Select.Root open>
             <Select.GroupLabel />
           </Select.Root>
         )),
-      ).rejects.toThrow(
+      ).toThrow(
         'Base UI: SelectGroupContext is missing. SelectGroup parts must be placed within <Select.Group>.',
       );
     } finally {
@@ -144,7 +144,6 @@ describe('<Select.GroupLabel />', () => {
       expect(screen.getByText('Fruits')).toHaveAttribute('id', 'custom');
       expect(screen.getByRole('group')).toHaveAttribute('aria-labelledby', 'custom');
     });
-  
 
     // Deliberately skipped: the same-named upstream test is in ../../../../react/src/select/group-label/SelectGroupLabel.test.tsx.
     // React inspects render={<tag id={undefined} />} to suppress its generated id.
@@ -166,8 +165,5 @@ describe('<Select.GroupLabel />', () => {
       expect(screen.getByText('Fruits')).not.toHaveAttribute('id');
       expect(screen.getByRole('group')).not.toHaveAttribute('aria-labelledby');
     });
-  
-});
-
-  
+  });
 });

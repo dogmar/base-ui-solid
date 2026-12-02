@@ -1,4 +1,4 @@
-import { describeConformance } from '#test-utils';
+import { captureRenderError, describeConformance } from '#test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from '@solidjs/testing-library';
 import { Toast } from '..';
@@ -15,13 +15,13 @@ describe('<Toast.Arrow />', () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     try {
-      expect(() => {
-        render(() => (
+      expect(
+        await captureRenderError(() => (
           <Toast.Provider>
             <Toast.Arrow />
           </Toast.Provider>
-        ));
-      }).toThrow(
+        )),
+      ).toThrow(
         'Base UI: ToastPositionerContext is missing. ToastPositioner parts must be placed within <Toast.Positioner>.',
       );
     } finally {

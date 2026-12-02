@@ -3,7 +3,7 @@ import { defineConfig } from 'vitest/config';
 import solid from '@solidjs/vite-plugin';
 
 export default defineConfig({
-  plugins: [solid()],
+  plugins: [solid({ refresh: false })],
   define: {
     'process.env.NODE_ENV': JSON.stringify('test'),
   },
@@ -15,6 +15,7 @@ export default defineConfig({
   },
   test: {
     globals: true,
+    globalSetup: ['./test/hydration/globalSetup.ts'],
     environment: 'jsdom',
     environmentOptions: {
       jsdom: {

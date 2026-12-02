@@ -1,5 +1,5 @@
-import { isJSDOM , createRenderer , act , describeConformance } from '#test-utils';
-import { fireEvent , render, screen, waitFor } from '@solidjs/testing-library';
+import { isJSDOM, createRenderer, act, describeConformance } from '#test-utils';
+import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flush } from 'solid-js';
 import type { JSX } from '@solidjs/web';
@@ -33,6 +33,7 @@ function TestCombobox(props: { rootProps?: any; inputProps?: any }): JSX.Element
 }
 
 describe('<Combobox.Input />', () => {
+  const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as any).BASE_UI_ANIMATIONS_DISABLED = true;
   });
@@ -288,7 +289,6 @@ describe('<Combobox.Input />', () => {
     }),
   );
 
-  const { render: renderUpstream } = createRenderer();
   describe('prop: disabled', () => {
     it('should render aria-disabled attribute when disabled', async () => {
       await renderUpstream(() => (
@@ -300,7 +300,6 @@ describe('<Combobox.Input />', () => {
       const input = screen.getByTestId('input');
       expect(input).toHaveAttribute('disabled');
     });
-  
 
     it('should inherit disabled state from ComboboxRoot', async () => {
       await renderUpstream(() => (
@@ -312,7 +311,6 @@ describe('<Combobox.Input />', () => {
       const input = screen.getByTestId('input');
       expect(input).toHaveAttribute('disabled');
     });
-  
 
     it('should inherit disabled state from Field.Root', async () => {
       await renderUpstream(() => (
@@ -326,7 +324,6 @@ describe('<Combobox.Input />', () => {
       const input = screen.getByTestId('input');
       expect(input).toHaveAttribute('disabled');
     });
-  
 
     it('should not open popup when disabled', async () => {
       const { user } = await renderUpstream(() => (
@@ -350,7 +347,6 @@ describe('<Combobox.Input />', () => {
 
       expect(screen.queryByRole('listbox')).toBe(null);
     });
-  
 
     it('should prioritize local disabled over root disabled', async () => {
       await renderUpstream(() => (
@@ -362,16 +358,7 @@ describe('<Combobox.Input />', () => {
       const input = screen.getByTestId('input');
       expect(input).toHaveAttribute('disabled');
     });
-  
-});
-
-  
-
-  
-
-  
-
-  
+  });
 
   describe('rendering as a different element', () => {
     it('renders as a <textarea> without an invalid `type` attribute and stays editable', async () => {
@@ -397,7 +384,6 @@ describe('<Combobox.Input />', () => {
       await user.type(input, 'app');
       expect(input.value).toBe('app');
     });
-  
 
     it('applies combobox aria attributes to a <textarea> only while the popup is open', async () => {
       const { user } = await renderUpstream(() => (
@@ -430,7 +416,6 @@ describe('<Combobox.Input />', () => {
       expect(input).toHaveAttribute('aria-expanded', 'true');
       expect(input).toHaveAttribute('aria-controls', listbox.id);
     });
-  
 
     it('applies combobox aria attributes to an inline <textarea> before it is interacted with', async () => {
       await renderUpstream(() => (
@@ -451,12 +436,7 @@ describe('<Combobox.Input />', () => {
       expect(input).toHaveAttribute('aria-haspopup', 'listbox');
       expect(input).toHaveAttribute('aria-autocomplete', 'list');
     });
-  
-});
-
-  
-
-  
+  });
 
   describe('prop: readOnly', () => {
     it('should render aria-readonly and readonly attributes when readOnly', async () => {
@@ -470,7 +450,6 @@ describe('<Combobox.Input />', () => {
       expect(input).toHaveAttribute('aria-readonly', 'true');
       expect(input).toHaveAttribute('readonly');
     });
-  
 
     it('should open popup when readOnly', async () => {
       const { user } = await renderUpstream(() => (
@@ -494,7 +473,6 @@ describe('<Combobox.Input />', () => {
 
       expect(await screen.findByRole('listbox')).toHaveAttribute('aria-readonly', 'true');
     });
-  
 
     it('should not change the input value when typing while readOnly', async () => {
       const onInputValueChange = vi.fn();
@@ -521,7 +499,6 @@ describe('<Combobox.Input />', () => {
       expect(input).toHaveValue('');
       expect(onInputValueChange).not.toHaveBeenCalled();
     });
-  
 
     it('allows interactions when readOnly={false}', async () => {
       const { user } = await renderUpstream(() => (
@@ -549,14 +526,7 @@ describe('<Combobox.Input />', () => {
       await user.click(screen.getByRole('option', { name: 'a' }));
       expect(input).toHaveValue('a');
     });
-  
-});
-
-  
-
-  
-
-  
+  });
 
   describe('prop: required', () => {
     it('sets aria-required attribute when required', async () => {
@@ -604,7 +574,6 @@ describe('<Combobox.Input />', () => {
         expect(opt).not.toHaveAttribute('aria-selected', 'true');
       });
     });
-  
 
     it('should open popup on typing when enabled', async () => {
       const { user } = await renderUpstream(() => (
@@ -628,7 +597,6 @@ describe('<Combobox.Input />', () => {
 
       expect(screen.getByRole('listbox')).not.toBe(null);
     });
-  
 
     it('should handle multiple selection with chips when disabled', async () => {
       const { user } = await renderUpstream(() => (
@@ -664,7 +632,6 @@ describe('<Combobox.Input />', () => {
       await user.type(input, '{backspace}');
       expect(screen.getByTestId('chip')).not.toBe(null);
     });
-  
 
     it('should move focus to clear button when pressing Escape and popup is closed', async () => {
       const { user } = await renderUpstream(() => (
@@ -718,7 +685,6 @@ describe('<Combobox.Input />', () => {
         expect(input.value).toBe('');
       });
     });
-  
 
     it('pressing Home moves caret to start', async () => {
       const { user } = await renderUpstream(() => (
@@ -738,7 +704,6 @@ describe('<Combobox.Input />', () => {
       expect(input.selectionStart).toBe(0);
       expect(input.selectionEnd).toBe(0);
     });
-  
 
     it('pressing End moves caret to end', async () => {
       const { user } = await renderUpstream(() => (
@@ -758,7 +723,6 @@ describe('<Combobox.Input />', () => {
       expect(input.selectionStart).toBe(input.value.length);
       expect(input.selectionEnd).toBe(input.value.length);
     });
-  
 
     it.skipIf(isJSDOM)(
       'scrolls to the start and end when pressing Home/End on overflowing input',
@@ -794,7 +758,6 @@ describe('<Combobox.Input />', () => {
         expect(Math.abs(input.scrollLeft - expectedScroll)).toBeLessThanOrEqual(2);
       },
     );
-  
 
     it('clears the chip highlight when focus returns to the input', async () => {
       const { user } = await renderUpstream(() => (
@@ -818,7 +781,6 @@ describe('<Combobox.Input />', () => {
       await user.keyboard('{ArrowLeft}');
       expect(screen.getByTestId('chip-cherry')).toHaveFocus();
     });
-  
 
     it('removes the last chip after clicking from a chip back to the input', async () => {
       const handleValueChange = vi.fn();
@@ -852,7 +814,6 @@ describe('<Combobox.Input />', () => {
       expect(handleValueChange.mock.calls.length).toBe(1);
       expect(handleValueChange.mock.calls[0][0]).toEqual(['apple', 'banana']);
     });
-  
 
     it('removes the last chip after leaving a chip and tabbing back to the input', async () => {
       const handleValueChange = vi.fn();
@@ -893,7 +854,6 @@ describe('<Combobox.Input />', () => {
       expect(handleValueChange.mock.calls.length).toBe(1);
       expect(handleValueChange.mock.calls[0][0]).toEqual(['apple', 'banana']);
     });
-  
 
     it('keeps focus on the input when navigating toward chips but none are rendered', async () => {
       const { user } = await renderUpstream(() => (
@@ -911,7 +871,6 @@ describe('<Combobox.Input />', () => {
 
       expect(input).toHaveFocus();
     });
-  
 
     it('treats a null selectionStart as the beginning of a custom input', async () => {
       const { user } = await renderUpstream(() => (
@@ -930,7 +889,6 @@ describe('<Combobox.Input />', () => {
 
       expect(screen.getByTestId('chip')).toHaveFocus();
     });
-  
 
     it('keeps the popup open after modified keyboard navigation', async () => {
       const { user } = await renderUpstream(() => (
@@ -954,7 +912,6 @@ describe('<Combobox.Input />', () => {
       await user.keyboard('{Control>}{ArrowDown}{/Control}');
       expect(screen.getByRole('listbox')).not.toBe(null);
     });
-  
 
     it('does not select an item for an IME keydown without a highlight', async () => {
       const onValueChange = vi.fn();
@@ -978,7 +935,6 @@ describe('<Combobox.Input />', () => {
       fireEvent.keyDown(input, { key: 'Enter', keyCode: 229, which: 229 });
       expect(onValueChange).not.toHaveBeenCalled();
     });
-  
 
     it('clears a closed multiple value on Escape and stops propagation', async () => {
       const onValueChange = vi.fn();
@@ -997,7 +953,6 @@ describe('<Combobox.Input />', () => {
       expect(onValueChange).toHaveBeenCalledWith([], expect.anything());
       expect(onOuterKeyDown).not.toHaveBeenCalled();
     });
-  
 
     it('lets Escape propagate when a closed multiple value is already empty', async () => {
       const onOuterKeyDown = vi.fn();
@@ -1014,7 +969,6 @@ describe('<Combobox.Input />', () => {
 
       expect(onOuterKeyDown).toHaveBeenCalled();
     });
-  
 
     it('lets Escape propagate from a closed inline combobox', async () => {
       const onOuterKeyDown = vi.fn();
@@ -1031,7 +985,6 @@ describe('<Combobox.Input />', () => {
 
       expect(onOuterKeyDown).toHaveBeenCalled();
     });
-  
 
     it('closes on an empty composition update when input clicks do not open the popup', async () => {
       await renderUpstream(() => (
@@ -1063,7 +1016,6 @@ describe('<Combobox.Input />', () => {
         expect(screen.queryByRole('listbox')).toBe(null);
       });
     });
-  
 
     it('clears the highlight on an empty composition update while staying open', async () => {
       const { user } = await renderUpstream(() => (
@@ -1092,7 +1044,6 @@ describe('<Combobox.Input />', () => {
       expect(screen.getByRole('listbox')).not.toBe(null);
       expect(input).not.toHaveAttribute('aria-activedescendant');
     });
-  
 
     it('closes the popup when tabbing out', async () => {
       const { user } = await renderUpstream(() => (
@@ -1145,46 +1096,7 @@ describe('<Combobox.Input />', () => {
       });
       expect(screen.queryByRole('listbox')).toBe(null);
     });
-  
-});
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
+  });
 
   describe('data state attributes', () => {
     it.skipIf(isJSDOM)('sets data-popup-side to the current popup side', async () => {
@@ -1216,7 +1128,6 @@ describe('<Combobox.Input />', () => {
       await waitFor(() => expect(screen.queryByRole('listbox')).toBe(null));
       expect(input).not.toHaveAttribute('data-popup-side');
     });
-  
 
     it('toggles data-list-empty when the filtered list is empty', async () => {
       const { user } = await renderUpstream(() => (
@@ -1249,8 +1160,5 @@ describe('<Combobox.Input />', () => {
 
       expect(input).not.toHaveAttribute('data-list-empty');
     });
-  
-});
-
-  
+  });
 });

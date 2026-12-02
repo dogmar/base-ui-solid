@@ -6,10 +6,13 @@ import { createRenderer, describeConformance } from '#test-utils';
 describe('<Popover.Portal />', () => {
   const { render } = createRenderer();
 
-  describeConformance((props) => <Popover.Portal {...props} />, () => ({
-    refInstanceof: window.HTMLDivElement,
-    render(node) {
-      return render(() => <Popover.Root open>{node()}</Popover.Root>);
-    },
-  }));
+  describeConformance(
+    (props) => <Popover.Portal {...props} />,
+    () => ({
+      refInstanceof: window.HTMLDivElement,
+      render(node) {
+        return render(() => <Popover.Root open>{node()}</Popover.Root>);
+      },
+    }),
+  );
 });

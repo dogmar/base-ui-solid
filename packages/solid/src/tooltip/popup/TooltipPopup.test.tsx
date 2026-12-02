@@ -1,4 +1,4 @@
-import { createRenderer , describeConformance, isJSDOM } from '#test-utils';
+import { captureRenderError, describeConformance, isJSDOM } from '#test-utils';
 import { describe, expect, it, vi } from 'vitest';
 import { flush } from 'solid-js';
 import { render, screen } from '@solidjs/testing-library';
@@ -48,25 +48,14 @@ describe.skipIf(!isJSDOM)('<Tooltip.Popup />', () => {
 
   it('reports a descriptive error when rendered outside <Tooltip.Positioner>', async () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-
-    // The popup is created lazily inside the portal, so the missing-context
-    // error surfaces through the reactive system rather than synchronously
-    // from `render` (unlike the React version's rejected render).
     try {
-      render(() => (
-        <Tooltip.Root open>
-          <Tooltip.Portal>
+      await expect(
+        await captureRenderError(() => (
+          <Tooltip.Root open>
             <Tooltip.Popup />
-          </Tooltip.Portal>
-        </Tooltip.Root>
-      ));
-      await settle();
-
-      const reported = errorSpy.mock.calls
-        .flat()
-        .map((value) => String(value))
-        .join('\n');
-      expect(reported).toContain(
+          </Tooltip.Root>
+        )),
+      ).toThrow(
         'Base UI: TooltipPositionerContext is missing. TooltipPositioner parts must be placed within <Tooltip.Positioner>.',
       );
     } finally {
@@ -90,18 +79,17 @@ describe.skipIf(!isJSDOM)('<Tooltip.Popup />', () => {
     }),
   );
 
-  const { render: renderUpstream } = createRenderer();
   it('throws a descriptive error when rendered outside <Tooltip.Positioner>', async () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     try {
       await expect(
-        renderUpstream(() => (
+        await captureRenderError(() => (
           <Tooltip.Root open>
             <Tooltip.Popup />
           </Tooltip.Root>
         )),
-      ).rejects.toThrow(
+      ).toThrow(
         'Base UI: TooltipPositionerContext is missing. TooltipPositioner parts must be placed within <Tooltip.Positioner>.',
       );
     } finally {

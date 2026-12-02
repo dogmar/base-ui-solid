@@ -1,5 +1,11 @@
-import { hiddenInputSizeTests } from '#test-utils';
-import { createRenderer , act , isJSDOM , describeConformance } from '#test-utils';
+import {
+  createClipboardData,
+  hiddenInputSizeTests,
+  createRenderer,
+  act,
+  isJSDOM,
+  describeConformance,
+} from '#test-utils';
 import { expect, vi, describe, it } from 'vitest';
 import { createSignal, flush, Show } from 'solid-js';
 import { render, screen, fireEvent, waitFor } from '@solidjs/testing-library';
@@ -9,14 +15,11 @@ import { Field } from '../../field';
 import { Form } from '../../form';
 import { REASONS } from '../../internals/reasons';
 
-// The Solid test suite runs in jsdom only. Suites the React port restricts to Chromium
-// (`describe.skipIf(isJSDOM)`) are intentionally not ported.
 describe('<NumberField />', () => {
+  const { render: renderUpstream } = createRenderer();
   function pasteText(target: HTMLElement, value: string) {
     fireEvent.paste(target, {
-      clipboardData: {
-        getData: (type: string) => (type === 'text/plain' ? value : ''),
-      },
+      clipboardData: createClipboardData(value),
     });
     flush();
   }
@@ -1801,7 +1804,6 @@ describe('<NumberField />', () => {
         expect(screen.queryByTestId('error')?.textContent).toBe(withField ? 'test' : undefined);
       },
     );
-  
 
     it('should include the input value in the form submission', async ({ skip }) => {
       if (isJSDOM) {
@@ -1836,7 +1838,6 @@ describe('<NumberField />', () => {
       await act(async () => submitButton.click());
       expect(fieldValue).toBe('50');
     });
-  
 
     it.each([
       { lockState: 'readOnly', ariaInvalid: 'true' },
@@ -1879,8 +1880,7 @@ describe('<NumberField />', () => {
         expect(screen.getByTestId('error')).toHaveTextContent('test');
       },
     );
-  
-});
+  });
 
   describe('Field', () => {
     describe('[data-focused] without a blur event', () => {
@@ -2448,7 +2448,6 @@ describe('<NumberField />', () => {
         `external-description ${screen.getByTestId('description').id}`,
       );
     });
-  
 
     it('[data-filled]', async () => {
       await renderUpstream(() => (
@@ -2471,8 +2470,7 @@ describe('<NumberField />', () => {
 
       expect(input).not.toHaveAttribute('data-focused');
     });
-  
-});
+  });
 
   describe('prop: inputMode', () => {
     it('should set the inputMode to numeric', () => {
@@ -3037,7 +3035,6 @@ describe('<NumberField />', () => {
     }),
   );
 
-  const { render: renderUpstream } = createRenderer();
   it.skipIf(isJSDOM)('blocks submission when step mismatch occurs with default step', async () => {
     await renderUpstream(() => (
       <form data-testid="form">
@@ -3062,19 +3059,13 @@ describe('<NumberField />', () => {
     const form = screen.getByTestId<HTMLFormElement>('form');
     expect(form.checkValidity()).toBe(false);
   });
-
-  
-
-  
-
-  
 });
 
 hiddenInputSizeTests({
-    render: createRenderer().render,
-    createComponent: (props) => (
-      <NumberFieldBase.Root {...props}>
-        <NumberFieldBase.Input />
-      </NumberFieldBase.Root>
-    ),
-  });
+  render: createRenderer().render,
+  createComponent: (props) => (
+    <NumberFieldBase.Root {...props}>
+      <NumberFieldBase.Input />
+    </NumberFieldBase.Root>
+  ),
+});

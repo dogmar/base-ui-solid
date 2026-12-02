@@ -15,20 +15,20 @@ describe('<CSPProvider />', () => {
   const { render } = createRenderer();
 
   it('does not render inline style tags when disableStyleElements is true', async () => {
-    await render(
-      () => <CSPProvider disableStyleElements>
+    await render(() => (
+      <CSPProvider disableStyleElements>
         <ScrollArea.Root>
           <ScrollArea.Viewport />
         </ScrollArea.Root>
-      </CSPProvider>,
-    );
+      </CSPProvider>
+    ));
 
     expect(queryDisableScrollbarStyle()).toBeNull();
   });
 
   it('does not render Select inline style tags when disableStyleElements is true', async () => {
-    await render(
-      () => <CSPProvider disableStyleElements>
+    await render(() => (
+      <CSPProvider disableStyleElements>
         <Select.Root defaultOpen>
           <Select.Trigger>
             <Select.Value />
@@ -41,20 +41,20 @@ describe('<CSPProvider />', () => {
             </Select.Positioner>
           </Select.Portal>
         </Select.Root>
-      </CSPProvider>,
-    );
+      </CSPProvider>
+    ));
 
     expect(queryDisableScrollbarStyle()).toBeNull();
   });
 
   it('applies nonce to inline style tags', async () => {
-    await render(
-      () => <CSPProvider nonce="test-nonce">
+    await render(() => (
+      <CSPProvider nonce="test-nonce">
         <ScrollArea.Root>
           <ScrollArea.Viewport />
         </ScrollArea.Root>
-      </CSPProvider>,
-    );
+      </CSPProvider>
+    ));
 
     const style = queryDisableScrollbarStyle();
     expect(style).not.toBeNull();
@@ -62,11 +62,11 @@ describe('<CSPProvider />', () => {
   });
 
   it('renders inline style tags by default', async () => {
-    await render(
-      () => <ScrollArea.Root>
+    await render(() => (
+      <ScrollArea.Root>
         <ScrollArea.Viewport />
-      </ScrollArea.Root>,
-    );
+      </ScrollArea.Root>
+    ));
 
     const style = queryDisableScrollbarStyle();
     expect(style).not.toBeNull();

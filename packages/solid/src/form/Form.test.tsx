@@ -1,4 +1,4 @@
-import { createRenderer , flushMicrotasks , describeConformance } from '#test-utils';
+import { createRenderer, flushMicrotasks, describeConformance } from '#test-utils';
 import { describe, it, expect } from 'vitest';
 import { createSignal, flush } from 'solid-js';
 import { render, screen, fireEvent, waitFor } from '@solidjs/testing-library';
@@ -7,6 +7,7 @@ import { createRef } from '../solid-utils/refs';
 import { Form } from './Form';
 
 describe('<Form />', () => {
+  const { render: renderUpstream } = createRenderer();
   it('renders a form element', () => {
     render(() => <Form data-testid="form" />);
     expect(screen.getByTestId('form').tagName).toBe('FORM');
@@ -275,7 +276,6 @@ describe('<Form />', () => {
 
       expect(screen.getByTestId('age')).not.toHaveFocus();
     });
-  
 
     it('runs field validation on change when invalid prop is true and validationMode is onChange', async () => {
       const validateSpy = vi.fn(() => 'field error');
@@ -303,7 +303,6 @@ describe('<Form />', () => {
       expect(screen.getByTestId('name-error')).toHaveTextContent('field error');
       expect(input).toHaveAttribute('aria-invalid', 'true');
     });
-  
 
     it('does not run field validation on change for onBlur mode when invalid prop is true', async () => {
       const validateSpy = vi.fn(() => 'field error');
@@ -333,8 +332,7 @@ describe('<Form />', () => {
       expect(validateSpy.mock.calls.length).toBe(1);
       expect(screen.getByTestId('name-error')).toHaveTextContent('field error');
     });
-  
-});
+  });
 
   describe('prop: onFormSubmit', () => {
     it('runs with form values when the form is submitted', () => {
@@ -563,7 +561,6 @@ describe('<Form />', () => {
     }),
   );
 
-  const { render: renderUpstream } = createRenderer();
   it('retires a stale async validation result on the next submit', async () => {
     const onFormSubmit = vi.fn();
     const validate = vi.fn((value: unknown) =>
@@ -639,10 +636,6 @@ describe('<Form />', () => {
       await flushMicrotasks();
     },
   );
-
-  
-
-  
 
   it('does not submit when invalid prop remains true even if validate returns null', async () => {
     const submitSpy = vi.fn();

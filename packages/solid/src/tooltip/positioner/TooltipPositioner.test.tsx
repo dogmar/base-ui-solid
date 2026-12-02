@@ -1,7 +1,13 @@
+import {
+  captureRenderError,
+  createRenderer,
+  positionerConformanceTests,
+  describeConformance,
+  isJSDOM,
+} from '#test-utils';
 import { describe, expect, it, vi } from 'vitest';
 import { flush } from 'solid-js';
 import { render, screen } from '@solidjs/testing-library';
-import { describeConformance, isJSDOM } from '#test-utils';
 import { Tooltip } from '..';
 
 async function settle() {
@@ -43,11 +49,11 @@ describe.skipIf(!isJSDOM)('<Tooltip.Positioner />', () => {
     });
   });
 
-  it('throws a descriptive error when rendered outside <Tooltip.Root>', () => {
+  it('throws a descriptive error when rendered outside <Tooltip.Root>', async () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     try {
-      expect(() => render(() => <Tooltip.Positioner />)).toThrow(
+      expect(await captureRenderError(() => <Tooltip.Positioner />)).toThrow(
         'Base UI: TooltipRootContext is missing. Tooltip parts must be placed within <Tooltip.Root>.',
       );
     } finally {
@@ -55,12 +61,12 @@ describe.skipIf(!isJSDOM)('<Tooltip.Positioner />', () => {
     }
   });
 
-  it('throws a descriptive error when rendered outside <Tooltip.Portal>', () => {
+  it('throws a descriptive error when rendered outside <Tooltip.Portal>', async () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     try {
-      expect(() =>
-        render(() => (
+      expect(
+        await captureRenderError(() => (
           <Tooltip.Root open>
             <Tooltip.Positioner />
           </Tooltip.Root>
@@ -122,4 +128,23 @@ describe.skipIf(!isJSDOM)('<Tooltip.Positioner />', () => {
       },
     }),
   );
+});
+
+positionerConformanceTests({
+  render: createRenderer().render,
+  viewport: true,
+  defaultSide: 'top',
+  defaultCollisionAvoidance: 'popup',
+  createComponent: (props) => (
+    <Tooltip.Root {...props.root}>
+      <Tooltip.Trigger {...props.trigger}>Trigger</Tooltip.Trigger>
+      <Tooltip.Portal>
+        <Tooltip.Positioner {...props.positioner}>
+          <Tooltip.Popup {...props.popup}>
+            {props.viewport ? <Tooltip.Viewport>Popup</Tooltip.Viewport> : 'Popup'}
+          </Tooltip.Popup>
+        </Tooltip.Positioner>
+      </Tooltip.Portal>
+    </Tooltip.Root>
+  ),
 });

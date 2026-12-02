@@ -1,5 +1,5 @@
-import { createRenderer , isJSDOM , describeConformance } from '#test-utils';
-import { waitFor , render, screen } from '@solidjs/testing-library';
+import { createRenderer, isJSDOM, describeConformance } from '#test-utils';
+import { waitFor, render, screen } from '@solidjs/testing-library';
 import { describe, it, expect } from 'vitest';
 import { flush } from 'solid-js';
 import { ScrollArea } from '..';
@@ -33,6 +33,7 @@ function mockViewportMetrics(viewport: HTMLDivElement | null) {
 }
 
 describe('<ScrollArea.Corner />', () => {
+  const { render: renderUpstream } = createRenderer();
   it('is hidden from the accessibility tree by default', async () => {
     render(() => (
       <ScrollArea.Root>
@@ -91,7 +92,6 @@ describe('<ScrollArea.Corner />', () => {
     }),
   );
 
-  const { render: renderUpstream } = createRenderer();
   describe.skipIf(isJSDOM)('browser behavior', () => {
     describe('interactions', () => {
       it('should apply correct corner size when both scrollbars are present', async () => {

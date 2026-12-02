@@ -1,10 +1,11 @@
-import { createRenderer , act , describeConformance } from '#test-utils';
+import { createRenderer, act, describeConformance } from '#test-utils';
 import { describe, it, expect } from 'vitest';
 import { createSignal, flush, Show } from 'solid-js';
 import { render, screen, fireEvent } from '@solidjs/testing-library';
 import { Field } from '../index';
 
 describe('<Field.Control />', () => {
+  const { render: renderUpstream } = createRenderer();
   it('renders an input with type="button" default omitted', () => {
     render(() => (
       <Field.Root>
@@ -376,7 +377,6 @@ describe('<Field.Control />', () => {
     }),
   );
 
-  const { render: renderUpstream } = createRenderer();
   it('sets filled state on mount when the control is prefilled', async () => {
     await renderUpstream(() => (
       <Field.Root data-testid="root">

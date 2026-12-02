@@ -1,10 +1,11 @@
-import { createRenderer , describeConformance } from '#test-utils';
+import { createRenderer, describeConformance } from '#test-utils';
 import { describe, it, expect } from 'vitest';
 import { flush } from 'solid-js';
 import { render, screen } from '@solidjs/testing-library';
 import { Field } from '../index';
 
 describe('<Field.Description />', () => {
+  const { render: renderUpstream } = createRenderer();
   it('renders a p element', () => {
     render(() => (
       <Field.Root>
@@ -78,7 +79,6 @@ describe('<Field.Description />', () => {
     }),
   );
 
-  const { render: renderUpstream } = createRenderer();
   describe('prop: render', () => {
     it('describes the control with the id of the render element', async () => {
       await renderUpstream(() => (
@@ -93,7 +93,6 @@ describe('<Field.Description />', () => {
       expect(screen.getByText('Message')).toHaveAttribute('id', 'custom');
       expect(screen.getByRole('textbox')).toHaveAttribute('aria-describedby', 'custom');
     });
-  
 
     // Deliberately skipped: the same-named upstream test is in ../../../../react/src/field/description/FieldDescription.test.tsx.
     // React inspects render={<tag id={undefined} />} to suppress its generated id.
@@ -114,8 +113,5 @@ describe('<Field.Description />', () => {
       expect(screen.getByText('Message')).not.toHaveAttribute('id');
       expect(screen.getByRole('textbox')).not.toHaveAttribute('aria-describedby');
     });
-  
-});
-
-  
+  });
 });

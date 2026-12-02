@@ -1,4 +1,10 @@
-import { createRenderer , describeConformance, isJSDOM } from '#test-utils';
+import {
+  captureRenderError,
+  popupFocusPropsTests,
+  createRenderer,
+  describeConformance,
+  isJSDOM,
+} from '#test-utils';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { flush } from 'solid-js';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
@@ -13,6 +19,7 @@ async function settle() {
 }
 
 describe.skipIf(!isJSDOM)('<Popover.Popup />', () => {
+  const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = true;
   });
@@ -192,12 +199,11 @@ describe.skipIf(!isJSDOM)('<Popover.Popup />', () => {
     }),
   );
 
-  const { render: renderUpstream } = createRenderer();
   it('throws a descriptive error when rendered outside <Popover.Root>', async () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     try {
-      await expect(renderUpstream(() => <Popover.Popup />)).rejects.toThrow(
+      await expect(await captureRenderError(() => <Popover.Popup />)).toThrow(
         'Base UI: PopoverRootContext is missing. Popover parts must be placed within <Popover.Root>.',
       );
     } finally {
@@ -210,14 +216,12 @@ describe.skipIf(!isJSDOM)('<Popover.Popup />', () => {
 
     try {
       await expect(
-        renderUpstream(() => (
+        await captureRenderError(() => (
           <Popover.Root open>
-            <Popover.Portal>
-              <Popover.Popup />
-            </Popover.Portal>
+            <Popover.Popup />
           </Popover.Root>
         )),
-      ).rejects.toThrow(
+      ).toThrow(
         'Base UI: PopoverPositionerContext is missing. PopoverPositioner parts must be placed within <Popover.Positioner>.',
       );
     } finally {
@@ -238,5 +242,24 @@ describe.skipIf(!isJSDOM)('<Popover.Popup />', () => {
     ));
 
     expect(screen.getByText('Content')).not.toBe(null);
+  });
+});
+
+describe('focus conformance', () => {
+  popupFocusPropsTests({
+    render: createRenderer().render,
+    createComponent: ({ children, ...focusProps }) => (
+      <Popover.Root>
+        <Popover.Trigger>Open</Popover.Trigger>
+        <Popover.Portal>
+          <Popover.Positioner>
+            <Popover.Popup {...focusProps}>
+              {children}
+              <Popover.Close>Close</Popover.Close>
+            </Popover.Popup>
+          </Popover.Positioner>
+        </Popover.Portal>
+      </Popover.Root>
+    ),
   });
 });

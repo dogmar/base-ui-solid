@@ -1,4 +1,4 @@
-import { createRenderer , describeConformance } from '#test-utils';
+import { captureRenderError, createRenderer, describeConformance } from '#test-utils';
 import { expect, vi, describe, it } from 'vitest';
 import { flush } from 'solid-js';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
@@ -16,6 +16,7 @@ async function settle() {
 }
 
 describe('<Tabs.Tab />', () => {
+  const { render: renderUpstream } = createRenderer();
   describe('prop: nativeButton', () => {
     it('renders as an anchor and toggles selection when `nativeButton` is false', async () => {
       render(() => (
@@ -49,8 +50,8 @@ describe('<Tabs.Tab />', () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     try {
-      expect(() =>
-        render(() => (
+      expect(
+        await captureRenderError(() => (
           <Tabs.Root>
             <Tabs.Tab value="1" />
           </Tabs.Root>
@@ -166,9 +167,9 @@ describe('<Tabs.Tab />', () => {
 
   describe('keyboard activation', () => {
     it.each([
-      ['Enter', '{Enter}'],
-      ['Space', ' '],
-    ])('activates the focused tab with %s when `activateOnFocus` is false', async (_label, key) => {
+      { label: 'Enter', key: '{Enter}' },
+      { label: 'Space', key: ' ' },
+    ])('activates the focused tab with $label when `activateOnFocus` is false', async ({ key }) => {
       render(() => (
         <Tabs.Root defaultValue={0}>
           <Tabs.List>
@@ -211,7 +212,6 @@ describe('<Tabs.Tab />', () => {
     }),
   );
 
-  const { render: renderUpstream } = createRenderer();
   describe('prop: render', () => {
     it('labels the panel with the id of the render element', async () => {
       await renderUpstream(() => (
@@ -228,7 +228,6 @@ describe('<Tabs.Tab />', () => {
       expect(screen.getByRole('tab')).toHaveAttribute('id', 'custom');
       expect(screen.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', 'custom');
     });
-  
 
     // Deliberately skipped: the same-named upstream test is in ../../../../react/src/tabs/tab/TabsTab.test.tsx.
     // React inspects render={<tag id={undefined} />} to suppress its generated id.
@@ -251,8 +250,5 @@ describe('<Tabs.Tab />', () => {
       expect(screen.getByRole('tab')).not.toHaveAttribute('id');
       expect(screen.getByRole('tabpanel')).not.toHaveAttribute('aria-labelledby');
     });
-  
-});
-
-  
+  });
 });

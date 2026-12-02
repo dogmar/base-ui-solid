@@ -6,10 +6,13 @@ import { createRenderer, describeConformance } from '#test-utils';
 describe('<PreviewCard.Portal />', () => {
   const { render } = createRenderer();
 
-  describeConformance((props) => <PreviewCard.Portal keepMounted {...props} />, () => ({
-    refInstanceof: window.HTMLDivElement,
-    render(node) {
-      return render(() => <PreviewCard.Root open>{node()}</PreviewCard.Root>);
-    },
-  }));
+  describeConformance(
+    (props) => <PreviewCard.Portal keepMounted {...props} />,
+    () => ({
+      refInstanceof: window.HTMLDivElement,
+      render(node) {
+        return render(() => <PreviewCard.Root open>{node()}</PreviewCard.Root>);
+      },
+    }),
+  );
 });

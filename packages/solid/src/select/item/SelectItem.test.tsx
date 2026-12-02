@@ -1,5 +1,5 @@
-import { isJSDOM , createRenderer , act , describeConformance } from '#test-utils';
-import { waitFor , fireEvent, render, screen } from '@solidjs/testing-library';
+import { isJSDOM, createRenderer, act, describeConformance } from '#test-utils';
+import { waitFor, fireEvent, render, screen } from '@solidjs/testing-library';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flush } from 'solid-js';
 import type { JSX } from '@solidjs/web';
@@ -38,6 +38,7 @@ function TestSelect(props: {
 }
 
 describe('<Select.Item />', () => {
+  const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as any).BASE_UI_ANIMATIONS_DISABLED = true;
   });
@@ -182,7 +183,6 @@ describe('<Select.Item />', () => {
     }),
   );
 
-  const { render: renderUpstream } = createRenderer();
   it('treats a null value as an empty selection in multiple mode', async () => {
     const handleValueChange = vi.fn();
 
@@ -645,13 +645,13 @@ describe('<Select.Item />', () => {
       expect(screen.getByRole('option', { name: 'a' })).toHaveAttribute('data-highlighted', '');
       expect(screen.getByRole('option', { name: 'b' })).not.toHaveAttribute('data-highlighted');
 
+      await waitFor(() => expect(screen.getByRole('option', { name: 'a' })).toHaveFocus());
       await user.keyboard('{ArrowDown}');
       await flushMicrotasks();
 
       expect(screen.getByRole('option', { name: 'a' })).not.toHaveAttribute('data-highlighted');
       expect(screen.getByRole('option', { name: 'b' })).toHaveAttribute('data-highlighted', '');
     });
-  
 
     it('should apply data-selected attribute when item is selected', async () => {
       await renderUpstream(() => (
@@ -680,8 +680,5 @@ describe('<Select.Item />', () => {
       });
       expect(screen.getByRole('option', { name: 'b' })).not.toHaveAttribute('data-selected');
     });
-  
-});
-
-  
+  });
 });

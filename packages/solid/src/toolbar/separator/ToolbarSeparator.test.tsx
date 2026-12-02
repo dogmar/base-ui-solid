@@ -1,4 +1,4 @@
-import { describeConformance } from '#test-utils';
+import { captureRenderError, describeConformance } from '#test-utils';
 import { expect, describe, it } from 'vitest';
 import { flush } from 'solid-js';
 import { render, screen } from '@solidjs/testing-library';
@@ -14,11 +14,11 @@ async function flushMicrotasks() {
 
 describe('<Toolbar.Separator />', () => {
   it.each([
-    ['horizontal', 'vertical'],
-    ['vertical', 'horizontal'],
+    { separatorOrientation: 'horizontal', toolbarOrientation: 'vertical' },
+    { separatorOrientation: 'vertical', toolbarOrientation: 'horizontal' },
   ] as const)(
-    'uses a %s separator in a %s toolbar',
-    async (separatorOrientation, toolbarOrientation) => {
+    'uses a $separatorOrientation separator in a $toolbarOrientation toolbar',
+    async ({ separatorOrientation, toolbarOrientation }) => {
       render(() => (
         <Toolbar.Root orientation={toolbarOrientation}>
           <Toolbar.Separator />
@@ -43,8 +43,8 @@ describe('<Toolbar.Separator />', () => {
     expect(screen.getByRole('separator')).toHaveAttribute('aria-orientation', 'horizontal');
   });
 
-  it('throws a descriptive error when rendered outside Toolbar.Root', () => {
-    expect(() => render(() => <Toolbar.Separator />)).toThrow(
+  it('throws a descriptive error when rendered outside Toolbar.Root', async () => {
+    expect(await captureRenderError(() => <Toolbar.Separator />)).toThrow(
       'Base UI: ToolbarRootContext is missing. Toolbar parts must be placed within <Toolbar.Root>.',
     );
   });

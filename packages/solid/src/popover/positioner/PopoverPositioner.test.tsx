@@ -1,7 +1,13 @@
+import {
+  captureRenderError,
+  createRenderer,
+  positionerConformanceTests,
+  describeConformance,
+  isJSDOM,
+} from '#test-utils';
 import { describe, expect, it, vi } from 'vitest';
 import { flush } from 'solid-js';
 import { render, screen } from '@solidjs/testing-library';
-import { describeConformance, isJSDOM } from '#test-utils';
 import { Popover } from '..';
 
 async function settle() {
@@ -13,11 +19,11 @@ async function settle() {
 }
 
 describe.skipIf(!isJSDOM)('<Popover.Positioner />', () => {
-  it('throws a descriptive error when rendered outside <Popover.Root>', () => {
+  it('throws a descriptive error when rendered outside <Popover.Root>', async () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     try {
-      expect(() => render(() => <Popover.Positioner />)).toThrow(
+      expect(await captureRenderError(() => <Popover.Positioner />)).toThrow(
         'Base UI: PopoverRootContext is missing. Popover parts must be placed within <Popover.Root>.',
       );
     } finally {
@@ -25,12 +31,12 @@ describe.skipIf(!isJSDOM)('<Popover.Positioner />', () => {
     }
   });
 
-  it('throws a descriptive error when rendered outside <Popover.Portal>', () => {
+  it('throws a descriptive error when rendered outside <Popover.Portal>', async () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     try {
-      expect(() =>
-        render(() => (
+      expect(
+        await captureRenderError(() => (
           <Popover.Root open>
             <Popover.Positioner />
           </Popover.Root>
@@ -94,4 +100,24 @@ describe.skipIf(!isJSDOM)('<Popover.Positioner />', () => {
       },
     }),
   );
+});
+
+positionerConformanceTests({
+  render: createRenderer().render,
+  viewport: true,
+  defaultCollisionAvoidance: 'popup',
+  createComponent: (props) => (
+    <Popover.Root {...props.root}>
+      <Popover.Trigger {...props.trigger} render="div" nativeButton={false}>
+        Trigger
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Positioner {...props.positioner}>
+          <Popover.Popup {...props.popup}>
+            {props.viewport ? <Popover.Viewport>Popup</Popover.Viewport> : 'Popup'}
+          </Popover.Popup>
+        </Popover.Positioner>
+      </Popover.Portal>
+    </Popover.Root>
+  ),
 });

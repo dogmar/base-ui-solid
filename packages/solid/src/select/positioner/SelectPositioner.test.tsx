@@ -1,4 +1,9 @@
-import { describeConformance } from '#test-utils';
+import {
+  isJSDOM,
+  createRenderer,
+  positionerConformanceTests,
+  describeConformance,
+} from '#test-utils';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { flush } from 'solid-js';
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
@@ -41,34 +46,38 @@ describe('<Select.Positioner />', () => {
     expect(positioner).toHaveAttribute('data-open', '');
   });
 
-  it('falls back to anchored positioning in environments without layout and exposes side/align', async () => {
-    render(() => (
-      <Select.Root>
-        <Select.Trigger data-testid="trigger">
-          <Select.Value />
-        </Select.Trigger>
-        <Select.Portal>
-          <Select.Positioner data-testid="positioner" side="bottom" align="start">
-            <Select.Popup>
-              <Select.Item value="a">a</Select.Item>
-            </Select.Popup>
-          </Select.Positioner>
-        </Select.Portal>
-      </Select.Root>
-    ));
+  // Solid-specific zero-layout fallback; real-layout positioning is covered by the shared suite.
+  it.skipIf(!isJSDOM)(
+    'falls back to anchored positioning in environments without layout and exposes side/align',
+    async () => {
+      render(() => (
+        <Select.Root>
+          <Select.Trigger data-testid="trigger">
+            <Select.Value />
+          </Select.Trigger>
+          <Select.Portal>
+            <Select.Positioner data-testid="positioner" side="bottom" align="start">
+              <Select.Popup>
+                <Select.Item value="a">a</Select.Item>
+              </Select.Popup>
+            </Select.Positioner>
+          </Select.Portal>
+        </Select.Root>
+      ));
 
-    fireEvent.click(screen.getByTestId('trigger'));
-    await flushMicrotasks();
+      fireEvent.click(screen.getByTestId('trigger'));
+      await flushMicrotasks();
 
-    // jsdom has no layout, so `alignItemWithTrigger` falls back to plain anchored
-    // positioning (after the first positioning pass) and the resolved side is
-    // reported through data attributes.
-    const positioner = screen.getByTestId('positioner');
-    await waitFor(() => {
-      expect(positioner).toHaveAttribute('data-side', 'bottom');
-    });
-    expect(positioner).toHaveAttribute('data-align', 'start');
-  });
+      // jsdom has no layout, so `alignItemWithTrigger` falls back to plain anchored
+      // positioning (after the first positioning pass) and the resolved side is
+      // reported through data attributes.
+      const positioner = screen.getByTestId('positioner');
+      await waitFor(() => {
+        expect(positioner).toHaveAttribute('data-side', 'bottom');
+      });
+      expect(positioner).toHaveAttribute('data-align', 'start');
+    },
+  );
 
   it('reports side "none" while item-with-trigger alignment is active', async () => {
     render(() => (
@@ -136,4 +145,19 @@ describe('<Select.Positioner />', () => {
       },
     }),
   );
+});
+
+positionerConformanceTests({
+  render: createRenderer().render,
+  stableState: false,
+  createComponent: ({ root, trigger, positioner, popup }) => (
+    <Select.Root {...root}>
+      <Select.Trigger {...trigger}>Trigger</Select.Trigger>
+      <Select.Portal>
+        <Select.Positioner align="center" alignItemWithTrigger={false} {...positioner}>
+          <Select.Popup {...popup}>Popup</Select.Popup>
+        </Select.Positioner>
+      </Select.Portal>
+    </Select.Root>
+  ),
 });

@@ -1,5 +1,5 @@
-import { isJSDOM , createRenderer , act , describeConformance } from '#test-utils';
-import { within , fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
+import { isJSDOM, createRenderer, act, describeConformance } from '#test-utils';
+import { within, fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
 import { expect, vi, describe, it } from 'vitest';
 import { createSignal, flush, Show } from 'solid-js';
 import userEvent from '@testing-library/user-event';
@@ -17,6 +17,7 @@ async function settle() {
 }
 
 describe('<Tabs.Root />', () => {
+  const { render: renderUpstream } = createRenderer();
   describe('prop: children', () => {
     it('should accept a null child', async () => {
       render(() => (
@@ -944,7 +945,6 @@ describe('<Tabs.Root />', () => {
       expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
       expect(tabs[1]).toHaveAttribute('aria-selected', 'false');
     });
-  
 
     it.skipIf(isJSDOM)('should call onValueChange when clicking', async () => {
       const handleChange = vi.fn();
@@ -963,7 +963,6 @@ describe('<Tabs.Root />', () => {
       expect(handleChange.mock.calls[0][0]).toBe(1);
       expect(handleChange.mock.calls[0][1].activationDirection).toBe('right');
     });
-  
 
     it('should not call onValueChange on non-main button clicks', async () => {
       const handleChange = vi.fn();
@@ -980,8 +979,7 @@ describe('<Tabs.Root />', () => {
       await user.pointer({ target: screen.getAllByRole('tab')[1], keys: '[MouseRight]' });
       expect(handleChange.mock.calls.length).toBe(0);
     });
-  
-});
+  });
 
   describe('prop: orientation', () => {
     it('does not add aria-orientation by default', async () => {
@@ -1684,11 +1682,6 @@ describe('<Tabs.Root />', () => {
       refInstanceof: window.HTMLDivElement,
     }),
   );
-
-  const { render: renderUpstream } = createRenderer();
-  
-
-  
 
   describe('nested tabs', () => {
     it('keeps a nested root independent from the one hosting its panel', async () => {

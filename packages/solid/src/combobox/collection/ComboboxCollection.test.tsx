@@ -7,8 +7,8 @@ describe('<Combobox.Collection />', () => {
   const { render } = createRenderer();
 
   it('renders filtered items', async () => {
-    await render(
-      () => <Combobox.Root items={['alpha', 'beta', 'alpine']} defaultOpen>
+    await render(() => (
+      <Combobox.Root items={['alpha', 'beta', 'alpine']} defaultOpen>
         <Combobox.Input />
         <Combobox.Portal>
           <Combobox.Positioner>
@@ -16,7 +16,7 @@ describe('<Combobox.Collection />', () => {
               <Combobox.List>
                 <Combobox.Collection>
                   {(item) => (
-                    <Combobox.Item  value={item} data-testid={`item-${item}`}>
+                    <Combobox.Item value={item} data-testid={`item-${item}`}>
                       {item}
                     </Combobox.Item>
                   )}
@@ -25,8 +25,8 @@ describe('<Combobox.Collection />', () => {
             </Combobox.Popup>
           </Combobox.Positioner>
         </Combobox.Portal>
-      </Combobox.Root>,
-    );
+      </Combobox.Root>
+    ));
 
     expect(screen.getByTestId('item-alpha')).not.toBe(null);
     expect(screen.getByTestId('item-beta')).not.toBe(null);
@@ -34,23 +34,21 @@ describe('<Combobox.Collection />', () => {
   });
 
   it('renders nothing when a nested group does not provide items', async () => {
-    await render(
-      () => <Combobox.Root defaultOpen>
+    await render(() => (
+      <Combobox.Root defaultOpen>
         <Combobox.Portal>
           <Combobox.Positioner>
             <Combobox.Popup>
               <Combobox.List>
                 <Combobox.Group data-testid="group">
-                  <Combobox.Collection>
-                    {(item) => <span >{item}</span>}
-                  </Combobox.Collection>
+                  <Combobox.Collection>{(item) => <span>{item}</span>}</Combobox.Collection>
                 </Combobox.Group>
               </Combobox.List>
             </Combobox.Popup>
           </Combobox.Positioner>
         </Combobox.Portal>
-      </Combobox.Root>,
-    );
+      </Combobox.Root>
+    ));
 
     expect(screen.getByTestId('group')).toBeEmptyDOMElement();
   });

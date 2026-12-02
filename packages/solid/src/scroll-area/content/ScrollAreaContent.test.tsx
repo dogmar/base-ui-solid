@@ -1,13 +1,13 @@
-import { describeConformance } from '#test-utils';
+import { captureRenderError, describeConformance } from '#test-utils';
 import { describe, it, expect } from 'vitest';
 import { flush } from 'solid-js';
 import { render, screen } from '@solidjs/testing-library';
 import { ScrollArea } from '..';
 
 describe('<ScrollArea.Content />', () => {
-  it('throws a descriptive error when rendered outside <ScrollArea.Viewport>', () => {
-    expect(() =>
-      render(() => (
+  it('throws a descriptive error when rendered outside <ScrollArea.Viewport>', async () => {
+    expect(
+      await captureRenderError(() => (
         <ScrollArea.Root>
           <ScrollArea.Content />
         </ScrollArea.Root>

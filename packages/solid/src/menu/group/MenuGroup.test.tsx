@@ -1,4 +1,4 @@
-import { createRenderer , describeConformance } from '#test-utils';
+import { createRenderer, describeConformance } from '#test-utils';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { flush } from 'solid-js';
 import { render, screen } from '@solidjs/testing-library';
@@ -13,6 +13,7 @@ async function flushMicrotasks() {
 }
 
 describe('<Menu.Group />', () => {
+  const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as any).BASE_UI_ANIMATIONS_DISABLED = true;
   });
@@ -71,7 +72,6 @@ describe('<Menu.Group />', () => {
     }),
   );
 
-  const { render: renderUpstream } = createRenderer();
   it('renders a div with the `group` role', async () => {
     await renderUpstream(() => <Menu.Group />);
     expect(screen.getByRole('group')).toBeVisible();

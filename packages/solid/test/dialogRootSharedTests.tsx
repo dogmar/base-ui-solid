@@ -1,10 +1,10 @@
-import { createRef } from '../src/solid-utils/refs';
 import { expect, vi, describe, it } from 'vitest';
 import { screen, waitFor } from '@solidjs/testing-library';
-import { act } from './wait';
 import type { AlertDialog } from '@base-ui/solid/alert-dialog';
 import type { Dialog } from '@base-ui/solid/dialog';
 import type { createRenderer } from '#test-utils';
+import { act } from './wait';
+import { createRef } from '../src/solid-utils/refs';
 import { REASONS } from '../src/internals/reasons';
 
 /**
@@ -26,16 +26,16 @@ export function dialogRootSharedTests(config: DialogRootSharedTestsConfig) {
       it('reports the trigger and reason when opened by a trigger and closed by a close button', async () => {
         const handleOpenChange = vi.fn();
 
-        const { user } = await render(
-          () => <Root onOpenChange={handleOpenChange}>
+        const { user } = await render(() => (
+          <Root onOpenChange={handleOpenChange}>
             <Trigger>Open</Trigger>
             <Portal>
               <Popup>
                 <Close>Close</Close>
               </Popup>
             </Portal>
-          </Root>,
-        );
+          </Root>
+        ));
 
         const trigger = screen.getByRole('button', { name: 'Open' });
         await user.click(trigger);
@@ -60,15 +60,15 @@ export function dialogRootSharedTests(config: DialogRootSharedTestsConfig) {
       it('reports the trigger the popup was opened from for an Escape close', async () => {
         const handleOpenChange = vi.fn();
 
-        const { user } = await render(
-          () => <Root onOpenChange={handleOpenChange}>
+        const { user } = await render(() => (
+          <Root onOpenChange={handleOpenChange}>
             <Trigger>Open A</Trigger>
             <Trigger>Open B</Trigger>
             <Portal>
               <Popup />
             </Portal>
-          </Root>,
-        );
+          </Root>
+        ));
 
         const triggerB = screen.getByRole('button', { name: 'Open B' });
         await user.click(triggerB);
@@ -88,8 +88,8 @@ export function dialogRootSharedTests(config: DialogRootSharedTestsConfig) {
       it('unmounts the popup when the `unmount` method is called', async () => {
         const actionsRef = createRef<Dialog.Root.Actions>();
 
-        const { user } = await render(
-          () => <Root
+        const { user } = await render(() => (
+          <Root
             actionsRef={actionsRef}
             onOpenChange={(open, details) => {
               if (!open) {
@@ -101,8 +101,8 @@ export function dialogRootSharedTests(config: DialogRootSharedTestsConfig) {
             <Portal>
               <Popup />
             </Portal>
-          </Root>,
-        );
+          </Root>
+        ));
 
         const trigger = screen.getByRole('button', { name: 'Open' });
         await user.click(trigger);
@@ -125,8 +125,8 @@ export function dialogRootSharedTests(config: DialogRootSharedTestsConfig) {
         const actionsRef = createRef<Dialog.Root.Actions>();
         let shouldPreventUnmount = true;
 
-        const { user } = await render(
-          () => <Root
+        const { user } = await render(() => (
+          <Root
             actionsRef={actionsRef}
             onOpenChange={(open, details) => {
               if (!open && shouldPreventUnmount) {
@@ -141,8 +141,8 @@ export function dialogRootSharedTests(config: DialogRootSharedTestsConfig) {
                 <Close>Close</Close>
               </Popup>
             </Portal>
-          </Root>,
-        );
+          </Root>
+        ));
 
         const trigger = screen.getByRole('button', { name: 'Open' });
         await user.click(trigger);
@@ -173,13 +173,13 @@ export function dialogRootSharedTests(config: DialogRootSharedTestsConfig) {
         const actionsRef = createRef<Dialog.Root.Actions>();
         const handleOpenChange = vi.fn();
 
-        await render(
-          () => <Root defaultOpen actionsRef={actionsRef} onOpenChange={handleOpenChange}>
+        await render(() => (
+          <Root defaultOpen actionsRef={actionsRef} onOpenChange={handleOpenChange}>
             <Portal>
               <Popup />
             </Portal>
-          </Root>,
-        );
+          </Root>
+        ));
 
         expect(screen.getByRole(popupRole)).toBeVisible();
 
@@ -200,8 +200,8 @@ export function dialogRootSharedTests(config: DialogRootSharedTestsConfig) {
     describe('imperative actions on the handle', () => {
       it('opens with a payload set programmatically', async () => {
         const handle = createHandle<number>();
-        await render(
-          () => <div>
+        await render(() => (
+          <div>
             <Trigger handle={handle} id="trigger-1" payload={1}>
               Trigger 1
             </Trigger>
@@ -215,8 +215,8 @@ export function dialogRootSharedTests(config: DialogRootSharedTestsConfig) {
                 </Portal>
               )}
             </Root>
-          </div>,
-        );
+          </div>
+        ));
 
         const trigger1 = screen.getByRole('button', { name: 'Trigger 1' });
         const trigger2 = screen.getByRole('button', { name: 'Trigger 2' });

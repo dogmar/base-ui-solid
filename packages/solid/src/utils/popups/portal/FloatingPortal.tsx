@@ -1,9 +1,9 @@
-import { IsolateChildren } from '../../../solid-utils/isolateChildren';
 import { createEffect, createRenderEffect, createSignal, omit, Show } from 'solid-js';
 import type { Accessor } from 'solid-js';
 import { isServer, Portal } from '@solidjs/web';
 import type { JSX } from '@solidjs/web';
 import { isNode } from '@floating-ui/utils/dom';
+import { IsolateChildren } from '../../../solid-utils/isolateChildren';
 import { addEventListener } from '../../../base-utils/addEventListener';
 import { mergeCleanups } from '../../../base-utils/mergeCleanups';
 import { EMPTY_OBJECT } from '../../../base-utils/empty';
@@ -207,12 +207,8 @@ export function useFloatingPortalNode(
  * while retaining its location in the component tree.
  * @see https://floating-ui.com/docs/FloatingPortal
  *
- * WARNING: do not wrap this component directly in an element-less context
- * provider. Its focus-guard section exposes live accessors that the provider's
- * children resolution subscribes to, and each flip re-creates the whole portal
- * (unbounded remount loop). Portal parts that provide their own context render
- * `IsolatedFloatingPortalLite` instead and emit the aria-owns owner span
- * themselves (see MenuPortal).
+ * Child resolution is isolated so focus-guard updates do not recreate the portal
+ * when it is rendered beneath an element-less context provider.
  * @internal
  */
 export function FloatingPortal(componentProps: FloatingPortal.Props<any>): JSX.Element {
@@ -321,58 +317,64 @@ export function FloatingPortal(componentProps: FloatingPortal.Props<any>): JSX.E
   return (
     <>
       {portalSubtree}
-      <PortalContext value={portalContextValue}><IsolateChildren>
-        <Show when={shouldRenderGuards() && portalNode()}>
-          {(node) => (
-            <FocusGuard
-              data-type="outside"
-              ref={beforeOutsideRef}
-              onFocus={(event: FocusEvent) => {
-                if (isOutsideEvent(event, node())) {
-                  beforeInsideRef.current?.focus();
-                } else {
-                  const state = focusManagerState();
-                  const domReference = state ? state.domReference : null;
-                  const prevTabbable = getPreviousTabbable(domReference);
-                  prevTabbable?.focus();
-                }
-              }}
-            />
-          )}
-        </Show>
-        <Show when={shouldRenderGuards() && portalNode()}>
-          <span
-            role={componentProps.portalOwnerRole}
-            aria-owns={portalNodeId()}
-            style={ownerVisuallyHidden}
-          />
-        </Show>
-        <Show when={portalNode()}>
-          {(node) => <Portal mount={node()}><IsolateChildren>{componentProps.children}</IsolateChildren></Portal>}
-        </Show>
-        <Show when={shouldRenderGuards() && portalNode()}>
-          {(node) => (
-            <FocusGuard
-              data-type="outside"
-              ref={afterOutsideRef}
-              onFocus={(event: FocusEvent) => {
-                if (isOutsideEvent(event, node())) {
-                  afterInsideRef.current?.focus();
-                } else {
-                  const state = focusManagerState();
-                  const domReference = state ? state.domReference : null;
-                  const nextTabbable = getNextTabbable(domReference);
-                  nextTabbable?.focus();
-
-                  if (state?.closeOnFocusOut) {
-                    state?.onOpenChange(false, createChangeEventDetails(REASONS.focusOut, event));
+      <PortalContext value={portalContextValue}>
+        <IsolateChildren>
+          <Show when={shouldRenderGuards() && portalNode()}>
+            {(node) => (
+              <FocusGuard
+                data-type="outside"
+                ref={beforeOutsideRef}
+                onFocus={(event: FocusEvent) => {
+                  if (isOutsideEvent(event, node())) {
+                    beforeInsideRef.current?.focus();
+                  } else {
+                    const state = focusManagerState();
+                    const domReference = state ? state.domReference : null;
+                    const prevTabbable = getPreviousTabbable(domReference);
+                    prevTabbable?.focus();
                   }
-                }
-              }}
+                }}
+              />
+            )}
+          </Show>
+          <Show when={shouldRenderGuards() && portalNode()}>
+            <span
+              role={componentProps.portalOwnerRole}
+              aria-owns={portalNodeId()}
+              style={ownerVisuallyHidden}
             />
-          )}
-        </Show>
-      </IsolateChildren></PortalContext>
+          </Show>
+          <Show when={portalNode()}>
+            {(node) => (
+              <Portal mount={node()}>
+                <IsolateChildren>{componentProps.children}</IsolateChildren>
+              </Portal>
+            )}
+          </Show>
+          <Show when={shouldRenderGuards() && portalNode()}>
+            {(node) => (
+              <FocusGuard
+                data-type="outside"
+                ref={afterOutsideRef}
+                onFocus={(event: FocusEvent) => {
+                  if (isOutsideEvent(event, node())) {
+                    afterInsideRef.current?.focus();
+                  } else {
+                    const state = focusManagerState();
+                    const domReference = state ? state.domReference : null;
+                    const nextTabbable = getNextTabbable(domReference);
+                    nextTabbable?.focus();
+
+                    if (state?.closeOnFocusOut) {
+                      state?.onOpenChange(false, createChangeEventDetails(REASONS.focusOut, event));
+                    }
+                  }
+                }}
+              />
+            )}
+          </Show>
+        </IsolateChildren>
+      </PortalContext>
     </>
   );
 }

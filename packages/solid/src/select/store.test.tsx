@@ -18,6 +18,7 @@ async function flushMicrotasks() {
 }
 
 describe('select store synchronization', () => {
+  const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as any).BASE_UI_ANIMATIONS_DISABLED = true;
   });
@@ -133,7 +134,6 @@ describe('select store synchronization', () => {
     expect(handleValueChange).not.toHaveBeenCalled();
   });
 
-  const { render: renderUpstream } = createRenderer();
   it('provides setOpen to a descendant ref callback on the first commit', async () => {
     const handleOpenChange = vi.fn();
     let invoked = false;

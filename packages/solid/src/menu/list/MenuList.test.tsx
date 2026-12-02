@@ -1,4 +1,4 @@
-import { createRenderer , act , describeConformance } from '#test-utils';
+import { createRenderer, act, describeConformance } from '#test-utils';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createSignal, flush } from 'solid-js';
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
@@ -16,6 +16,7 @@ async function flushMicrotasks() {
 // The filterable `Menu.List` behavior is covered by `filter-root/MenuFilterRoot.test.tsx`; only the
 // plain-menu behavior is covered here.
 describe('<Menu.List /> in a plain menu', () => {
+  const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as any).BASE_UI_ANIMATIONS_DISABLED = true;
   });
@@ -221,7 +222,6 @@ describe('<Menu.List /> in a plain menu', () => {
     }),
   );
 
-  const { render: renderUpstream } = createRenderer();
   it('replays keys from an item that holds real focus and activates on Enter', async () => {
     const onClick = vi.fn();
     const { user } = await renderUpstream(() => (

@@ -1,4 +1,4 @@
-import { isJSDOM , createRenderer , describeConformance } from '#test-utils';
+import { isJSDOM, createRenderer, describeConformance } from '#test-utils';
 import { expect, vi, describe, it } from 'vitest';
 import { flush } from 'solid-js';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
@@ -14,6 +14,7 @@ async function flushMicrotasks() {
 }
 
 describe('<Toolbar.Button />', () => {
+  const { render: renderUpstream } = createRenderer();
   describe('ARIA attributes', () => {
     it('renders a button', async () => {
       render(() => (
@@ -143,7 +144,6 @@ describe('<Toolbar.Button />', () => {
       expect(button).toHaveAttribute('data-disabled');
       expect(button).toHaveAttribute('aria-disabled', 'true');
     });
-  
 
     it.skipIf(isJSDOM)('allows hover handlers while blocking activation', async () => {
       const handleClick = vi.fn();
@@ -169,8 +169,7 @@ describe('<Toolbar.Button />', () => {
 
       expect(handleClick).toHaveBeenCalledTimes(0);
     });
-  
-});
+  });
 
   describeConformance(
     (props) => <Toolbar.Button {...props} />,
@@ -184,7 +183,6 @@ describe('<Toolbar.Button />', () => {
     }),
   );
 
-  const { render: renderUpstream } = createRenderer();
   describe('prop: nativeButton', () => {
     it('custom element: dispatches real clicks from Space keyboard activation', async () => {
       const handleClick = vi.fn();
@@ -224,7 +222,6 @@ describe('<Toolbar.Button />', () => {
       expect(handleClick).toHaveBeenCalledTimes(1);
       expect(handleAncestorClick).toHaveBeenCalledTimes(1);
     });
-  
 
     it('custom element: dispatches real clicks from Enter keyboard activation', async () => {
       const handleClick = vi.fn();
@@ -264,10 +261,5 @@ describe('<Toolbar.Button />', () => {
       expect(handleClick).toHaveBeenCalledTimes(1);
       expect(handleAncestorClick).toHaveBeenCalledTimes(1);
     });
-  
-});
-
-  
-
-  
+  });
 });

@@ -1,8 +1,7 @@
-import { waitFor } from '@solidjs/testing-library';
-import { createRenderer , describeConformance } from '#test-utils';
+import { waitFor, render, screen } from '@solidjs/testing-library';
+import { createRenderer, describeConformance } from '#test-utils';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { flush } from 'solid-js';
-import { render, screen } from '@solidjs/testing-library';
 import { Combobox } from '..';
 
 async function flushMicrotasks() {
@@ -14,6 +13,7 @@ async function flushMicrotasks() {
 }
 
 describe('<Combobox.Group />', () => {
+  const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as any).BASE_UI_ANIMATIONS_DISABLED = true;
   });
@@ -106,25 +106,28 @@ describe('<Combobox.Group />', () => {
     }),
   );
 
-  const { render: renderUpstream } = createRenderer();
   it('should render group with label', async () => {
     await renderUpstream(() => (
       <Combobox.Root open>
         <Combobox.Input />
         <Combobox.Portal>
-          <Combobox.Positioner><Combobox.Popup>
-            <Combobox.Group>
-              <Combobox.GroupLabel>Fruits</Combobox.GroupLabel>
-              <Combobox.Item value="apple">Apple</Combobox.Item>
-              <Combobox.Item value="banana">Banana</Combobox.Item>
-            </Combobox.Group>
-          </Combobox.Popup></Combobox.Positioner>
+          <Combobox.Positioner>
+            <Combobox.Popup>
+              <Combobox.Group>
+                <Combobox.GroupLabel>Fruits</Combobox.GroupLabel>
+                <Combobox.Item value="apple">Apple</Combobox.Item>
+                <Combobox.Item value="banana">Banana</Combobox.Item>
+              </Combobox.Group>
+            </Combobox.Popup>
+          </Combobox.Positioner>
         </Combobox.Portal>
       </Combobox.Root>
     ));
 
     expect(screen.getByRole('group')).toHaveAttribute('aria-labelledby');
-    await waitFor(() => { expect(screen.getByText('Fruits')).toBeVisible(); });
+    await waitFor(() => {
+      expect(screen.getByText('Fruits')).toBeVisible();
+    });
   });
 
   it('should associate label with group', async () => {

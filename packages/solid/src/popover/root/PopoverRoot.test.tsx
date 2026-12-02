@@ -1,4 +1,4 @@
-import { createRenderer , act , flushMicrotasks , isJSDOM } from '#test-utils';
+import { popupConformanceTests, createRenderer, act, flushMicrotasks, isJSDOM } from '#test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSignal, flush } from 'solid-js';
 import type { JSX } from '@solidjs/web';
@@ -135,6 +135,7 @@ function getInternalBackdrop(): Element | null {
 }
 
 describe.skipIf(!isJSDOM)('<Popover.Root />', () => {
+  const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = true;
   });
@@ -694,7 +695,6 @@ describe.skipIf(!isJSDOM)('<Popover.Root />', () => {
     });
   });
 
-  const { render: renderUpstream } = createRenderer();
   describe('when using $name', () => {
     describe('nested popup interactions', () => {
       it('keeps the parent popover open when press starts in nested popover and ends outside', async () => {
@@ -833,7 +833,9 @@ describe.skipIf(!isJSDOM)('<Popover.Root />', () => {
       fireEvent.mouseEnter(childTrigger);
       fireEvent.mouseMove(childTrigger);
       await screen.findByTestId('child');
-      await waitFor(() => { expect(screen.getByTestId('parent')).toBeVisible(); });
+      await waitFor(() => {
+        expect(screen.getByTestId('parent')).toBeVisible();
+      });
 
       const childPositioner = screen.getByTestId('child-positioner');
       fireEvent.mouseLeave(childTrigger, { relatedTarget: childPositioner });
@@ -841,10 +843,13 @@ describe.skipIf(!isJSDOM)('<Popover.Root />', () => {
       fireEvent.mouseEnter(childPositioner);
       await flushMicrotasks();
 
-      await waitFor(() => { expect(screen.getByTestId('parent')).toBeVisible(); });
-      await waitFor(() => { expect(screen.getByTestId('child')).toBeVisible(); });
+      await waitFor(() => {
+        expect(screen.getByTestId('parent')).toBeVisible();
+      });
+      await waitFor(() => {
+        expect(screen.getByTestId('child')).toBeVisible();
+      });
     });
-  
 
     it('closes only a kept-mounted nested popover on Escape from the parent while it is open, then the parent', async () => {
       const { user } = await renderUpstream(() => (
@@ -891,10 +896,7 @@ describe.skipIf(!isJSDOM)('<Popover.Root />', () => {
         expect(screen.queryByTestId('parent')).toBe(null);
       });
     });
-  
-});
-
-  
+  });
 });
 
 describe.skipIf(!isJSDOM)('<Popover.Root /> with real timers', () => {
@@ -1359,4 +1361,20 @@ describe.skipIf(!isJSDOM)('<Popover.Root /> with real timers', () => {
       });
     });
   });
+});
+
+popupConformanceTests({
+  createComponent: (props) => (
+    <Popover.Root {...props.root}>
+      <Popover.Trigger {...props.trigger}>Open menu</Popover.Trigger>
+      <Popover.Portal {...props.portal}>
+        <Popover.Positioner>
+          <Popover.Popup {...props.popup}>Content</Popover.Popup>
+        </Popover.Positioner>
+      </Popover.Portal>
+    </Popover.Root>
+  ),
+  render: createRenderer().render,
+  triggerMouseAction: 'click',
+  expectedPopupRole: 'dialog',
 });

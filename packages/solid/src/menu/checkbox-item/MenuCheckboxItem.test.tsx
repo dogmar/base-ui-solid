@@ -1,4 +1,4 @@
-import { isJSDOM , createRenderer , act , describeConformance } from '#test-utils';
+import { isJSDOM, createRenderer, act, describeConformance } from '#test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSignal, flush } from 'solid-js';
 import type { JSX } from '@solidjs/web';
@@ -35,6 +35,7 @@ function CheckboxMenu(props: {
 }
 
 describe('<Menu.CheckboxItem />', () => {
+  const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as any).BASE_UI_ANIMATIONS_DISABLED = true;
   });
@@ -218,7 +219,6 @@ describe('<Menu.CheckboxItem />', () => {
     }),
   );
 
-  const { render: renderUpstream } = createRenderer();
   describe('state management', () => {
     it.each([
       { checked: true, ariaChecked: 'true', dataState: 'checked' },
@@ -247,7 +247,6 @@ describe('<Menu.CheckboxItem />', () => {
         expect(item).toHaveAttribute(`data-${dataState}`, '');
       },
     );
-  
 
     it('toggles the checked state when clicked', async () => {
       const { user } = await renderUpstream(() => (
@@ -277,7 +276,6 @@ describe('<Menu.CheckboxItem />', () => {
       expect(item).toHaveAttribute('aria-checked', 'false');
       expect(item).toHaveAttribute('data-unchecked', '');
     });
-  
 
     it('toggles with Space after closing during typeahead and reopening', async () => {
       const { user } = await renderUpstream(() => (
@@ -317,7 +315,6 @@ describe('<Menu.CheckboxItem />', () => {
       await user.keyboard('[Space]');
       expect(item).toHaveAttribute('aria-checked', 'true');
     });
-  
 
     it.skipIf(isJSDOM)(
       'does not toggle when Space is pressed during an active typeahead session',
@@ -355,7 +352,6 @@ describe('<Menu.CheckboxItem />', () => {
         expect(itemTwo).toHaveAttribute('aria-checked', 'false');
       },
     );
-  
 
     it('calls `onCheckedChange` when the item is clicked', async () => {
       const onCheckedChange = vi.fn();
@@ -386,7 +382,6 @@ describe('<Menu.CheckboxItem />', () => {
       expect(onCheckedChange.mock.calls.length).toBe(2);
       expect(onCheckedChange.mock.lastCall?.[0]).toBe(false);
     });
-  
 
     it('does not toggle when `onCheckedChange` cancels the event', async () => {
       const { user } = await renderUpstream(() => (
@@ -417,7 +412,6 @@ describe('<Menu.CheckboxItem />', () => {
       expect(item).toHaveAttribute('aria-checked', 'false');
       expect(item).not.toHaveAttribute('data-checked');
     });
-  
 
     it('keeps the state when closed and reopened', async () => {
       const { user } = await renderUpstream(() => (
@@ -450,20 +444,7 @@ describe('<Menu.CheckboxItem />', () => {
       expect(itemAfterReopen).toHaveAttribute('aria-checked', 'true');
       expect(itemAfterReopen).toHaveAttribute('data-checked');
     });
-  
-});
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
+  });
 
   describe('prop: closeOnClick', () => {
     it('when `closeOnClick=true`, closes the menu when the item is clicked', async () => {
@@ -488,7 +469,6 @@ describe('<Menu.CheckboxItem />', () => {
 
       expect(screen.queryByRole('menu')).toBe(null);
     });
-  
 
     it('does not close the menu when the item is clicked by default', async () => {
       const { user } = await renderUpstream(() => (
@@ -512,10 +492,7 @@ describe('<Menu.CheckboxItem />', () => {
 
       expect(screen.queryByRole('menu')).not.toBe(null);
     });
-  
-});
-
-  
+  });
 
   describe('prop: focusableWhenDisabled', () => {
     it('can be focused but not interacted with when disabled', async () => {

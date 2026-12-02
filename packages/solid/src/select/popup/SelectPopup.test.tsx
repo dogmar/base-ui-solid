@@ -1,5 +1,12 @@
-import { isJSDOM , createRenderer , act , describeConformance } from '#test-utils';
-import { waitFor , fireEvent, render, screen } from '@solidjs/testing-library';
+import {
+  captureRenderError,
+  popupFocusPropsTests,
+  isJSDOM,
+  createRenderer,
+  act,
+  describeConformance,
+} from '#test-utils';
+import { waitFor, fireEvent, render, screen } from '@solidjs/testing-library';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { flush } from 'solid-js';
 import { Select } from '..';
@@ -13,6 +20,7 @@ async function flushMicrotasks() {
 }
 
 describe('<Select.Popup />', () => {
+  const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as any).BASE_UI_ANIMATIONS_DISABLED = true;
   });
@@ -132,18 +140,17 @@ describe('<Select.Popup />', () => {
     }),
   );
 
-  const { render: renderUpstream } = createRenderer();
   it('throws a descriptive error when rendered outside <Select.Positioner>', async () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     try {
       await expect(
-        renderUpstream(() => (
+        await captureRenderError(() => (
           <Select.Root open>
             <Select.Popup />
           </Select.Root>
         )),
-      ).rejects.toThrow(
+      ).toThrow(
         'Base UI: SelectPositionerContext is missing. SelectPositioner parts must be placed within <Select.Positioner>.',
       );
     } finally {
@@ -458,5 +465,27 @@ describe('<Select.Popup />', () => {
       expect(trigger).toHaveAttribute('aria-expanded', 'false');
     });
     expect(finalFocus).toHaveBeenLastCalledWith('keyboard');
+  });
+});
+
+describe('focus conformance', () => {
+  popupFocusPropsTests({
+    render: createRenderer().render,
+    initialFocus: false,
+    triggerRole: 'combobox',
+    alwaysMounted: true,
+    createComponent: ({ children, finalFocus }) => (
+      <Select.Root>
+        <Select.Trigger>Open</Select.Trigger>
+        <Select.Portal>
+          <Select.Positioner>
+            <Select.Popup finalFocus={finalFocus}>
+              {children}
+              <Select.Item value="close">Close</Select.Item>
+            </Select.Popup>
+          </Select.Positioner>
+        </Select.Portal>
+      </Select.Root>
+    ),
   });
 });

@@ -1,4 +1,4 @@
-import { createRenderer , isJSDOM , describeConformance } from '#test-utils';
+import { captureRenderError, createRenderer, isJSDOM, describeConformance } from '#test-utils';
 import { expect, vi, describe, it } from 'vitest';
 import { createSignal, flush, Show } from 'solid-js';
 import { render, screen, waitFor } from '@solidjs/testing-library';
@@ -16,11 +16,12 @@ async function settle() {
 }
 
 describe('<Tabs.Panel />', () => {
+  const { render: renderUpstream } = createRenderer();
   it('throws a descriptive error when rendered outside <Tabs.Root>', async () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     try {
-      expect(() => render(() => <Tabs.Panel value="1" keepMounted />)).toThrow(
+      expect(await captureRenderError(() => <Tabs.Panel value="1" keepMounted />)).toThrow(
         'Base UI: TabsRootContext is missing. Tabs parts must be placed within <Tabs.Root>.',
       );
     } finally {
@@ -171,7 +172,6 @@ describe('<Tabs.Panel />', () => {
     }),
   );
 
-  const { render: renderUpstream } = createRenderer();
   describe.skipIf(isJSDOM)('browser behavior', () => {
     describe('animations', () => {
       it('triggers enter animation via data-starting-style when mounting', async () => {
@@ -195,7 +195,7 @@ describe('<Tabs.Panel />', () => {
 
         const { user } = await renderUpstream(() => (
           <div>
-            { }
+            {}
             <style innerHTML={style} />
             <Tabs.Root defaultValue="one">
               <Tabs.List>
@@ -225,7 +225,6 @@ describe('<Tabs.Panel />', () => {
 
         expect(screen.getByTestId('panel-two')).not.toBeNull();
       });
-    
 
       it('applies data-ending-style before unmount', async () => {
         globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
@@ -244,7 +243,7 @@ describe('<Tabs.Panel />', () => {
 
         const { user } = await renderUpstream(() => (
           <div>
-            { }
+            {}
             <style innerHTML={style} />
             <Tabs.Root defaultValue="one">
               <Tabs.List>
@@ -271,13 +270,6 @@ describe('<Tabs.Panel />', () => {
           expect(screen.queryByTestId('panel-one')).toBeNull();
         });
       });
-    
-});
-  
-
-    
-  
-});
-
-  
+    });
+  });
 });

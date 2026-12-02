@@ -1,4 +1,4 @@
-import { isJSDOM , createRenderer , describeConformance } from '#test-utils';
+import { captureRenderError, isJSDOM, createRenderer, describeConformance } from '#test-utils';
 import { describe, it, expect } from 'vitest';
 import { flush } from 'solid-js';
 import { render, screen } from '@solidjs/testing-library';
@@ -11,8 +11,9 @@ async function settle() {
 }
 
 describe('<Accordion.Item />', () => {
-  it('throws when rendered outside an Accordion.Root', () => {
-    expect(() => render(() => <Accordion.Item />)).toThrow(
+  const { render: renderUpstream } = createRenderer();
+  it('throws when rendered outside an Accordion.Root', async () => {
+    expect(await captureRenderError(() => <Accordion.Item />)).toThrow(
       'Base UI: AccordionRootContext is missing. Accordion parts must be placed within <Accordion.Root>.',
     );
   });
@@ -66,7 +67,6 @@ describe('<Accordion.Item />', () => {
     }),
   );
 
-  const { render: renderUpstream } = createRenderer();
   describe('state', () => {
     it.skipIf(isJSDOM)(
       'does not report hidden=true after the item has started opening',

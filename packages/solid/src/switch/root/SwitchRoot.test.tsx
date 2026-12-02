@@ -1,5 +1,4 @@
-import { hiddenInputSizeTests } from '#test-utils';
-import { createRenderer , describeConformance } from '#test-utils';
+import { hiddenInputSizeTests, createRenderer, describeConformance } from '#test-utils';
 import { describe, it, expect } from 'vitest';
 import { createSignal, flush, Show } from 'solid-js';
 import { render, screen, fireEvent, waitFor } from '@solidjs/testing-library';
@@ -10,6 +9,7 @@ import { Form } from '../../form';
 import { createRef } from '../../solid-utils/refs';
 
 describe('<Switch.Root />', () => {
+  const { render: renderUpstream } = createRenderer();
   describe('interactions', () => {
     it('should change its state when clicked', async () => {
       render(() => <Switch.Root />);
@@ -82,7 +82,6 @@ describe('<Switch.Root />', () => {
         expect(switchEl).toHaveAttribute('aria-checked', 'true');
       },
     );
-  
 
     it('tolerates imperative interaction in its ref callback before the hidden input mounts', async () => {
       await renderUpstream(() => (
@@ -99,8 +98,7 @@ describe('<Switch.Root />', () => {
 
       expect(screen.getByRole('switch')).toHaveAttribute('aria-checked', 'false');
     });
-  
-});
+  });
 
   describe('extra props', () => {
     it('should override the built-in attributes', () => {
@@ -346,7 +344,6 @@ describe('<Switch.Root />', () => {
       expect(handleParentClick).toHaveBeenCalledTimes(0);
       expect(screen.getByRole('switch')).toHaveAttribute('aria-checked', 'true');
     });
-  
 
     it.each([false, true])(
       'propagates a single click event to ancestors per user click (nativeButton=%s)',
@@ -364,7 +361,6 @@ describe('<Switch.Root />', () => {
         expect(screen.getByRole('switch')).toHaveAttribute('aria-checked', 'true');
       },
     );
-  
 
     it.each([false, true])(
       'does not propagate to ancestors when stopPropagation() is called (nativeButton=%s)',
@@ -386,8 +382,7 @@ describe('<Switch.Root />', () => {
         expect(screen.getByRole('switch')).toHaveAttribute('aria-checked', 'true');
       },
     );
-  
-});
+  });
 
   describe('prop: disabled', () => {
     it('uses aria-disabled instead of HTML disabled', () => {
@@ -1271,16 +1266,9 @@ describe('<Switch.Root />', () => {
       render,
     }),
   );
-
-  const { render: renderUpstream } = createRenderer();
-  
-
-  
-
-  
 });
 
 hiddenInputSizeTests({
-    render: createRenderer().render,
-    createComponent: (props) => <Switch.Root {...props} />,
-  });
+  render: createRenderer().render,
+  createComponent: (props) => <Switch.Root {...props} />,
+});

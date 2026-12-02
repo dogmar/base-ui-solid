@@ -1,10 +1,11 @@
-import { createRenderer , describeConformance } from '#test-utils';
+import { captureRenderError, createRenderer, describeConformance } from '#test-utils';
 import { describe, it, expect } from 'vitest';
 import { Show, createSignal, flush } from 'solid-js';
 import { render, screen } from '@solidjs/testing-library';
 import { Meter } from '..';
 
 describe('<Meter.Label />', () => {
+  const { render: renderUpstream } = createRenderer();
   it('renders a span with role="presentation"', () => {
     render(() => (
       <Meter.Root value={50}>
@@ -40,8 +41,8 @@ describe('<Meter.Label />', () => {
     expect(meter).not.toHaveAttribute('aria-labelledby');
   });
 
-  it('throws a descriptive error when rendered outside <Meter.Root>', () => {
-    expect(() => render(() => <Meter.Label />)).toThrow(
+  it('throws a descriptive error when rendered outside <Meter.Root>', async () => {
+    expect(await captureRenderError(() => <Meter.Label />)).toThrow(
       'Base UI: MeterRootContext is missing. Meter parts must be placed within <Meter.Root>.',
     );
   });
@@ -56,7 +57,6 @@ describe('<Meter.Label />', () => {
     }),
   );
 
-  const { render: renderUpstream } = createRenderer();
   describe('prop: render', () => {
     it('labels the meter with the id of the render element', async () => {
       await renderUpstream(() => (
@@ -70,7 +70,6 @@ describe('<Meter.Label />', () => {
       expect(screen.getByText('Battery')).toHaveAttribute('id', 'custom');
       expect(screen.getByRole('meter')).toHaveAttribute('aria-labelledby', 'custom');
     });
-  
 
     // Deliberately skipped: the same-named upstream test is in ../../../../react/src/meter/label/MeterLabel.test.tsx.
     // React inspects render={<tag id={undefined} />} to suppress its generated id.
@@ -90,8 +89,5 @@ describe('<Meter.Label />', () => {
       expect(screen.getByText('Battery')).not.toHaveAttribute('id');
       expect(screen.getByRole('meter')).not.toHaveAttribute('aria-labelledby');
     });
-  
-});
-
-  
+  });
 });

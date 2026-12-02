@@ -1,4 +1,11 @@
-import { createRenderer , act , flushMicrotasks , describeConformance, isJSDOM } from '#test-utils';
+import {
+  captureRenderError,
+  createRenderer,
+  act,
+  flushMicrotasks,
+  describeConformance,
+  isJSDOM,
+} from '#test-utils';
 import { describe, expect, it, vi } from 'vitest';
 import { flush } from 'solid-js';
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
@@ -14,11 +21,12 @@ async function settle() {
 }
 
 describe.skipIf(!isJSDOM)('<Popover.Trigger />', () => {
-  it('throws a descriptive error when rendered without a root or a handle', () => {
+  const { render: renderUpstream } = createRenderer();
+  it('throws a descriptive error when rendered without a root or a handle', async () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     try {
-      expect(() => render(() => <Popover.Trigger>Trigger</Popover.Trigger>)).toThrow(
+      expect(await captureRenderError(() => <Popover.Trigger>Trigger</Popover.Trigger>)).toThrow(
         'Base UI: <Popover.Trigger> must be either used within a <Popover.Root> component or provided with a handle.',
       );
     } finally {
@@ -181,7 +189,6 @@ describe.skipIf(!isJSDOM)('<Popover.Trigger />', () => {
     }),
   );
 
-  const { render: renderUpstream } = createRenderer();
   describe('prop: disabled', () => {
     it('disables the popover', async () => {
       const { user } = await renderUpstream(() => (
@@ -205,7 +212,6 @@ describe.skipIf(!isJSDOM)('<Popover.Trigger />', () => {
       await user.keyboard('[Tab]');
       expect(document.activeElement).not.toBe(trigger);
     });
-  
 
     it('custom element', async () => {
       const { user } = await renderUpstream(() => (
@@ -230,7 +236,6 @@ describe.skipIf(!isJSDOM)('<Popover.Trigger />', () => {
       await user.keyboard('[Tab]');
       expect(document.activeElement).not.toBe(trigger);
     });
-  
 
     it('does not open on hover when disabled', async () => {
       const { user } = await renderUpstream(() => (
@@ -253,12 +258,7 @@ describe.skipIf(!isJSDOM)('<Popover.Trigger />', () => {
       expect(screen.queryByText('Content')).toBe(null);
       expect(trigger).not.toHaveAttribute('data-popup-open');
     });
-  
-});
-
-  
-
-  
+  });
 
   describe('style hooks', () => {
     it('should have the data-popup-open and data-pressed attributes when open by clicking', async () => {
@@ -277,7 +277,6 @@ describe.skipIf(!isJSDOM)('<Popover.Trigger />', () => {
       expect(trigger).toHaveAttribute('data-popup-open');
       expect(trigger).toHaveAttribute('data-pressed');
     });
-  
 
     it('should have the data-popup-open but not the data-pressed attribute when open by hover', async () => {
       const { user } = await renderUpstream(() => (
@@ -298,7 +297,6 @@ describe.skipIf(!isJSDOM)('<Popover.Trigger />', () => {
       expect(trigger).toHaveAttribute('data-popup-open');
       expect(trigger).not.toHaveAttribute('data-pressed');
     });
-  
 
     it('should not have the data-popup-open and data-pressed attributes when open by click when `openOnHover=true` and `delay=0`', async () => {
       const { user } = await renderUpstream(() => (
@@ -322,7 +320,6 @@ describe.skipIf(!isJSDOM)('<Popover.Trigger />', () => {
 
       expect(trigger).toHaveAttribute('data-popup-open');
     });
-  
 
     it('should have the data-popup-open and data-pressed attributes when open by click when `openOnHover=true`', async () => {
       const { user } = await renderUpstream(() => (
@@ -346,12 +343,5 @@ describe.skipIf(!isJSDOM)('<Popover.Trigger />', () => {
       expect(trigger).toHaveAttribute('data-popup-open');
       expect(trigger).toHaveAttribute('data-pressed');
     });
-  
-});
-
-  
-
-  
-
-  
+  });
 });

@@ -1,4 +1,10 @@
-import { createRenderer , isJSDOM , describeConformance } from '#test-utils';
+import {
+  captureRenderError,
+  positionerConformanceTests,
+  createRenderer,
+  isJSDOM,
+  describeConformance,
+} from '#test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSignal, flush } from 'solid-js';
 import { render, screen, waitFor } from '@solidjs/testing-library';
@@ -16,6 +22,7 @@ async function flushMicrotasks() {
 }
 
 describe('<Menu.Positioner />', () => {
+  const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as any).BASE_UI_ANIMATIONS_DISABLED = true;
   });
@@ -165,18 +172,17 @@ describe('<Menu.Positioner />', () => {
     }),
   );
 
-  const { render: renderUpstream } = createRenderer();
   it('throws when rendered outside Menu.Portal', async () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     try {
       await expect(
-        renderUpstream(() => (
+        await captureRenderError(() => (
           <Menu.Root open>
             <Menu.Positioner />
           </Menu.Root>
         )),
-      ).rejects.toThrow('Base UI: <Menu.Portal> is missing.');
+      ).toThrow('Base UI: <Menu.Portal> is missing.');
     } finally {
       errorSpy.mockRestore();
     }
@@ -221,7 +227,6 @@ describe('<Menu.Positioner />', () => {
         const positioner = screen.getByTestId('positioner');
         expect(positioner.style.getPropertyValue('transform')).toBe(`translate(200px, 100px)`);
       });
-    
 
       it('should accept a non-memoized function as an anchor', async () => {
         function TestComponent() {
@@ -252,12 +257,7 @@ describe('<Menu.Positioner />', () => {
         expect(screen.getByTestId('positioner')).toBeInTheDocument();
         expect(screen.getAllByRole('menuitem')).toHaveLength(2);
       });
-    
-});
-  
-
-    
-  
+    });
 
     describe('prop: keepMounted', () => {
       it('when keepMounted=true, should keep the content mounted when closed', async () => {
@@ -296,7 +296,6 @@ describe('<Menu.Positioner />', () => {
           expect(screen.queryByRole('menu', { hidden: true })).toBeInaccessible();
         });
       });
-    
 
       it('when keepMounted=false, should unmount the content when closed', async () => {
         const { userEvent: user } = await import('vitest/browser');
@@ -331,17 +330,23 @@ describe('<Menu.Positioner />', () => {
           expect(screen.queryByRole('menu', { hidden: true })).toBe(null);
         });
       });
-    
-});
-  
-
-    
-  
+    });
+  });
 });
 
-  
-
-  
-
-  
+positionerConformanceTests({
+  render: createRenderer().render,
+  viewport: true,
+  createComponent: (props) => (
+    <Menu.Root {...props.root}>
+      <Menu.Trigger {...props.trigger}>Trigger</Menu.Trigger>
+      <Menu.Portal>
+        <Menu.Positioner {...props.positioner}>
+          <Menu.Popup {...props.popup}>
+            {props.viewport ? <Menu.Viewport>Popup</Menu.Viewport> : 'Popup'}
+          </Menu.Popup>
+        </Menu.Positioner>
+      </Menu.Portal>
+    </Menu.Root>
+  ),
 });

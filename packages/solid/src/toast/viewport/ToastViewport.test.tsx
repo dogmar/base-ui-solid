@@ -1,5 +1,5 @@
-import { createRenderer , act , describeConformance, isJSDOM } from '#test-utils';
-import { waitFor , fireEvent, render, screen, within } from '@solidjs/testing-library';
+import { captureRenderError, createRenderer, act, describeConformance, isJSDOM } from '#test-utils';
+import { waitFor, fireEvent, render, screen, within } from '@solidjs/testing-library';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flush } from 'solid-js';
 import { Portal } from '@solidjs/web';
@@ -26,6 +26,7 @@ async function click(element: Element) {
 }
 
 describe('<Toast.Viewport />', () => {
+  const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = true;
   });
@@ -132,9 +133,9 @@ describe('<Toast.Viewport />', () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     try {
-      expect(() => {
-        render(() => <Toast.Viewport />);
-      }).toThrow('Base UI: useToastManager must be used within <Toast.Provider>.');
+      expect(await captureRenderError(() => <Toast.Viewport />)).toThrow(
+        'Base UI: useToastManager must be used within <Toast.Provider>.',
+      );
     } finally {
       errorSpy.mockRestore();
     }
@@ -1958,7 +1959,6 @@ describe('<Toast.Viewport />', () => {
     }),
   );
 
-  const { render: renderUpstream } = createRenderer();
   it.skipIf(isJSDOM)('sets the measured frontmost toast height CSS variable', async () => {
     const { user } = await renderUpstream(() => (
       <Toast.Provider>

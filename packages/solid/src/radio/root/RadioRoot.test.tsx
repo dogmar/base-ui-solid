@@ -1,5 +1,4 @@
-import { hiddenInputSizeTests } from '#test-utils';
-import { createRenderer , describeConformance } from '#test-utils';
+import { hiddenInputSizeTests, createRenderer, describeConformance } from '#test-utils';
 import { expect, vi, describe, it } from 'vitest';
 import { flush } from 'solid-js';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
@@ -17,6 +16,7 @@ async function flushMicrotasks() {
 }
 
 describe('<Radio.Root />', () => {
+  const { render: renderUpstream } = createRenderer();
   it('renders a span with role="radio" and a hidden input beside', async () => {
     render(() => (
       <RadioGroup>
@@ -177,7 +177,6 @@ describe('<Radio.Root />', () => {
       expect(screen.getByTestId('radio-b')).toHaveAttribute('aria-checked', 'true');
       expect(handleParentClick).toHaveBeenCalledTimes(0);
     });
-  
 
     it.each([false, true])(
       'propagates a single click event to ancestors per user click (nativeButton=%s)',
@@ -202,7 +201,6 @@ describe('<Radio.Root />', () => {
         expect(screen.getByTestId('radio')).toHaveAttribute('aria-checked', 'true');
       },
     );
-  
 
     it.each([false, true])(
       'does not propagate to ancestors when stopPropagation() is called (nativeButton=%s)',
@@ -228,8 +226,7 @@ describe('<Radio.Root />', () => {
         expect(screen.getByTestId('radio')).toHaveAttribute('aria-checked', 'true');
       },
     );
-  
-});
+  });
 
   describe('prop: disabled', () => {
     it('uses aria-disabled instead of HTML disabled', async () => {
@@ -385,7 +382,6 @@ describe('<Radio.Root />', () => {
     }),
   );
 
-  const { render: renderUpstream } = createRenderer();
   it('associates `id` with the native button when `nativeButton=true`', async () => {
     await renderUpstream(() => (
       <div>
@@ -426,17 +422,13 @@ describe('<Radio.Root />', () => {
     expect(radio).not.toHaveAttribute('aria-labelledby');
     expect(radio).toHaveAccessibleName('Apple');
   });
-
-  
-
-  
 });
 
 hiddenInputSizeTests({
-    render: createRenderer().render,
-    createComponent: (props) => (
-      <RadioGroup {...props}>
-        <Radio.Root value="a" />
-      </RadioGroup>
-    ),
-  });
+  render: createRenderer().render,
+  createComponent: (props) => (
+    <RadioGroup {...props}>
+      <Radio.Root value="a" />
+    </RadioGroup>
+  ),
+});

@@ -706,7 +706,7 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): JSX.Elem
   );
   createRenderEffect(initialFocusDeps, (deps) => {
     if (!deps.open || deps.disabled || !isHTMLElement(deps.floatingFocusElement)) {
-      return;
+      return undefined;
     }
 
     closeTypeRef.current = '';
@@ -717,7 +717,11 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): JSX.Elem
     const previouslyFocusedElement = activeElement(doc);
 
     // Wait for any layout effect state setters to execute to set `tabIndex`.
+    let cancelled = false;
     queueMicrotask(() => {
+      if (cancelled) {
+        return;
+      }
       const initialFocusValueOrFn = props.initialFocus ?? true;
       const resolvedInitialFocus =
         typeof initialFocusValueOrFn === 'function'
@@ -784,6 +788,9 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): JSX.Elem
         },
       });
     });
+    return () => {
+      cancelled = true;
+    };
   });
 
   // Track return focus targets and restore focus on unmount/close.
@@ -940,6 +947,10 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): JSX.Elem
       queueMicrotask(() => {
         if (pendingReturnFocusRef.current === job) {
           pendingReturnFocusRef.current = null;
+        }
+        if (job.cancelled) {
+          preventReturnFocusRef.current = false;
+          return;
         }
         // Resolved here, not in the cleanup: Solid's cleanup runs before the closing popup's DOM
         // is detached, while React's passive-effect cleanup runs after. Candidates such as the

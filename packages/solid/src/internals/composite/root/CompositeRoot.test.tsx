@@ -1,4 +1,4 @@
-import { createRenderer , act } from '#test-utils';
+import { createRenderer, act } from '#test-utils';
 import { expect, vi, describe, it } from 'vitest';
 import { createSignal, flush, Show } from 'solid-js';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
@@ -19,6 +19,7 @@ async function flushMicrotasks() {
 }
 
 describe('Composite', () => {
+  const { render: renderUpstream } = createRenderer();
   const gridItems = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
 
   function IndexedItem(props: { index: number; active?: boolean; testId: string }) {
@@ -419,7 +420,6 @@ describe('Composite', () => {
         expect(item3).toHaveFocus();
       });
     });
-  
 
     it('keeps native input behavior when the composed path starts inside a retargeted host', async () => {
       await renderUpstream(() => (
@@ -463,8 +463,7 @@ describe('Composite', () => {
       expect(item1).toHaveFocus();
       expect(item2).not.toHaveFocus();
     });
-  
-});
+  });
 
   describe('grid', () => {
     it('prevents default for grid navigation outside the configured orientation', async () => {
@@ -1257,7 +1256,4 @@ describe('Composite', () => {
       expect(item3).toHaveFocus();
     });
   });
-
-  const { render: renderUpstream } = createRenderer();
-  
 });

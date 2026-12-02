@@ -1,5 +1,5 @@
-import { createRenderer , flushMicrotasks , act , describeConformance, isJSDOM } from '#test-utils';
-import { waitFor , fireEvent, render, screen } from '@solidjs/testing-library';
+import { createRenderer, flushMicrotasks, act, describeConformance, isJSDOM } from '#test-utils';
+import { waitFor, fireEvent, render, screen } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSignal, flush } from 'solid-js';
@@ -21,6 +21,7 @@ async function tick(ms: number) {
 }
 
 describe.skipIf(!isJSDOM)('<NavigationMenu.Trigger />', () => {
+  const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = true;
     vi.useFakeTimers();
@@ -149,7 +150,6 @@ describe.skipIf(!isJSDOM)('<NavigationMenu.Trigger />', () => {
     }),
   );
 
-  const { render: renderUpstream } = createRenderer();
   it.skipIf(isJSDOM).each([
     ['ArrowDown', '{ArrowDown}'],
     ['Enter', '{Enter}'],

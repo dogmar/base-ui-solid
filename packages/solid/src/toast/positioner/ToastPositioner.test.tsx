@@ -1,4 +1,4 @@
-import { describeConformance } from '#test-utils';
+import { captureRenderError, describeConformance } from '#test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flush, For } from 'solid-js';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
@@ -158,9 +158,9 @@ describe('<Toast.Positioner />', () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     try {
-      expect(() => {
-        render(() => <Toast.Positioner toast={toast} />);
-      }).toThrow('Base UI: useToastManager must be used within <Toast.Provider>.');
+      expect(await captureRenderError(() => <Toast.Positioner toast={toast} />)).toThrow(
+        'Base UI: useToastManager must be used within <Toast.Provider>.',
+      );
     } finally {
       errorSpy.mockRestore();
     }

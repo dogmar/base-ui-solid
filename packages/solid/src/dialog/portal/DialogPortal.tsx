@@ -1,6 +1,7 @@
 import { omit, Show } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import { IsolatedFloatingPortalLite } from '../../utils/popups/portal/IsolatedFloatingPortalLite';
+import { FloatingPortal } from '../../utils/popups/portal/FloatingPortal';
+import { IsolateChildren } from '../../solid-utils/isolateChildren';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useDialogRootContext } from '../root/DialogRootContext';
 import { DialogPortalContext } from './DialogPortalContext';
@@ -25,23 +26,24 @@ export function DialogPortal(props: DialogPortal.Props): JSX.Element {
   const keepMounted = () => props.keepMounted ?? false;
   const shouldRender = () => mounted() || keepMounted();
 
-  // Deviations from React, dictated by the Solid port of the floating-ui
-  // layer: the committed `FloatingPortal` livelocks when it sits under an
-  // element-less provider (see the notes in `IsolatedFloatingPortalLite`), so
-  // the hardened portal is used instead. The portal element also stays in the
-  // DOM while the dialog is closed, with the open/close gate living inside its
-  // children (see the note in `TooltipPortal`).
   return (
-    <DialogPortalContext value={keepMounted}>
-      <IsolatedFloatingPortalLite {...portalProps}>
+    <FloatingPortal {...portalProps}>
+      <DialogPortalContext value={keepMounted}>
         <Show when={shouldRender()}>
-          <Show when={mounted() && modal() === true}>
-            <InternalBackdrop ref={(element) => { store.context.internalBackdropRef.current = element; }} inert={!open()} />
-          </Show>
-          {props.children}
+          <IsolateChildren>
+            <Show when={mounted() && modal() === true}>
+              <InternalBackdrop
+                ref={(element) => {
+                  store.context.internalBackdropRef.current = element;
+                }}
+                inert={!open()}
+              />
+            </Show>
+            {props.children}
+          </IsolateChildren>
         </Show>
-      </IsolatedFloatingPortalLite>
-    </DialogPortalContext>
+      </DialogPortalContext>
+    </FloatingPortal>
   );
 }
 

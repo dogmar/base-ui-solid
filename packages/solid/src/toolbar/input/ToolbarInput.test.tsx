@@ -1,4 +1,4 @@
-import { createRenderer , isJSDOM , describeConformance } from '#test-utils';
+import { createRenderer, isJSDOM, describeConformance } from '#test-utils';
 import { expect, vi, describe, it } from 'vitest';
 import { createSignal, flush } from 'solid-js';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
@@ -16,6 +16,7 @@ async function flushMicrotasks() {
 }
 
 describe('<Toolbar.Input />', () => {
+  const { render: renderUpstream } = createRenderer();
   describe('ARIA attributes', () => {
     it('renders a textbox', async () => {
       render(() => (
@@ -218,7 +219,6 @@ describe('<Toolbar.Input />', () => {
     }),
   );
 
-  const { render: renderUpstream } = createRenderer();
   describe.skipIf(isJSDOM)('browser behavior', () => {
     describe('keyboard navigation', () => {
       it.each<{ orientation: Orientation; nextKey: string; prevKey: string }>([
@@ -259,7 +259,6 @@ describe('<Toolbar.Input />', () => {
         expect(button1).toHaveFocus();
       });
     });
-  
 
     describe('disabled', () => {
       it('does not trap keyboard focus when disabled', async () => {
@@ -292,7 +291,6 @@ describe('<Toolbar.Input />', () => {
         await user.keyboard('[ShiftLeft>][Tab][/ShiftLeft]');
         expect(input).toHaveFocus();
       });
-    
 
       it('does not block vertical roving focus when disabled', async () => {
         const { user } = await renderUpstream(() => (
@@ -323,15 +321,6 @@ describe('<Toolbar.Input />', () => {
         await user.keyboard(`[${ARROW_UP}]`);
         expect(button1).toHaveFocus();
       });
-    
-});
-  
-
-    
-  
-});
-
-  
-
-  
+    });
+  });
 });

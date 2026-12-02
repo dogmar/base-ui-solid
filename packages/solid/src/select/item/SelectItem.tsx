@@ -81,7 +81,11 @@ export function SelectItemPlain(componentProps: SelectItemPlainProps): JSX.Eleme
       }
 
       return () => {
-        delete values[current.index];
+        // Solid can register another item at this index before this effect cleans up.
+        // Do not remove the replacement's value when filtering shifts the list.
+        if (values[current.index] === current.itemValue) {
+          delete values[current.index];
+        }
       };
     },
   );

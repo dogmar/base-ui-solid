@@ -1,5 +1,5 @@
-import { createRenderer , describeConformance } from '#test-utils';
-import { waitFor , fireEvent, render, screen } from '@solidjs/testing-library';
+import { createRenderer, describeConformance } from '#test-utils';
+import { waitFor, fireEvent, render, screen } from '@solidjs/testing-library';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { flush } from 'solid-js';
 import { Menu } from '..';
@@ -13,6 +13,7 @@ async function flushMicrotasks() {
 }
 
 describe('<Menu.Backdrop />', () => {
+  const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as any).BASE_UI_ANIMATIONS_DISABLED = true;
   });
@@ -55,7 +56,6 @@ describe('<Menu.Backdrop />', () => {
     }),
   );
 
-  const { render: renderUpstream } = createRenderer();
   it('sets `pointer-events: none` style on backdrop if opened by hover', async () => {
     const { user } = await renderUpstream(() => (
       <Menu.Root>

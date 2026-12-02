@@ -52,7 +52,7 @@ export function useOpenMethodTriggerProps(
 
     if ('pointerType' in event) {
       // Chrome and Edge correctly use PointerEvent
-      handleTriggerClick(event, event.pointerType as InteractionType);
+      handleTriggerClick(event, (event.pointerType as InteractionType) || lastClickInteractionType);
     } else {
       handleTriggerClick(event, lastClickInteractionType);
     }

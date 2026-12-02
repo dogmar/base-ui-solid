@@ -1,4 +1,4 @@
-import { createRenderer , describeConformance, isJSDOM } from '#test-utils';
+import { captureRenderError, createRenderer, describeConformance, isJSDOM } from '#test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flush } from 'solid-js';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
@@ -13,13 +13,14 @@ async function settle() {
 }
 
 describe.skipIf(!isJSDOM)('<Dialog.Trigger />', () => {
+  const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = true;
   });
 
-  it('throws a descriptive error without a root or handle', () => {
+  it('throws a descriptive error without a root or handle', async () => {
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
-    expect(() => render(() => <Dialog.Trigger>Open</Dialog.Trigger>)).toThrow(
+    expect(await captureRenderError(() => <Dialog.Trigger>Open</Dialog.Trigger>)).toThrow(
       /must be used within <Dialog.Root> or provided with a handle/,
     );
     spy.mockRestore();
@@ -73,7 +74,6 @@ describe.skipIf(!isJSDOM)('<Dialog.Trigger />', () => {
 
       expect(screen.queryByTestId('popup')).toBeNull();
     });
-  
 
     it('custom element', async () => {
       const { user } = await renderUpstream(() => (
@@ -99,8 +99,7 @@ describe.skipIf(!isJSDOM)('<Dialog.Trigger />', () => {
       await user.keyboard('[Tab]');
       expect(document.activeElement).not.toBe(trigger);
     });
-  
-});
+  });
 
   describeConformance(
     (props) => <Dialog.Trigger {...props} />,
@@ -117,7 +116,4 @@ describe.skipIf(!isJSDOM)('<Dialog.Trigger />', () => {
       },
     }),
   );
-
-  const { render: renderUpstream } = createRenderer();
-  
 });

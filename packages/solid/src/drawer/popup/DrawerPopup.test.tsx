@@ -1,4 +1,4 @@
-import { createRenderer , act , describeConformance, isJSDOM } from '#test-utils';
+import { createRenderer, act, describeConformance, isJSDOM } from '#test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flush } from 'solid-js';
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
@@ -13,6 +13,7 @@ async function settle() {
 }
 
 describe.skipIf(!isJSDOM)('<Drawer.Popup />', () => {
+  const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = true;
   });
@@ -249,7 +250,6 @@ describe.skipIf(!isJSDOM)('<Drawer.Popup />', () => {
     }),
   );
 
-  const { render: renderUpstream } = createRenderer();
   it('does not throw when a popup render function produces no element', async () => {
     const popup = () => <Drawer.Popup render={() => null}>Drawer</Drawer.Popup>;
 
@@ -372,7 +372,7 @@ describe.skipIf(!isJSDOM)('<Drawer.Popup />', () => {
       try {
         await renderUpstream(() => (
           <div>
-            { }
+            {}
             <style innerHTML={style} />
             <Drawer.Root open modal={false}>
               <Drawer.Portal>

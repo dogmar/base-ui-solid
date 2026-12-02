@@ -1,10 +1,11 @@
-import { createRenderer , describeConformance } from '#test-utils';
+import { captureRenderError, createRenderer, describeConformance } from '#test-utils';
 import { describe, it, expect } from 'vitest';
 import { createSignal, flush, Show } from 'solid-js';
 import { render, screen } from '@solidjs/testing-library';
 import { Fieldset } from '../index';
 
 describe('<Fieldset.Legend />', () => {
+  const { render: renderUpstream } = createRenderer();
   it('renders a div element', () => {
     render(() => (
       <Fieldset.Root>
@@ -84,8 +85,8 @@ describe('<Fieldset.Legend />', () => {
     expect(screen.getByTestId('legend')).toHaveAttribute('data-disabled', '');
   });
 
-  it('throws a descriptive error when rendered outside <Fieldset.Root>', () => {
-    expect(() => render(() => <Fieldset.Legend />)).toThrow(
+  it('throws a descriptive error when rendered outside <Fieldset.Root>', async () => {
+    expect(await captureRenderError(() => <Fieldset.Legend />)).toThrow(
       'Base UI: FieldsetRootContext is missing. Fieldset parts must be placed within <Fieldset.Root>.',
     );
   });
@@ -100,7 +101,6 @@ describe('<Fieldset.Legend />', () => {
     }),
   );
 
-  const { render: renderUpstream } = createRenderer();
   describe('prop: render', () => {
     it('labels the fieldset with the id of the render element', async () => {
       await renderUpstream(() => (
@@ -114,7 +114,6 @@ describe('<Fieldset.Legend />', () => {
       expect(screen.getByText('Legend')).toHaveAttribute('id', 'custom');
       expect(screen.getByRole('group')).toHaveAttribute('aria-labelledby', 'custom');
     });
-  
 
     // Deliberately skipped: the same-named upstream test is in ../../../../react/src/fieldset/legend/FieldsetLegend.test.tsx.
     // React inspects render={<tag id={undefined} />} to suppress its generated id.
@@ -134,8 +133,5 @@ describe('<Fieldset.Legend />', () => {
       expect(screen.getByText('Legend')).not.toHaveAttribute('id');
       expect(screen.getByRole('group')).not.toHaveAttribute('aria-labelledby');
     });
-  
-});
-
-  
+  });
 });

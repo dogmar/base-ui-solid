@@ -1,5 +1,4 @@
-import { hiddenInputSizeTests } from '#test-utils';
-import { isJSDOM , createRenderer , describeConformance } from '#test-utils';
+import { hiddenInputSizeTests, isJSDOM, createRenderer, describeConformance } from '#test-utils';
 import { describe, it, expect } from 'vitest';
 import { createSignal, flush, Show } from 'solid-js';
 import { render, screen, fireEvent, waitFor } from '@solidjs/testing-library';
@@ -10,6 +9,7 @@ import { Field } from '../../field';
 import { Form } from '../../form';
 
 describe('<Checkbox.Root />', () => {
+  const { render: renderUpstream } = createRenderer();
   describe('ARIA attributes', () => {
     it('sets the correct aria attributes', () => {
       const [required, setRequired] = createSignal(false);
@@ -32,9 +32,9 @@ describe('<Checkbox.Root />', () => {
   });
 
   describe('id', () => {
-    it.each([false, true])(
-      'drops an explicit id when the prop is removed (nativeButton=%s)',
-      async (nativeButton) => {
+    it.each([{ nativeButton: false }, { nativeButton: true }])(
+      'drops an explicit id when the prop is removed (nativeButton=$nativeButton)',
+      async ({ nativeButton }) => {
         const [id, setId] = createSignal<string | undefined>('explicit');
 
         render(() => (
@@ -145,11 +145,10 @@ describe('<Checkbox.Root />', () => {
       expect(handleParentClick).toHaveBeenCalledTimes(0);
       expect(screen.getByTestId('checkbox')).toHaveAttribute('aria-checked', 'true');
     });
-  
 
-    it.each([false, true])(
-      'propagates a single click event to ancestors per user click (nativeButton=%s)',
-      async (nativeButton) => {
+    it.each([{ nativeButton: false }, { nativeButton: true }])(
+      'propagates a single click event to ancestors per user click (nativeButton=$nativeButton)',
+      async ({ nativeButton }) => {
         const handleParentClick = vi.fn();
         await renderUpstream(() => (
           <div onClick={handleParentClick}>
@@ -167,11 +166,10 @@ describe('<Checkbox.Root />', () => {
         expect(screen.getByTestId('checkbox')).toHaveAttribute('aria-checked', 'true');
       },
     );
-  
 
-    it.each([false, true])(
-      'does not propagate to ancestors when stopPropagation() is called (nativeButton=%s)',
-      async (nativeButton) => {
+    it.each([{ nativeButton: false }, { nativeButton: true }])(
+      'does not propagate to ancestors when stopPropagation() is called (nativeButton=$nativeButton)',
+      async ({ nativeButton }) => {
         const handleParentClick = vi.fn();
         await renderUpstream(() => (
           <div onClick={handleParentClick}>
@@ -190,8 +188,7 @@ describe('<Checkbox.Root />', () => {
         expect(screen.getByTestId('checkbox')).toHaveAttribute('aria-checked', 'true');
       },
     );
-  
-});
+  });
 
   describe('interactions', () => {
     it('tolerates imperative interaction in its ref callback before the hidden input mounts', () => {
@@ -816,7 +813,6 @@ describe('<Checkbox.Root />', () => {
 
       expect(getFormValue('test-checkbox')).toBe(null);
     });
-  
 
     it.skipIf(isJSDOM)(
       'does not submit the form with Enter when the consumer prevents default',
@@ -845,7 +841,6 @@ describe('<Checkbox.Root />', () => {
         expect(checkbox).toHaveAttribute('aria-checked', 'false');
       },
     );
-  
 
     it.skipIf(isJSDOM)(
       'does not submit the form with Enter when there is no submit button',
@@ -873,7 +868,6 @@ describe('<Checkbox.Root />', () => {
         expect(checkbox).toHaveAttribute('aria-checked', 'false');
       },
     );
-  
 
     it.skipIf(isJSDOM)(
       'does not submit the form with Enter when the default button is disabled',
@@ -907,8 +901,7 @@ describe('<Checkbox.Root />', () => {
         expect(checkbox).toHaveAttribute('aria-checked', 'false');
       },
     );
-  
-});
+  });
 
   describe('Field', () => {
     it('should receive disabled prop from Field.Root', () => {
@@ -1660,20 +1653,9 @@ describe('<Checkbox.Root />', () => {
       render,
     }),
   );
-
-  const { render: renderUpstream } = createRenderer();
-  
-
-  
-
-  
-
-  
-
-  
 });
 
 hiddenInputSizeTests({
-    render: createRenderer().render,
-    createComponent: (props) => <Checkbox.Root {...props} />,
-  });
+  render: createRenderer().render,
+  createComponent: (props) => <Checkbox.Root {...props} />,
+});

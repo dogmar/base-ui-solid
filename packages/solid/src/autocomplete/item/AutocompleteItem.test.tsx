@@ -14,6 +14,7 @@ async function flushMicrotasks() {
 }
 
 describe('<Autocomplete.Item />', () => {
+  const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as any).BASE_UI_ANIMATIONS_DISABLED = true;
   });
@@ -111,7 +112,6 @@ describe('<Autocomplete.Item />', () => {
     expect(onValueChange).not.toHaveBeenCalled();
   });
 
-  const { render: renderUpstream } = createRenderer();
   describe('prop: onClick', () => {
     it('calls onClick when clicked with a pointer', async () => {
       const handleClick = vi.fn();
@@ -142,7 +142,6 @@ describe('<Autocomplete.Item />', () => {
 
       expect(handleClick.mock.calls.length).toBe(1);
     });
-  
 
     it('calls onClick when selected with Enter key (via root interaction)', async () => {
       const handleClick = vi.fn();
@@ -176,10 +175,7 @@ describe('<Autocomplete.Item />', () => {
 
       expect(handleClick.mock.calls.length).toBe(1);
     });
-  
-});
-
-  
+  });
 
   it('does not expose data-selected when reopening after a value is chosen', async () => {
     const { user } = await renderUpstream(() => (

@@ -1,5 +1,5 @@
-import { createRenderer , flushMicrotasks , act , describeConformance, isJSDOM } from '#test-utils';
-import { waitFor , fireEvent, render, screen } from '@solidjs/testing-library';
+import { createRenderer, flushMicrotasks, act, describeConformance, isJSDOM } from '#test-utils';
+import { fireEvent, render, screen } from '@solidjs/testing-library';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSignal, flush } from 'solid-js';
 import type { JSX } from '@solidjs/web';
@@ -79,6 +79,7 @@ function TestNavigationMenu(props: TestNavigationMenuProps): JSX.Element {
 }
 
 describe.skipIf(!isJSDOM)('<NavigationMenu.Root />', () => {
+  const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = true;
     vi.useFakeTimers();
@@ -270,7 +271,6 @@ describe.skipIf(!isJSDOM)('<NavigationMenu.Root />', () => {
       expect(trigger).toHaveAttribute('aria-expanded', 'true');
       expect(screen.queryByTestId('popup-1')).not.toBe(null);
     });
-  
 
     it('disables popup and arrow transitions while a kept portal opens', async () => {
       await renderUpstream(() => (
@@ -309,8 +309,7 @@ describe.skipIf(!isJSDOM)('<NavigationMenu.Root />', () => {
         transition: 'none',
       });
     });
-  
-});
+  });
 
   describe('prop: onValueChange', () => {
     it('should call onValueChange when value changes', async () => {
@@ -858,9 +857,6 @@ describe.skipIf(!isJSDOM)('<NavigationMenu.Root />', () => {
     }),
   );
 
-  const { render: renderUpstream } = createRenderer();
-  
-
   describe('tabbing', () => {
     it('closes after tabbing out of arbitrary tabbable content', async () => {
       const { user } = await renderUpstream(() => (
@@ -899,7 +895,6 @@ describe.skipIf(!isJSDOM)('<NavigationMenu.Root />', () => {
       expect(screen.queryByTestId('popup')).toBe(null);
       expect(trigger).toHaveAttribute('aria-expanded', 'false');
     });
-  
 
     it('returns focus to the trigger when no viewport focus guard is rendered', async () => {
       await renderUpstream(() => (
@@ -930,10 +925,7 @@ describe.skipIf(!isJSDOM)('<NavigationMenu.Root />', () => {
       expect(trigger).toHaveFocus();
       expect(trigger).toHaveAttribute('aria-expanded', 'true');
     });
-  
-});
-
-  
+  });
 
   describe('nested menus', () => {
     describe('inline nested viewport', () => {

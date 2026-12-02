@@ -1,12 +1,11 @@
 import type { JSX } from '@solidjs/web';
 import { expect, vi, describe, it } from 'vitest';
 import { fireEvent, screen, waitFor } from '@solidjs/testing-library';
-import { act } from './wait';
 import { Dialog } from '@base-ui/solid/dialog';
 import type { createRenderer } from '#test-utils';
 import { isJSDOM } from '#test-utils';
+import { act, wait, waitSingleFrame } from './wait';
 import { resetBrowserPointer } from './resetBrowserPointer';
-import { wait, waitSingleFrame } from './wait';
 
 const ITEMS = Array.from({ length: 12 }, (_, index) => `Item ${index}`);
 const ITEM_HEIGHT = 30;
@@ -44,8 +43,8 @@ export function popupListConformanceTests(config: PopupListTestConfig) {
       onOutsideClick,
       wrap = (node) => node(),
     } = options;
-    return wrap(
-      () => <div>
+    return wrap(() => (
+      <div>
         <button type="button" data-testid="before">
           Before
         </button>
@@ -65,8 +64,8 @@ export function popupListConformanceTests(config: PopupListTestConfig) {
         <button type="button" data-testid="after" onClick={onOutsideClick}>
           After
         </button>
-      </div>,
-    );
+      </div>
+    ));
   }
 
   function renderList(options: RenderListOptions = {}) {
@@ -426,7 +425,6 @@ export function popupListConformanceTests(config: PopupListTestConfig) {
           await openWithMouse(user);
 
           // Real browser input (vitest/browser) updates React state outside Testing Library's act.
-          // eslint-disable-next-line testing-library/no-unnecessary-act
           await act(async () => {
             await userEvent.hover(getItem(1));
           });
@@ -851,7 +849,6 @@ export function popupListConformanceTests(config: PopupListTestConfig) {
           await expectNoHighlight();
         } else {
           await waitFor(() => {
-            // eslint-disable-next-line vitest/no-conditional-expect -- where the highlight lands depends on the suite's `listEnd`
             expect(getHighlightedIndex()).toBe(expected);
           });
         }
@@ -873,7 +870,6 @@ export function popupListConformanceTests(config: PopupListTestConfig) {
           await expectNoHighlight();
         } else {
           await waitFor(() => {
-            // eslint-disable-next-line vitest/no-conditional-expect -- where the highlight lands depends on the suite's `listEnd`
             expect(getHighlightedIndex()).toBe(expected);
           });
         }
@@ -1029,7 +1025,6 @@ export function popupListConformanceTests(config: PopupListTestConfig) {
 
           // `force` clicks at the button's position even when a backdrop covers it.
           // Real browser input (vitest/browser) updates React state outside Testing Library's act.
-          // eslint-disable-next-line testing-library/no-unnecessary-act
           await act(async () => {
             await userEvent.click(screen.getByTestId('after'), { force: true });
           });

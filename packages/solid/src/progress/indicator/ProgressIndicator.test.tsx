@@ -28,7 +28,7 @@ describe('<Progress.Indicator />', () => {
       const indicator = screen.getByTestId('indicator');
       expect(indicator.tagName).toBe('SPAN');
       expect(indicator.style.width).toBe('33%');
-      expect(indicator.style.getPropertyValue('inset-inline-start')).toBe('0');
+      expect(parseFloat(indicator.style.getPropertyValue('inset-inline-start'))).toBe(0);
     });
 
     it('sets zero width when value is 0', () => {

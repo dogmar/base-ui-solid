@@ -1,10 +1,11 @@
-import { createRenderer , describeConformance } from '#test-utils';
+import { createRenderer, describeConformance } from '#test-utils';
 import { describe, it, expect } from 'vitest';
 import { flush } from 'solid-js';
 import { render, screen, fireEvent, waitFor } from '@solidjs/testing-library';
 import { Field } from '../index';
 
 describe('<Field.Error />', () => {
+  const { render: renderUpstream } = createRenderer();
   it('should set aria-describedby on the control automatically', () => {
     render(() => (
       <Field.Root invalid>
@@ -123,7 +124,6 @@ describe('<Field.Error />', () => {
 
       expect(screen.queryByText('Message')).toBe(null);
     });
-  
 
     it('does not register an empty error id', async () => {
       await renderUpstream(() => (
@@ -138,7 +138,6 @@ describe('<Field.Error />', () => {
         'external-description',
       );
     });
-  
 
     it('always renders the error message when `match` is true', async () => {
       await renderUpstream(() => (
@@ -150,8 +149,7 @@ describe('<Field.Error />', () => {
 
       expect(screen.queryByText('Message')).not.toBe(null);
     });
-  
-});
+  });
 
   it('does not render when the field is disabled', () => {
     render(() => (
@@ -275,11 +273,6 @@ describe('<Field.Error />', () => {
     }),
   );
 
-  const { render: renderUpstream } = createRenderer();
-  
-
-  
-
   describe('prop: render', () => {
     it('describes the control with the id of the render element', async () => {
       await renderUpstream(() => (
@@ -294,7 +287,6 @@ describe('<Field.Error />', () => {
       expect(screen.getByText('Message')).toHaveAttribute('id', 'custom');
       expect(screen.getByRole('textbox')).toHaveAttribute('aria-describedby', 'custom');
     });
-  
 
     // Deliberately skipped: the same-named upstream test is in ../../../../react/src/field/error/FieldError.test.tsx.
     // React inspects render={<tag id={undefined} />} to suppress its generated id.
@@ -315,8 +307,5 @@ describe('<Field.Error />', () => {
       expect(screen.getByText('Message')).not.toHaveAttribute('id');
       expect(screen.getByRole('textbox')).not.toHaveAttribute('aria-describedby');
     });
-  
-});
-
-  
+  });
 });

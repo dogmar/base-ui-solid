@@ -1,4 +1,4 @@
-import { isJSDOM , createRenderer , act } from '#test-utils';
+import { isJSDOM, createRenderer, act } from '#test-utils';
 import { describe, it, expect } from 'vitest';
 import { flush } from 'solid-js';
 import { render, screen, fireEvent } from '@solidjs/testing-library';
@@ -6,6 +6,7 @@ import { Field } from '../index';
 import type { FieldValidityState } from '../index';
 
 describe('<Field.Validity />', () => {
+  const { render: renderUpstream } = createRenderer();
   it('passes default validity data before any validation', () => {
     let lastState: FieldValidityState | undefined;
 
@@ -109,7 +110,6 @@ describe('<Field.Validity />', () => {
     expect(screen.getByTestId('output')).toHaveTextContent('false');
   });
 
-  const { render: renderUpstream } = createRenderer();
   it.skipIf(isJSDOM)('defers badInput during required change revalidation', async () => {
     // Real browser input is needed: typing `e` into a number input only sets `badInput` when the
     // browser handles the keystroke, which @testing-library/user-event does not emulate.
@@ -166,7 +166,6 @@ describe('<Field.Validity />', () => {
       expect(handleValidity.mock.lastCall?.[0].validity.valid).toBe(true);
       expect(handleValidity.mock.lastCall?.[0].validity.valueMissing).toBe(false);
     });
-  
 
     it('should correctly pass errors when validate function returns a string', async () => {
       const handleValidity = vi.fn();
@@ -186,7 +185,6 @@ describe('<Field.Validity />', () => {
       expect(handleValidity.mock.lastCall?.[0].error).toBe('error');
       expect(handleValidity.mock.lastCall?.[0].errors).toEqual(['error']);
     });
-  
 
     it('should correctly pass errors when validate function returns an array of strings', async () => {
       const handleValidity = vi.fn();
@@ -206,10 +204,5 @@ describe('<Field.Validity />', () => {
       expect(handleValidity.mock.lastCall?.[0].error).toBe('1');
       expect(handleValidity.mock.lastCall?.[0].errors).toEqual(['1', '2']);
     });
-  
-});
-
-  
-
-  
+  });
 });

@@ -1,4 +1,4 @@
-import { createRenderer , describeConformance } from '#test-utils';
+import { createRenderer, describeConformance } from '#test-utils';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { flush } from 'solid-js';
 import { render, screen } from '@solidjs/testing-library';
@@ -14,6 +14,7 @@ async function flushMicrotasks() {
 }
 
 describe('<Select.Label />', () => {
+  const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as any).BASE_UI_ANIMATIONS_DISABLED = true;
   });
@@ -72,7 +73,6 @@ describe('<Select.Label />', () => {
     }),
   );
 
-  const { render: renderUpstream } = createRenderer();
   describe('prop: render', () => {
     // Deliberately skipped: the same-named upstream test is in ../../../../react/src/select/label/SelectLabel.test.tsx.
     // This label intentionally omits the component id prop. React can inspect an id on its
@@ -92,7 +92,6 @@ describe('<Select.Label />', () => {
       expect(screen.getByText('Fruit')).toHaveAttribute('id', 'custom');
       expect(screen.getByRole('combobox')).toHaveAttribute('aria-labelledby', 'custom');
     });
-  
 
     // Deliberately skipped: the same-named upstream test is in ../../../../react/src/select/label/SelectLabel.test.tsx.
     // React inspects render={<tag id={undefined} />} to suppress its generated id.
@@ -113,8 +112,5 @@ describe('<Select.Label />', () => {
       expect(screen.getByText('Fruit')).not.toHaveAttribute('id');
       expect(screen.getByRole('combobox')).not.toHaveAttribute('aria-labelledby');
     });
-  
-});
-
-  
+  });
 });

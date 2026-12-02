@@ -1,4 +1,4 @@
-import { createRenderer , describeConformance } from '#test-utils';
+import { createRenderer, describeConformance } from '#test-utils';
 import { describe, it, expect } from 'vitest';
 import { createSignal, flush, Show } from 'solid-js';
 import { render, screen, within } from '@solidjs/testing-library';
@@ -6,6 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { Field } from '../index';
 
 describe('<Field.Label />', () => {
+  const { render: renderUpstream } = createRenderer();
   it('renders a label element', () => {
     render(() => (
       <Field.Root>
@@ -285,7 +286,6 @@ describe('<Field.Label />', () => {
         errorSpy.mockRestore();
       }
     });
-  
 
     it('errors if nativeLabel=true but ref is not a label', async () => {
       const errorSpy = vi
@@ -315,7 +315,6 @@ describe('<Field.Label />', () => {
         errorSpy.mockRestore();
       }
     });
-  
 
     it('errors if nativeLabel=false but ref is a label', async () => {
       const errorSpy = vi
@@ -344,8 +343,7 @@ describe('<Field.Label />', () => {
         errorSpy.mockRestore();
       }
     });
-  
-});
+  });
 
   describeConformance(
     (props) => <Field.Label {...props} />,
@@ -358,7 +356,6 @@ describe('<Field.Label />', () => {
     }),
   );
 
-  const { render: renderUpstream } = createRenderer();
   it('should set htmlFor referencing the control automatically', async () => {
     await renderUpstream(() => (
       <Field.Root data-testid="field">
@@ -369,10 +366,6 @@ describe('<Field.Label />', () => {
 
     expect(screen.getByTestId('label')).toHaveAttribute('for', screen.getByRole('textbox').id);
   });
-
-  
-
-  
 
   describe('prop: render', () => {
     it('labels the control with the id of the render element', async () => {
@@ -388,7 +381,6 @@ describe('<Field.Label />', () => {
       expect(screen.getByText('Label')).toHaveAttribute('id', 'custom');
       expect(screen.getByRole('textbox')).toHaveAttribute('aria-labelledby', 'custom');
     });
-  
 
     // Deliberately skipped: the same-named upstream test is in ../../../../react/src/field/label/FieldLabel.test.tsx.
     // React inspects render={<tag id={undefined} />} to suppress its generated id.
@@ -409,8 +401,5 @@ describe('<Field.Label />', () => {
       expect(screen.getByText('Label')).not.toHaveAttribute('id');
       expect(screen.getByRole('textbox')).not.toHaveAttribute('aria-labelledby');
     });
-  
-});
-
-  
+  });
 });

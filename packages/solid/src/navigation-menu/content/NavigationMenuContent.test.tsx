@@ -1,4 +1,4 @@
-import { createRenderer , isJSDOM } from '#test-utils';
+import { createRenderer, isJSDOM } from '#test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flush } from 'solid-js';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
@@ -18,6 +18,7 @@ async function tick(ms: number) {
 }
 
 describe.skipIf(!isJSDOM)('<NavigationMenu.Content />', () => {
+  const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = true;
     vi.useFakeTimers();
@@ -167,7 +168,6 @@ describe.skipIf(!isJSDOM)('<NavigationMenu.Content />', () => {
     expect(viewport.contains(screen.getByTestId('content-1'))).toBe(true);
   });
 
-  const { render: renderUpstream } = createRenderer();
   it('keeps the content mounted (hidden) post-hydration when keepMounted is true', async () => {
     await renderUpstream(() => (
       <NavigationMenu.Root>

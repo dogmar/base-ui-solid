@@ -1,7 +1,7 @@
+import { captureRenderError, describeConformance, isJSDOM } from '#test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flush } from 'solid-js';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
-import { describeConformance, isJSDOM } from '#test-utils';
 import { NavigationMenu } from '..';
 
 async function settle() {
@@ -17,11 +17,11 @@ describe.skipIf(!isJSDOM)('<NavigationMenu.List />', () => {
     (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = true;
   });
 
-  it('throws a descriptive error when rendered outside <NavigationMenu.Root>', () => {
+  it('throws a descriptive error when rendered outside <NavigationMenu.Root>', async () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     try {
-      expect(() => render(() => <NavigationMenu.List />)).toThrow(
+      expect(await captureRenderError(() => <NavigationMenu.List />)).toThrow(
         'Base UI: NavigationMenuRootContext is missing. Navigation Menu parts must be placed within <NavigationMenu.Root>.',
       );
     } finally {

@@ -1,4 +1,4 @@
-import { createRenderer , isJSDOM , act , describeConformance } from '#test-utils';
+import { createRenderer, isJSDOM, act, describeConformance } from '#test-utils';
 import { expect, vi, describe, it } from 'vitest';
 import { createSignal, flush } from 'solid-js';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
@@ -19,6 +19,7 @@ async function flushMicrotasks() {
 }
 
 describe('<ToggleGroup />', () => {
+  const { render: renderUpstream } = createRenderer();
   it('renders a `group`', async () => {
     render(() => <ToggleGroup aria-label="My Toggle Group" />);
     await flushMicrotasks();
@@ -712,7 +713,6 @@ describe('<ToggleGroup />', () => {
       expect(onValueChange).toHaveBeenCalledTimes(2);
       expect(onValueChange.mock.calls[1][0]).toEqual(['two']);
     });
-  
 
     it.skipIf(isJSDOM).each([{ key: 'Enter' }, { key: 'Space' }])(
       'fires when the $key is pressed',
@@ -749,8 +749,7 @@ describe('<ToggleGroup />', () => {
         expect(onValueChange.mock.calls[1][0]).toEqual(['two']);
       },
     );
-  
-});
+  });
 
   describe('Toggle integration', () => {
     it('a Toggle inside a ToggleGroup participates in roving focus and group value', async () => {
@@ -818,7 +817,6 @@ describe('<ToggleGroup />', () => {
     }),
   );
 
-  const { render: renderUpstream } = createRenderer();
   describe.skipIf(isJSDOM)('browser behavior', () => {
     describe('keyboard interactions', () => {
       it.each([{ key: 'Enter' }, { key: 'Space' }])(
@@ -850,6 +848,4 @@ describe('<ToggleGroup />', () => {
       );
     });
   });
-
-  
 });

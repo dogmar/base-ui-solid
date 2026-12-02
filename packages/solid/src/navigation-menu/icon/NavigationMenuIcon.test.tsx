@@ -1,7 +1,7 @@
+import { captureRenderError, describeConformance, isJSDOM } from '#test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flush } from 'solid-js';
 import { render, screen } from '@solidjs/testing-library';
-import { describeConformance, isJSDOM } from '#test-utils';
 import { NavigationMenu } from '..';
 
 async function settle() {
@@ -17,12 +17,12 @@ describe.skipIf(!isJSDOM)('<NavigationMenu.Icon />', () => {
     (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = true;
   });
 
-  it('throws a descriptive error when rendered outside <NavigationMenu.Item>', () => {
+  it('throws a descriptive error when rendered outside <NavigationMenu.Item>', async () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     try {
-      expect(() =>
-        render(() => (
+      expect(
+        await captureRenderError(() => (
           <NavigationMenu.Root>
             <NavigationMenu.Icon />
           </NavigationMenu.Root>

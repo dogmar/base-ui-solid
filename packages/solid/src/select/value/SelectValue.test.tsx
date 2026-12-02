@@ -1,4 +1,4 @@
-import { createRenderer , describeConformance } from '#test-utils';
+import { createRenderer, describeConformance } from '#test-utils';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { flush } from 'solid-js';
 import { render, screen, fireEvent } from '@solidjs/testing-library';
@@ -14,6 +14,7 @@ async function flushMicrotasks() {
 }
 
 describe('<Select.Value />', () => {
+  const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as any).BASE_UI_ANIMATIONS_DISABLED = true;
   });
@@ -142,7 +143,6 @@ describe('<Select.Value />', () => {
       expect(value).toHaveTextContent('b');
       expect(value).not.toHaveAttribute('data-placeholder');
     });
-  
 
     it('displays placeholder when no value is selected', async () => {
       await renderUpstream(() => (
@@ -153,7 +153,6 @@ describe('<Select.Value />', () => {
 
       expect(screen.getByTestId('value')).toHaveTextContent('Select an option');
     });
-  
 
     it('displays placeholder when value is null', async () => {
       await renderUpstream(() => (
@@ -164,7 +163,6 @@ describe('<Select.Value />', () => {
 
       expect(screen.getByTestId('value')).toHaveTextContent('Select an option');
     });
-  
 
     it('does not display placeholder when value is selected', async () => {
       await renderUpstream(() => (
@@ -182,7 +180,6 @@ describe('<Select.Value />', () => {
 
       expect(screen.getByTestId('value')).toHaveTextContent('option1');
     });
-  
 
     it('children prop takes precedence over placeholder', async () => {
       await renderUpstream(() => (
@@ -195,7 +192,6 @@ describe('<Select.Value />', () => {
 
       expect(screen.getByTestId('value')).toHaveTextContent('Custom Text');
     });
-  
 
     it('children function takes precedence over placeholder', async () => {
       await renderUpstream(() => (
@@ -208,7 +204,6 @@ describe('<Select.Value />', () => {
 
       expect(screen.getByTestId('value')).toHaveTextContent('Function fallback');
     });
-  
 
     it('null item label in items takes precedence over placeholder', async () => {
       const items = [
@@ -232,7 +227,6 @@ describe('<Select.Value />', () => {
 
       expect(screen.getByTestId('value')).toHaveTextContent('None');
     });
-  
 
     it('uses placeholder when items have null value without label', async () => {
       const items = [
@@ -256,7 +250,6 @@ describe('<Select.Value />', () => {
 
       expect(screen.getByTestId('value')).toHaveTextContent('Select an option');
     });
-  
 
     it('displays placeholder when object items do not have a null key', async () => {
       const items = {
@@ -272,7 +265,6 @@ describe('<Select.Value />', () => {
 
       expect(screen.getByTestId('value')).toHaveTextContent('Select an option');
     });
-  
 
     it('null key label in object items takes precedence over placeholder', async () => {
       const items = {
@@ -288,7 +280,6 @@ describe('<Select.Value />', () => {
 
       expect(screen.getByTestId('value')).toHaveTextContent('None');
     });
-  
 
     it('supports ReactNode as placeholder', async () => {
       await renderUpstream(() => (
@@ -302,8 +293,7 @@ describe('<Select.Value />', () => {
 
       expect(screen.getByTestId('placeholder')).toHaveTextContent('Select an option');
     });
-  
-});
+  });
 
   it('renders comma-separated labels for multiple selected values', async () => {
     const items = {
@@ -332,7 +322,6 @@ describe('<Select.Value />', () => {
     }),
   );
 
-  const { render: renderUpstream } = createRenderer();
   describe('prop: children', () => {
     it('accepts a function with a value parameter', async () => {
       const children = vi.fn();
@@ -362,7 +351,6 @@ describe('<Select.Value />', () => {
       expect(children.mock.calls[0]?.[0]).toBe('1');
       expect(children.mock.calls[0]?.at(-1)).toBe('1');
     });
-  
 
     it('overrides the text when children is a string', async () => {
       await renderUpstream(() => (
@@ -373,10 +361,7 @@ describe('<Select.Value />', () => {
 
       expect(screen.getByText('one')).not.toBe(null);
     });
-  
-});
-
-  
+  });
 
   describe('prop: items (object format)', () => {
     it('displays the label from items object when no children are provided', async () => {
@@ -405,7 +390,6 @@ describe('<Select.Value />', () => {
 
       expect(screen.getByTestId('value')).toHaveTextContent('Sans-serif');
     });
-  
 
     it('falls back to raw value when value is not in items object', async () => {
       const items = {
@@ -421,7 +405,6 @@ describe('<Select.Value />', () => {
 
       expect(screen.getByTestId('value')).toHaveTextContent('unknown');
     });
-  
 
     it('supports ReactNode labels in items object', async () => {
       const items = {
@@ -437,7 +420,6 @@ describe('<Select.Value />', () => {
 
       expect(screen.getByTestId('value').querySelector('span')).toHaveTextContent('Sans-serif');
     });
-  
 
     it('can lookup null value', async () => {
       const items = {
@@ -454,14 +436,7 @@ describe('<Select.Value />', () => {
 
       expect(screen.getByTestId('value')).toHaveTextContent('Null');
     });
-  
-});
-
-  
-
-  
-
-  
+  });
 
   describe('prop: items (array format)', () => {
     it('displays the label from items array when no children are provided', async () => {
@@ -490,7 +465,6 @@ describe('<Select.Value />', () => {
 
       expect(screen.getByTestId('value')).toHaveTextContent('Serif');
     });
-  
 
     it('falls back to raw value when value is not in items array', async () => {
       const items = [
@@ -506,7 +480,6 @@ describe('<Select.Value />', () => {
 
       expect(screen.getByTestId('value')).toHaveTextContent('unknown');
     });
-  
 
     it('supports ReactNode labels in items array', async () => {
       const items = [
@@ -522,12 +495,7 @@ describe('<Select.Value />', () => {
 
       expect(screen.getByTestId('value').querySelector('strong')).toHaveTextContent('Bold Text');
     });
-  
-});
-
-  
-
-  
+  });
 
   describe('prop: itemToStringLabel', () => {
     it('uses custom itemToStringLabel function', async () => {
@@ -559,7 +527,6 @@ describe('<Select.Value />', () => {
 
       expect(screen.getByTestId('value')).toHaveTextContent('Canada');
     });
-  
 
     it('falls back to label/value properties when functions are not provided', async () => {
       const items = [
@@ -591,10 +558,7 @@ describe('<Select.Value />', () => {
       });
       expect(hiddenInput).toHaveValue('CA');
     });
-  
-});
-
-  
+  });
 
   describe('prop: children (takes precedence over items)', () => {
     it('uses children string over items object', async () => {
@@ -611,7 +575,6 @@ describe('<Select.Value />', () => {
 
       expect(screen.getByTestId('value')).toHaveTextContent('Custom Text');
     });
-  
 
     it('uses children function over items array', async () => {
       const items = [
@@ -627,10 +590,7 @@ describe('<Select.Value />', () => {
 
       expect(screen.getByTestId('value')).toHaveTextContent('Custom: sans');
     });
-  
-});
-
-  
+  });
 
   describe('prop: multiple', () => {
     it('displays comma-separated labels for multiple values with items object', async () => {
@@ -652,7 +612,6 @@ describe('<Select.Value />', () => {
 
       expect(screen.getByTestId('value')).toHaveTextContent('Sans-serif, Serif');
     });
-  
 
     it('displays comma-separated labels for multiple values with items array', async () => {
       const items = [
@@ -672,7 +631,6 @@ describe('<Select.Value />', () => {
 
       expect(screen.getByTestId('value')).toHaveTextContent('Serif, Monospace');
     });
-  
 
     it('supports ReactNode labels for multiple selections', async () => {
       const items = [
@@ -695,7 +653,6 @@ describe('<Select.Value />', () => {
       expect(value.querySelector('em')).toHaveTextContent('Italic Text');
       expect(value).toHaveTextContent('Bold Text, Italic Text');
     });
-  
 
     it('falls back to raw values when no items are provided', async () => {
       await renderUpstream(() => (
@@ -710,7 +667,6 @@ describe('<Select.Value />', () => {
 
       expect(screen.getByTestId('value')).toHaveTextContent('serif, mono');
     });
-  
 
     it('displays single value when only one value is selected in multiple mode', async () => {
       await renderUpstream(() => (
@@ -721,7 +677,6 @@ describe('<Select.Value />', () => {
 
       expect(screen.getByTestId('value')).toHaveTextContent('sans');
     });
-  
 
     it('displays empty when no values are selected in multiple mode', async () => {
       await renderUpstream(() => (
@@ -732,7 +687,6 @@ describe('<Select.Value />', () => {
 
       expect(screen.getByTestId('value')).toHaveTextContent('');
     });
-  
 
     it('children function receives array of values in multiple mode', async () => {
       const children = vi.fn();
@@ -755,7 +709,6 @@ describe('<Select.Value />', () => {
       expect(children.mock.calls[0]?.[0]).toEqual(['sans', 'serif']);
       expect(screen.getByText('Selected: sans + serif')).not.toBe(null);
     });
-  
 
     it('children prop takes precedence over items in multiple mode', async () => {
       const items = {
@@ -771,7 +724,6 @@ describe('<Select.Value />', () => {
 
       expect(screen.getByTestId('value')).toHaveTextContent('Custom Multiple Text');
     });
-  
 
     it('defaults to empty array when no value is provided', async () => {
       const renderValue = vi.fn();
@@ -784,42 +736,5 @@ describe('<Select.Value />', () => {
 
       expect(renderValue.mock.calls[0]?.[0]).toEqual([]);
     });
-  
-});
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
+  });
 });

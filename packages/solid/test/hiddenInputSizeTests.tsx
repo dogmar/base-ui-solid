@@ -1,8 +1,8 @@
 import type { JSX } from '@solidjs/web';
 import { expect, describe, it } from 'vitest';
-import { act } from './wait';
 import type { createRenderer } from '#test-utils';
 import { isJSDOM } from '#test-utils';
+import { act } from './wait';
 
 /**
  * The hidden input of a control without a `name` is zero-size, so Chrome doesn't give each one a
@@ -17,7 +17,6 @@ export function hiddenInputSizeTests(config: HiddenInputSizeTestsConfig) {
     it('grows from zero size to an on-screen 1px box when reported invalid', async () => {
       const { container } = await render(() => createComponent({ required: true }));
 
-      // eslint-disable-next-line testing-library/no-container -- the hidden input is `aria-hidden`
       const input = container.querySelector<HTMLInputElement>('input[aria-hidden]')!;
       // Unnamed radios are never missing a value, so fail the way Field validation does.
       input.setCustomValidity('Invalid');

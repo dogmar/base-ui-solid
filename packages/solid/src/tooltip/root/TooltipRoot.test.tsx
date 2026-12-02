@@ -1,4 +1,4 @@
-import { createRenderer , act , flushMicrotasks , isJSDOM } from '#test-utils';
+import { popupConformanceTests, createRenderer, act, flushMicrotasks, isJSDOM } from '#test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRenderEffect, createSignal, flush, Show } from 'solid-js';
 import type { JSX } from '@solidjs/web';
@@ -91,6 +91,7 @@ function hoverTrigger(trigger: Element) {
 }
 
 describe.skipIf(!isJSDOM)('<Tooltip.Root />', () => {
+  const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = true;
     vi.useFakeTimers();
@@ -1010,7 +1011,6 @@ describe.skipIf(!isJSDOM)('<Tooltip.Root />', () => {
     expect(screen.queryByTestId('outer-popup')).toBe(null);
   });
 
-  const { render: renderUpstream } = createRenderer();
   describe.skipIf(isJSDOM)('browser behavior', () => {
     describe('when using $name', () => {
       describe('animations', () => {
@@ -1034,7 +1034,7 @@ describe.skipIf(!isJSDOM)('<Tooltip.Root />', () => {
 
           const { user } = await renderUpstream(() => (
             <Tooltip.Provider>
-              { }
+              {}
               <style innerHTML={style} />
               <Tooltip.Root>
                 <Tooltip.Trigger data-testid="trigger-1" delay={0}>
@@ -1093,7 +1093,6 @@ describe.skipIf(!isJSDOM)('<Tooltip.Root />', () => {
           expect(secondPopup.dataset.instant).toBe(undefined);
           expect(secondPopup.getAnimations().length).toBe(1);
         });
-      
 
         it('unmounts an exiting tooltip when another tooltip opens', async () => {
           globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
@@ -1112,7 +1111,7 @@ describe.skipIf(!isJSDOM)('<Tooltip.Root />', () => {
 
           const { user } = await renderUpstream(() => (
             <Tooltip.Provider timeout={30000}>
-              { }
+              {}
               <style innerHTML={style} />
               {['First', 'Second'].map((name, index) => (
                 <Tooltip.Root onOpenChange={index === 0 ? handleFirstOpenChange : undefined}>
@@ -1153,20 +1152,9 @@ describe.skipIf(!isJSDOM)('<Tooltip.Root />', () => {
           // The first tooltip was already closing, so it reports only its open and its hover close.
           expect(handleFirstOpenChange).toHaveBeenCalledTimes(2);
         });
-      
-});
-    
-
-      
-    
-});
-  
-
-    
-  
-});
-
-  
+      });
+    });
+  });
 
   it.skipIf(isJSDOM)(
     'tracks the cursor on the first delayed hover when trackCursorAxis is x',
@@ -1755,4 +1743,19 @@ describe.skipIf(!isJSDOM)('<Tooltip.Root /> with real timers', () => {
       expect(popupPresentDuringEvent).toEqual([true]);
     });
   });
+});
+
+popupConformanceTests({
+  createComponent: (props) => (
+    <Tooltip.Root {...props.root}>
+      <Tooltip.Trigger {...props.trigger}>Open menu</Tooltip.Trigger>
+      <Tooltip.Portal {...props.portal}>
+        <Tooltip.Positioner>
+          <Tooltip.Popup {...props.popup}>Content</Tooltip.Popup>
+        </Tooltip.Positioner>
+      </Tooltip.Portal>
+    </Tooltip.Root>
+  ),
+  render: createRenderer().render,
+  triggerMouseAction: 'hover',
 });

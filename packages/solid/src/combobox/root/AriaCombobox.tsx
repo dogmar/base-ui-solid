@@ -112,7 +112,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
   const loopFocus = () => props.loopFocus ?? true;
   const isItemEqualToValue = () => props.isItemEqualToValue ?? defaultItemEquality;
   const virtualized = () => props.virtualized ?? false;
-  const inlineProp = untrack(() => props.inline ?? false);
+  const inlineProp = () => props.inline ?? false;
   const fillInputOnItemPress = () => props.fillInputOnItemPress ?? true;
   const modal = () => props.modal ?? false;
   const limit = () => props.limit ?? -1;
@@ -398,7 +398,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
           submitOnItemClick: submitOnItemClick(),
           hasInputValue: hasInputValue(),
           forceMounted: false,
-          inline: inlineProp,
+          inline: inlineProp(),
           activeIndex: null,
           selectedIndex: null,
           listProps: {} as HTMLProps,
@@ -591,7 +591,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     // Seeding the index here lets list navigation highlight and scroll to the selection on
     // mount. Computed once, so a selection or list that resolves after mount doesn't move an
     // existing highlight or scroll the list away.
-    if (inlineProp && open() && hasItems() && selectionMode() !== 'none') {
+    if (untrack(inlineProp) && open() && hasItems() && selectionMode() !== 'none') {
       store.set(
         'selectedIndex',
         findSelectionIndex(flatFilteredValues(), selectedValue(), isItemEqualToValue(), multiple()),
@@ -1623,7 +1623,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
   // during render, and synced values commit only after all descendants have rendered.
   untrack(() => {
     store.update({
-      inline: inlineProp,
+      inline: inlineProp(),
       popupProps: popupProps(),
       listProps: listProps(),
       inputProps: inputProps(),
@@ -1642,7 +1642,9 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     get items() {
       return storeItems();
     },
-    inline: inlineProp,
+    get inline() {
+      return inlineProp();
+    },
     get popupProps() {
       return popupProps();
     },
@@ -1707,7 +1709,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     // `inputOwnsFormValue` is derived here rather than written by `ComboboxInput` alone so
     // subscribers never observe an intermediate snapshot.
     get inputOwnsFormValue() {
-      return selectionMode() === 'none' && (inlineProp || !inputInsidePopup());
+      return selectionMode() === 'none' && (inlineProp() || !inputInsidePopup());
     },
   });
 

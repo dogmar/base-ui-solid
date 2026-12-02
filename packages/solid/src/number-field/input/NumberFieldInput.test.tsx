@@ -1,4 +1,4 @@
-import { createRenderer , act , describeConformance } from '#test-utils';
+import { captureRenderError, createRenderer, act, describeConformance } from '#test-utils';
 import { expect, vi, describe, it } from 'vitest';
 import { createSignal, flush } from 'solid-js';
 import { render, screen, fireEvent } from '@solidjs/testing-library';
@@ -8,6 +8,7 @@ import { Field } from '../../field';
 import { REASONS } from '../../internals/reasons';
 
 describe('<NumberField.Input />', () => {
+  const { render: renderUpstream } = createRenderer();
   function changeInput(input: Element, value: string) {
     fireEvent.input(input, { target: { value } });
     flush();
@@ -29,11 +30,11 @@ describe('<NumberField.Input />', () => {
     return pasteEvent;
   }
 
-  it('throws a descriptive error when rendered outside <NumberField.Root>', () => {
+  it('throws a descriptive error when rendered outside <NumberField.Root>', async () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     try {
-      expect(() => render(() => <NumberField.Input />)).toThrow(
+      expect(await captureRenderError(() => <NumberField.Input />)).toThrow(
         'Base UI: NumberFieldRootContext is missing. NumberField parts must be placed within <NumberField.Root>.',
       );
     } finally {
@@ -1885,7 +1886,6 @@ describe('<NumberField.Input />', () => {
     }),
   );
 
-  const { render: renderUpstream } = createRenderer();
   it.each([
     {
       name: 'accounting with negatives',

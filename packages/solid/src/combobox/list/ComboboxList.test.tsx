@@ -1,4 +1,4 @@
-import { createRenderer , act , describeConformance } from '#test-utils';
+import { createRenderer, act, describeConformance } from '#test-utils';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { flush } from 'solid-js';
 import { render, screen } from '@solidjs/testing-library';
@@ -13,6 +13,7 @@ async function flushMicrotasks() {
 }
 
 describe('<Combobox.List />', () => {
+  const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as any).BASE_UI_ANIMATIONS_DISABLED = true;
   });
@@ -99,7 +100,6 @@ describe('<Combobox.List />', () => {
     }),
   );
 
-  const { render: renderUpstream } = createRenderer();
   it('sets role=listbox and aria-multiselectable in multiple mode', async () => {
     await renderUpstream(() => (
       <Combobox.Root multiple defaultOpen>

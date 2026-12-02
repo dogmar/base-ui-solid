@@ -1,8 +1,8 @@
 import { configure, render as testingLibraryRender } from '@solidjs/testing-library';
 import { flush } from 'solid-js';
 import userEvent from '@testing-library/user-event';
-import { vi } from 'vitest';
-import { flushMicrotasks } from './wait';
+import { vi, beforeEach, afterEach } from 'vitest';
+import { flushMicrotasks, waitSingleFrame } from './wait';
 
 configure({
   eventWrapper(callback) {
@@ -13,12 +13,21 @@ configure({
   async asyncWrapper(callback) {
     const result = await callback();
     await flushMicrotasks();
+    if (!vi.isFakeTimers() && !vi.isMockFunction(requestAnimationFrame)) {
+      await waitSingleFrame();
+      await flushMicrotasks();
+    }
     return result;
   },
 });
 
 /** Render under a Solid owner and settle effects before returning, like the React test renderer. */
-export function createRenderer() {
+export function createRenderer(
+  config: {
+    clockOptions?: Parameters<typeof vi.useFakeTimers>[0];
+    userEventOptions?: Parameters<typeof userEvent.setup>[0];
+  } = {},
+) {
   async function render(
     element: Parameters<typeof testingLibraryRender>[0],
     options?: Parameters<typeof testingLibraryRender>[1],
@@ -27,10 +36,27 @@ export function createRenderer() {
     flush();
     await Promise.resolve();
     flush();
-    const user = userEvent.setup(
-      vi.isFakeTimers() ? { advanceTimers: vi.advanceTimersByTimeAsync } : undefined,
-    );
+    if (!vi.isFakeTimers() && !vi.isMockFunction(requestAnimationFrame)) {
+      await waitSingleFrame();
+      await flushMicrotasks();
+    }
+    const user = userEvent.setup({
+      ...(vi.isFakeTimers() ? { advanceTimers: vi.advanceTimersByTimeAsync } : undefined),
+      ...config.userEventOptions,
+    });
     return { ...result, user };
   }
-  return { render };
+  const clock = {
+    withFakeTimers() {
+      beforeEach(() => {
+        vi.useFakeTimers(config.clockOptions);
+      });
+      afterEach(() => vi.useRealTimers());
+    },
+    tick(ms: number) {
+      vi.advanceTimersByTime(ms);
+      flush();
+    },
+  };
+  return { render, clock };
 }

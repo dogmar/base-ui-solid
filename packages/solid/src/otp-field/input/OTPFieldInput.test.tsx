@@ -1,4 +1,10 @@
-import { createRenderer , act , describeConformance } from '#test-utils';
+import {
+  captureRenderError,
+  createClipboardData,
+  createRenderer,
+  act,
+  describeConformance,
+} from '#test-utils';
 import { expect, vi, describe, it } from 'vitest';
 import { createSignal, flush } from 'solid-js';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
@@ -42,13 +48,12 @@ function getValues() {
 
 function pasteText(target: HTMLElement, value: string) {
   fireEvent.paste(target, {
-    clipboardData: {
-      getData: () => value,
-    },
+    clipboardData: createClipboardData(value),
   });
 }
 
 describe('<OTPField.Input />', () => {
+  const { render: renderUpstream } = createRenderer();
   it('renders one textbox per slot', async () => {
     render(() => <Otp />);
     await flushMicrotasks();
@@ -479,9 +484,7 @@ describe('<OTPField.Input />', () => {
 
     const [firstInput] = getInputs();
     fireEvent.paste(firstInput, {
-      clipboardData: {
-        getData: () => '',
-      },
+      clipboardData: createClipboardData(''),
     });
     await flushMicrotasks();
 
@@ -619,7 +622,7 @@ describe('<OTPField.Input />', () => {
   });
 
   it('throws a descriptive error when rendered outside <OTPField.Root>', async () => {
-    expect(() => render(() => <OTPField.Input />)).toThrow(
+    expect(await captureRenderError(() => <OTPField.Input />)).toThrow(
       /OTPFieldRootContext is missing\. OTPField parts must be placed within <OTPField\.Root>/,
     );
   });
@@ -634,7 +637,6 @@ describe('<OTPField.Input />', () => {
     }),
   );
 
-  const { render: renderUpstream } = createRenderer();
   it('allows a composed mousedown handler to prevent focus', async () => {
     await renderUpstream(() => (
       <OTPField.Root length={2}>

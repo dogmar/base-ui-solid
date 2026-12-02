@@ -1,5 +1,5 @@
-import { createRenderer , describeConformance } from '#test-utils';
-import { waitFor , fireEvent, render, screen } from '@solidjs/testing-library';
+import { createRenderer, describeConformance } from '#test-utils';
+import { waitFor, fireEvent, render, screen } from '@solidjs/testing-library';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { flush } from 'solid-js';
 import { Select } from '..';
@@ -13,6 +13,7 @@ async function flushMicrotasks() {
 }
 
 describe('<Select.ItemIndicator />', () => {
+  const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as any).BASE_UI_ANIMATIONS_DISABLED = true;
   });
@@ -95,7 +96,6 @@ describe('<Select.ItemIndicator />', () => {
     }),
   );
 
-  const { render: renderUpstream } = createRenderer();
   it('settles out of its transition state after the item is deselected', async () => {
     const { user } = await renderUpstream(() => (
       <Select.Root multiple defaultOpen defaultValue={['a']}>

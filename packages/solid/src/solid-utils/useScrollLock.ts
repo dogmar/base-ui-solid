@@ -6,6 +6,7 @@
  * to Solid (reactive parameters arrive as accessors).
  */
 import { createRenderEffect } from 'solid-js';
+import { isServer } from '@solidjs/web';
 import type { Accessor } from 'solid-js';
 import { isOverflowElement } from '@floating-ui/utils/dom';
 import { addEventListener } from '../base-utils/addEventListener';
@@ -320,6 +321,10 @@ export function useScrollLock(
   enabled: Accessor<boolean>,
   referenceElement: Accessor<Element | null> = () => null,
 ) {
+  if (isServer) {
+    return;
+  }
+
   createRenderEffect(
     () => ({ enabled: enabled(), referenceElement: referenceElement() }),
     (current) => {

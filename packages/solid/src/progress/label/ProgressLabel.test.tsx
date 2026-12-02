@@ -1,10 +1,11 @@
-import { createRenderer , describeConformance } from '#test-utils';
+import { captureRenderError, createRenderer, describeConformance } from '#test-utils';
 import { describe, it, expect } from 'vitest';
 import { Show, createSignal, flush } from 'solid-js';
 import { render, screen } from '@solidjs/testing-library';
 import { Progress } from '..';
 
 describe('<Progress.Label />', () => {
+  const { render: renderUpstream } = createRenderer();
   it('renders a span with role="presentation"', () => {
     render(() => (
       <Progress.Root value={40}>
@@ -40,8 +41,8 @@ describe('<Progress.Label />', () => {
     expect(progressbar).not.toHaveAttribute('aria-labelledby');
   });
 
-  it('throws a descriptive error when rendered outside <Progress.Root>', () => {
-    expect(() => render(() => <Progress.Label />)).toThrow(
+  it('throws a descriptive error when rendered outside <Progress.Root>', async () => {
+    expect(await captureRenderError(() => <Progress.Label />)).toThrow(
       'Base UI: ProgressRootContext is missing. Progress parts must be placed within <Progress.Root>.',
     );
   });
@@ -56,7 +57,6 @@ describe('<Progress.Label />', () => {
     }),
   );
 
-  const { render: renderUpstream } = createRenderer();
   describe('prop: render', () => {
     it('labels the progressbar with the id of the render element', async () => {
       await renderUpstream(() => (
@@ -70,7 +70,6 @@ describe('<Progress.Label />', () => {
       expect(screen.getByText('Upload')).toHaveAttribute('id', 'custom');
       expect(screen.getByRole('progressbar')).toHaveAttribute('aria-labelledby', 'custom');
     });
-  
 
     // Deliberately skipped: the same-named upstream test is in ../../../../react/src/progress/label/ProgressLabel.test.tsx.
     // React inspects render={<tag id={undefined} />} to suppress its generated id.
@@ -90,8 +89,5 @@ describe('<Progress.Label />', () => {
       expect(screen.getByText('Upload')).not.toHaveAttribute('id');
       expect(screen.getByRole('progressbar')).not.toHaveAttribute('aria-labelledby');
     });
-  
-});
-
-  
+  });
 });

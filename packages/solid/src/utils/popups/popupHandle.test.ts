@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createAlertDialogHandle } from '../../alert-dialog/handle';
-import { createDialogHandle  } from '../../dialog/store/DialogHandle';
-import type {DialogHandle} from '../../dialog/store/DialogHandle';
+import { createDialogHandle } from '../../dialog/store/DialogHandle';
+import type { DialogHandle } from '../../dialog/store/DialogHandle';
 import type { BaseUIChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
 import { BasePopupHandle } from './popupHandle';

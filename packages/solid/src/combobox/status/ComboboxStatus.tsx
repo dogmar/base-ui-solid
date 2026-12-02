@@ -1,4 +1,4 @@
-import { omit, untrack } from 'solid-js';
+import { omit } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
@@ -27,13 +27,14 @@ export function ComboboxStatus(componentProps: ComboboxStatus.Props): JSX.Elemen
   );
 
   const statusRef = useInitialLiveRegionTextMutation<HTMLDivElement>();
-  const children = untrack(() => componentProps.children);
 
   return useRenderElement('div', componentProps, {
     ref: [statusRef],
     props: [
       {
-        children,
+        get children() {
+          return componentProps.children;
+        },
         role: 'status',
         'aria-live': 'polite',
         'aria-atomic': 'true',

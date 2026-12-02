@@ -33,7 +33,7 @@ describe('<Slider.Indicator />', () => {
 
     const indicator = screen.getByTestId('indicator');
     expect(indicator.style.width).toBe('30%');
-    expect(indicator.style.insetInlineStart).toBe('0');
+    expect(parseFloat(indicator.style.insetInlineStart)).toBe(0);
     expect(indicator.style.position).toBe('relative');
   });
 

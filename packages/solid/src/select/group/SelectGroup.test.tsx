@@ -1,4 +1,4 @@
-import { createRenderer , describeConformance } from '#test-utils';
+import { createRenderer, describeConformance } from '#test-utils';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { flush } from 'solid-js';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
@@ -13,6 +13,7 @@ async function flushMicrotasks() {
 }
 
 describe('<Select.Group />', () => {
+  const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as any).BASE_UI_ANIMATIONS_DISABLED = true;
   });
@@ -58,7 +59,6 @@ describe('<Select.Group />', () => {
     }),
   );
 
-  const { render: renderUpstream } = createRenderer();
   it('should render group with label', async () => {
     await renderUpstream(() => (
       <Select.Root open>

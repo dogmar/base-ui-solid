@@ -111,7 +111,6 @@ describe('mergeProps', () => {
     expect(merged.role).toBe('button');
   });
 
-
   it('merges event handlers', () => {
     const theirProps = {
       onClick: vi.fn(),
@@ -487,7 +486,6 @@ describe('mergeProps', () => {
       expect(propsGetter.mock.calls.length === 1).toBe(true);
       expect(observedProps).toEqual({ id: '2', class: 'test-class' });
     });
-  
 
     it('calls the props getter with merged props defined after it', () => {
       let observedProps;
@@ -516,7 +514,6 @@ describe('mergeProps', () => {
         class: 'test-class',
       });
     });
-  
 
     it('calls the props getter with an empty object if no props are defined after it', () => {
       let observedProps;
@@ -530,7 +527,6 @@ describe('mergeProps', () => {
       expect(propsGetter.mock.calls.length === 1).toBe(true);
       expect(observedProps).toEqual({});
     });
-  
 
     it('does not mutate a reused object returned by the first props getter', () => {
       const shared = { class: 'base' };
@@ -546,7 +542,6 @@ describe('mergeProps', () => {
         class: 'base',
       });
     });
-  
 
     it('accepts the result of the props getter', () => {
       const propsGetter = () => ({ class: 'test-class' });
@@ -565,17 +560,7 @@ describe('mergeProps', () => {
         class: 'test-class',
       });
     });
-  
-});
-
-  
-
-  
-
-  
-
-  
-
+  });
 });
 
 describe('mergeStyles', () => {
@@ -591,5 +576,3 @@ describe('mergeSolidClasses', () => {
     expect(mergeSolidClasses('a', undefined)).toBe('a');
   });
 });
-
-

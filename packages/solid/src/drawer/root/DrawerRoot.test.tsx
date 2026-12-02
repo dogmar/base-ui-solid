@@ -1,5 +1,5 @@
-import { createRenderer , act , isJSDOM } from '#test-utils';
-import { waitFor , fireEvent, render, screen } from '@solidjs/testing-library';
+import { captureRenderError, createRenderer, act, isJSDOM } from '#test-utils';
+import { waitFor, fireEvent, render, screen } from '@solidjs/testing-library';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flush } from 'solid-js';
 import type { JSX } from '@solidjs/web';
@@ -37,6 +37,7 @@ function TestDrawer(props: {
 }
 
 describe.skipIf(!isJSDOM)('<Drawer.Root />', () => {
+  const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = true;
   });
@@ -266,7 +267,7 @@ describe.skipIf(!isJSDOM)('<Drawer.Root />', () => {
     });
   });
 
-  it('throws a descriptive error when the root context is missing', () => {
+  it('throws a descriptive error when the root context is missing', async () => {
     function MissingRootContextConsumer(): JSX.Element {
       useDrawerRootContext();
       return null;
@@ -274,7 +275,7 @@ describe.skipIf(!isJSDOM)('<Drawer.Root />', () => {
 
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
-      expect(() => render(() => <MissingRootContextConsumer />)).toThrow(
+      expect(await captureRenderError(() => <MissingRootContextConsumer />)).toThrow(
         'Base UI: DrawerRootContext is missing. Drawer parts must be placed within <Drawer.Root>.',
       );
     } finally {
@@ -282,7 +283,6 @@ describe.skipIf(!isJSDOM)('<Drawer.Root />', () => {
     }
   });
 
-  const { render: renderUpstream } = createRenderer();
   it('does not re-render inactive detached triggers when the popup opens and closes', async () => {
     const handle = Drawer.createHandle();
     const bystander = { renders: 0 };

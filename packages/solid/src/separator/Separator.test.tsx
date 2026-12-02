@@ -1,10 +1,11 @@
-import { createRenderer , describeConformance } from '#test-utils';
+import { createRenderer, describeConformance } from '#test-utils';
 import { describe, it, expect } from 'vitest';
 import { createSignal, flush } from 'solid-js';
 import { screen, render } from '@solidjs/testing-library';
 import { Separator } from '.';
 
 describe('<Separator />', () => {
+  const { render: renderUpstream } = createRenderer();
   it('renders a div with role="separator"', () => {
     const { container } = render(() => <Separator />);
     const separator = container.firstElementChild as HTMLElement;
@@ -127,7 +128,6 @@ describe('<Separator />', () => {
     }),
   );
 
-  const { render: renderUpstream } = createRenderer();
   it('renders a div with the `separator` role', async () => {
     await renderUpstream(() => <Separator />);
     expect(screen.getByRole('separator')).toBeVisible();

@@ -1,4 +1,4 @@
-import { createRenderer , describeConformance } from '#test-utils';
+import { createRenderer, describeConformance } from '#test-utils';
 import { expect, describe, it } from 'vitest';
 import { flush } from 'solid-js';
 import { render, screen, within } from '@solidjs/testing-library';
@@ -15,6 +15,7 @@ async function settle() {
 }
 
 describe('<Slider.Label />', () => {
+  const { render: renderUpstream } = createRenderer();
   it('focuses the registered thumb when composed within a Field', async () => {
     render(() => (
       <Field.Root>
@@ -112,7 +113,6 @@ describe('<Slider.Label />', () => {
     }),
   );
 
-  const { render: renderUpstream } = createRenderer();
   describe('prop: render', () => {
     // Deliberately skipped: the same-named upstream test is in ../../../../react/src/slider/label/SliderLabel.test.tsx.
     // This label intentionally omits the component id prop. React can inspect an id on its
@@ -134,7 +134,6 @@ describe('<Slider.Label />', () => {
       expect(screen.getByText('Volume')).toHaveAttribute('id', 'custom');
       expect(screen.getByRole('slider')).toHaveAttribute('aria-labelledby', 'custom');
     });
-  
 
     // Deliberately skipped: the same-named upstream test is in ../../../../react/src/slider/label/SliderLabel.test.tsx.
     // React inspects render={<tag id={undefined} />} to suppress its generated id.
@@ -157,8 +156,5 @@ describe('<Slider.Label />', () => {
       expect(screen.getByText('Volume')).not.toHaveAttribute('id');
       expect(screen.getByRole('slider')).not.toHaveAttribute('aria-labelledby');
     });
-  
-});
-
-  
+  });
 });

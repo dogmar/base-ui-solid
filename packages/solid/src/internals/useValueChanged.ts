@@ -1,4 +1,4 @@
-import { createEffect } from 'solid-js';
+import { createEffect, untrack } from 'solid-js';
 import type { Accessor } from 'solid-js';
 
 /**
@@ -6,11 +6,11 @@ import type { Accessor } from 'solid-js';
  * Solid port of `useValueChanged`.
  */
 export function useValueChanged<T>(value: Accessor<T>, onChange: (previousValue: T) => void) {
-  createEffect(
-    value,
-    (_current, previous) => {
-      onChange(previous as T);
-    },
-    { defer: true },
-  );
+  let previous = untrack(value);
+  createEffect(value, (current) => {
+    if (previous !== current) {
+      onChange(previous);
+    }
+    previous = current;
+  });
 }

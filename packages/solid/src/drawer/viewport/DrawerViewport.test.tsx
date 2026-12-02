@@ -1,5 +1,12 @@
-import { createRenderer , act , flushMicrotasks , describeConformance, firePointer, isJSDOM } from '#test-utils';
-import { waitFor , fireEvent, render, screen } from '@solidjs/testing-library';
+import {
+  createRenderer,
+  act,
+  flushMicrotasks,
+  describeConformance,
+  firePointer,
+  isJSDOM,
+} from '#test-utils';
+import { waitFor, fireEvent, render, screen } from '@solidjs/testing-library';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSignal, flush } from 'solid-js';
 import { Drawer } from '..';
@@ -103,6 +110,7 @@ function releaseAt(el: Element, x: number, y: number) {
 }
 
 describe.skipIf(!isJSDOM)('<Drawer.Viewport />', () => {
+  const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = true;
   });
@@ -666,7 +674,6 @@ describe.skipIf(!isJSDOM)('<Drawer.Viewport />', () => {
     }),
   );
 
-  const { render: renderUpstream } = createRenderer();
   it('clears text selection on swipe start', async () => {
     await renderUpstream(() => (
       <Drawer.Root open>

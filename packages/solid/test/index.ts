@@ -29,3 +29,24 @@ export { hiddenInputSizeTests } from './hiddenInputSizeTests';
 
 export { dialogRootSharedTests } from './dialogRootSharedTests';
 export { popupListConformanceTests } from './popupListConformanceTests';
+
+export { createClipboardData } from './createClipboardData';
+
+export { popupFocusPropsTests } from './popupFocusPropsTests';
+export { wait, waitSingleFrame } from './wait';
+
+export { positionerConformanceTests } from './positionerConformanceTests';
+export { waitForPositioned } from './waitForPositioned';
+export { captureRenderError } from './captureRenderError';
+
+export * from './viewportConformanceTests';
+
+export * from './popupConformanceTests';
+
+export * from './detachedTriggersConformanceTests';
+
+export * from './renderWithProps';
+
+export * from './resetBrowserPointer';
+
+export * from './useTestInteractions';

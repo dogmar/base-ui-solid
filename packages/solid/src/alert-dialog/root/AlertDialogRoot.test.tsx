@@ -1,6 +1,11 @@
-import { dialogRootSharedTests } from '#test-utils';
-import { createRenderer , isJSDOM } from '#test-utils';
-import { waitFor , fireEvent, render, screen } from '@solidjs/testing-library';
+import {
+  detachedTriggersConformanceTests,
+  popupConformanceTests,
+  dialogRootSharedTests,
+  createRenderer,
+  isJSDOM,
+} from '#test-utils';
+import { waitFor, fireEvent, render, screen } from '@solidjs/testing-library';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSignal, flush } from 'solid-js';
 import { AlertDialog } from '..';
@@ -26,6 +31,7 @@ function getInternalBackdrop(): Element | null {
 }
 
 describe.skipIf(!isJSDOM)('<AlertDialog.Root />', () => {
+  const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = true;
   });
@@ -155,7 +161,6 @@ describe.skipIf(!isJSDOM)('<AlertDialog.Root />', () => {
     expect(screen.getByTestId('popup')).toBeInTheDocument();
   });
 
-  const { render: renderUpstream } = createRenderer();
   it('ARIA attributes', async () => {
     await renderUpstream(() => (
       <AlertDialog.Root open>
@@ -304,4 +309,36 @@ describe.skipIf(!isJSDOM)('<AlertDialog.Root />', () => {
   });
 });
 
-dialogRootSharedTests({ parts: AlertDialog, popupRole: 'alertdialog', render: createRenderer().render });
+dialogRootSharedTests({
+  parts: AlertDialog,
+  popupRole: 'alertdialog',
+  render: createRenderer().render,
+});
+
+popupConformanceTests({
+  createComponent: (props) => (
+    <AlertDialog.Root {...props.root}>
+      <AlertDialog.Trigger {...props.trigger}>Open dialog</AlertDialog.Trigger>
+      <AlertDialog.Portal {...props.portal}>
+        <AlertDialog.Popup {...props.popup}>Dialog</AlertDialog.Popup>
+      </AlertDialog.Portal>
+    </AlertDialog.Root>
+  ),
+  render: createRenderer().render,
+  triggerMouseAction: 'click',
+  expectedPopupRole: 'alertdialog',
+  expectedAriaHasPopupValue: 'dialog',
+});
+
+detachedTriggersConformanceTests({
+  render: createRenderer().render,
+  createHandle: AlertDialog.createHandle,
+  Root: AlertDialog.Root,
+  Trigger: AlertDialog.Trigger,
+  Portal: AlertDialog.Portal,
+  Popup: AlertDialog.Popup,
+  Close: AlertDialog.Close,
+  openInteractions: ['click'],
+  ariaExpanded: true,
+  throwOnMissingTrigger: false,
+});

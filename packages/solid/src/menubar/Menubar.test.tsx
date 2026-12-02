@@ -1,4 +1,4 @@
-import { createRenderer , act , describeConformance } from '#test-utils';
+import { captureRenderError, createRenderer, act, describeConformance } from '#test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSignal, flush } from 'solid-js';
 import type { JSX } from '@solidjs/web';
@@ -18,6 +18,7 @@ async function flushMicrotasks() {
 }
 
 describe('<Menubar />', () => {
+  const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as any).BASE_UI_ANIMATIONS_DISABLED = true;
   });
@@ -26,13 +27,13 @@ describe('<Menubar />', () => {
     vi.useRealTimers();
   });
 
-  it('throws when the menubar context is missing', () => {
+  it('throws when the menubar context is missing', async () => {
     function ContextConsumer() {
       useMenubarContext();
       return null;
     }
 
-    expect(() => render(() => <ContextConsumer />)).toThrow(
+    expect(await captureRenderError(() => <ContextConsumer />)).toThrow(
       'Base UI: MenubarContext is missing. Menubar parts must be placed within <Menubar>.',
     );
   });
@@ -849,7 +850,6 @@ describe('<Menubar />', () => {
     }),
   );
 
-  const { render: renderUpstream } = createRenderer();
   describe('when using $name', () => {
     describe('role', () => {
       it('moves between triggers with the main-axis arrow keys when vertical', async () => {

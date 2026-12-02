@@ -1,4 +1,11 @@
-import { createRenderer , flushMicrotasks , act , describeConformance, firePointer, isJSDOM } from '#test-utils';
+import {
+  createRenderer,
+  flushMicrotasks,
+  act,
+  describeConformance,
+  firePointer,
+  isJSDOM,
+} from '#test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flush } from 'solid-js';
 import type { JSX } from '@solidjs/web';
@@ -207,6 +214,7 @@ function TestDrawer(props: {
 }
 
 describe.skipIf(!isJSDOM)('<Drawer.SwipeArea />', () => {
+  const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = true;
   });
@@ -711,7 +719,6 @@ describe.skipIf(!isJSDOM)('<Drawer.SwipeArea />', () => {
     }),
   );
 
-  const { render: renderUpstream } = createRenderer();
   it('prevents default pointer down for non-touch swipes', async () => {
     await renderUpstream(() => (
       <Drawer.Root>

@@ -1,4 +1,4 @@
-import { isJSDOM , createRenderer , describeConformance } from '#test-utils';
+import { captureRenderError, isJSDOM, createRenderer, describeConformance } from '#test-utils';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { Show, createSignal, flush } from 'solid-js';
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
@@ -6,9 +6,10 @@ import { ScrollArea } from '..';
 import { SCROLL_TIMEOUT } from '../constants';
 
 describe('<ScrollArea.Thumb />', () => {
-  it('throws a descriptive error when rendered outside <ScrollArea.Scrollbar>', () => {
-    expect(() =>
-      render(() => (
+  const { render: renderUpstream } = createRenderer();
+  it('throws a descriptive error when rendered outside <ScrollArea.Scrollbar>', async () => {
+    expect(
+      await captureRenderError(() => (
         <ScrollArea.Root>
           <ScrollArea.Thumb />
         </ScrollArea.Root>
@@ -492,7 +493,6 @@ describe('<ScrollArea.Thumb />', () => {
     }),
   );
 
-  const { render: renderUpstream } = createRenderer();
   it.skipIf(isJSDOM)(
     'ends a drag whose release was missed instead of scrolling on hover',
     async () => {

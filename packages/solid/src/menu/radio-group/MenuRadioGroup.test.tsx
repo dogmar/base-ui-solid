@@ -1,4 +1,4 @@
-import { createRenderer , describeConformance } from '#test-utils';
+import { createRenderer, describeConformance } from '#test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSignal, flush } from 'solid-js';
 import type { JSX } from '@solidjs/web';
@@ -38,6 +38,7 @@ function RadioMenu(props: { groupProps?: Menu.RadioGroup.Props | undefined }): J
 }
 
 describe('<Menu.RadioGroup />', () => {
+  const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as any).BASE_UI_ANIMATIONS_DISABLED = true;
   });
@@ -134,7 +135,6 @@ describe('<Menu.RadioGroup />', () => {
     }),
   );
 
-  const { render: renderUpstream } = createRenderer();
   it('renders a div with the `group` role', async () => {
     await renderUpstream(() => <Menu.RadioGroup />);
     expect(screen.getByRole('group')).toBeVisible();

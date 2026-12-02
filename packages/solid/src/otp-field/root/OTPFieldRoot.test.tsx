@@ -1,5 +1,10 @@
-import { hiddenInputSizeTests } from '#test-utils';
-import { createRenderer , act , describeConformance } from '#test-utils';
+import {
+  createClipboardData,
+  hiddenInputSizeTests,
+  createRenderer,
+  act,
+  describeConformance,
+} from '#test-utils';
 import { expect, vi, describe, it } from 'vitest';
 import { createSignal, flush, Show } from 'solid-js';
 import { Portal } from '@solidjs/web';
@@ -48,13 +53,12 @@ function getHiddenInput(name = 'otp') {
 
 function pasteText(target: HTMLElement, value: string) {
   fireEvent.paste(target, {
-    clipboardData: {
-      getData: () => value,
-    },
+    clipboardData: createClipboardData(value),
   });
 }
 
 describe('<OTPField.Root />', () => {
+  const { render: renderUpstream } = createRenderer();
   describe('value handling', () => {
     it('splits the default value across inputs', async () => {
       render(() => <Otp defaultValue="12a34b56" />);
@@ -480,7 +484,6 @@ describe('<OTPField.Root />', () => {
       expect(onValueChange).not.toHaveBeenCalled();
       expect(getValues()).toBe('');
     });
-  
 
     it('tracks focus state when a readonly slot receives focus', async () => {
       await renderUpstream(() => <OTPFieldFixture readOnly />);
@@ -494,8 +497,7 @@ describe('<OTPField.Root />', () => {
 
       expect(root).toHaveAttribute('data-focused', '');
     });
-  
-});
+  });
 
   describe('prop: mask', () => {
     it('renders password slot inputs when enabled', async () => {
@@ -818,7 +820,6 @@ describe('<OTPField.Root />', () => {
         expect(handleSubmit).toHaveBeenCalledTimes(1);
       });
     });
-  
 
     it('blocks form submission while the code is incomplete', async () => {
       await renderUpstream(() => (
@@ -830,7 +831,6 @@ describe('<OTPField.Root />', () => {
 
       expect(screen.getByTestId<HTMLFormElement>('form').checkValidity()).toBe(false);
     });
-  
 
     it('allows form submission when the code is complete', async () => {
       await renderUpstream(() => (
@@ -842,14 +842,12 @@ describe('<OTPField.Root />', () => {
 
       expect(screen.getByTestId<HTMLFormElement>('form').checkValidity()).toBe(true);
     });
-  
 
     it('renders the hidden validation input with the provided name', async () => {
       await renderUpstream(() => <OTPFieldFixture name="otp" />);
 
       expect(document.querySelector('input[name="otp"]')).not.toBeNull();
     });
-  
 
     it('handles password manager autofill through the hidden input', async () => {
       const onValueChange = vi.fn();
@@ -885,7 +883,6 @@ describe('<OTPField.Root />', () => {
       expect(onValueComplete.mock.calls[0]?.[0]).toBe('123456');
       expect(onValueComplete.mock.calls[0]?.[1].reason).toBe(REASONS.inputChange);
     });
-  
 
     it('composes validation and custom normalization during hidden input autofill', async () => {
       const onValueChange = vi.fn();
@@ -923,8 +920,7 @@ describe('<OTPField.Root />', () => {
       expect(onValueComplete.mock.calls[0]?.[0]).toBe('AB12CD');
       expect(onValueComplete.mock.calls[0]?.[1].reason).toBe(REASONS.inputChange);
     });
-  
-});
+  });
 
   describe('external value changes', () => {
     it.each([
@@ -1076,7 +1072,6 @@ describe('<OTPField.Root />', () => {
     }),
   );
 
-  const { render: renderUpstream } = createRenderer();
   function OTPFieldFixture(props: Omit<OTPField.Root.Props, 'children' | 'length'> = {}) {
     return (
       <OTPField.Root length={6} {...props}>
@@ -1086,17 +1081,6 @@ describe('<OTPField.Root />', () => {
       </OTPField.Root>
     );
   }
-  
-
-  
-
-  
-
-  
-
-  
-
-  
 
   it('updates standalone filled and focused state on the root', async () => {
     await renderUpstream(() => <OTPFieldFixture data-testid="root" />);
@@ -1124,6 +1108,10 @@ describe('<OTPField.Root />', () => {
 });
 
 hiddenInputSizeTests({
-    render: createRenderer().render,
-    createComponent: (props) => <OTPField.Root length={1} {...props}><OTPField.Input /></OTPField.Root>,
-  });
+  render: createRenderer().render,
+  createComponent: (props) => (
+    <OTPField.Root length={1} {...props}>
+      <OTPField.Input />
+    </OTPField.Root>
+  ),
+});

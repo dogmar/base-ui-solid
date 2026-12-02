@@ -1,6 +1,12 @@
-import { createRenderer , act , describeConformance, isJSDOM } from '#test-utils';
+import { Show, flush } from 'solid-js';
+import {
+  viewportConformanceTests,
+  createRenderer,
+  act,
+  describeConformance,
+  isJSDOM,
+} from '#test-utils';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { flush } from 'solid-js';
 import { render, screen, waitFor } from '@solidjs/testing-library';
 import { Tooltip } from '..';
 
@@ -13,6 +19,7 @@ async function settle() {
 }
 
 describe.skipIf(!isJSDOM)('<Tooltip.Viewport />', () => {
+  const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = true;
   });
@@ -101,7 +108,6 @@ describe.skipIf(!isJSDOM)('<Tooltip.Viewport />', () => {
     }),
   );
 
-  const { render: renderUpstream } = createRenderer();
   it.skipIf(isJSDOM)('anchors the positioner from the far edge while it transitions', async () => {
     await renderUpstream(() => (
       <Tooltip.Root>
@@ -166,4 +172,31 @@ describe.skipIf(!isJSDOM)('<Tooltip.Viewport />', () => {
       expect(screen.getByTestId('viewport')).toHaveAttribute('data-instant', 'focus');
     });
   });
+});
+
+viewportConformanceTests({
+  render: createRenderer().render,
+  openOn: 'focus',
+  createComponent: (props) => (
+    <Tooltip.Root {...props.root}>
+      {(state) => (
+        <>
+          {props.triggers.map((trigger, index) => (
+            <Show when={trigger.key ?? String(index)} keyed>
+              {(_key) => <Tooltip.Trigger {...trigger} delay={0} />}
+            </Show>
+          ))}
+          <Tooltip.Portal {...props.portal}>
+            <Tooltip.Positioner {...props.positioner}>
+              <Tooltip.Popup {...props.popup}>
+                <Tooltip.Viewport {...props.viewport}>
+                  {props.renderContent(state.payload)}
+                </Tooltip.Viewport>
+              </Tooltip.Popup>
+            </Tooltip.Positioner>
+          </Tooltip.Portal>
+        </>
+      )}
+    </Tooltip.Root>
+  ),
 });

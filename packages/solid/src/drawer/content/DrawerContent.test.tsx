@@ -1,4 +1,4 @@
-import { createRenderer , describeConformance, isJSDOM } from '#test-utils';
+import { createRenderer, describeConformance, isJSDOM } from '#test-utils';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { flush } from 'solid-js';
 import { render, screen } from '@solidjs/testing-library';
@@ -11,6 +11,7 @@ async function settle() {
 }
 
 describe.skipIf(!isJSDOM)('<Drawer.Content />', () => {
+  const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = true;
   });
@@ -52,7 +53,6 @@ describe.skipIf(!isJSDOM)('<Drawer.Content />', () => {
     }),
   );
 
-  const { render: renderUpstream } = createRenderer();
   it('does not add public swipe-ignore attributes', async () => {
     await renderUpstream(() => (
       <Drawer.Root open>

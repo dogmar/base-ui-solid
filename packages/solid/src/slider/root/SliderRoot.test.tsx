@@ -1,4 +1,4 @@
-import { isBlink, isWebKit , createRenderer , isJSDOM , act , describeConformance } from '#test-utils';
+import { isBlink, isWebKit, createRenderer, isJSDOM, act, describeConformance } from '#test-utils';
 import { expect, expect as expectVitest, vi, describe, beforeAll, afterAll, it } from 'vitest';
 import { Show, createSignal, flush } from 'solid-js';
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
@@ -70,6 +70,7 @@ function TestRangeSlider(props: SliderRoot.Props) {
 }
 
 describe('<Slider.Root />', () => {
+  const { render: renderUpstream } = createRenderer();
   const pointerCaptureMethods = [
     'setPointerCapture',
     'hasPointerCapture',
@@ -271,7 +272,6 @@ describe('<Slider.Root />', () => {
       expect(handleValueChange).not.toHaveBeenCalled();
       expect(input).toHaveAttribute('aria-valuenow', '20');
     });
-  
 
     it.skipIf(isJSDOM || isWebKit)('does not drag a disabled thumb with touch events', async () => {
       const handleValueChange = vi.fn();
@@ -310,7 +310,6 @@ describe('<Slider.Root />', () => {
       expect(enabledInput).toHaveAttribute('aria-valuenow', '20');
       expect(disabledInput).toHaveAttribute('aria-valuenow', '80');
     });
-  
 
     it.skipIf(isJSDOM)('does not select a disabled thumb when pressing the track', async () => {
       await renderUpstream(() => (
@@ -344,8 +343,7 @@ describe('<Slider.Root />', () => {
       // The enabled thumb is selected instead, so the disabled thumb stays put.
       expect(disabledInput).toHaveAttribute('aria-valuenow', '80');
     });
-  
-});
+  });
 
   describe('prop: orientation', () => {
     it('sets the `aria-orientation` attribute', async () => {
@@ -812,7 +810,6 @@ describe('<Slider.Root />', () => {
       expect(slider1).toHaveAttribute('aria-valuenow', '50');
       expect(slider2).toHaveAttribute('aria-valuenow', '50');
     });
-  
 
     it.skipIf(isJSDOM || !isBlink)('commits a real touch track tap', async () => {
       const { cdp } = await import('vitest/browser');
@@ -854,7 +851,6 @@ describe('<Slider.Root />', () => {
         reactGlobals.IS_REACT_ACT_ENVIRONMENT = true;
       }
     });
-  
 
     it.each(['mouse', 'pen', 'touch'])(
       'handles a touch press normally after a cancelled %s gesture',
@@ -926,7 +922,6 @@ describe('<Slider.Root />', () => {
         expect(handleValueCommitted.mock.calls[0][0]).toBe(30);
       },
     );
-  
 
     it.each(['touch', 'pen'])(
       'does not change the value on a %s tap on the thumb',
@@ -966,7 +961,6 @@ describe('<Slider.Root />', () => {
         expect(handleValueChange.mock.calls.length).toBe(0);
       },
     );
-  
 
     it.skipIf(isJSDOM)('array value', async () => {
       const handleValueCommitted = vi.fn((newValue: number[], eventDetails) => ({
@@ -1017,7 +1011,6 @@ describe('<Slider.Root />', () => {
       expect(handleValueCommitted.mock.calls.length).toBe(2);
       expect(handleValueCommitted.mock.results.at(-1)?.value.reason).toBe(REASONS.inputChange);
     });
-  
 
     it.skipIf(isJSDOM)('does not commit when thumb press leaves the value unchanged', async () => {
       const handleValueChange = vi.fn();
@@ -1058,8 +1051,7 @@ describe('<Slider.Root />', () => {
       expect(handleValueCommitted).not.toHaveBeenCalled();
       expect(screen.getByRole('slider')).toHaveAttribute('aria-valuenow', '50');
     });
-  
-});
+  });
 
   describe('events', () => {
     it('should focus the slider when dragging', async () => {
@@ -2781,21 +2773,6 @@ describe('<Slider.Root />', () => {
     }),
   );
 
-  const { render: renderUpstream } = createRenderer();
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
   describe.skipIf(isJSDOM)('browser behavior', () => {
     describe('Form', () => {
       describe('form submission', () => {
@@ -2824,7 +2801,6 @@ describe('<Slider.Root />', () => {
             expect.objectContaining({ reason: 'none' }),
           );
         });
-      
 
         it('submits a clamped single-thumb slider value to onFormSubmit', async () => {
           const handleSubmit = vi.fn();
@@ -2850,18 +2826,7 @@ describe('<Slider.Root />', () => {
             expect.objectContaining({ reason: 'none' }),
           );
         });
-      
-});
-    
-
-      
-    
-});
-  
-
-    
-  
-});
-
-  
+      });
+    });
+  });
 });

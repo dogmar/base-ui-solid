@@ -1,4 +1,4 @@
-import { createRenderer , isJSDOM , describeConformance } from '#test-utils';
+import { createRenderer, isJSDOM, describeConformance } from '#test-utils';
 import { expect, describe, it } from 'vitest';
 import { flush } from 'solid-js';
 import { render, screen } from '@solidjs/testing-library';
@@ -19,6 +19,7 @@ async function settle() {
 // layout; those suites are intentionally not ported. The pre-hydration script
 // suites do not apply to the Solid port at all.
 describe('<Tabs.Indicator />', () => {
+  const { render: renderUpstream } = createRenderer();
   it('exposes null active tab state when the selected value has no matching tab', async () => {
     let capturedState: Tabs.Indicator.State | undefined;
 
@@ -59,7 +60,8 @@ describe('<Tabs.Indicator />', () => {
     expect(container.querySelector('span')).toBe(null);
   });
 
-  it('sets the active tab CSS variables when a tab is selected', async () => {
+  // This Solid-specific case checks the zero-geometry fallback; browser layout has real dimensions.
+  it.skipIf(!isJSDOM)('sets the active tab CSS variables when a tab is selected', async () => {
     render(() => (
       <Tabs.Root defaultValue="one">
         <Tabs.List>
@@ -115,7 +117,6 @@ describe('<Tabs.Indicator />', () => {
     }),
   );
 
-  const { render: renderUpstream } = createRenderer();
   describe.skipIf(isJSDOM)('browser behavior', () => {
     describe('rendering', () => {
       it('should not render when no tab is active', async () => {

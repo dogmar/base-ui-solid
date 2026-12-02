@@ -1,4 +1,4 @@
-import { createRenderer , isJSDOM , act } from '#test-utils';
+import { captureRenderError, createRenderer, isJSDOM, act } from '#test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSignal, flush, For } from 'solid-js';
 import type { JSX } from '@solidjs/web';
@@ -39,6 +39,7 @@ function FilterMenu(props: {
 }
 
 describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
+  const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as any).BASE_UI_ANIMATIONS_DISABLED = true;
   });
@@ -378,7 +379,6 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
       });
       expect(screen.getByRole('menuitem')).toHaveTextContent('Deutschland');
     });
-  
 
     describe('prop: autoHighlight', () => {
       it('automatically highlights the first match after the user types', async () => {
@@ -421,7 +421,6 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
         });
         expect(input).toHaveAttribute('aria-activedescendant', deleteItem.id);
       });
-    
 
       it('always highlights the first item when autoHighlight is "always"', async () => {
         await renderUpstream(() => (
@@ -450,7 +449,6 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
         });
         expect(input).toHaveAttribute('aria-activedescendant', rename.id);
       });
-    
 
       it.each([true, 'always'] as const)(
         'keeps a highlight when typing does not change the trimmed query with autoHighlight=%s',
@@ -489,7 +487,6 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
           expect(input).toHaveAttribute('aria-activedescendant', firstItem.id);
         },
       );
-    
 
       it.each([true, 'always'] as const)(
         'does not allow arrow navigation to escape when autoHighlight is %s',
@@ -542,7 +539,6 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
           expect(input).toHaveAttribute('aria-activedescendant', firstItem.id);
         },
       );
-    
 
       it('clears the automatic highlight when a typed query is cleared', async () => {
         const { user } = await renderUpstream(() => (
@@ -578,7 +574,6 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
           'data-highlighted',
         );
       });
-    
 
       it('clears a navigated highlight when Clear is pressed', async () => {
         const { user } = await renderUpstream(() => (
@@ -615,7 +610,6 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
         });
         expect(deleteItem).not.toHaveAttribute('data-highlighted');
       });
-    
 
       it('restores the first item when an always-highlighted query is cleared', async () => {
         const { user } = await renderUpstream(() => (
@@ -651,7 +645,6 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
         });
         expect(input).toHaveAttribute('aria-activedescendant', rename.id);
       });
-    
 
       it('clears the highlight when no items match', async () => {
         const { user } = await renderUpstream(() => (
@@ -680,7 +673,6 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
         });
         expect(screen.queryAllByRole('menuitem')).toHaveLength(0);
       });
-    
 
       it('continues keyboard navigation from the automatic highlight and activates it', async () => {
         const onDelete = vi.fn();
@@ -714,7 +706,6 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
 
         expect(onDelete).toHaveBeenCalledTimes(1);
       });
-    
 
       it('preserves a pointer highlight when autoHighlight is "always"', async () => {
         const { user } = await renderUpstream(() => (
@@ -746,7 +737,6 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
 
         expect(deleteItem).toHaveAttribute('data-highlighted');
       });
-    
 
       it('supports persistent always highlighting inside a filterable submenu', async () => {
         const { user } = await renderUpstream(() => (
@@ -794,39 +784,7 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
         });
         expect(input).toHaveAttribute('aria-activedescendant', lastItem.id);
       });
-    
-});
-  
-
-    
-  
-
-    
-  
-
-    
-  
-
-    
-  
-
-    
-  
-
-    
-  
-
-    
-  
-
-    
-  
-
-    
-  
-
-    
-  
+    });
 
     it('moves focus past the menu when tabbing from the input', async () => {
       const { user } = await renderUpstream(() => (
@@ -871,7 +829,6 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
         expect(screen.getByTestId('after')).toHaveFocus();
       });
     });
-  
 
     it('uses the configured locale for default matching', async () => {
       await renderUpstream(() => (
@@ -896,7 +853,6 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
         expect(screen.getByRole('menuitem', { name: 'Istanbul' })).toBeVisible();
       });
     });
-  
 
     it('keeps Home and End as caret keys until an item is highlighted', async () => {
       const { user } = await renderUpstream(() => (
@@ -931,7 +887,6 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
       expect(input.selectionStart).toBe(input.value.length);
       expect(input).not.toHaveAttribute('aria-activedescendant');
     });
-  
 
     it('keeps Home and End as caret keys while the input is empty', async () => {
       const { user } = await renderUpstream(() => (
@@ -962,7 +917,6 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
       await user.keyboard('[Home]');
       expect(input).not.toHaveAttribute('aria-activedescendant');
     });
-  
 
     it('keeps the caret keys while a query is highlighted automatically', async () => {
       const { user } = await renderUpstream(() => (
@@ -1000,7 +954,6 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
       expect(input.selectionStart).toBe(1);
       expect(input).toHaveAttribute('aria-activedescendant', remove.id);
     });
-  
 
     it('keeps the caret keys after navigating to an item while the query is not empty', async () => {
       const { user } = await renderUpstream(() => (
@@ -1034,7 +987,6 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
       expect(input.selectionStart).toBe(2);
       expect(input).toHaveAttribute('aria-activedescendant', rename.id);
     });
-  
 
     it('uses Home and End for list navigation after an item is highlighted', async () => {
       const { user } = await renderUpstream(() => (
@@ -1070,7 +1022,6 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
       await user.keyboard('[End]');
       expect(input).toHaveAttribute('aria-activedescendant', items[2]?.id);
     });
-  
 
     it('closes a filterable submenu and moves focus to the next element when tabbing forward', async () => {
       const { user } = await renderUpstream(() => (
@@ -1130,7 +1081,6 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
         expect(screen.queryByRole('searchbox', { name: 'Filter actions' })).toBe(null);
       });
     });
-  
 
     it('closes a pointer-opened filterable submenu and moves focus forward when tabbing', async ({
       onTestFinished,
@@ -1200,7 +1150,6 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
         expect(screen.queryByRole('searchbox', { name: 'Filter actions' })).toBe(null);
       });
     });
-  
 
     it('focuses a click-opened filterable submenu input so typing filters the submenu', async () => {
       const { user } = await renderUpstream(() => (
@@ -1258,7 +1207,6 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
       expect(screen.getByRole('menuitem', { name: 'Share' })).toBeVisible();
       expect(screen.getByRole('menuitem', { name: 'Delete' })).toBeVisible();
     });
-  
 
     it('leaves the uncontrolled query and visible items unchanged when a change is canceled', async () => {
       const { user } = await renderUpstream(() => (
@@ -1322,7 +1270,6 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
         screen.getByRole('menuitem', { name: 'Apple' }).id,
       );
     });
-  
 
     it('uses the id from a custom trigger render element for popup labelling', async () => {
       const { user } = await renderUpstream(() => (
@@ -1353,7 +1300,6 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
       );
       expect(screen.getByRole('menu')).toHaveAttribute('aria-labelledby', 'custom-trigger');
     });
-  
 
     it('opens a virtually focused submenu with the keyboard', async () => {
       const { user } = await renderUpstream(() => (
@@ -1424,7 +1370,6 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
       const nextItem = screen.getByRole('menuitem', { name: 'Delete' });
       expect(parentInput).toHaveAttribute('aria-activedescendant', nextItem.id);
     });
-  
 
     it.each([false, true])(
       'keeps cross-axis keys as caret keys while the submenu query is not empty (autoHighlight: %s)',
@@ -1486,7 +1431,6 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
         expect(submenuInput).toHaveValue('doc');
       },
     );
-  
 
     it('returns virtual focus to the parent input on Escape and resumes filtering', async () => {
       const { user } = await renderUpstream(() => (
@@ -1549,7 +1493,6 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
       expect(screen.getByRole('menuitem', { name: 'Rename' })).toBeVisible();
       expect(screen.queryByRole('menuitem', { name: 'Move to folder' })).toBe(null);
     });
-  
 
     it('opens a submenu from a filterable submenu input', async () => {
       const { user } = await renderUpstream(() => (
@@ -1635,7 +1578,6 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
         expect(parentInput).toHaveAttribute('aria-activedescendant', submenuTrigger.id);
       });
     });
-  
 
     it('opens a virtually focused submenu with Enter from the input', async () => {
       const { user } = await renderUpstream(() => (
@@ -1701,7 +1643,6 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
       const nextItem = screen.getByRole('menuitem', { name: 'Delete' });
       expect(parentInput).toHaveAttribute('aria-activedescendant', nextItem.id);
     });
-  
 
     it('does not reopen a stale submenu with a cross-axis key', async () => {
       const { user } = await renderUpstream(() => (
@@ -1783,7 +1724,6 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
         expect(screen.getByRole('searchbox', { name: 'Filter export options' })).toHaveFocus();
       });
     });
-  
 
     it.skipIf(isJSDOM)(
       'moves focus into the submenu input once the pointer enters it',
@@ -1842,7 +1782,6 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
         expect(parentInput).toHaveAttribute('aria-activedescendant', submenuTrigger.id);
       },
     );
-  
 
     it('closes a hover-opened submenu from a virtually focused parent', async () => {
       const { user } = await renderUpstream(() => (
@@ -1902,7 +1841,6 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
       });
       expect(parentInput).toHaveAttribute('aria-activedescendant', submenuTrigger.id);
     });
-  
 
     it('filters items and selects the active item while focus remains on the input', async () => {
       const onClick = vi.fn();
@@ -1978,7 +1916,6 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
 
       expect(onClick).toHaveBeenCalledTimes(1);
     });
-  
 
     it('does not activate the highlighted item when Enter commits an IME composition', async () => {
       const onClick = vi.fn();
@@ -2014,7 +1951,6 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
 
       expect(onClick).not.toHaveBeenCalled();
     });
-  
 
     it('disables filter controls when the root is disabled', async () => {
       await renderUpstream(() => (
@@ -2039,7 +1975,6 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
       expect(screen.getByRole('searchbox', { name: 'Filter fruit' })).toBeDisabled();
       expect(screen.getByLabelText('Clear filter')).toBeDisabled();
     });
-  
 
     it('filters a non-filterable submenu trigger from a filterable parent', async () => {
       const { user } = await renderUpstream(() => (
@@ -2079,7 +2014,6 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
       expect(screen.getByRole('menuitem', { name: 'Rename' })).toBeVisible();
       expect(screen.queryByRole('menuitem', { name: 'Move to folder' })).toBe(null);
     });
-  
 
     it('keeps a submenu trigger visible when the query matches its label', async () => {
       const { user } = await renderUpstream(() => (
@@ -2118,7 +2052,6 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
       expect(screen.queryByRole('menuitem', { name: 'Rename' })).toBe(null);
       expect(screen.getByRole('menuitem', { name: 'Move to folder' })).toBeVisible();
     });
-  
 
     it('matches a submenu trigger on its label', async () => {
       const { user } = await renderUpstream(() => (
@@ -2159,7 +2092,6 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
       expect(screen.queryByRole('menuitem', { name: 'Rename' })).toBe(null);
       expect(screen.getByRole('menuitem', { name: 'Move to folder' })).toBeVisible();
     });
-  
 
     it('filters a Menu.SubmenuTrigger used inside a plain submenu root', async () => {
       const { user } = await renderUpstream(() => (
@@ -2202,7 +2134,6 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
       expect(screen.queryByRole('menuitem', { name: 'Rename' })).toBe(null);
       expect(screen.getByRole('menuitem', { name: 'Move to folder' })).toBeVisible();
     });
-  
 
     it('keeps plain menu items and submenu triggers out of the tab order in a filterable list', async () => {
       const { user } = await renderUpstream(() => (
@@ -2249,7 +2180,6 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
       expect(submenuTrigger).toHaveAttribute('aria-expanded', 'false');
       expect(input).toHaveFocus();
     });
-  
 
     it('retains the parent highlight when a submenu opens from a pointer', async () => {
       const { user } = await renderUpstream(() => (
@@ -2295,7 +2225,6 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
       await screen.findByRole('searchbox', { name: 'Filter folders' });
       expect(parentInput).toHaveAttribute('aria-activedescendant', submenuTrigger.id);
     });
-  
 
     it('keeps an open submenu trigger mounted when its filter close is canceled', async () => {
       const { user } = await renderUpstream(() => (
@@ -2354,8 +2283,7 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
       expect(screen.getByRole('menuitem', { name: 'Move to folder' })).toBeVisible();
       expect(screen.getByRole('searchbox', { name: 'Filter folders' })).toBeVisible();
     });
-  
-});
+  });
 
   describe('item text', () => {
     it('keeps component-rendered item text after the item is filtered out', async () => {
@@ -2653,9 +2581,9 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
       { name: 'Input', part: () => <Menu.Input /> },
       { name: 'Clear', part: () => <Menu.Clear /> },
       { name: 'Empty', part: () => <Menu.Empty /> },
-    ])('throws for Menu.$name in a plain menu', ({ name, part }) => {
+    ])('throws for Menu.$name in a plain menu', async ({ name, part }) => {
       const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-      expect(() => render(() => <Menu.Root>{part()}</Menu.Root>)).toThrow(
+      expect(await captureRenderError(() => <Menu.Root>{part()}</Menu.Root>)).toThrow(
         `Base UI: <Menu.${name}> must be placed in a menu wrapped in <Menu.FilterProvider>.`,
       );
       errorSpy.mockRestore();
@@ -2815,7 +2743,6 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
     });
   });
 
-  const { render: renderUpstream } = createRenderer();
   describe('opening with a query', () => {
     it('keeps the matching items mounted', async () => {
       // DOM nodes survive Strict Mode's replayed effects; only a real remount creates new ones.
@@ -2870,88 +2797,6 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
       expect(rename).toContainElement([...nodes.Rename][0] as HTMLElement);
     });
   });
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
-
-  
 
   describe('typeahead', () => {
     it('does not move the highlight while typing into the input', async () => {
@@ -3389,7 +3234,6 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
 
       expect(screen.queryByRole('menu')).toBe(null);
     });
-  
 
     it('leaves a checkbox item unchecked when onCheckedChange is canceled', async () => {
       const { user } = await renderUpstream(() => (
@@ -3420,17 +3264,15 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
 
       expect(item).toHaveAttribute('aria-checked', 'false');
     });
-  
-});
-
-  
+  });
 
   describe('IME composition', () => {
     it('filters on the committed text, not the composition in progress', async () => {
       const onValueChange = vi.fn();
       await renderUpstream(() => (
         <Menu.FilterProvider onValueChange={onValueChange}>
-          <Menu.Root open><Menu.Trigger>Open</Menu.Trigger>
+          <Menu.Root open>
+            <Menu.Trigger>Open</Menu.Trigger>
             <Menu.Portal>
               <Menu.Positioner>
                 <Menu.Popup>
@@ -3453,7 +3295,9 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
 
       expect(input).toHaveValue('にほ');
       expect(onValueChange).not.toHaveBeenCalled();
-      await waitFor(() => { expect(screen.getByRole('menuitem', { name: 'Rename' })).toBeVisible(); });
+      await waitFor(() => {
+        expect(screen.getByRole('menuitem', { name: 'Rename' })).toBeVisible();
+      });
       expect(screen.queryByText('No actions found.')).toBe(null);
 
       fireEvent.input(input, { target: { value: '日本' } });
@@ -3464,7 +3308,9 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
       await waitFor(() => {
         expect(screen.queryByRole('menuitem', { name: 'Rename' })).toBe(null);
       });
-      await waitFor(() => { expect(screen.getByRole('menuitem', { name: '日本語' })).toBeVisible(); });
+      await waitFor(() => {
+        expect(screen.getByRole('menuitem', { name: '日本語' })).toBeVisible();
+      });
     });
   });
 
@@ -3490,7 +3336,6 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
       expect(screen.getByRole('dialog')).not.toHaveAttribute('aria-labelledby');
       expect(screen.getByRole('menu')).not.toHaveAttribute('aria-labelledby');
     });
-  
 
     it('labels the list with the trigger when no label is given', async () => {
       await renderUpstream(() => (
@@ -3514,7 +3359,6 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
       const trigger = screen.getByRole('button', { name: 'Actions' });
       expect(screen.getByRole('menu')).toHaveAttribute('aria-labelledby', trigger.id);
     });
-  
 
     it('omits aria-controls when the list renders with an explicitly empty id', async () => {
       await renderUpstream(() => (
@@ -3541,7 +3385,6 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
       });
       expect(screen.getByRole('menu').id).toBe('');
     });
-  
 
     it('omits the list label when the trigger renders with an explicitly empty id', async () => {
       await renderUpstream(() => (
@@ -3570,14 +3413,7 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
       });
       expect(screen.getByRole('dialog')).not.toHaveAttribute('aria-labelledby');
     });
-  
-});
-
-  
-
-  
-
-  
+  });
 
   describe('consumer props', () => {
     it('lets a consumer key handler on the input opt out of list navigation and activation', async () => {
@@ -3662,7 +3498,6 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
 
       expect(auxiliary).toHaveFocus();
     });
-  
 
     it('restores the parent input highlight when the pointer returns from a plain submenu', async () => {
       const { user } = await renderUpstream(() => (
@@ -3710,7 +3545,6 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
         expect(input).toHaveAttribute('data-highlighted');
       });
     });
-  
 
     it('returns focus to the parent input once a pointer-opened submenu unmounts', async () => {
       const { user } = await renderUpstream(() => (
@@ -3768,12 +3602,7 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
         expect(rootInput).toHaveAttribute('data-highlighted');
       });
     });
-  
-});
-
-  
-
-  
+  });
 
   describe('leaving the menu', () => {
     it('keeps input focus when a Shift+Tab close is canceled', async () => {

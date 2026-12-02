@@ -1,5 +1,11 @@
+import {
+  captureRenderError,
+  popupFocusPropsTests,
+  createRenderer,
+  describeConformance,
+  isJSDOM,
+} from '#test-utils';
 import { AlertDialog } from '@base-ui/solid/alert-dialog';
-import { createRenderer , describeConformance, isJSDOM } from '#test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flush } from 'solid-js';
 import type { JSX } from '@solidjs/web';
@@ -17,13 +23,14 @@ async function settle() {
 }
 
 describe.skipIf(!isJSDOM)('<Dialog.Popup />', () => {
+  const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = true;
   });
 
-  it('throws a descriptive error when rendered outside <Dialog.Root>', () => {
+  it('throws a descriptive error when rendered outside <Dialog.Root>', async () => {
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
-    expect(() => render(() => <Dialog.Popup />)).toThrow(
+    expect(await captureRenderError(() => <Dialog.Popup />)).toThrow(
       /DialogRootContext is missing|<Dialog.Portal> is missing/,
     );
     spy.mockRestore();
@@ -66,7 +73,6 @@ describe.skipIf(!isJSDOM)('<Dialog.Popup />', () => {
 
       expect(screen.queryByTestId('popup')).toBeNull();
     });
-  
 
     it('should keep the dialog mounted when keepMounted=true', async () => {
       await renderUpstream(() => (
@@ -79,7 +85,6 @@ describe.skipIf(!isJSDOM)('<Dialog.Popup />', () => {
 
       expect(screen.getByRole('dialog', { hidden: true })).toBeInaccessible();
     });
-  
 
     it.each([
       { name: 'false', keepMounted: false },
@@ -95,8 +100,7 @@ describe.skipIf(!isJSDOM)('<Dialog.Popup />', () => {
 
       expect(screen.queryByRole('dialog', { hidden: true })).toBe(null);
     });
-  
-});
+  });
 
   describe('ARIA attributes', () => {
     it('renders role="dialog" and wires the title and description ids', async () => {
@@ -243,7 +247,6 @@ describe.skipIf(!isJSDOM)('<Dialog.Popup />', () => {
 
       expect(screen.getByTestId('first-input')).not.toHaveFocus();
     });
-  
 
     it('focuses the popup itself rather than inner content when opened by touch', async () => {
       await renderUpstream(() => (
@@ -267,8 +270,7 @@ describe.skipIf(!isJSDOM)('<Dialog.Popup />', () => {
       });
       expect(screen.getByTestId('input')).not.toHaveFocus();
     });
-  
-});
+  });
 
   describe('prop: finalFocus', () => {
     it('focuses the trigger by default when closed', async () => {
@@ -346,11 +348,6 @@ describe.skipIf(!isJSDOM)('<Dialog.Popup />', () => {
     }),
   );
 
-  const { render: renderUpstream } = createRenderer();
-  
-
-  
-
   describe('prop: id', () => {
     it.each([
       {
@@ -389,8 +386,6 @@ describe.skipIf(!isJSDOM)('<Dialog.Popup />', () => {
     });
   });
 
-  
-
   describe.skipIf(isJSDOM)('browser behavior', () => {
     describe('display: contents ancestors', () => {
       it('keeps initial focus working when the popup is wrapped by a display: contents ancestor', async () => {
@@ -418,7 +413,6 @@ describe.skipIf(!isJSDOM)('<Dialog.Popup />', () => {
           expect(screen.getByTestId('dialog-input')).toHaveFocus();
         });
       });
-    
 
       it('keeps trap-focus tab cycling inside the popup when wrapped by a display: contents ancestor', async () => {
         const { user } = await renderUpstream(() => (
@@ -462,12 +456,7 @@ describe.skipIf(!isJSDOM)('<Dialog.Popup />', () => {
         });
         expect(popup.contains(document.activeElement)).toBe(true);
       });
-    
-});
-  
-
-    
-  
+    });
 
     describe('nested dialog count', () => {
       it('provides the number of open nested dialogs as a CSS variable', async () => {
@@ -532,12 +521,7 @@ describe.skipIf(!isJSDOM)('<Dialog.Popup />', () => {
         expect(computedStyles.getPropertyValue('--nested-dialogs')).toBe('0');
       });
     });
-  
-});
-
-  
-
-  
+  });
 
   describe('style hooks', () => {
     it('adds the `nested` and `nested-dialog-open` style hooks if a dialog has a parent dialog', async () => {
@@ -569,5 +553,39 @@ describe.skipIf(!isJSDOM)('<Dialog.Popup />', () => {
       expect(parentDialog).toHaveAttribute('data-nested-dialog-open');
       expect(nestedDialog).not.toHaveAttribute('data-nested-dialog-open');
     });
+  });
+});
+
+describe('modal focus conformance', () => {
+  popupFocusPropsTests({
+    render: createRenderer().render,
+    createComponent: ({ children, ...focusProps }) => (
+      <Dialog.Root>
+        <Dialog.Trigger>Open</Dialog.Trigger>
+        <Dialog.Portal>
+          <Dialog.Backdrop />
+          <Dialog.Popup {...focusProps}>
+            {children}
+            <Dialog.Close>Close</Dialog.Close>
+          </Dialog.Popup>
+        </Dialog.Portal>
+      </Dialog.Root>
+    ),
+  });
+});
+describe('non-modal focus conformance', () => {
+  popupFocusPropsTests({
+    render: createRenderer().render,
+    createComponent: ({ children, ...focusProps }) => (
+      <Dialog.Root modal={false}>
+        <Dialog.Trigger>Open</Dialog.Trigger>
+        <Dialog.Portal>
+          <Dialog.Popup {...focusProps}>
+            {children}
+            <Dialog.Close>Close</Dialog.Close>
+          </Dialog.Popup>
+        </Dialog.Portal>
+      </Dialog.Root>
+    ),
   });
 });

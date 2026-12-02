@@ -1,5 +1,5 @@
-import { createRenderer , isJSDOM , describeConformance } from '#test-utils';
-import { waitFor , fireEvent , render, screen } from '@solidjs/testing-library';
+import { createRenderer, isJSDOM, describeConformance } from '#test-utils';
+import { waitFor, fireEvent, render, screen } from '@solidjs/testing-library';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flush } from 'solid-js';
 import type { JSX } from '@solidjs/web';
@@ -33,6 +33,7 @@ function TestCombobox(props: { rootProps?: any; clearProps?: any }): JSX.Element
 }
 
 describe('<Combobox.Clear />', () => {
+  const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as any).BASE_UI_ANIMATIONS_DISABLED = true;
   });
@@ -114,7 +115,6 @@ describe('<Combobox.Clear />', () => {
     }),
   );
 
-  const { render: renderUpstream } = createRenderer();
   it('renders in single mode when a value is selected', async () => {
     await renderUpstream(() => (
       <Combobox.Root defaultValue="a">
@@ -347,7 +347,7 @@ describe('<Combobox.Clear />', () => {
 
         const { user } = await renderUpstream(() => (
           <div>
-            { }
+            {}
             <style innerHTML={style} />
             <Combobox.Root>
               <Combobox.Input data-testid="input" />
@@ -381,7 +381,6 @@ describe('<Combobox.Clear />', () => {
         });
         expect(screen.getByTestId('clear')).not.toBe(null);
       });
-    
 
       it('triggers exit animation via data-ending-style before unmount', async () => {
         globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
@@ -404,7 +403,7 @@ describe('<Combobox.Clear />', () => {
 
         const { user } = await renderUpstream(() => (
           <div>
-            { }
+            {}
             <style innerHTML={style} />
             <Combobox.Root defaultValue="a">
               <Combobox.Input data-testid="input" />
@@ -427,13 +426,6 @@ describe('<Combobox.Clear />', () => {
           expect(animationFinished).toBe(true);
         });
       });
-    
-});
-  
-
-    
-  
-});
-
-  
+    });
+  });
 });

@@ -5,18 +5,21 @@ import { createRenderer, describeConformance } from '#test-utils';
 describe('<PreviewCard.Arrow />', () => {
   const { render } = createRenderer();
 
-  describeConformance((props) => <PreviewCard.Arrow {...props} />, () => ({
-    refInstanceof: window.HTMLDivElement,
-    render(node) {
-      return render(
-        () => <PreviewCard.Root open>
-          <PreviewCard.Portal>
-            <PreviewCard.Positioner>
-              <PreviewCard.Popup>{node()}</PreviewCard.Popup>
-            </PreviewCard.Positioner>
-          </PreviewCard.Portal>
-        </PreviewCard.Root>,
-      );
-    },
-  }));
+  describeConformance(
+    (props) => <PreviewCard.Arrow {...props} />,
+    () => ({
+      refInstanceof: window.HTMLDivElement,
+      render(node) {
+        return render(() => (
+          <PreviewCard.Root open>
+            <PreviewCard.Portal>
+              <PreviewCard.Positioner>
+                <PreviewCard.Popup>{node()}</PreviewCard.Popup>
+              </PreviewCard.Positioner>
+            </PreviewCard.Portal>
+          </PreviewCard.Root>
+        ));
+      },
+    }),
+  );
 });

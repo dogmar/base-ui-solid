@@ -1,5 +1,5 @@
-import { isJSDOM , createRenderer , describeConformance } from '#test-utils';
-import { fireEvent , render, screen, waitFor } from '@solidjs/testing-library';
+import { isJSDOM, createRenderer, describeConformance } from '#test-utils';
+import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flush } from 'solid-js';
 import type { JSX } from '@solidjs/web';
@@ -30,6 +30,7 @@ function TestCombobox(props: { rootProps?: any; children?: JSX.Element }): JSX.E
 }
 
 describe('<Combobox.Item />', () => {
+  const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as any).BASE_UI_ANIMATIONS_DISABLED = true;
   });
@@ -150,7 +151,6 @@ describe('<Combobox.Item />', () => {
     }),
   );
 
-  const { render: renderUpstream } = createRenderer();
   it('selects item and closes in single mode', async () => {
     await renderUpstream(() => (
       <Combobox.Root defaultOpen>
@@ -206,7 +206,6 @@ describe('<Combobox.Item />', () => {
 
       expect(handleClick.mock.calls.length).toBe(1);
     });
-  
 
     it('calls onClick when selected with Enter key (via root interaction)', async () => {
       const handleClick = vi.fn();
@@ -238,7 +237,6 @@ describe('<Combobox.Item />', () => {
 
       expect(handleClick.mock.calls.length).toBe(1);
     });
-  
 
     it('does not select the item when onClick prevents Base UI handler', async () => {
       const handleClick = vi.fn((event) => event.preventBaseUIHandler());
@@ -269,12 +267,7 @@ describe('<Combobox.Item />', () => {
       expect(input).toHaveValue('');
       expect(screen.queryByRole('listbox')).not.toBe(null);
     });
-  
-});
-
-  
-
-  
+  });
 
   it('does not select disabled item', async () => {
     await renderUpstream(() => (
@@ -500,12 +493,13 @@ describe('<Combobox.Item />', () => {
       const input = screen.getByRole<HTMLInputElement>('combobox');
       const link = screen.getByTestId('link-one');
 
+      // Preserve the component's click handling while preventing the test iframe from navigating.
+      link.addEventListener('click', (event) => event.preventDefault(), { once: true });
       await user.click(link);
 
       await waitFor(() => expect(input.value).toBe(''));
       expect(screen.queryByRole('listbox')).not.toBe(null);
     });
-  
 
     it('clicking a hash link inside an item does not select and closes popup (anchor with #hash)', async () => {
       const { user } = await renderUpstream(() => (
@@ -529,12 +523,13 @@ describe('<Combobox.Item />', () => {
       const input = screen.getByRole<HTMLInputElement>('combobox');
       const link = screen.getByTestId('link-hash');
 
+      // Preserve the component's click handling while preventing the test iframe from navigating.
+      link.addEventListener('click', (event) => event.preventDefault(), { once: true });
       await user.click(link);
 
       await waitFor(() => expect(input.value).toBe(''));
       expect(screen.queryByRole('listbox')).toBe(null);
     });
-  
 
     it('clicking an anchor without href behaves like normal item (selects and closes)', async () => {
       const { user } = await renderUpstream(() => (
@@ -562,12 +557,7 @@ describe('<Combobox.Item />', () => {
       await waitFor(() => expect(input.value).toBe('one'));
       expect(screen.queryByRole('listbox')).toBe(null);
     });
-  
-});
-
-  
-
-  
+  });
 
   describe('virtualized without explicit index', () => {
     it('does not register an item missing from the filtered values', async () => {
@@ -634,7 +624,6 @@ describe('<Combobox.Item />', () => {
       });
       expect(banana).not.toHaveAttribute('data-highlighted');
     });
-  
 
     it('does not assign an id to an explicitly unregistered item', async () => {
       await renderUpstream(() => (
@@ -649,8 +638,5 @@ describe('<Combobox.Item />', () => {
 
       expect(screen.getByRole('option', { name: 'orphan' })).not.toHaveAttribute('id');
     });
-  
-});
-
-  
+  });
 });

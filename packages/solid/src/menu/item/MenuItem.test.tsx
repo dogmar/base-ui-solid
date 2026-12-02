@@ -1,4 +1,4 @@
-import { createRenderer , act , describeConformance } from '#test-utils';
+import { captureRenderError, createRenderer, act, describeConformance } from '#test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flush } from 'solid-js';
 import type { JSX } from '@solidjs/web';
@@ -33,6 +33,7 @@ function ItemMenu(props: { itemProps?: Menu.Item.Props | undefined }): JSX.Eleme
 }
 
 describe('<Menu.Item />', () => {
+  const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as any).BASE_UI_ANIMATIONS_DISABLED = true;
   });
@@ -196,12 +197,11 @@ describe('<Menu.Item />', () => {
     }),
   );
 
-  const { render: renderUpstream } = createRenderer();
   it('throws when rendered outside Menu.Root', async () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     try {
-      await expect(renderUpstream(() => <Menu.Item />)).rejects.toThrow(
+      await expect(await captureRenderError(() => <Menu.Item />)).toThrow(
         'Base UI: MenuRootContext is missing. Menu parts must be placed within <Menu.Root>.',
       );
     } finally {
@@ -297,7 +297,6 @@ describe('<Menu.Item />', () => {
 
       expect(screen.queryByRole('menu')).toBe(null);
     });
-  
 
     it('when `closeOnClick=false` does not close the menu when the item is clicked', async () => {
       const { user } = await renderUpstream(() => (
@@ -321,10 +320,7 @@ describe('<Menu.Item />', () => {
 
       expect(screen.queryByRole('menu')).not.toBe(null);
     });
-  
-});
-
-  
+  });
 
   describe('disabled state', () => {
     it('can be focused but not interacted with when disabled', async () => {
@@ -368,7 +364,6 @@ describe('<Menu.Item />', () => {
       expect(handleKeyUp.mock.calls.length).toBe(0);
       expect(handleClick.mock.calls.length).toBe(0);
     });
-  
 
     it('skips a natively disabled item during keyboard navigation', async () => {
       const { user } = await renderUpstream(() => (
@@ -377,7 +372,10 @@ describe('<Menu.Item />', () => {
             <Menu.Positioner>
               <Menu.Popup>
                 <Menu.Item>1</Menu.Item>
-                <Menu.Item nativeButton render={(props) => <button {...props} type="button" disabled />}>
+                <Menu.Item
+                  nativeButton
+                  render={(props) => <button {...props} type="button" disabled />}
+                >
                   2
                 </Menu.Item>
                 <Menu.Item>3</Menu.Item>
@@ -402,8 +400,5 @@ describe('<Menu.Item />', () => {
         expect(firstItem).toHaveFocus();
       });
     });
-  
-});
-
-  
+  });
 });

@@ -1,4 +1,4 @@
-import { createRenderer , describeConformance, isJSDOM } from '#test-utils';
+import { captureRenderError, createRenderer, describeConformance, isJSDOM } from '#test-utils';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { flush } from 'solid-js';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
@@ -13,6 +13,7 @@ async function settle() {
 }
 
 describe.skipIf(!isJSDOM)('<PreviewCard.Popup />', () => {
+  const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = true;
   });
@@ -74,12 +75,11 @@ describe.skipIf(!isJSDOM)('<PreviewCard.Popup />', () => {
     }),
   );
 
-  const { render: renderUpstream } = createRenderer();
   it('throws a descriptive error when rendered outside <PreviewCard.Root>', async () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     try {
-      await expect(renderUpstream(() => <PreviewCard.Popup />)).rejects.toThrow(
+      await expect(await captureRenderError(() => <PreviewCard.Popup />)).toThrow(
         'Base UI: PreviewCardRootContext is missing. PreviewCard parts must be placed within <PreviewCard.Root>.',
       );
     } finally {
@@ -92,12 +92,12 @@ describe.skipIf(!isJSDOM)('<PreviewCard.Popup />', () => {
 
     try {
       await expect(
-        renderUpstream(() => (
+        await captureRenderError(() => (
           <PreviewCard.Root open>
             <PreviewCard.Popup />
           </PreviewCard.Root>
         )),
-      ).rejects.toThrow(
+      ).toThrow(
         'Base UI: PreviewCardPositionerContext is missing. PreviewCardPositioner parts must be placed within <PreviewCard.Positioner>.',
       );
     } finally {

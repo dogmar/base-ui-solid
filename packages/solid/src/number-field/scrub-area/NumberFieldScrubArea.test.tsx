@@ -1,4 +1,4 @@
-import { createRenderer , describeConformance } from '#test-utils';
+import { createRenderer, describeConformance } from '#test-utils';
 import { expect, vi, describe, it } from 'vitest';
 import { flush } from 'solid-js';
 import { render, screen, fireEvent } from '@solidjs/testing-library';
@@ -18,6 +18,7 @@ function createPointerDownEvent(elm: HTMLElement) {
 // The scrubbing interaction itself relies on pointer lock and pointer movement, which jsdom
 // cannot emulate; those suites are Chromium/Firefox-only in the React port and are not ported.
 describe('<NumberField.ScrubArea />', () => {
+  const { render: renderUpstream } = createRenderer();
   it('has presentation role', () => {
     render(() => (
       <NumberField.Root>
@@ -180,7 +181,6 @@ describe('<NumberField.ScrubArea />', () => {
     }),
   );
 
-  const { render: renderUpstream } = createRenderer();
   it('should fire onClick on child elements', async () => {
     const handleScrubAreaClick = vi.fn();
     const handleLabelClick = vi.fn();

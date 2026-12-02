@@ -1,4 +1,4 @@
-import { describeConformance } from '#test-utils';
+import { captureRenderError, describeConformance } from '#test-utils';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { Show, createSignal, flush } from 'solid-js';
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
@@ -210,8 +210,8 @@ describe('<ScrollArea.Viewport />', () => {
     });
   });
 
-  it('throws a descriptive error when rendered outside <ScrollArea.Root>', () => {
-    expect(() => render(() => <ScrollArea.Viewport />)).toThrow(
+  it('throws a descriptive error when rendered outside <ScrollArea.Root>', async () => {
+    expect(await captureRenderError(() => <ScrollArea.Viewport />)).toThrow(
       'Base UI: ScrollAreaRootContext is missing. ScrollArea parts must be placed within <ScrollArea.Root>.',
     );
   });

@@ -29,6 +29,7 @@ async function flushMicrotasks() {
 }
 
 describe('<ContextMenu.Root />', () => {
+  const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as any).BASE_UI_ANIMATIONS_DISABLED = true;
   });
@@ -309,7 +310,6 @@ describe('<ContextMenu.Root />', () => {
     },
   );
 
-  const { render: renderUpstream } = createRenderer();
   it('returns focus to the focused surface when closing with Shift+Tab', async () => {
     const { user } = await renderUpstream(() => (
       <ContextMenu.Root>

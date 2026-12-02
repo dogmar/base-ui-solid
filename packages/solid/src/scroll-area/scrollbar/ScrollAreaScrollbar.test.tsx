@@ -1,4 +1,4 @@
-import { createRenderer , isJSDOM , describeConformance } from '#test-utils';
+import { createRenderer, isJSDOM, describeConformance } from '#test-utils';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { flush } from 'solid-js';
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
@@ -16,6 +16,7 @@ async function settle() {
 }
 
 describe('<ScrollArea.Scrollbar />', () => {
+  const { render: renderUpstream } = createRenderer();
   it('is hidden from the accessibility tree by default', () => {
     render(() => (
       <ScrollArea.Root>
@@ -201,7 +202,6 @@ describe('<ScrollArea.Scrollbar />', () => {
 
       expect(scrollbar).not.toHaveAttribute('data-hovering');
     });
-  
 
     it('adds [data-hovering] when the pointer target differs from the composed path', async () => {
       await renderUpstream(() => (
@@ -245,8 +245,7 @@ describe('<ScrollArea.Scrollbar />', () => {
 
       expect(verticalScrollbar).not.toHaveAttribute('data-hovering');
     });
-  
-});
+  });
 
   describe('track pointer down', () => {
     it('ignores non-primary pointer presses', () => {
@@ -752,7 +751,6 @@ describe('<ScrollArea.Scrollbar />', () => {
 
       expect(scrollbar).not.toHaveAttribute('data-scrolling');
     });
-  
 
     it.skipIf(isJSDOM)('registers after the horizontal scrollbar becomes visible', async () => {
       await renderUpstream(() => (
@@ -777,8 +775,7 @@ describe('<ScrollArea.Scrollbar />', () => {
 
       expect(viewport.scrollLeft).toBe(-50);
     });
-  
-});
+  });
 
   describeConformance(
     (props) => <ScrollArea.Scrollbar keepMounted {...props} />,
@@ -789,9 +786,6 @@ describe('<ScrollArea.Scrollbar />', () => {
       },
     }),
   );
-
-  const { render: renderUpstream } = createRenderer();
-  
 
   describe.skipIf(isJSDOM)('browser behavior', () => {
     describe('scroll snap on track press', () => {
@@ -849,6 +843,4 @@ describe('<ScrollArea.Scrollbar />', () => {
       });
     });
   });
-
-  
 });

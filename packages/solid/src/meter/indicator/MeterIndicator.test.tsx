@@ -1,9 +1,10 @@
-import { createRenderer , isJSDOM , describeConformance } from '#test-utils';
+import { createRenderer, isJSDOM, describeConformance } from '#test-utils';
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@solidjs/testing-library';
 import { Meter } from '..';
 
 describe('<Meter.Indicator />', () => {
+  const { render: renderUpstream } = createRenderer();
   it('renders a div', () => {
     render(() => (
       <Meter.Root value={30}>
@@ -75,7 +76,6 @@ describe('<Meter.Indicator />', () => {
     }),
   );
 
-  const { render: renderUpstream } = createRenderer();
   describe.skipIf(isJSDOM)('browser behavior', () => {
     describe('internal styles', () => {
       it('sets positioning styles', async () => {
@@ -94,7 +94,6 @@ describe('<Meter.Indicator />', () => {
           width: '33px',
         });
       });
-    
 
       it('sets zero width when value is 0', async () => {
         await renderUpstream(() => (
@@ -112,13 +111,6 @@ describe('<Meter.Indicator />', () => {
           width: '0px',
         });
       });
-    
-});
-  
-
-    
-  
-});
-
-  
+    });
+  });
 });
