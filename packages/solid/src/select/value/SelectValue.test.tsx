@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it } from 'vitest';
-import { flush } from 'solid-js';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createSignal, flush } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { render, screen } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
@@ -160,5 +160,32 @@ describe('<Select.Value />', () => {
     await flushMicrotasks();
 
     expect(screen.getByTestId('value')).toHaveTextContent('Apple, Banana');
+  });
+
+  it('creates static children once across selection changes', () => {
+    const created = vi.fn();
+    function Child() {
+      created();
+      return <span data-testid="child">custom</span>;
+    }
+    const [value, setValue] = createSignal('a');
+    render(() => (
+      <Select.Root value={value()} items={{ a: 'A', b: 'B' }}>
+        <Select.Trigger>
+          <Select.Value>
+            <Child />
+          </Select.Value>
+        </Select.Trigger>
+      </Select.Root>
+    ));
+    expect(created).toHaveBeenCalledTimes(1);
+
+    setValue('b');
+    flush();
+    setValue('a');
+    flush();
+
+    expect(created).toHaveBeenCalledTimes(1);
+    expect(screen.getAllByTestId('child')).toHaveLength(1);
   });
 });

@@ -278,7 +278,11 @@ If a port needs another pure module from `packages/utils/src`, vendor it into
     (e.g. type-checking the value and then re-reading) leaves a discarded
     copy whose effects stay alive and fight the rendered copy over store
     state. Capture it in a local (`const children = untrack(() => props.children)`)
-    and use only that local.
+    and use only that local. When the content is inspected (`== null`, `isRenderableNode`), read
+    from more than one place, or read inside a memo that re-runs (a label keyed on the selected
+    value), resolve it once with Solid's `children(() => props.children)` and read the accessor
+    instead: it builds the nodes once and keeps them, and it leaves a render function (one taking
+    arguments) untouched. A single pass-through (`{props.children}` once in JSX) needs neither.
     33a. Render dynamic lists of store-backed components with `<For keyed>`
     (e.g. `<For each={manager.toasts} keyed={(t) => t.id}>`), never raw
     `array.map()` in JSX: mapping re-creates every item on any store write,

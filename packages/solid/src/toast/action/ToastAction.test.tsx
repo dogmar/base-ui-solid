@@ -167,4 +167,27 @@ describe('<Toast.Action />', () => {
 
     expect(screen.getByText('Undo')).not.toBe(null);
   });
+
+  it('creates its children once', async () => {
+    const created = vi.fn();
+    function Child() {
+      created();
+      return <span data-testid="child">Undo</span>;
+    }
+    render(() => (
+      <Toast.Provider>
+        <Toast.Viewport>
+          <Toast.Root toast={toast}>
+            <Toast.Action>
+              <Child />
+            </Toast.Action>
+          </Toast.Root>
+        </Toast.Viewport>
+      </Toast.Provider>
+    ));
+    await settle();
+
+    expect(created).toHaveBeenCalledTimes(1);
+    expect(screen.getAllByTestId('child')).toHaveLength(1);
+  });
 });

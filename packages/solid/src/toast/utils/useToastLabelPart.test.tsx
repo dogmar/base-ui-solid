@@ -136,6 +136,22 @@ describe('useToastLabelPart', () => {
       expect(screen.getByText('0')).toBeInTheDocument();
     });
 
+    it('creates its children once', async () => {
+      const created = vi.fn();
+      function Child() {
+        created();
+        return <span data-testid="child">content</span>;
+      }
+      await renderInRoot(() => (
+        <Part>
+          <Child />
+        </Part>
+      ));
+
+      expect(created).toHaveBeenCalledTimes(1);
+      expect(screen.getAllByTestId('child')).toHaveLength(1);
+    });
+
     describe('prop: render', () => {
       it('renders content passed through the render prop', async () => {
         await renderInRoot(() => (
