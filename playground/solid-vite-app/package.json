@@ -6,7 +6,9 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "serve": "vite preview",
-    "test": "playwright test"
+    "test": "playwright test",
+    "build:profile": "cross-env SOLID_PROFILING=1 pnpm run build",
+    "compare": "node scripts/compare.mjs"
   },
   "dependencies": {
     "solid-js": "^2.0.4",
@@ -23,6 +25,7 @@
     "typescript-eslint": "8.74.0",
     "vite": "8.4.0",
     "@solidjs/vite-plugin": "^3.0.1",
-    "@playwright/test": "1.65.1"
+    "@playwright/test": "1.65.1",
+    "cross-env": "10.1.0"
   }
 }

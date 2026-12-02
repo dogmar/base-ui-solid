@@ -61,4 +61,11 @@ function App() {
   );
 }
 
+// Match React's opt-in profiling build; normal production bundles omit the adapter.
+if (import.meta.env.SOLID_PROFILING) {
+  const { enablePerformanceTracks } = await import('@solidjs/web/performance-tracks');
+  const stop = enablePerformanceTracks({ rich: true });
+  import.meta.hot?.dispose(stop);
+}
+
 render(() => <App />, document.getElementById('root')!);

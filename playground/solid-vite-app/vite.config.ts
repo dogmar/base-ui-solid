@@ -5,6 +5,7 @@ import solid from '@solidjs/vite-plugin';
 
 // https://vite.dev/config/
 export default defineConfig(() => {
+  const isProfiling = process.env.SOLID_PROFILING === '1' || process.env.SOLID_PROFILING === 'true';
   const baseUrl = process.env.PLAYGROUND_BASE ?? '/';
   const outDir = process.env.PLAYGROUND_OUT_DIR ?? 'dist';
   const resolvedOutDir = path.isAbsolute(outDir)
@@ -13,7 +14,8 @@ export default defineConfig(() => {
 
   return {
     base: baseUrl,
-    plugins: [tailwindcss(), solid()],
+    plugins: [tailwindcss(), solid({ observe: isProfiling, performanceTracks: isProfiling })],
+    define: { 'import.meta.env.SOLID_PROFILING': JSON.stringify(isProfiling) },
     build: {
       sourcemap: true,
       outDir: resolvedOutDir,

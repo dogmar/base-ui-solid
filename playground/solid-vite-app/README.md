@@ -53,7 +53,7 @@ The Playwright suite builds and serves the production app under `/solid-playgrou
 
 The contained and detached trigger experiments retain the upstream 500 rows, 50 menu items, persisted component toggles, five warmup iterations, 10/20/50 measured iterations, and optional outlier filtering. Toggle mounts the examples; Run writes DOM-settle timings to the browser console. The harness flushes Solid updates and waits for a 32 ms mutation-free window. These are DOM-settle measurements, not component profiling, and should not be treated as directly comparable React commit timings.
 
-The Radix comparison is omitted because `radix-ui` is a React implementation. React's `react-dom/profiling` build and React Performance Tracks are also omitted. Equivalent Solid profiling is tracked in [#21](https://github.com/dogmar/base-ui-solid/issues/21).
+The Radix comparison is omitted because `radix-ui` is a React implementation. Each framework retains its own native profiling implementation; see below.
 
 This gallery ports the component hero demos and the two applicable Vite playground experiments. The full React documentation demo collection and private Next.js experiments are not bundled. Framework-specific link examples use native anchors; the toolbar composes Solid render callbacks rather than React elements.
 
@@ -61,4 +61,44 @@ This gallery ports the component hero demos and the two applicable Vite playgrou
 
 The React app remains unchanged in `../vite-app`. This app keeps its relative file layout: `src/index.tsx`, `Home.tsx`, `routes.tsx`, `index.css`, and `experiments/perf/` correspond directly to the React files. Compare those files when upstream changes land and port applicable changes to their Solid counterparts. Framework-neutral CSS and assets stay identical; hero demo CSS is imported from the React docs directly.
 
-Solid-specific differences are rendering/reactivity, DOM attribute names, and render callbacks. Hash navigation supports static export refreshes. The gallery examples live in `src/demos`, with browser coverage in `test`. The benchmark uses Solid's synchronous flush rather than React's flushSync. React-only profiling and the Radix comparison remain available in the React app; their Solid omissions are listed above.
+Solid-specific differences are rendering/reactivity, DOM attribute names, and render callbacks. Hash navigation supports static export refreshes. The gallery examples live in `src/demos`, with browser coverage in `test`. The benchmark uses Solid's synchronous flush rather than React's flushSync. React profiling and the Radix comparison remain available in the React app.
+
+## Profiling
+
+Mirror the React workflow with an opt-in production profiling build:
+
+```bash
+pnpm -C playground/solid-vite-app build:profile
+pnpm -C playground/solid-vite-app serve
+```
+
+Open `/#/perf/contained-triggers` or `/#/perf/detached-triggers`, choose the component settings, then record in Chrome DevTools **Performance** while clicking Toggle, Run 10/20/50, or opening and closing a popup. Inspect the **Solid** track group: Propagation shows scheduler flushes, Effects and Memos show reactive work, and Interactions connects work to user input. Save the trace from DevTools to share it. Source maps are enabled, as in React. For reactive updates, mount with Toggle, then change a component checkbox or open a dialog; Run measures repeated initial mounts.
+
+This uses Solid 2.0.4's `observe` runtime and `@solidjs/web/performance-tracks`, enabled through `SOLID_PROFILING=1` (or `true`). The Vite plugin is 3.0.1. The runtime adapter is explicitly initialized before app rendering because the plugin injects it only during development. Rich User Timing entries expose the tracks in Chrome and plain measures in other tools; browser support for the custom track display varies. Observe builds omit the full development checks; instrumentation still has overhead. Small reactive spans below the adapter's observe-build threshold (0.05 ms) may be omitted. These are reactive computation/effect timings, not React component commits.
+
+For development profiling, use `SOLID_PROFILING=1 pnpm -C playground/solid-vite-app dev`. Normal dev and production builds disable the tracks. Production builds also omit the adapter and use the standard production runtime. Rebuild with `build` to return to that mode. `PLAYGROUND_BASE` and `PLAYGROUND_OUT_DIR` work with profiling exactly as with normal builds; use the same values when serving.
+
+The React counterpart remains unchanged:
+
+```bash
+pnpm -C playground/vite-app build:profile
+pnpm -C playground/vite-app serve
+```
+
+Record React Performance Tracks at `/perf/contained-triggers` or `/perf/detached-triggers`. Use framework tracks to diagnose work within each framework; use the following common DOM-settle metric for cross-framework comparisons.
+
+## Comparing React and Solid
+
+From the repository root:
+
+```bash
+pnpm -C playground/solid-vite-app compare
+# A smaller repeatable workload:
+pnpm -C playground/solid-vite-app compare --components Dialog --rounds 2 --iterations 10
+```
+
+The command builds both sibling apps in normal production mode, launches isolated Chromium contexts at a fixed viewport, and exercises both original benchmark interfaces. It uses identical component toggles, 500 rows, five warmups per run, no outlier filtering, and 10/20/50 measured iterations. Framework order alternates between rounds (two by default). `--components` accepts comma-separated `Dialog,Menu,Popover,PreviewCard,Tooltip`; the default enables all. Ports 4180 and 4181 must be free. Install Chromium with `pnpm -C playground/solid-vite-app exec playwright install chromium` if needed.
+
+The console and `playground/solid-vite-app/test-results/comparison/comparison.md` show mean, standard deviation, and Solid/React ratio for contained and detached triggers. `comparison.json` retains every sample, settings, browser, platform, and capture time. `--output <directory>` changes the report directory, relative to the command's working directory. These files are local artifacts, not committed benchmark claims.
+
+DOM-settle measures elapsed time from the mount request to the last observed mutation, excluding the final 32 ms quiet window. It includes framework work and browser scheduling; it does not measure paint completion, memory, or component commits. Identical UI workloads can use different internal algorithms. Repeat on the same idle machine/browser and examine variation before interpreting the ratio. Compare uninstrumented production builds; framework-specific profiling overhead differs. The command deliberately rebuilds both apps' `dist` directories and resets custom export paths for its own previews, leaving documentation exports alone.
