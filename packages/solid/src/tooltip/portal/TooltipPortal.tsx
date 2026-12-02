@@ -2,7 +2,7 @@ import { omit, Show } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { useTooltipRootContext } from '../root/TooltipRootContext';
 import { TooltipPortalContext } from './TooltipPortalContext';
-import { IsolatedFloatingPortalLite } from '../../utils/popups/portal/IsolatedFloatingPortalLite';
+import { FloatingPortalLite } from '../../utils/popups/portal/FloatingPortalLite';
 import type { BaseUIComponentProps } from '../../internals/types';
 import type { RefObject } from '../../solid-utils/refs';
 
@@ -31,9 +31,9 @@ export function TooltipPortal(props: TooltipPortal.Props): JSX.Element {
   // the tooltip is closed, instead of being removed with the whole portal.
   return (
     <TooltipPortalContext value={keepMounted}>
-      <IsolatedFloatingPortalLite {...portalProps}>
+      <FloatingPortalLite {...portalProps}>
         <Show when={shouldRender()}>{props.children}</Show>
-      </IsolatedFloatingPortalLite>
+      </FloatingPortalLite>
     </TooltipPortalContext>
   );
 }

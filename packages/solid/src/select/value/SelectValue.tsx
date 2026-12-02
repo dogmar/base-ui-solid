@@ -1,4 +1,4 @@
-import { createMemo, omit } from 'solid-js';
+import { children, createMemo, omit } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
@@ -35,8 +35,14 @@ export function SelectValue(componentProps: SelectValue.Props): JSX.Element {
   const itemToStringLabel = store.useState('itemToStringLabel');
   const hasSelectedValue = store.useState('hasSelectedValue');
 
+  // Resolved once: the children getter builds new nodes on every read, and the label memo below
+  // re-runs on every selection change. A render function stays a function (`children()` only
+  // calls zero-argument functions).
+  // `children()` is typed for JSX; it passes a render function through untouched.
+  const childrenProp = children(() => componentProps.children as unknown as JSX.Element);
+
   const shouldCheckNullItemLabel = () =>
-    !hasSelectedValue() && componentProps.placeholder != null && componentProps.children == null;
+    !hasSelectedValue() && componentProps.placeholder != null && childrenProp() == null;
   const hasNullLabel = store.useState('hasNullItemLabel', shouldCheckNullItemLabel);
 
   const state: SelectValueState = {
@@ -48,14 +54,14 @@ export function SelectValue(componentProps: SelectValue.Props): JSX.Element {
     },
   };
 
-  const children = createMemo((): JSX.Element => {
-    const childrenProp = componentProps.children;
+  const label = createMemo((): JSX.Element => {
+    const resolvedChildren = childrenProp() as unknown;
     const currentValue = value();
-    if (typeof childrenProp === 'function') {
-      return childrenProp(currentValue);
+    if (typeof resolvedChildren === 'function') {
+      return resolvedChildren(currentValue);
     }
-    if (childrenProp != null) {
-      return childrenProp;
+    if (resolvedChildren != null) {
+      return resolvedChildren as JSX.Element;
     }
     if (shouldCheckNullItemLabel() && !hasNullLabel()) {
       return componentProps.placeholder;
@@ -70,8 +76,8 @@ export function SelectValue(componentProps: SelectValue.Props): JSX.Element {
     state,
     ref: [store.context.valueRef],
     props: [
-      // The children entry is an accessor so `createStableChildren` keeps it reactive.
-      { children },
+      // The children entry is an accessor so the engine's `children()` read keeps it reactive.
+      { children: label },
       elementProps,
     ],
     stateAttributesMapping,

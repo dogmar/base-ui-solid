@@ -30,7 +30,10 @@ export function ToastAction(componentProps: ToastAction.Props): JSX.Element {
 
   const renderProp = untrack(() => componentProps.render);
 
-  const computedChildren = () => ctx.toast.actionProps?.children ?? componentProps.children;
+  // Resolved once: the content is read both by the element's children and by `shouldRender`, and
+  // each read of the children getter would build new nodes.
+  const ownChildren = resolveChildren(() => componentProps.children);
+  const computedChildren = () => ctx.toast.actionProps?.children ?? ownChildren();
 
   const childrenThunk = (() => computedChildren()) as unknown as JSX.Element;
 

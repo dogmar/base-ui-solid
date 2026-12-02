@@ -324,19 +324,15 @@ export function ToastViewport(componentProps: ToastViewport.Props): JSX.Element 
         // guards' reactivity from re-creating the user's children.
         get children() {
           return [
-            () => (
-              <Show when={showFocusGuards()}>
-                <FocusGuard onFocus={handleFocusGuard} />
-              </Show>
-            ),
+            <Show when={showFocusGuards()}>
+              <FocusGuard onFocus={handleFocusGuard} />
+            </Show>,
             childrenStartAnchor,
             componentProps.children,
             childrenEndAnchor,
-            () => (
-              <Show when={showFocusGuards()}>
-                <FocusGuard onFocus={handleFocusGuard} />
-              </Show>
-            ),
+            <Show when={showFocusGuards()}>
+              <FocusGuard onFocus={handleFocusGuard} />
+            </Show>,
           ] as unknown as JSX.Element;
         },
       },

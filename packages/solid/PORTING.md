@@ -247,28 +247,30 @@ If a port needs another pure module from `packages/utils/src`, vendor it into
     `useTriggerRegistration`, ...).
 31. A Root that renders no element of its own renders its provider children directly, and a
     part returns its `useRenderElement` result as is: each is a memo that creates its element
-    once, so re-resolving the surrounding insertion point re-reads cached values. Wrap only
-    plain function children (thunks that build JSX on every call) in a memo of their own.
-    `IsolateChildren` remains in one place, `IsolatedFloatingPortalLite`'s portalled children,
-    where lazy evaluation makes a part outside its required context report the error through
-    the reactive system.
+    once, so re-resolving the surrounding insertion point re-reads cached values. Never put a
+    plain thunk (`() => <Show>...</Show>`) in a children array: Solid resolves the array in one
+    computation and calls every zero-argument function again whenever any item changes, so the
+    thunk builds new nodes each time, and the reconciliation around them can detach a focused
+    sibling. Write the JSX directly; components and compiled JSX expressions are already memos.
 32. Never conditionally `<Show>`-mount a portal or an interactions component —
     mount it always and gate behavior inside (hook `enabled` flags). Use
-    `IsolatedFloatingPortalLite` for portal parts; never wrap `FloatingPortal`
+    `FloatingPortalLite` for portal parts; never wrap `FloatingPortal`
     directly in an element-less context provider (its focus-guard section
     livelocks the provider's children resolution — see MenuPortal for the
-    safe pattern).
-    32b. `createStableChildren` resolves children under the owner captured when
-    `useRenderElement` was CALLED, not where its result is placed. It reads
-    the children expression in its own memo, so a children expression that
-    reads a signal at its top level (`{arg.payload ?? 'none'}`) stays reactive,
-    while element prop changes never re-create the subtree. Each top-level function child gets
-    its own memo: Solid resolves an array of function children in one computation, so without
-    them a toggling sibling (a focus guard) re-creates or re-inserts the others and drops focus. A component
-    that provides a context its own children consume must therefore invoke
-    `useRenderElement` lexically inside the provider JSX (rule 24's mechanism),
-    and must read `props.children` only inside that deferred position — a body
-    read instantiates the subtree outside the providers.
+    safe pattern). `FloatingPortalLite` reads its children through `children()` so their first
+    evaluation happens inside `Portal`'s content memo: a child that throws there stops `Portal`
+    before it inserts anything. Read lazily by `Portal`'s insert instead, the error lands in the
+    insert's apply phase and leaves `Portal` (Solid 2.0.4) with a cleanup that removes nodes it
+    never inserted, so unmounting under an `<Errored>` boundary throws `NotFoundError`. An
+    upstream canary in `FloatingPortal.test.tsx` reproduces the bug with `Portal` alone and fails,
+    saying what to remove, once a Solid upgrade fixes it.
+    32b. `useRenderElement` reads children with Solid's `children()` helper, under the owner
+    captured when `useRenderElement` was CALLED, not where its result is placed. A children
+    expression that reads a signal at its top level (`{arg.payload ?? 'none'}`) stays reactive,
+    while element prop changes never re-create the subtree. A component that provides a
+    context its own children consume must therefore invoke `useRenderElement` lexically inside
+    the provider JSX (rule 24's mechanism), and must read `props.children` only inside that
+    deferred position — a body read instantiates the subtree outside the providers.
 33. Any derived props object synced into a store (e.g.
     `mergeProps(hookA.reference, hookB.reference)`) must go through
     `createMemo` for identity stability, or effects reading and writing the
@@ -278,7 +280,11 @@ If a port needs another pure module from `packages/utils/src`, vendor it into
     (e.g. type-checking the value and then re-reading) leaves a discarded
     copy whose effects stay alive and fight the rendered copy over store
     state. Capture it in a local (`const children = untrack(() => props.children)`)
-    and use only that local.
+    and use only that local. When the content is inspected (`== null`, `isRenderableNode`), read
+    from more than one place, or read inside a memo that re-runs (a label keyed on the selected
+    value), resolve it once with Solid's `children(() => props.children)` and read the accessor
+    instead: it builds the nodes once and keeps them, and it leaves a render function (one taking
+    arguments) untouched. A single pass-through (`{props.children}` once in JSX) needs neither.
     33a. Render dynamic lists of store-backed components with `<For keyed>`
     (e.g. `<For each={manager.toasts} keyed={(t) => t.id}>`), never raw
     `array.map()` in JSX: mapping re-creates every item on any store write,
@@ -308,12 +314,12 @@ Study these before porting anything:
 Part files mirror `packages/react/src` (paths, names, JSDoc, the order of their behavior code).
 These planned differences don't, so an upstream sync should expect hunks there not to apply:
 
-| Divergence                                       | Files                                                                     | Why                                                                                                                                           |
-| ------------------------------------------------ | ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `nativeButton` inferred from a `render` tag      | the 29 parts that read `nativeButton`, via `utils/resolveNativeButton.ts` | `render="a"` already says the element is not a button, so the flag isn't required                                                             |
-| Overloaded wrapper exports                       | `*/index.parts.ts` and the single-part `index.ts` files                   | adds the `render="tag"` signature that re-types attributes for the tag (`internals/polymorphic.ts`) while keeping the `Part.Props` namespaces |
-| `IsolateChildren`/`createStableChildren` removed | the popup, provider and trigger parts that wrapped their output           | Solid-only additions; the lazy engine makes them unnecessary (rule 31), so these files moved back toward upstream                             |
-| No `render` element form                         | `internals/useRenderElement.tsx`, the toast label parts                   | depended on `React.cloneElement` (rule 26)                                                                                                    |
+| Divergence                                                                         | Files                                                                                               | Why                                                                                                                                              |
+| ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `nativeButton` inferred from a `render` tag                                        | the 29 parts that read `nativeButton`, via `utils/resolveNativeButton.ts`                           | `render="a"` already says the element is not a button, so the flag isn't required                                                                |
+| Overloaded wrapper exports                                                         | `*/index.parts.ts` and the single-part `index.ts` files                                             | adds the `render="tag"` signature that re-types attributes for the tag (`internals/polymorphic.ts`) while keeping the `Part.Props` namespaces    |
+| `IsolateChildren`, `createStableChildren` and `IsolatedFloatingPortalLite` removed | the popup, provider and trigger parts that wrapped their output, and the portals that used the fork | Solid-only additions; the lazy engine and the `children()` reads (rules 31, 32) make them unnecessary, so these files moved back toward upstream |
+| No `render` element form                                                           | `internals/useRenderElement.tsx`, the toast label parts                                             | depended on `React.cloneElement` (rule 26)                                                                                                       |
 
 ## New-popup-system ports (v1.9 re-port wave)
 

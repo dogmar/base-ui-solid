@@ -1,4 +1,4 @@
-import { createMemo } from 'solid-js';
+import { children, createMemo } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { useComboboxRootContext } from '../root/ComboboxRootContext';
 import { resolveMultipleLabels, resolveSelectedLabel } from '../../internals/resolveValueLabel';
@@ -19,18 +19,24 @@ export function ComboboxValue(props: ComboboxValue.Props): JSX.Element {
   const multiple = () => selectionMode() === 'multiple';
   const hasSelectedValue = store.useState('hasSelectedValue');
 
+  // Resolved once: the children getter builds new nodes on every read, and the label memo below
+  // re-runs on every selection change. A render function stays a function (`children()` only
+  // calls zero-argument functions).
+  // `children()` is typed for JSX; it passes a render function through untouched.
+  const childrenProp = children(() => props.children as unknown as JSX.Element);
+
   const shouldCheckNullItemLabel = () =>
-    !hasSelectedValue() && props.placeholder != null && props.children == null;
+    !hasSelectedValue() && props.placeholder != null && childrenProp() == null;
   const hasNullLabel = store.useState('hasNullItemLabel', shouldCheckNullItemLabel);
 
-  const children = createMemo((): JSX.Element => {
-    const childrenProp = props.children;
+  const label = createMemo((): JSX.Element => {
+    const resolvedChildren = childrenProp() as unknown;
     const currentSelectedValue = selectedValue();
-    if (typeof childrenProp === 'function') {
-      return childrenProp(currentSelectedValue);
+    if (typeof resolvedChildren === 'function') {
+      return resolvedChildren(currentSelectedValue);
     }
-    if (childrenProp != null) {
-      return childrenProp;
+    if (resolvedChildren != null) {
+      return resolvedChildren as JSX.Element;
     }
     if (!hasSelectedValue() && props.placeholder != null && !hasNullLabel()) {
       return props.placeholder;
@@ -41,7 +47,7 @@ export function ComboboxValue(props: ComboboxValue.Props): JSX.Element {
     return resolveSelectedLabel(currentSelectedValue, items(), itemToStringLabel());
   });
 
-  return <>{children()}</>;
+  return <>{label()}</>;
 }
 
 export interface ComboboxValueState {}

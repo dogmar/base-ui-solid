@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import { createSignal, flush, Show } from 'solid-js';
+import { createSignal, Errored, flush, Show } from 'solid-js';
+import { Portal } from '@solidjs/web';
 import { render, screen } from '@solidjs/testing-library';
 import { isJSDOM } from '#test-utils';
 import { createRef } from '../../../solid-utils/refs';
@@ -259,4 +260,47 @@ describe.skipIf(!isJSDOM).each([
       expect(screen.getByTestId('content').parentElement?.parentElement).toBe(container);
     },
   );
+});
+
+/**
+ * Upstream canary. `FloatingPortal` and `FloatingPortalLite` read their children through
+ * `children()` to work around a bug in Solid's own `Portal` (solid-js 2.0.4). `Portal` inserts its
+ * children from its render effect's apply callback. When a child throws inside a memo there (a
+ * `<Show>`, as every Base UI portal renders), the memo routes the error to the error boundary,
+ * the apply callback completes, and `Portal` registers a cleanup that removes a start marker it
+ * never inserted: unmounting throws `NotFoundError`. Reading the children through `children()`
+ * makes them throw before `Portal`'s apply callback runs.
+ *
+ * This test reproduces the bug with `Portal` alone and asserts that it still happens. When a
+ * Solid upgrade fixes it, this test fails with the message below. The throwing component is
+ * declared inside the test on purpose: a module-level component gets the dev-only hot-reload
+ * wrapper, which adds a memo of its own and would reproduce the bug without the `<Show>`.
+ */
+const SOLID_PORTAL_FIXED =
+  "Solid's Portal no longer throws on unmount after a child threw under an error boundary, so " +
+  'the workaround can go: in FloatingPortal.tsx and FloatingPortalLite.tsx, render ' +
+  '`componentProps.children` directly instead of through `children()`, drop that sentence ' +
+  'from PORTING.md rule 32, and delete this canary. The Popover.Portal and Tooltip.Popup ' +
+  'error-boundary tests keep guarding the behavior.';
+
+describe('upstream canary: Solid Portal cleanup after a throwing child', () => {
+  test('Solid Portal still throws on unmount after a child threw under an error boundary', () => {
+    function Thrower(): never {
+      throw new Error('canary');
+    }
+    const { unmount } = render(() => (
+      <Errored fallback={(error) => <p data-testid="caught">{(error() as Error).message}</p>}>
+        <Portal>
+          <Show when>
+            <Thrower />
+          </Show>
+        </Portal>
+      </Errored>
+    ));
+    expect(screen.getByTestId('caught')).toHaveTextContent('canary');
+
+    expect(() => unmount(), SOLID_PORTAL_FIXED).toThrow(
+      'The node to be removed is not a child of this node',
+    );
+  });
 });

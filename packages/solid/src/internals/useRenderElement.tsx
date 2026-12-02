@@ -1,4 +1,4 @@
-import { createComponent, createMemo, onCleanup, untrack, type Accessor } from 'solid-js';
+import { children, createComponent, createMemo, onCleanup, untrack, type Accessor } from 'solid-js';
 import { Dynamic, type JSX } from '@solidjs/web';
 import { warn } from '../base-utils/warn';
 import { EMPTY_OBJECT } from '../base-utils/empty';
@@ -9,7 +9,6 @@ import { resolveStyle } from '../utils/resolveStyle';
 import { isEventHandler, mergeSolidClasses, mergeStyles } from '../merge-props/mergeProps';
 import { applyRef, type Ref, type RefInput } from '../solid-utils/refs';
 import { createPropsChain, createView } from './propsChain';
-import { createStableChildren } from '../solid-utils/stableChildren';
 
 type IntrinsicTagName = keyof JSX.IntrinsicElements;
 
@@ -171,7 +170,7 @@ export function useRenderElement<
   // re-create the others or re-insert their nodes, losing focus. The memos also make a render
   // function that reads `props.children` twice get the same nodes.
   const resolvedChildren = untrack(() => chain.childrenEntry() !== undefined)
-    ? createStableChildren(() => chain.childrenEntry()?.children)
+    ? (children(() => chain.childrenEntry()?.children) as Accessor<JSX.Element>)
     : undefined;
 
   // The props a render function (or the default element) spreads: the element props plus the

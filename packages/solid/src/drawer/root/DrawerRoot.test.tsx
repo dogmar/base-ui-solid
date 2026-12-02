@@ -281,4 +281,20 @@ describe.skipIf(!isJSDOM)('<Drawer.Root />', () => {
       errorSpy.mockRestore();
     }
   });
+
+  it('creates its children once', () => {
+    const created = vi.fn();
+    function Child() {
+      created();
+      return <span data-testid="child" />;
+    }
+    render(() => (
+      <Drawer.Root>
+        <Child />
+      </Drawer.Root>
+    ));
+
+    expect(created).toHaveBeenCalledTimes(1);
+    expect(screen.getAllByTestId('child')).toHaveLength(1);
+  });
 });
