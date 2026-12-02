@@ -2,6 +2,7 @@ import { createEffect, createRenderEffect, createSignal, omit } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { platform } from '../../base-utils/platform';
 import { clamp } from '../../base-utils/clamp';
+import { NOOP } from '../../base-utils/empty';
 import type { BaseUIComponentProps, HTMLProps } from '../../internals/types';
 import { useScrollAreaRootContext } from '../root/ScrollAreaRootContext';
 import { ScrollAreaViewportContext } from './ScrollAreaViewportContext';
@@ -13,6 +14,7 @@ import { styleDisableScrollbar } from '../../utils/styles';
 import { scrollAreaStateAttributesMapping } from '../root/stateAttributes';
 import type { HiddenState, ScrollAreaRootState } from '../root/ScrollAreaRoot';
 import { normalizeScrollOffset } from '../../utils/scrollEdges';
+import { getFiniteAnimations } from '../../utils/getFiniteAnimations';
 import { useTimeout } from '../../solid-utils/timers';
 import type { RefCallback } from '../../solid-utils/refs';
 import * as ScrollAreaViewportCssVars from './ScrollAreaViewportCssVars';
@@ -333,7 +335,11 @@ export function ScrollAreaViewport(componentProps: ScrollAreaViewport.Props): JS
       // Wait for subtree animations to finish, then recompute thumb geometry that
       // may have been affected by transform-based animations.
       waitForAnimationsTimeout.start(0, () => {
-        const animations = viewport.getAnimations({ subtree: true });
+        if (typeof viewport.getAnimations !== 'function') {
+          return;
+        }
+
+        const animations = getFiniteAnimations(viewport, { subtree: true });
         if (animations.length === 0) {
           return;
         }
@@ -341,7 +347,8 @@ export function ScrollAreaViewport(componentProps: ScrollAreaViewport.Props): JS
         // `allSettled` never rejects, but `computeThumbPosition` can still run against a
         // torn-down tree once the animations resolve. Swallow instead of leaking an unhandled
         // rejection; `void` alone would only silence the floating-promise lint.
-        Promise.allSettled(animations.map((animation) => animation.finished))
+        // Discard fulfilled Animation values so unfinished animations cannot retain their targets.
+        Promise.allSettled(animations.map((animation) => animation.finished.then(NOOP)))
           .then(computeThumbPosition)
           .catch(() => {});
       });
@@ -358,7 +365,6 @@ export function ScrollAreaViewport(componentProps: ScrollAreaViewport.Props): JS
   }
 
   const props: HTMLProps = {
-    role: 'presentation',
     get 'data-id'() {
       const rootId = context.rootId();
       return rootId ? `${rootId}-viewport` : undefined;

@@ -156,15 +156,6 @@ export function RadioRoot<Value>(componentProps: RadioRoot.Props<Value>): JSX.El
     get id() {
       return nativeButton() ? inputId() : id();
     },
-    // Only a fully disabled group leaves the tab order. A single disabled radio
-    // keeps the composite tab index.
-    ...(groupContext
-      ? {
-          get tabindex() {
-            return groupContext.disabled() ? -1 : undefined;
-          },
-        }
-      : EMPTY_OBJECT),
     onKeyDown(event: KeyboardEvent) {
       if (event.key === 'Enter') {
         // Radio only activates with Space. Preventing the keydown's default
@@ -326,6 +317,15 @@ export function RadioRoot<Value>(componentProps: RadioRoot.Props<Value>): JSX.El
   ];
   const props = [
     rootProps,
+    // Only a fully disabled group leaves the tab order. A single disabled radio
+    // keeps the composite tab index. (A props getter rather than a `tabindex` getter
+    // on `rootProps`: an `undefined` value would override the composite tab index.)
+    (mergedProps: HTMLProps) => {
+      if (groupContext?.disabled()) {
+        mergedProps.tabindex = -1;
+      }
+      return mergedProps;
+    },
     elementProps,
     getButtonProps,
     getDescriptionProps,

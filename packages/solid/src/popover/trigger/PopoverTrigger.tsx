@@ -8,18 +8,20 @@ import {
   triggerOpenStateMapping,
   pressableTriggerOpenStateMapping,
 } from '../../utils/popups/popupStateMapping';
-import { StateAttributesMapping } from '../../internals/getStateAttributesProps';
+import type { StateAttributesMapping } from '../../internals/getStateAttributesProps';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { CLICK_TRIGGER_IDENTIFIER } from '../../internals/constants';
-import { safePolygon, useClick, useHoverReferenceInteraction } from '../../floating-ui-react';
+import { safePolygon } from '../../utils/popups/interactions/safePolygon';
+import { useClick } from '../../utils/popups/interactions/useClick';
+import { useHoverTriggerInteraction } from '../../utils/popups/interactions/useHoverTriggerInteraction';
 import { OPEN_DELAY } from '../utils/constants';
-import { PopoverHandle } from '../store/PopoverHandle';
+import type { PopoverHandle } from '../store/PopoverHandle';
 import type { PopoverHandleStore } from '../store/PopoverStore';
 import { useBaseUiId } from '../../internals/useBaseUiId';
 import { FocusGuard } from '../../utils/popups/focus/FocusGuard';
-import { REASONS } from '../../internals/reasons';
-import { usePopupHandleStore, useTriggerDataForwarding } from '../../utils/legacy-popups';
-import { useTriggerFocusGuards } from '../../utils/legacy-popups/useTriggerFocusGuards';
+import { useTriggerDataForwarding } from '../../utils/popups/popupStoreUtils';
+import { usePopupHandleStore } from '../../utils/popups/usePopupHandleStore';
+import { useTriggerFocusGuards } from '../../utils/popups/useTriggerFocusGuards';
 import { useOpenMethodTriggerProps } from '../../utils/popups/interactions/useOpenInteractionType';
 import { mergeProps } from '../../merge-props';
 import { createRef } from '../../solid-utils/refs';
@@ -92,7 +94,6 @@ function PopoverTriggerImpl<Payload>(
 
   const thisTriggerId = useBaseUiId(() => componentProps.id as string | undefined);
   const isTriggerActive = store.useState('isTriggerActive', thisTriggerId);
-  const floatingContext = store.state.floatingRootContext;
   const isOpenedByThisTrigger = store.useState('isOpenedByTrigger', thisTriggerId);
   const popupId = store.useState('triggerPopupId', thisTriggerId);
 
@@ -118,18 +119,13 @@ function PopoverTriggerImpl<Payload>(
     },
   );
 
-  const openReason = store.useState('openChangeReason');
-  const stickIfOpen = store.useState('stickIfOpen');
-  const openMethod = store.useState('openMethod');
-  const focusManagerModal = store.useState('focusManagerModal');
+  const isPressOpenedByThisTrigger = store.useState('isPressOpenedByTrigger', thisTriggerId);
+  const isTouchPressOpen = store.useState('isTouchPressOpen', openOnHover);
+  const hasFocusGuards = store.useState('hasTriggerFocusGuards', thisTriggerId);
 
-  const hoverProps = useHoverReferenceInteraction(floatingContext, {
+  const hoverProps = useHoverTriggerInteraction(store, {
     get enabled() {
-      return (
-        !disabled() &&
-        openOnHover() &&
-        (openMethod() !== 'touch' || openReason() !== REASONS.triggerPress)
-      );
+      return !disabled() && openOnHover() && !isTouchPressOpen();
     },
     mouseOnly: true,
     move: false,
@@ -142,14 +138,9 @@ function PopoverTriggerImpl<Payload>(
     get isActiveTrigger() {
       return isTriggerActive();
     },
-    isClosing: () => store.select('transitionStatus') === 'ending',
   });
 
-  const click = useClick(floatingContext, {
-    get stickIfOpen() {
-      return stickIfOpen();
-    },
-  });
+  const click = useClick(store, { stickIfOpen: () => store.context.stickIfOpen });
   const interactionTypeProps = useOpenMethodTriggerProps(
     () => store.select('open'),
     (interactionType) => {
@@ -170,7 +161,7 @@ function PopoverTriggerImpl<Payload>(
 
   const stateAttributesMapping: StateAttributesMapping<{ open: boolean }> = {
     open(value) {
-      if (value && openReason() === REASONS.triggerPress) {
+      if (isPressOpenedByThisTrigger()) {
         return pressableTriggerOpenStateMapping.open(value);
       }
 
@@ -178,8 +169,10 @@ function PopoverTriggerImpl<Payload>(
     },
   };
 
-  const { preFocusGuardRef, handlePreFocusGuardFocus, handleFocusTargetFocus } =
-    useTriggerFocusGuards(store, triggerElementRef);
+  const { handlePreFocusGuardFocus, handleFocusTargetFocus } = useTriggerFocusGuards(
+    store,
+    triggerElementRef,
+  );
 
   const state: PopoverTriggerState = {
     get disabled() {
@@ -217,19 +210,28 @@ function PopoverTriggerImpl<Payload>(
     stateAttributesMapping,
   });
 
-  const showFocusGuards = () => isMountedByThisTrigger() && !focusManagerModal();
 
   // Isolated so re-resolutions of surrounding insertion scopes (the focus guards
   // toggling in the same fragment) cannot re-create the trigger element, which
   // would churn trigger registration.
   return (
     <>
-      <Show when={showFocusGuards()}>
-        <FocusGuard ref={preFocusGuardRef} onFocus={handlePreFocusGuardFocus} />
+      <Show when={hasFocusGuards()}>
+        <FocusGuard
+          ref={(el: HTMLSpanElement | null) => {
+            store.context.beforeTriggerFocusGuardRef.current = el;
+          }}
+          onFocus={handlePreFocusGuardFocus}
+        />
       </Show>
       <IsolateChildren>{element}</IsolateChildren>
-      <Show when={showFocusGuards()}>
-        <FocusGuard ref={store.context.triggerFocusTargetRef} onFocus={handleFocusTargetFocus} />
+      <Show when={hasFocusGuards()}>
+        <FocusGuard
+          ref={(el: HTMLSpanElement | null) => {
+            store.context.triggerFocusTargetRef.current = el;
+          }}
+          onFocus={handleFocusTargetFocus}
+        />
       </Show>
     </>
   );

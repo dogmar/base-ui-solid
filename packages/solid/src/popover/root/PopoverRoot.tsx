@@ -1,67 +1,38 @@
 import { createRenderEffect, onCleanup, untrack, Show } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { EMPTY_OBJECT } from '../../base-utils/empty';
-import { useDismiss, FloatingTree } from '../../floating-ui-react';
+import { useDismiss } from '../../utils/popups/interactions/useDismiss';
+import { PopupTree } from '../../utils/popups/tree/PopupTree';
 import { PopoverRootContext, usePopoverRootContext } from './PopoverRootContext';
 import { PopoverStore } from '../store/PopoverStore';
-import { PopoverHandle } from '../store/PopoverHandle';
-import {
-  createChangeEventDetails,
-  type BaseUIChangeEventDetails,
-} from '../../internals/createBaseUIEventDetails';
-import { REASONS } from '../../internals/reasons';
+import type { PopoverHandle } from '../store/PopoverHandle';
+import type { BaseUIChangeEventDetails } from '../../internals/createBaseUIEventDetails';
+import type { REASONS } from '../../internals/reasons';
 import {
   PopupHandleAttachment,
-  useImplicitActiveTrigger,
-  usePopupRootStore,
-  useOpenStateTransitions,
-  usePopupInteractionProps,
+  usePopupRoot,
   usePopupRootSync,
   type PayloadChildRenderFunction,
-} from '../../utils/legacy-popups';
+} from '../../utils/popups/popupRoot';
+import { usePopupInteractionProps } from '../../utils/popups/popupStoreUtils';
 import { IsolateChildren } from '../../solid-utils/isolateChildren';
-import { applyRef, type RefObject } from '../../solid-utils/refs';
+import type { RefObject } from '../../solid-utils/refs';
 import type { HTMLProps } from '../../internals/types';
 
 function PopoverRootComponent<Payload>(props: PopoverRoot.Props<Payload>): JSX.Element {
   const modal = () => props.modal ?? false;
 
-  // The store is owned by this Root instance and created exactly once. It is not tied to the handle:
-  // the handle attaches to it, so swapping the handle re-attaches rather than recreating state.
-  // Default values are only initial values; controlled values and root state are synced after creation.
-  const store = usePopupRootStore(
-    (floatingId, nested) =>
-      new PopoverStore<Payload>(
-        untrack(() => ({
-          modal: modal(),
-          open: props.defaultOpen ?? false,
-          openProp: props.open,
-          activeTriggerId: props.defaultTriggerId ?? null,
-          triggerIdProp: props.triggerId,
-        })),
-        floatingId,
-        nested,
-      ),
+  const { store, open, mounted, payload } = usePopupRoot(
+    props,
+    (initialState, defaultPopupId) =>
+      new PopoverStore<Payload>({ ...initialState, modal: untrack(modal) }, defaultPopupId),
+    { ownsTreeNode: true },
   );
 
-  // Popover-specific: dispose the patient-click timeout held in the store's context on unmount.
-  void onCleanup(() => store.context.stickIfOpenTimeout.clear());
-
-  store.useControlledProp('openProp', () => props.open);
-  store.useControlledProp('triggerIdProp', () => props.triggerId);
-
-  const open = store.useState('open');
-  const mounted = store.useState('mounted');
-  const payload = store.useState('payload') as () => Payload | undefined;
-
-  store.useContextCallback('onOpenChange', () => props.onOpenChange);
-  store.useContextCallback('onOpenChangeComplete', () => props.onOpenChangeComplete);
+  // Dispose the patient-click timeout held in the store's context on unmount.
+  void onCleanup(store.context.stickIfOpenTimeout.disposeEffect());
 
   usePopupRootSync(store, open);
-  useImplicitActiveTrigger(store);
-  const { forceUnmount } = useOpenStateTransitions(open, store, () => {
-    store.update({ stickIfOpen: true, openChangeReason: null });
-  });
 
   store.useSyncedValues({
     get modal() {
@@ -75,29 +46,10 @@ function PopoverRootComponent<Payload>(props: PopoverRoot.Props<Payload>): JSX.E
     }
   });
 
-  const actions: PopoverRoot.Actions = {
-    unmount: forceUnmount,
-    close: () => store.setOpen(false, createChangeEventDetails(REASONS.imperativeAction)),
-  };
-
-  createRenderEffect(
-    () => props.actionsRef,
-    (actionsRef) => {
-      if (actionsRef) {
-        applyRef(actionsRef, actions);
-        return () => applyRef(actionsRef, null);
-      }
-      return undefined;
-    },
-  );
-  void onCleanup(() => {
-    const actionsRef = untrack(() => props.actionsRef);
-    if (actionsRef && actionsRef.current === actions) {
-      applyRef(actionsRef, null);
-    }
-  });
-
-  const shouldRenderInteractions = () => open() || mounted();
+  // Detached triggers share this one Root, so keeping its interactions enabled eagerly is cheap.
+  // The trigger props they publish then stay stable, so opening and closing doesn't re-render
+  // inactive triggers.
+  const shouldRenderInteractions = () => open() || mounted() || props.handle != null;
 
   const resolveChildren = (): JSX.Element => {
     // Read `props.children` exactly once: the compiled children getter
@@ -139,9 +91,9 @@ export function PopoverRoot<Payload = unknown>(props: PopoverRoot.Props<Payload>
   }
 
   return (
-    <FloatingTree>
+    <PopupTree>
       <PopoverRootComponent {...props} />
-    </FloatingTree>
+    </PopupTree>
   );
 }
 
@@ -170,11 +122,12 @@ export interface PopoverRootProps<Payload = unknown> {
   onOpenChangeComplete?: ((open: boolean) => void) | undefined;
   /**
    * A ref to imperative actions.
-   * - `unmount`: Manually unmounts the popover.
-   * Call this after any externally controlled closing animation finishes.
+   * - `unmount`: Ends the closing phase of the popover after an externally controlled closing animation finishes.
+   * Call `preventUnmountOnClose()` in `onOpenChange` first, otherwise the popover completes closing on its own.
+   * Whether it leaves the DOM is decided by `keepMounted` on the portal.
    * - `close`: Closes the popover imperatively when called.
    */
-  actionsRef?: RefObject<PopoverRoot.Actions | null> | undefined;
+  actionsRef?: RefObject<PopoverRoot.Actions> | undefined;
   /**
    * Determines if the popover enters a modal state when open.
    * - `true`: user interaction is limited to the popover: document page scroll is locked, and pointer interactions on outside elements are disabled.
@@ -232,7 +185,8 @@ export type PopoverRootChangeEventReason =
   | typeof REASONS.none;
 export type PopoverRootChangeEventDetails =
   BaseUIChangeEventDetails<PopoverRoot.ChangeEventReason> & {
-    preventUnmountOnClose(): void;
+    /** Prevents the popup from unmounting until the `unmount` action is called. */
+    preventUnmountOnClose: () => void;
   };
 
 export namespace PopoverRoot {
@@ -254,9 +208,8 @@ function PopoverInteractions<Payload>(props: {
   modal: boolean | 'trap-focus';
 }): JSX.Element {
   const store = untrack(() => props.store);
-  const floatingRootContext = store.state.floatingRootContext;
 
-  const dismiss = useDismiss(floatingRootContext, {
+  const dismiss = useDismiss(store, {
     get enabled() {
       return props.enabled;
     },

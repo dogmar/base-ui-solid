@@ -2,7 +2,8 @@ import { omit } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { usePopoverRootContext } from '../root/PopoverRootContext';
 import type { BaseUIComponentProps } from '../../internals/types';
-import { useBaseUiId } from '../../internals/useBaseUiId';
+import { useRegisteredLabelId } from '../../utils/useRegisteredLabelId';
+import { useStoreIdSetter } from '../../utils/useStoreIdSetter';
 import { useRenderElement } from '../../internals/useRenderElement';
 
 /**
@@ -16,9 +17,8 @@ export function PopoverDescription(componentProps: PopoverDescription.Props): JS
 
   const store = usePopoverRootContext();
 
-  const id = useBaseUiId(() => componentProps.id as string | undefined);
-
-  store.useSyncedValueWithCleanup('descriptionElementId', id);
+  const setDescriptionId = useStoreIdSetter(store, 'descriptionElementId');
+  const id = useRegisteredLabelId(() => componentProps.id as string | undefined, setDescriptionId);
 
   return useRenderElement('p', componentProps, {
     props: [

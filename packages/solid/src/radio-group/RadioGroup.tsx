@@ -1,10 +1,10 @@
-import { createSignal, omit, untrack } from 'solid-js';
+import { createRenderEffect, createSignal, omit, untrack } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { useControlled } from '../solid-utils/useControlled';
 import { applyRef } from '../solid-utils/refs';
 import type { BaseUIComponentProps, HTMLProps } from '../internals/types';
+import { contains } from '../base-utils/shadowDom';
 import { useBaseUiId } from '../internals/useBaseUiId';
-import { contains } from '../floating-ui-react/utils';
 import { SHIFT } from '../internals/composite/composite';
 import { CompositeRoot } from '../internals/composite/root/CompositeRoot';
 import { useFieldRootContext } from '../internals/field-root-context/FieldRootContext';
@@ -18,15 +18,15 @@ import { useLabelableContext } from '../internals/labelable-provider/LabelableCo
 import { useValueChanged } from '../internals/useValueChanged';
 import { RadioGroupContext } from './RadioGroupContext';
 import type { BaseUIChangeEventDetails } from '../internals/createBaseUIEventDetails';
-import { REASONS } from '../internals/reasons';
+import type { REASONS } from '../internals/reasons';
 
 const MODIFIER_KEYS = [SHIFT];
 
 /**
- * Provides a shared state to a series of radio buttons.
+ * Provides shared state to a series of radio buttons.
  * Renders a `<div>` element.
  *
- * Documentation: [Base UI Radio Group](https://base-ui.com/react/components/radio)
+ * Documentation: [Base UI Radio Group](https://base-ui.com/react/components/radio-group)
  */
 export function RadioGroup<Value>(componentProps: RadioGroup.Props<Value>): JSX.Element {
   const elementProps = omit(
@@ -102,37 +102,43 @@ export function RadioGroup<Value>(componentProps: RadioGroup.Props<Value>): JSX.
   // The registry (`validation.registeredInputs`) is authoritative for validation and form-value
   // projection, so the group must not write `validation.inputRef`: a stale, unmounted radio left
   // there would become the Field's fallback once the registry empties and keep blocking submission.
-  function setInputRef(hiddenInput: HTMLInputElement | null) {
-    let cleanup: void | (() => void) | undefined = undefined;
-    const inputRefProp = untrack(() => componentProps.inputRef);
+  // The `inputRef` prop that last received the forwarded input, so a changed prop is re-applied
+  // even when the forwarded input itself is unchanged.
+  let lastAppliedInputRef = untrack(() => componentProps.inputRef);
 
-    if (inputRefProp) {
-      if (typeof inputRefProp === 'function') {
-        cleanup = inputRefProp(hiddenInput);
-      } else {
-        inputRefProp.current = hiddenInput;
-      }
+  function setInputRef(hiddenInput: HTMLInputElement | null) {
+    const inputRefProp = untrack(() => componentProps.inputRef);
+    if (groupInputRef.current === hiddenInput && lastAppliedInputRef === inputRefProp) {
+      return;
     }
 
+    lastAppliedInputRef = inputRefProp;
     groupInputRef.current = hiddenInput;
-
-    return cleanup;
+    applyRef(inputRefProp, hiddenInput);
   }
 
+  createRenderEffect(
+    () => componentProps.inputRef,
+    () => {
+      setInputRef(groupInputRef.current);
+    },
+  );
+
   const registerInputRef = (input: HTMLInputElement | null) => {
-    if (!input || input.disabled) {
+    if (!input) {
       return undefined;
     }
 
-    if (!firstEnabledInputRef.current) {
-      firstEnabledInputRef.current = input;
-    }
+    if (!input.disabled) {
+      if (!firstEnabledInputRef.current) {
+        firstEnabledInputRef.current = input;
+      }
 
-    const currentInput = groupInputRef.current;
-    const cleanup =
-      input.checked || currentInput == null || currentInput.disabled
-        ? setInputRef(input)
-        : undefined;
+      const currentInput = groupInputRef.current;
+      if (input.checked || currentInput == null || currentInput.disabled) {
+        setInputRef(input);
+      }
+    }
 
     // Detach when this input unmounts while still forwarded, so consumers don't
     // keep holding a disconnected node. The input may have become the forwarded
@@ -142,14 +148,7 @@ export function RadioGroup<Value>(componentProps: RadioGroup.Props<Value>): JSX.
         firstEnabledInputRef.current = null;
       }
       if (groupInputRef.current === input) {
-        if (cleanup) {
-          cleanup();
-          groupInputRef.current = null;
-        } else {
-          void setInputRef(null);
-        }
-      } else {
-        cleanup?.();
+        setInputRef(null);
       }
     };
   };
@@ -190,8 +189,7 @@ export function RadioGroup<Value>(componentProps: RadioGroup.Props<Value>): JSX.
 
     const fallbackInput = firstEnabledInputRef.current;
     if (currentValue == null && fallbackInput && !fallbackInput.disabled) {
-      // Imperative re-point outside the ref lifecycle; the ref-callback cleanup isn't tracked here.
-      void setInputRef(fallbackInput);
+      setInputRef(fallbackInput);
     }
   });
 
@@ -257,13 +255,11 @@ export function RadioGroup<Value>(componentProps: RadioGroup.Props<Value>): JSX.
     get 'aria-labelledby'() {
       return ariaLabelledby();
     },
-    // React's `onFocus`/`onBlur` fire for descendant focus changes; the Solid
-    // equivalents are the bubbling focusin/focusout events.
-    onFocusIn() {
-      setFocused(true);
-    },
+    // React's `onBlur` fires for descendant focus changes; the Solid equivalent is the
+    // bubbling focusout event.
     onFocusOut(event: FocusEvent) {
       if (!contains(event.currentTarget as Element, event.relatedTarget as Element | null)) {
+        setTouched(false);
         setFieldTouched(true);
         setFocused(false);
 
@@ -280,7 +276,6 @@ export function RadioGroup<Value>(componentProps: RadioGroup.Props<Value>): JSX.
   function markTouchedOnArrowKey(event: KeyboardEvent) {
     if (event.key.startsWith('Arrow')) {
       setTouched(true);
-      setFocused(true);
     }
   }
   const touchTrackerRef = (element: HTMLElement | null) => {
