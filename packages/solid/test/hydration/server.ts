@@ -1,6 +1,10 @@
 import { createComponent } from 'solid-js';
 import { renderToString, generateHydrationScript } from '@solidjs/web';
 import {
+  CheckboxSharedField,
+  CheckboxFieldItem,
+  CheckboxFieldGroup,
+  OtpSlots,
   AutocompleteForm1,
   AutocompleteForm2,
   AutocompleteForm3,
@@ -18,7 +22,27 @@ import {
 } from './fixtures';
 
 export function renderFixtures() {
+  const checkboxFixtures: Record<string, string> = {};
+  for (const nativeButton of [false, true]) {
+    checkboxFixtures[`CheckboxShared-${nativeButton}`] = renderToString(() =>
+      createComponent(CheckboxSharedField, { nativeButton }),
+    );
+    checkboxFixtures[`CheckboxGroup-${nativeButton}`] = renderToString(() =>
+      createComponent(CheckboxFieldGroup, { nativeButton }),
+    );
+    for (const parent of [false, true]) {
+      checkboxFixtures[`CheckboxItem-${nativeButton}-${parent}`] = renderToString(() =>
+        createComponent(CheckboxFieldItem, { nativeButton, parent }),
+      );
+    }
+  }
   return {
+    ...checkboxFixtures,
+    OtpAlphanumeric: renderToString(() =>
+      createComponent(OtpSlots, { name: 'otp', required: true, validationType: 'alphanumeric' }),
+    ),
+    OtpWithId: renderToString(() => createComponent(OtpSlots, { id: 'verification-code' })),
+    OtpNumeric: renderToString(() => createComponent(OtpSlots, { name: 'otp', required: true })),
     AutocompleteForm1: renderToString(() => createComponent(AutocompleteForm1, {})),
     AutocompleteForm2: renderToString(() => createComponent(AutocompleteForm2, {})),
     AutocompleteForm3: renderToString(() => createComponent(AutocompleteForm3, {})),

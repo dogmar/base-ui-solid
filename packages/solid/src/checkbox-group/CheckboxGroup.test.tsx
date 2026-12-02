@@ -1,11 +1,24 @@
+import { Portal } from '@solidjs/web';
+
+import { vi, describe, it, expect } from 'vitest';
+
+import { createEffect, createSignal, flush, Show } from 'solid-js';
+
 import { createRenderer, isJSDOM, describeConformance } from '#test-utils';
-import { describe, it, expect } from 'vitest';
-import { createSignal, flush, Show } from 'solid-js';
+
 import { render, screen, fireEvent, waitFor } from '@solidjs/testing-library';
+
 import userEvent from '@testing-library/user-event';
+import { CheckboxFieldGroup, CheckboxSharedField } from '../../test/hydration/fixtures';
+import { createHydrationContainer } from '../../test/hydration/createContainer';
+import { createRef } from '../solid-utils/refs';
+
 import { CheckboxGroup } from './index';
+
 import { Checkbox } from '../checkbox';
+
 import { Field } from '../field';
+
 import { Form } from '../form';
 
 describe('<CheckboxGroup />', () => {
@@ -241,6 +254,7 @@ describe('<CheckboxGroup />', () => {
       expect(blue).toHaveAttribute('aria-checked', 'false');
     });
 
+    // Solid creates each group once. This exercises the isolation checked under React StrictMode upstream.
     it('keeps omitted defaults isolated between groups', async () => {
       render(() => (
         <div>
@@ -944,31 +958,7 @@ describe('<CheckboxGroup />', () => {
     it.each([{ nativeButton: false }, { nativeButton: true }])(
       'keeps checkbox ids unique when the group shares one Field.Root (nativeButton=$nativeButton)',
       async ({ nativeButton }) => {
-        render(() => (
-          <Field.Root name="apples">
-            <Field.Label>Apples</Field.Label>
-            <CheckboxGroup allValues={['fuji', 'gala']}>
-              <Checkbox.Root
-                parent
-                data-testid="parent"
-                nativeButton={nativeButton}
-                render={nativeButton ? (props) => <button {...props} /> : undefined}
-              />
-              <Checkbox.Root
-                value="fuji"
-                data-testid="fuji"
-                nativeButton={nativeButton}
-                render={nativeButton ? (props) => <button {...props} /> : undefined}
-              />
-              <Checkbox.Root
-                value="gala"
-                data-testid="gala"
-                nativeButton={nativeButton}
-                render={nativeButton ? (props) => <button {...props} /> : undefined}
-              />
-            </CheckboxGroup>
-          </Field.Root>
-        ));
+        render(() => <CheckboxSharedField nativeButton={nativeButton} />);
 
         await waitFor(() => {
           expectUniqueIds(nativeButton ? 4 : 7);
@@ -1162,6 +1152,67 @@ describe('<CheckboxGroup />', () => {
       flush();
       expect(changeSpy.mock.calls.length).toBe(1);
     });
+
+    it.each([false, true])(
+      'keeps checkbox ids unique in a shared Field.Root during SSR (nativeButton=%s)',
+      (nativeButton) => {
+        createHydrationContainer(`CheckboxShared-${nativeButton}`);
+        expectUniqueIds(nativeButton ? 4 : 7);
+      },
+    );
+
+    // The suppression runs in a layout effect, so server markup still carries the `htmlFor`
+    // the provider resolved before the group registered.
+
+    it.each([
+      { nativeButton: false, parent: false },
+      { nativeButton: true, parent: false },
+      { nativeButton: false, parent: true },
+      { nativeButton: true, parent: true },
+    ])(
+      'associates Field.Label with a grouped Checkbox during SSR (nativeButton=$nativeButton, parent=$parent)',
+      ({ nativeButton, parent }) => {
+        createHydrationContainer(`CheckboxItem-${nativeButton}-${parent}`);
+
+        const control = nativeButton
+          ? screen.getByRole('checkbox')
+          : document.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+        expect(control.id).not.toBe('');
+        expect(screen.getByTestId('label')).toHaveAttribute('for', control.id);
+      },
+    );
+
+    it.each([false, true])(
+      'points parent aria-controls at the children once they register (nativeButton=%s)',
+      async (nativeButton) => {
+        const container = createHydrationContainer(`CheckboxGroup-${nativeButton}`);
+
+        // Server markup claims nothing: the parent can't control a child that hasn't mounted.
+        expect(screen.getByTestId('parent')).not.toHaveAttribute('aria-controls');
+
+        // Each label must reach its own item's labelable element: the button itself with
+        // `nativeButton`, the hidden input rendered next to it otherwise.
+        [screen.getByTestId('parent'), screen.getByTestId('fuji')].forEach((control, index) => {
+          const labelable = nativeButton ? control : control.nextElementSibling;
+          expect(labelable).not.toBe(null);
+          expect(screen.getAllByTestId('label')[index]).toHaveAttribute('for', labelable!.id);
+        });
+
+        await renderUpstream(() => <CheckboxFieldGroup nativeButton={nativeButton} />, {
+          container,
+          hydrate: true,
+        });
+
+        // Queried without `hidden`, so the relationship has to reach the exposed checkbox
+        // rather than the hidden input behind it.
+        await waitFor(() => {
+          expect(screen.getByTestId('parent')).toHaveAttribute(
+            'aria-controls',
+            screen.getByTestId('fuji').id,
+          );
+        });
+      },
+    );
   });
 
   describe('Field.Description', () => {
@@ -1357,6 +1408,121 @@ describe('<CheckboxGroup />', () => {
       expect((validate.mock.lastCall?.[1] as any).fruits).toEqual(['apple']);
       expect(handleSubmit.mock.lastCall?.[0].fruits).toEqual(['apple']);
     });
+
+    it('updates duplicate-value registrations before a parent layout effect submits', async () => {
+      const handleSubmit = vi.fn();
+
+      function App() {
+        const [trimmed, setTrimmed] = createSignal(false, { ownedWrite: true });
+        const formRef = createRef<HTMLFormElement>(null);
+
+        createEffect(trimmed, (isTrimmed) => {
+          if (isTrimmed) {
+            formRef.current?.requestSubmit();
+          }
+        });
+
+        return (
+          <Form ref={formRef} onFormSubmit={handleSubmit}>
+            <Field.Root name="items">
+              <CheckboxGroup defaultValue={['one', 'two']}>
+                {!trimmed() && <Checkbox.Root value="one" />}
+                <Checkbox.Root value="two" />
+                {!trimmed() && <Checkbox.Root value="two" />}
+              </CheckboxGroup>
+            </Field.Root>
+            <button type="button" onClick={() => setTrimmed(true)}>
+              Trim
+            </button>
+          </Form>
+        );
+      }
+
+      await renderUpstream(() => <App />);
+
+      fireEvent.click(screen.getByText('Trim'));
+
+      expect(handleSubmit.mock.lastCall?.[0]).toEqual({ items: ['two'] });
+    });
+
+    it('includes a context-portaled checkbox without native form association', async () => {
+      const handleSubmit = vi.fn();
+      const portalContainer = document.createElement('div');
+      document.body.append(portalContainer);
+
+      await renderUpstream(() => (
+        <Form onFormSubmit={handleSubmit}>
+          <Field.Root name="fruits">
+            <CheckboxGroup defaultValue={['apple']}>
+              {<Portal mount={portalContainer}>{<Checkbox.Root value="apple" />}</Portal>}
+            </CheckboxGroup>
+          </Field.Root>
+          <button type="submit">Submit</button>
+        </Form>
+      ));
+
+      fireEvent.click(screen.getByText('Submit'));
+
+      // Field registration is context-driven, so a portaled checkbox with no explicit `form`
+      // association still projects its value into `onFormSubmit`, like other field controls.
+      expect(handleSubmit.mock.lastCall?.[0]).toEqual({ fruits: ['apple'] });
+      portalContainer.remove();
+    });
+
+    it('includes a group fully portaled outside the form element', async () => {
+      const handleSubmit = vi.fn();
+      const portalContainer = document.createElement('div');
+      document.body.append(portalContainer);
+
+      await renderUpstream(() => (
+        <Form onFormSubmit={handleSubmit}>
+          {
+            <Portal mount={portalContainer}>
+              {
+                <Field.Root name="fruits">
+                  <CheckboxGroup defaultValue={['apple', 'banana']}>
+                    <Checkbox.Root value="apple" />
+                    <Checkbox.Root value="banana" disabled />
+                  </CheckboxGroup>
+                </Field.Root>
+              }
+            </Portal>
+          }
+          <button type="submit">Submit</button>
+        </Form>
+      ));
+
+      fireEvent.click(screen.getByText('Submit'));
+
+      expect(handleSubmit.mock.lastCall?.[0]).toEqual({ fruits: ['apple'] });
+      portalContainer.remove();
+    });
+
+    it('includes a portaled checkbox explicitly associated with the Form', async () => {
+      const handleSubmit = vi.fn();
+      const portalContainer = document.createElement('div');
+      document.body.append(portalContainer);
+
+      await renderUpstream(() => (
+        <Form id="current-form" onFormSubmit={handleSubmit}>
+          <Field.Root name="fruits">
+            <CheckboxGroup defaultValue={['apple']}>
+              {
+                <Portal mount={portalContainer}>
+                  {<Checkbox.Root value="apple" form="current-form" />}
+                </Portal>
+              }
+            </CheckboxGroup>
+          </Field.Root>
+          <button type="submit">Submit</button>
+        </Form>
+      ));
+
+      fireEvent.click(screen.getByText('Submit'));
+
+      expect(handleSubmit.mock.lastCall?.[0]).toEqual({ fruits: ['apple'] });
+      portalContainer.remove();
+    });
   });
 
   describe('Form', () => {
@@ -1498,6 +1664,601 @@ describe('<CheckboxGroup />', () => {
 
   describe.skipIf(isJSDOM)('browser behavior', () => {
     describe('Form', () => {
+      it('focuses the first checkbox when the field receives an error from Form', async () => {
+        function App() {
+          const [errors, setErrors] = createSignal<Form.Props['errors']>({}, { ownedWrite: true });
+          return (
+            <Form
+              errors={errors()}
+              onSubmit={(event) => {
+                event.preventDefault();
+                setErrors({ group: 'server error' });
+              }}
+            >
+              <Field.Root name="group" data-testid="field">
+                <CheckboxGroup defaultValue={['one']}>
+                  <Field.Item>
+                    <Checkbox.Root value="one" />
+                  </Field.Item>
+                  <Field.Item>
+                    <Checkbox.Root value="two" />
+                  </Field.Item>
+                </CheckboxGroup>
+                <Field.Error data-testid="error" />
+              </Field.Root>
+              <button type="submit">Submit</button>
+            </Form>
+          );
+        }
+
+        const { user } = await renderUpstream(() => <App />);
+        expect(screen.queryByTestId('error')).toBe(null);
+        const submit = screen.getByText('Submit');
+        await user.click(submit);
+
+        const [checkbox1] = screen.getAllByRole('checkbox');
+        expect(checkbox1).toHaveFocus();
+        expect(checkbox1).toHaveAttribute('aria-invalid', 'true');
+        expect(screen.queryByTestId('error')).toHaveTextContent('server error');
+      });
+
+      it('ignores required checkboxes associated with a different form', async () => {
+        const handleSubmit = vi.fn();
+
+        const { user } = await renderUpstream(() => (
+          <>
+            <form id="external-form" />
+            <Form onFormSubmit={handleSubmit}>
+              <Field.Root name="group">
+                <CheckboxGroup defaultValue={[]}>
+                  <Checkbox.Root value="external" form="external-form" required />
+                  <Checkbox.Root value="current" />
+                </CheckboxGroup>
+              </Field.Root>
+              <button type="submit">Submit</button>
+            </Form>
+          </>
+        ));
+
+        await user.click(screen.getByText('Submit'));
+
+        expect(handleSubmit).toHaveBeenCalledOnce();
+      });
+
+      it('stops validating a checkbox after it changes form owner', async () => {
+        const handleSubmit = vi.fn();
+
+        function App() {
+          const [external, setExternal] = createSignal(false, { ownedWrite: true });
+
+          return (
+            <>
+              <form id="external-form" />
+              <Form onFormSubmit={handleSubmit}>
+                <Field.Root name="group">
+                  <CheckboxGroup defaultValue={[]}>
+                    <Checkbox.Root
+                      value="checkbox"
+                      form={external() ? 'external-form' : undefined}
+                      required
+                    />
+                  </CheckboxGroup>
+                </Field.Root>
+                <button type="button" onClick={() => setExternal(true)}>
+                  Move
+                </button>
+                <button type="submit">Submit</button>
+              </Form>
+            </>
+          );
+        }
+
+        const { user } = await renderUpstream(() => <App />);
+
+        await user.click(screen.getByText('Submit'));
+        expect(handleSubmit).not.toHaveBeenCalled();
+
+        await user.click(screen.getByText('Move'));
+        await user.click(screen.getByText('Submit'));
+
+        expect(handleSubmit).toHaveBeenCalledOnce();
+      });
+
+      it('validates and focuses required portaled checkboxes within the form', async () => {
+        const handleSubmit = vi.fn();
+        const portalContainer = document.createElement('div');
+        document.body.append(portalContainer);
+
+        const { user } = await renderUpstream(() => (
+          <Form onFormSubmit={handleSubmit}>
+            <Field.Root name="group">
+              <CheckboxGroup defaultValue={[]}>
+                {
+                  <Portal mount={portalContainer}>
+                    {<Checkbox.Root value="portaled" required data-testid="portaled" />}
+                  </Portal>
+                }
+                <Checkbox.Root value="current" />
+              </CheckboxGroup>
+            </Field.Root>
+            <button type="submit">Submit</button>
+          </Form>
+        ));
+
+        await user.click(screen.getByText('Submit'));
+
+        expect(handleSubmit).not.toHaveBeenCalled();
+        expect(screen.getByTestId('portaled')).toHaveFocus();
+
+        await user.click(screen.getByTestId('portaled'));
+        await user.click(screen.getByText('Submit'));
+
+        expect(handleSubmit).toHaveBeenCalledOnce();
+        portalContainer.remove();
+      });
+
+      it('ignores a checkbox portaled into another form without a form attribute', async () => {
+        const handleSubmit = vi.fn();
+        const externalForm = document.createElement('form');
+        document.body.append(externalForm);
+
+        const { user } = await renderUpstream(() => (
+          <Form onFormSubmit={handleSubmit}>
+            <Field.Root name="group">
+              <CheckboxGroup defaultValue={[]}>
+                {
+                  <Portal mount={externalForm}>
+                    {<Checkbox.Root value="external" required />}
+                  </Portal>
+                }
+              </CheckboxGroup>
+            </Field.Root>
+            <button type="submit">Submit</button>
+          </Form>
+        ));
+
+        await user.click(screen.getByText('Submit'));
+
+        expect(handleSubmit).toHaveBeenCalledOnce();
+        externalForm.remove();
+      });
+
+      it('skips a checkbox disabled by a fieldset when focusing Form errors', async () => {
+        function App() {
+          const [errors, setErrors] = createSignal<Form.Props['errors']>({}, { ownedWrite: true });
+
+          return (
+            <Form
+              errors={errors()}
+              onSubmit={(event) => {
+                event.preventDefault();
+                setErrors({ group: 'server error' });
+              }}
+            >
+              <Field.Root name="group">
+                <CheckboxGroup defaultValue={[]}>
+                  <fieldset disabled>
+                    <Checkbox.Root value="disabled" data-testid="disabled" />
+                  </fieldset>
+                  <Checkbox.Root value="enabled" data-testid="enabled" />
+                </CheckboxGroup>
+                <Field.Error />
+              </Field.Root>
+              <button type="submit">Submit</button>
+            </Form>
+          );
+        }
+
+        const { user } = await renderUpstream(() => <App />);
+
+        await user.click(screen.getByText('Submit'));
+
+        expect(screen.getByTestId('enabled')).toHaveFocus();
+        expect(screen.getByTestId('disabled')).not.toHaveFocus();
+      });
+
+      it('focuses a remaining checkbox when Form errors unmount the first checkbox', async () => {
+        function App() {
+          const [showFirst, setShowFirst] = createSignal(true, { ownedWrite: true });
+          const [errors, setErrors] = createSignal<Form.Props['errors']>({}, { ownedWrite: true });
+
+          return (
+            <Form
+              errors={errors()}
+              onSubmit={(event) => {
+                event.preventDefault();
+                setShowFirst(false);
+                setErrors({ group: 'server error' });
+              }}
+            >
+              <Field.Root name="group">
+                <CheckboxGroup defaultValue={[]}>
+                  {showFirst() && <Checkbox.Root value="one" data-testid="first" />}
+                  <Checkbox.Root value="two" data-testid="second" />
+                </CheckboxGroup>
+                <Field.Error />
+              </Field.Root>
+              <button type="submit">Submit</button>
+            </Form>
+          );
+        }
+
+        const { user } = await renderUpstream(() => <App />);
+
+        await user.click(screen.getByText('Submit'));
+
+        expect(screen.queryByTestId('first')).toBe(null);
+        expect(screen.getByTestId('second')).toHaveFocus();
+      });
+
+      it('unblocks submission after every checkbox in the group unmounts', async () => {
+        const handleSubmit = vi.fn();
+
+        function App() {
+          const [mounted, setMounted] = createSignal(true, { ownedWrite: true });
+
+          return (
+            <Form onFormSubmit={handleSubmit}>
+              <Field.Root name="group">
+                <CheckboxGroup defaultValue={[]}>
+                  {mounted() && <Checkbox.Root value="one" required data-testid="checkbox" />}
+                </CheckboxGroup>
+              </Field.Root>
+              <button type="button" onClick={() => setMounted(false)}>
+                Remove
+              </button>
+              <button type="submit">Submit</button>
+            </Form>
+          );
+        }
+
+        const { user } = await renderUpstream(() => <App />);
+
+        await user.click(screen.getByText('Submit'));
+        expect(handleSubmit).not.toHaveBeenCalled();
+
+        await user.click(screen.getByText('Remove'));
+        await user.click(screen.getByText('Submit'));
+
+        expect(handleSubmit).toHaveBeenCalledOnce();
+      });
+
+      it('still runs custom validation after every checkbox in the group unmounts', async () => {
+        const handleSubmit = vi.fn();
+        const validate = vi.fn((value: unknown) =>
+          (value as string[]).length > 0 ? null : 'required',
+        );
+
+        function App() {
+          const [mounted, setMounted] = createSignal(true, { ownedWrite: true });
+
+          return (
+            <Form onFormSubmit={handleSubmit}>
+              <Field.Root name="group" validate={validate}>
+                <CheckboxGroup defaultValue={[]}>
+                  {mounted() && <Checkbox.Root value="one" data-testid="checkbox" />}
+                </CheckboxGroup>
+              </Field.Root>
+              <button type="button" onClick={() => setMounted(false)}>
+                Remove
+              </button>
+              <button type="submit">Submit</button>
+            </Form>
+          );
+        }
+
+        const { user } = await renderUpstream(() => <App />);
+
+        await user.click(screen.getByText('Remove'));
+
+        validate.mockClear();
+        await user.click(screen.getByText('Submit'));
+
+        // The custom validator still runs against the preserved value and blocks submission, even
+        // though no checkbox is mounted to carry a native constraint.
+        expect(validate).toHaveBeenCalled();
+        expect(handleSubmit).not.toHaveBeenCalled();
+      });
+
+      it('clears a custom error when an inputless group becomes valid after submission', async () => {
+        const handleSubmit = vi.fn();
+        const validate = vi.fn((value: unknown) =>
+          (value as string[]).length > 0 ? null : 'required',
+        );
+
+        function App() {
+          const [mounted, setMounted] = createSignal(true, { ownedWrite: true });
+          const [value, setValue] = createSignal<string[]>([], { ownedWrite: true });
+
+          return (
+            <Form onFormSubmit={handleSubmit}>
+              <Field.Root name="group" validate={validate}>
+                <CheckboxGroup value={value()}>
+                  {mounted() && <Checkbox.Root value="one" />}
+                </CheckboxGroup>
+                <Field.Error />
+              </Field.Root>
+              <button type="button" onClick={() => setMounted(false)}>
+                Remove
+              </button>
+              <button type="button" onClick={() => setValue(['one'])}>
+                Select
+              </button>
+              <button type="submit">Submit</button>
+            </Form>
+          );
+        }
+
+        const { user } = await renderUpstream(() => <App />);
+
+        await user.click(screen.getByText('Submit'));
+        expect(screen.getByText('required')).not.toBe(null);
+
+        await user.click(screen.getByText('Remove'));
+        await user.click(screen.getByText('Select'));
+
+        expect(screen.queryByText('required')).toBe(null);
+
+        await user.click(screen.getByText('Submit'));
+        expect(handleSubmit).toHaveBeenCalledOnce();
+      });
+
+      it.each(['onSubmit', 'onBlur'] as const)(
+        'does not validate on change with validationMode=%s after the final checkbox unmounts',
+        async (validationMode) => {
+          const validate = vi.fn(() => 'invalid');
+
+          function App() {
+            const [mounted, setMounted] = createSignal(true, { ownedWrite: true });
+            const [value, setValue] = createSignal<string[]>([], { ownedWrite: true });
+
+            return (
+              <Form>
+                <Field.Root name="group" validationMode={validationMode} validate={validate}>
+                  <CheckboxGroup value={value()}>
+                    {mounted() && <Checkbox.Root value="one" />}
+                  </CheckboxGroup>
+                </Field.Root>
+                <button type="button" onClick={() => setMounted(false)}>
+                  Remove
+                </button>
+                <button type="button" onClick={() => setValue(['one'])}>
+                  Select
+                </button>
+                <button type="submit">Submit</button>
+              </Form>
+            );
+          }
+
+          const { user } = await renderUpstream(() => <App />);
+
+          await user.click(screen.getByText('Remove'));
+          validate.mockClear();
+          await user.click(screen.getByText('Select'));
+
+          expect(validate).not.toHaveBeenCalled();
+
+          await user.click(screen.getByText('Submit'));
+
+          expect(validate).toHaveBeenCalledExactlyOnceWith(['one'], { group: [] });
+        },
+      );
+
+      it.each(['onSubmit', 'onBlur'] as const)(
+        'respects validationMode=%s when a controlled group starts without inputs',
+        async (validationMode) => {
+          const validate = vi.fn(() => 'invalid');
+
+          function App() {
+            const [value, setValue] = createSignal<string[]>([], { ownedWrite: true });
+
+            return (
+              <Form>
+                <Field.Root name="group" validationMode={validationMode} validate={validate}>
+                  <CheckboxGroup value={value()} />
+                </Field.Root>
+                <button type="button" onClick={() => setValue(['one'])}>
+                  Select one
+                </button>
+                <button type="button" onClick={() => setValue(['two'])}>
+                  Select two
+                </button>
+                <button type="submit">Submit</button>
+              </Form>
+            );
+          }
+
+          const { user } = await renderUpstream(() => <App />);
+
+          validate.mockClear();
+          await user.click(screen.getByText('Select one'));
+
+          expect(validate).not.toHaveBeenCalled();
+
+          await user.click(screen.getByText('Submit'));
+
+          expect(validate).toHaveBeenCalledExactlyOnceWith(['one'], { group: [] });
+
+          await user.click(screen.getByText('Select two'));
+
+          expect(validate).toHaveBeenCalledTimes(validationMode === 'onSubmit' ? 2 : 1);
+        },
+      );
+
+      it('validates an inputless controlled group on change with validationMode=onChange', async () => {
+        const validate = vi.fn(() => null);
+
+        function App() {
+          const [value, setValue] = createSignal<string[]>([], { ownedWrite: true });
+
+          return (
+            <Field.Root name="group" validationMode="onChange" validate={validate}>
+              <CheckboxGroup value={value()} />
+              <button type="button" onClick={() => setValue(['one'])}>
+                Select
+              </button>
+            </Field.Root>
+          );
+        }
+
+        const { user } = await renderUpstream(() => <App />);
+        validate.mockClear();
+
+        await user.click(screen.getByText('Select'));
+
+        expect(validate).toHaveBeenCalledExactlyOnceWith(['one'], { group: ['one'] });
+      });
+
+      it('validates an initially empty group through the imperative action', async () => {
+        const validate = vi.fn(() => 'invalid');
+
+        function App() {
+          const actionsRef = createRef<Field.Root.Actions>(null);
+
+          return (
+            <Field.Root name="group" actionsRef={actionsRef} validate={validate}>
+              <CheckboxGroup defaultValue={[]} />
+              <button type="button" onClick={() => actionsRef.current?.validate()}>
+                Validate
+              </button>
+            </Field.Root>
+          );
+        }
+
+        const { user } = await renderUpstream(() => <App />);
+        validate.mockClear();
+
+        await user.click(screen.getByText('Validate'));
+
+        expect(validate).toHaveBeenCalledExactlyOnceWith([], { group: [] });
+      });
+
+      it('skips a disabled representative checkbox on a later focus attempt', async () => {
+        function App() {
+          const [firstDisabled, setFirstDisabled] = createSignal(false, { ownedWrite: true });
+          const [errors, setErrors] = createSignal<Form.Props['errors']>({}, { ownedWrite: true });
+
+          return (
+            <Form
+              errors={errors()}
+              onSubmit={(event) => {
+                event.preventDefault();
+                setErrors({ group: 'server error' });
+              }}
+            >
+              <Field.Root name="group">
+                <CheckboxGroup defaultValue={[]}>
+                  <Checkbox.Root value="one" data-testid="first" disabled={firstDisabled()} />
+                  <Checkbox.Root value="two" data-testid="second" />
+                </CheckboxGroup>
+                <Field.Error />
+              </Field.Root>
+              <button type="button" onClick={() => setFirstDisabled(true)}>
+                Disable first
+              </button>
+              <button type="submit">Submit</button>
+            </Form>
+          );
+        }
+
+        const { user } = await renderUpstream(() => <App />);
+
+        await user.click(screen.getByText('Submit'));
+        expect(screen.getByTestId('first')).toHaveFocus();
+
+        await user.click(screen.getByText('Disable first'));
+        await user.click(screen.getByText('Submit'));
+
+        expect(screen.getByTestId('second')).toHaveFocus();
+      });
+
+      it('focuses the first child checkbox instead of a parent checkbox for Form errors', async () => {
+        function App() {
+          const [errors, setErrors] = createSignal<Form.Props['errors']>({}, { ownedWrite: true });
+
+          return (
+            <Form
+              errors={errors()}
+              onSubmit={(event) => {
+                event.preventDefault();
+                setErrors({ group: 'server error' });
+              }}
+            >
+              <Field.Root name="group">
+                <CheckboxGroup defaultValue={[]} allValues={['one', 'two']}>
+                  <Checkbox.Root parent data-testid="parent" />
+                  <Checkbox.Root value="one" data-testid="first" />
+                  <Checkbox.Root value="two" />
+                </CheckboxGroup>
+                <Field.Error />
+              </Field.Root>
+              <button type="submit">Submit</button>
+            </Form>
+          );
+        }
+
+        const { user } = await renderUpstream(() => <App />);
+
+        await user.click(screen.getByText('Submit'));
+
+        expect(screen.getByTestId('first')).toHaveFocus();
+        expect(screen.getByTestId('parent')).not.toHaveFocus();
+      });
+
+      it('excludes parent checkboxes from form submission', async () => {
+        const allValues = ['fuji-apple', 'gala-apple', 'granny-smith-apple'];
+
+        function App() {
+          const [value, setValue] = createSignal<string[]>(['fuji-apple', 'gala-apple'], {
+            ownedWrite: true,
+          });
+          return (
+            <Form
+              onSubmit={(event) => {
+                event.preventDefault();
+                const formData = new FormData(event.currentTarget);
+                expect(formData.getAll('apple')).toEqual([
+                  'fuji-apple',
+                  'gala-apple',
+                  'granny-smith-apple',
+                ]);
+              }}
+            >
+              <Field.Root name="apple">
+                <CheckboxGroup value={value()} onValueChange={setValue} allValues={allValues}>
+                  <Field.Item>
+                    <Checkbox.Root parent />
+                  </Field.Item>
+                  <Field.Item>
+                    <Checkbox.Root value="fuji-apple" />
+                  </Field.Item>
+                  <Field.Item>
+                    <Checkbox.Root value="gala-apple" />
+                  </Field.Item>
+                  <Field.Item>
+                    <Checkbox.Root value="granny-smith-apple" />
+                  </Field.Item>
+                </CheckboxGroup>
+              </Field.Root>
+              <button type="submit">Submit</button>
+            </Form>
+          );
+        }
+
+        const { user } = await renderUpstream(() => <App />);
+
+        const [parentCheckbox, , , checkbox3] = screen.getAllByRole('checkbox');
+
+        expect(parentCheckbox).toHaveAttribute('aria-checked', 'mixed');
+
+        await user.click(checkbox3);
+
+        expect(parentCheckbox).toHaveAttribute('aria-checked', 'true');
+
+        const submit = screen.getByText('Submit');
+        fireEvent.click(submit);
+      });
+
       it('includes the checkbox group value in form submission', async () => {
         await renderUpstream(() => (
           <Form

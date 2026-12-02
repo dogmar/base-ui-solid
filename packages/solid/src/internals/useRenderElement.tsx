@@ -106,7 +106,12 @@ export function useRenderElement<
       case 'style': {
         const style = resolvedStyle();
         const value = getMerged('style');
-        return style === undefined ? value : mergeStyles(value, style);
+        // Solid removes the entire style attribute for a nullish value. An empty object
+        // removes only previously declared properties and preserves imperative ref styles.
+        return (
+          (style === undefined ? value : mergeStyles(value, style)) ??
+          (chain.has('style') ? EMPTY_OBJECT : undefined)
+        );
       }
       case 'type': {
         const value = getMerged('type');

@@ -1,18 +1,31 @@
 import {
+  renderWithProps,
   createClipboardData,
   hiddenInputSizeTests,
   createRenderer,
   act,
   describeConformance,
 } from '#test-utils';
+
+import { Form } from '@base-ui/solid/form';
+
 import { expect, vi, describe, it } from 'vitest';
-import { createSignal, flush, Show } from 'solid-js';
+
+import { createSignal, flush, Show, For } from 'solid-js';
+
 import { Portal } from '@solidjs/web';
+
 import { fireEvent, render, screen } from '@solidjs/testing-library';
+import { createHydrationContainer } from '../../../test/hydration/createContainer';
+
 import { OTPField } from '../index';
+
 import { Field } from '../../field';
+
 import { Input } from '../../input';
+
 import { REASONS } from '../../internals/reasons';
+
 import type { OTPFieldRootProps } from './OTPFieldRoot';
 
 async function flushMicrotasks() {
@@ -147,6 +160,278 @@ describe('<OTPField.Root />', () => {
       expect(onValueChange.mock.calls[0]?.[0]).toBe('1');
       expect(getValues()).toBe('');
       expect(firstInput.value).toBe('');
+    });
+
+    describe('prop: validationType', () => {
+      describe('hidden validation input', () => {
+        it('renders the hidden validation input with an alphanumeric pattern during SSR', () => {
+          createHydrationContainer('OtpAlphanumeric');
+
+          const hiddenInput = document.querySelector<HTMLInputElement>('input[name="otp"]');
+
+          expect(hiddenInput).not.toBeNull();
+          expect(hiddenInput).toHaveAttribute('pattern', '[a-zA-Z0-9]{6}');
+        });
+      });
+    });
+
+    describe('prop: normalizeValue', () => {
+      it('composes built-in validation and custom normalization from a non-first slot', async () => {
+        await renderUpstream(() => (
+          <Otp
+            defaultValue="12"
+            validationType="alphanumeric"
+            normalizeValue={(value) => value.toUpperCase()}
+          />
+        ));
+
+        const inputs = screen.getAllByRole<HTMLInputElement>('textbox');
+
+        await act(async () => {
+          inputs[2].focus();
+        });
+
+        fireEvent.input(inputs[2], { target: { value: 'a!' } });
+
+        expect(getValues()).toBe('12A');
+        expect(inputs[3]).toHaveFocus();
+      });
+    });
+
+    describe('prop: onValueInvalid', () => {
+      it('fires when custom normalization removes characters', async () => {
+        const onValueInvalid = vi.fn();
+
+        await renderUpstream(() => (
+          <Otp
+            validationType="none"
+            inputMode="numeric"
+            normalizeValue={(value) => value.replace(/[^0-3]/g, '')}
+            onValueInvalid={onValueInvalid}
+          />
+        ));
+
+        const [firstInput] = screen.getAllByRole<HTMLInputElement>('textbox');
+        fireEvent.input(firstInput, { target: { value: '1209' } });
+
+        expect(getValues()).toBe('120');
+        expect(onValueInvalid).toHaveBeenCalledTimes(1);
+        expect(onValueInvalid.mock.calls[0]?.[0]).toBe('1209');
+        expect(onValueInvalid.mock.calls[0]?.[1].reason).toBe(REASONS.inputChange);
+      });
+
+      it('fires when custom normalization removes characters after built-in validation', async () => {
+        const onValueInvalid = vi.fn();
+
+        await renderUpstream(() => (
+          <Otp
+            validationType="numeric"
+            normalizeValue={(value) => value.replace(/[^0-3]/g, '')}
+            onValueInvalid={onValueInvalid}
+          />
+        ));
+
+        const [firstInput] = screen.getAllByRole<HTMLInputElement>('textbox');
+        fireEvent.input(firstInput, { target: { value: '1209' } });
+
+        expect(getValues()).toBe('120');
+        expect(onValueInvalid).toHaveBeenCalledTimes(1);
+        expect(onValueInvalid.mock.calls[0]?.[0]).toBe('1209');
+        expect(onValueInvalid.mock.calls[0]?.[1].reason).toBe(REASONS.inputChange);
+      });
+
+      it('fires when built-in validation removes characters before custom normalization expands the value', async () => {
+        const onValueInvalid = vi.fn();
+
+        await renderUpstream(() => (
+          <Otp
+            validationType="numeric"
+            normalizeValue={(value) => (value === '1' ? '12' : value)}
+            onValueInvalid={onValueInvalid}
+          />
+        ));
+
+        const [firstInput] = screen.getAllByRole<HTMLInputElement>('textbox');
+        fireEvent.input(firstInput, { target: { value: '1a' } });
+
+        expect(getValues()).toBe('12');
+        expect(onValueInvalid).toHaveBeenCalledTimes(1);
+        expect(onValueInvalid.mock.calls[0]?.[0]).toBe('1a');
+        expect(onValueInvalid.mock.calls[0]?.[1].reason).toBe(REASONS.inputChange);
+      });
+
+      it('fires when custom normalization removes all characters after built-in validation', async () => {
+        const onValueInvalid = vi.fn();
+
+        await renderUpstream(() => (
+          <Otp validationType="numeric" normalizeValue={() => ''} onValueInvalid={onValueInvalid} />
+        ));
+
+        const [firstInput] = screen.getAllByRole<HTMLInputElement>('textbox');
+        fireEvent.input(firstInput, { target: { value: '1' } });
+
+        expect(getValues()).toBe('');
+        expect(onValueInvalid).toHaveBeenCalledTimes(1);
+        expect(onValueInvalid.mock.calls[0]?.[0]).toBe('1');
+        expect(onValueInvalid.mock.calls[0]?.[1].reason).toBe(REASONS.inputChange);
+      });
+
+      it('fires `input-paste` when custom normalization removes characters after built-in validation', async () => {
+        const onValueInvalid = vi.fn();
+
+        await renderUpstream(() => (
+          <Otp
+            validationType="numeric"
+            normalizeValue={(value) => value.replace(/[^0-3]/g, '')}
+            onValueInvalid={onValueInvalid}
+          />
+        ));
+
+        const [firstInput] = screen.getAllByRole<HTMLInputElement>('textbox');
+        pasteText(firstInput, '1209');
+
+        expect(getValues()).toBe('120');
+        expect(onValueInvalid).toHaveBeenCalledTimes(1);
+        expect(onValueInvalid.mock.calls[0]?.[0]).toBe('1209');
+        expect(onValueInvalid.mock.calls[0]?.[1].reason).toBe(REASONS.inputPaste);
+      });
+    });
+
+    describe('prop: onValueComplete', () => {
+      it('fires `input-paste` when a complete paste replaces a complete OTP', async () => {
+        const onValueComplete = vi.fn();
+
+        await renderUpstream(() => <Otp onValueComplete={onValueComplete} />);
+
+        const [firstInput] = screen.getAllByRole<HTMLInputElement>('textbox');
+        pasteText(firstInput, '123456');
+        pasteText(firstInput, '654321');
+        pasteText(firstInput, '654321');
+
+        expect(onValueComplete).toHaveBeenCalledTimes(3);
+        expect(onValueComplete.mock.calls[0]?.[0]).toBe('123456');
+        expect(onValueComplete.mock.calls[0]?.[1].reason).toBe(REASONS.inputPaste);
+        expect(onValueComplete.mock.calls[1]?.[0]).toBe('654321');
+        expect(onValueComplete.mock.calls[1]?.[1].reason).toBe(REASONS.inputPaste);
+        expect(onValueComplete.mock.calls[2]?.[0]).toBe('654321');
+        expect(onValueComplete.mock.calls[2]?.[1].reason).toBe(REASONS.inputPaste);
+      });
+
+      it('fires `input-paste` when pasting into a middle slot completes the OTP', async () => {
+        const onValueComplete = vi.fn();
+
+        await renderUpstream(() => <Otp defaultValue="12" onValueComplete={onValueComplete} />);
+
+        const inputs = screen.getAllByRole<HTMLInputElement>('textbox');
+
+        await act(async () => {
+          inputs[2].focus();
+        });
+
+        pasteText(inputs[2], '3456');
+
+        expect(onValueComplete).toHaveBeenCalledTimes(1);
+        expect(onValueComplete.mock.calls[0]?.[0]).toBe('123456');
+        expect(onValueComplete.mock.calls[0]?.[1].reason).toBe(REASONS.inputPaste);
+      });
+
+      it('does not fire later for a stale controlled completion attempt', async () => {
+        vi.useFakeTimers();
+
+        try {
+          const onValueComplete = vi.fn();
+
+          function Test() {
+            const [value, setValue] = createSignal('', { ownedWrite: true });
+
+            return (
+              <>
+                <Otp value={value()} onValueChange={() => {}} onValueComplete={onValueComplete} />
+                <button type="button" onClick={() => setValue('654321')}>
+                  Apply value
+                </button>
+              </>
+            );
+          }
+
+          await renderUpstream(() => <Test />);
+
+          const [firstInput] = screen.getAllByRole<HTMLInputElement>('textbox');
+          fireEvent.input(firstInput, { target: { value: '123456' } });
+
+          await act(async () => {
+            vi.runAllTimers();
+          });
+
+          fireEvent.click(screen.getByRole('button', { name: 'Apply value' }));
+
+          expect(onValueComplete).not.toHaveBeenCalled();
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+
+      it('fires after an asynchronously accepted controlled completion', async () => {
+        vi.useFakeTimers();
+
+        try {
+          const onValueComplete = vi.fn();
+
+          function Test() {
+            const [value, setValue] = createSignal('', { ownedWrite: true });
+
+            return (
+              <Otp
+                value={value()}
+                onValueChange={(nextValue) => {
+                  setTimeout(() => {
+                    setValue(nextValue);
+                  }, 10);
+                }}
+                onValueComplete={onValueComplete}
+              />
+            );
+          }
+
+          await renderUpstream(() => <Test />);
+
+          const [firstInput] = screen.getAllByRole<HTMLInputElement>('textbox');
+          fireEvent.input(firstInput, { target: { value: '123456' } });
+
+          await act(async () => {
+            vi.runAllTimers();
+          });
+
+          expect(onValueComplete).toHaveBeenCalledTimes(1);
+          expect(onValueComplete.mock.calls[0]?.[0]).toBe('123456');
+          expect(onValueComplete.mock.calls[0]?.[1].reason).toBe(REASONS.inputChange);
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+
+      it('does not fire again when a controlled value changes from one complete value to another', async () => {
+        const onValueComplete = vi.fn();
+
+        function Test() {
+          const [value, setValue] = createSignal('123456', { ownedWrite: true });
+
+          return (
+            <>
+              <Otp value={value()} onValueChange={() => {}} onValueComplete={onValueComplete} />
+              <button type="button" onClick={() => setValue('654321')}>
+                Apply value
+              </button>
+            </>
+          );
+        }
+
+        await renderUpstream(() => <Test />);
+
+        fireEvent.click(screen.getByRole('button', { name: 'Apply value' }));
+
+        expect(onValueComplete).not.toHaveBeenCalled();
+      });
     });
   });
 
@@ -512,6 +797,18 @@ describe('<OTPField.Root />', () => {
       expect(screen.getByTestId('first')).toHaveAttribute('type', 'password');
       expect(screen.getByTestId('second')).toHaveAttribute('type', 'password');
     });
+
+    describe('slot overrides', () => {
+      it('allows overriding the input type on individual slots', async () => {
+        await renderUpstream(() => (
+          <OTPField.Root length={1} mask>
+            <OTPField.Input type="tel" />
+          </OTPField.Root>
+        ));
+
+        expect(screen.getByRole('textbox')).toHaveAttribute('type', 'tel');
+      });
+    });
   });
 
   describe('accessibility', () => {
@@ -819,6 +1116,252 @@ describe('<OTPField.Root />', () => {
 
         expect(handleSubmit).toHaveBeenCalledTimes(1);
       });
+
+      const flushSyncLifecycleError = 'flushSync was called from inside a lifecycle method';
+
+      function spyOnFlushSyncLifecycleError() {
+        return vi.spyOn(console, 'error').mockImplementation((...args) => {
+          if (args.some((arg) => String(arg).includes(flushSyncLifecycleError))) {
+            return;
+          }
+
+          throw new Error(`Unexpected console.error: ${args.map(String).join(' ')}`);
+        });
+      }
+
+      it('does not auto-submit the owning form when the OTP becomes complete by default', async () => {
+        const handleSubmit = vi.fn((event: SubmitEvent & { currentTarget: HTMLFormElement }) => {
+          event.preventDefault();
+        });
+
+        await renderUpstream(() => (
+          <form onSubmit={handleSubmit}>
+            <Otp />
+            <button type="submit">Submit</button>
+          </form>
+        ));
+
+        const [firstInput] = screen.getAllByRole<HTMLInputElement>('textbox');
+
+        fireEvent.input(firstInput, { target: { value: '123456' } });
+
+        expect(getValues()).toBe('123456');
+        expect(handleSubmit).not.toHaveBeenCalled();
+      });
+
+      it('submits its own form when an unscoped control in another form mounts later', async () => {
+        const handleSubmit = vi.fn((event: SubmitEvent & { currentTarget: HTMLFormElement }) => {
+          event.preventDefault();
+        });
+        const handleOtherSubmit = vi.fn(
+          (event: SubmitEvent & { currentTarget: HTMLFormElement }) => {
+            event.preventDefault();
+          },
+        );
+
+        await renderUpstream(() => (
+          <>
+            <form onSubmit={handleSubmit}>
+              <Otp autoSubmit />
+            </form>
+            <form onSubmit={handleOtherSubmit}>
+              <Input aria-label="Unrelated input" />
+            </form>
+          </>
+        ));
+
+        const [firstInput] = screen.getAllByRole<HTMLInputElement>('textbox');
+
+        fireEvent.input(firstInput, { target: { value: '123456' } });
+
+        expect(handleSubmit).toHaveBeenCalledTimes(1);
+        expect(handleOtherSubmit).not.toHaveBeenCalled();
+      });
+
+      it.each([
+        {
+          name: 'the root is portaled through render',
+          renderOTPField: () => (
+            <Otp
+              autoSubmit
+              render={(props) => <Portal mount={document.body}>{<div {...props} />}</Portal>}
+            />
+          ),
+        },
+        {
+          name: 'the inputs are portaled',
+          renderOTPField: () => (
+            <OTPField.Root length={OTP_LENGTH} autoSubmit>
+              {
+                <Portal mount={document.body}>
+                  {Array.from({ length: OTP_LENGTH }, () => (
+                    <OTPField.Input />
+                  ))}
+                </Portal>
+              }
+            </OTPField.Root>
+          ),
+        },
+      ])('submits the hidden input form when $name', async ({ renderOTPField }) => {
+        const handleSubmit = vi.fn((event: SubmitEvent & { currentTarget: HTMLFormElement }) => {
+          event.preventDefault();
+        });
+
+        await renderUpstream(() => <form onSubmit={handleSubmit}>{renderOTPField()}</form>);
+
+        const [firstInput] = screen.getAllByRole<HTMLInputElement>('textbox');
+        expect(firstInput.form).toBe(null);
+
+        fireEvent.input(firstInput, { target: { value: '123456' } });
+
+        expect(handleSubmit).toHaveBeenCalledTimes(1);
+      });
+
+      it('submits the completed named OTP value from the owning form when enabled', async () => {
+        const handleSubmit = vi.fn((event: SubmitEvent & { currentTarget: HTMLFormElement }) => {
+          event.preventDefault();
+
+          expect(new FormData(event.currentTarget).get('otp')).toBe('123456');
+        });
+
+        await renderUpstream(() => (
+          <form onSubmit={handleSubmit}>
+            <Otp name="otp" required autoSubmit />
+            <button type="submit">Submit</button>
+          </form>
+        ));
+
+        const [firstInput] = screen.getAllByRole<HTMLInputElement>('textbox');
+
+        fireEvent.input(firstInput, { target: { value: '123456' } });
+
+        expect(getValues()).toBe('123456');
+        expect(handleSubmit).toHaveBeenCalledTimes(1);
+      });
+
+      it('keeps the completed value when the owning form has no requestSubmit method', async () => {
+        const handleSubmit = vi.fn((event: SubmitEvent & { currentTarget: HTMLFormElement }) => {
+          event.preventDefault();
+        });
+        const onValueComplete = vi.fn();
+
+        await renderUpstream(() => (
+          <form aria-label="verification" onSubmit={handleSubmit}>
+            <Otp name="otp" autoSubmit onValueComplete={onValueComplete} />
+          </form>
+        ));
+
+        const form = screen.getByRole<HTMLFormElement>('form', { name: 'verification' });
+        const [firstInput] = screen.getAllByRole<HTMLInputElement>('textbox');
+        Object.defineProperty(form, 'requestSubmit', { configurable: true, value: undefined });
+
+        fireEvent.input(firstInput, { target: { value: '123456' } });
+
+        expect(getValues()).toBe('123456');
+        expect(onValueComplete).toHaveBeenCalledTimes(1);
+        expect(handleSubmit).not.toHaveBeenCalled();
+      });
+
+      it('does not call flushSync inside a layout effect when auto-submitting a Base UI Form', async () => {
+        const handleSubmit = vi.fn((event: SubmitEvent & { currentTarget: HTMLFormElement }) => {
+          event.preventDefault();
+        });
+        const consoleErrorSpy = spyOnFlushSyncLifecycleError();
+
+        try {
+          await renderUpstream(() => (
+            <Form onSubmit={handleSubmit}>
+              <Field.Root name="otp">
+                <Otp autoSubmit />
+              </Field.Root>
+            </Form>
+          ));
+
+          const [firstInput] = screen.getAllByRole<HTMLInputElement>('textbox');
+
+          fireEvent.input(firstInput, { target: { value: '123456' } });
+
+          expect(getValues()).toBe('123456');
+          expect(handleSubmit).toHaveBeenCalledTimes(1);
+          expect(consoleErrorSpy).not.toHaveBeenCalled();
+        } finally {
+          consoleErrorSpy.mockRestore();
+        }
+      });
+
+      it('blocks invalid Base UI Form auto-submit without calling flushSync inside a layout effect', async () => {
+        const handleSubmit = vi.fn((event: SubmitEvent & { currentTarget: HTMLFormElement }) => {
+          event.preventDefault();
+        });
+        const consoleErrorSpy = spyOnFlushSyncLifecycleError();
+
+        try {
+          await renderUpstream(() => (
+            <Form onSubmit={handleSubmit}>
+              <Field.Root name="otp" validate={() => 'Invalid OTP'}>
+                <Otp autoSubmit />
+                <Field.Error data-testid="error" />
+              </Field.Root>
+            </Form>
+          ));
+
+          const [firstInput] = screen.getAllByRole<HTMLInputElement>('textbox');
+
+          fireEvent.input(firstInput, { target: { value: '123456' } });
+
+          expect(getValues()).toBe('123456');
+          expect(handleSubmit).not.toHaveBeenCalled();
+          expect(screen.getByTestId('error')).toHaveTextContent('Invalid OTP');
+          expect(consoleErrorSpy).not.toHaveBeenCalled();
+        } finally {
+          consoleErrorSpy.mockRestore();
+        }
+      });
+
+      it('keeps focus on the first invalid field when auto-submit is blocked', async () => {
+        await renderUpstream(() => (
+          <Form>
+            <Field.Root name="email" validate={() => 'Required'}>
+              <Field.Label>Email</Field.Label>
+              <Field.Control />
+              <Field.Error />
+            </Field.Root>
+            <Field.Root name="otp">
+              <Otp autoSubmit />
+            </Field.Root>
+          </Form>
+        ));
+
+        const emailInput = screen.getByRole('textbox', { name: 'Email' });
+        const otpInputs = screen
+          .getAllByRole<HTMLInputElement>('textbox')
+          .filter((input) => input !== emailInput);
+
+        fireEvent.input(otpInputs[0], { target: { value: '123456' } });
+
+        expect(emailInput).toHaveAttribute('aria-invalid', 'true');
+        expect(emailInput).toHaveFocus();
+      });
+
+      it('does not submit the owning form before the OTP becomes complete when enabled', async () => {
+        const handleSubmit = vi.fn((event: SubmitEvent & { currentTarget: HTMLFormElement }) => {
+          event.preventDefault();
+        });
+
+        await renderUpstream(() => (
+          <form onSubmit={handleSubmit}>
+            <Otp autoSubmit />
+            <button type="submit">Submit</button>
+          </form>
+        ));
+
+        const [firstInput] = screen.getAllByRole<HTMLInputElement>('textbox');
+
+        fireEvent.input(firstInput, { target: { value: '12345' } });
+
+        expect(getValues()).toBe('12345');
+        expect(handleSubmit).not.toHaveBeenCalled();
+      });
     });
 
     it('blocks form submission while the code is incomplete', async () => {
@@ -919,6 +1462,191 @@ describe('<OTPField.Root />', () => {
       expect(onValueComplete.mock.calls.length).toBe(1);
       expect(onValueComplete.mock.calls[0]?.[0]).toBe('AB12CD');
       expect(onValueComplete.mock.calls[0]?.[1].reason).toBe(REASONS.inputChange);
+    });
+
+    it('accepts valid hidden-input autofill and moves focus to the first slot when autofill is cleared', async () => {
+      const onValueChange = vi.fn();
+      const onValueInvalid = vi.fn();
+
+      await renderUpstream(() => (
+        <Otp name="otp" onValueChange={onValueChange} onValueInvalid={onValueInvalid} />
+      ));
+
+      const inputs = screen.getAllByRole<HTMLInputElement>('textbox');
+      const hiddenInput = document.querySelector<HTMLInputElement>('input[name="otp"]');
+
+      expect(hiddenInput).not.toBeNull();
+
+      fireEvent.input(hiddenInput!, { target: { value: '123456' } });
+
+      expect(getValues()).toBe('123456');
+      expect(inputs[5]).toHaveFocus();
+      expect(onValueInvalid).not.toHaveBeenCalled();
+
+      fireEvent.input(hiddenInput!, { target: { value: '' } });
+
+      expect(getValues()).toBe('');
+      expect(inputs[0]).toHaveFocus();
+      expect(inputs[0]).toHaveAttribute('tabindex', '0');
+      expect(inputs[5]).toHaveAttribute('tabindex', '-1');
+      expect(onValueChange.mock.calls.map((call) => call[0])).toEqual(['123456', '']);
+      expect(onValueInvalid).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      { lockState: 'readOnly', ariaInvalid: 'true' },
+      { lockState: 'disabled', ariaInvalid: null },
+    ] as const)(
+      'ignores hidden-input autofill when $lockState inside Field',
+      async ({ lockState, ariaInvalid }) => {
+        const onValueChange = vi.fn();
+        const onValueInvalid = vi.fn();
+        const onValueComplete = vi.fn();
+
+        await renderUpstream(() => (
+          <Form errors={{ otp: 'test' }}>
+            <Field.Root name="otp">
+              <Otp
+                readOnly={lockState === 'readOnly'}
+                disabled={lockState === 'disabled'}
+                onValueChange={onValueChange}
+                onValueInvalid={onValueInvalid}
+                onValueComplete={onValueComplete}
+              />
+              <Field.Error data-testid="error" />
+            </Field.Root>
+          </Form>
+        ));
+
+        const hiddenInput = document.querySelector<HTMLInputElement>('input[name="otp"]');
+
+        expect(hiddenInput).not.toBeNull();
+        expect(screen.getByTestId('error')).toHaveTextContent('test');
+        const inputs = screen.getAllByRole('textbox');
+        expect(inputs.map((input) => input.getAttribute('aria-invalid'))).toEqual(
+          inputs.map(() => ariaInvalid),
+        );
+
+        fireEvent.input(hiddenInput!, { target: { value: '12a34b56' } });
+
+        expect(getValues()).toBe('');
+        expect(onValueChange).not.toHaveBeenCalled();
+        expect(onValueInvalid).not.toHaveBeenCalled();
+        expect(onValueComplete).not.toHaveBeenCalled();
+        expect(screen.getByTestId('error')).toHaveTextContent('test');
+      },
+    );
+
+    it.each([{ lockState: 'readOnly' }, { lockState: 'disabled' }] as const)(
+      'ignores hidden-input autofill when $lockState outside Field',
+      async ({ lockState }) => {
+        const onValueChange = vi.fn();
+        const onValueInvalid = vi.fn();
+        const onValueComplete = vi.fn();
+
+        await renderUpstream(() => (
+          <Otp
+            readOnly={lockState === 'readOnly'}
+            disabled={lockState === 'disabled'}
+            name="otp"
+            onValueChange={onValueChange}
+            onValueInvalid={onValueInvalid}
+            onValueComplete={onValueComplete}
+          />
+        ));
+
+        const hiddenInput = document.querySelector<HTMLInputElement>('input[name="otp"]');
+
+        expect(hiddenInput).not.toBeNull();
+        // Without a Field wrapper, nothing marks the inputs invalid.
+        const inputs = screen.getAllByRole('textbox');
+        expect(inputs.map((input) => input.getAttribute('aria-invalid'))).toEqual(
+          inputs.map(() => null),
+        );
+
+        fireEvent.input(hiddenInput!, { target: { value: '12a34b56' } });
+
+        expect(getValues()).toBe('');
+        expect(onValueChange).not.toHaveBeenCalled();
+        expect(onValueInvalid).not.toHaveBeenCalled();
+        expect(onValueComplete).not.toHaveBeenCalled();
+      },
+    );
+
+    describe('prop: form', () => {
+      it('submits an associated external form when used with `autoSubmit`', async () => {
+        const handleSubmit = vi.fn((event: SubmitEvent & { currentTarget: HTMLFormElement }) => {
+          event.preventDefault();
+
+          expect(new FormData(event.currentTarget).get('otp')).toBe('123456');
+        });
+
+        await renderUpstream(() => (
+          <>
+            <form id="verification-form" onSubmit={handleSubmit}>
+              <button type="submit">Submit</button>
+            </form>
+            <Otp form="verification-form" name="otp" autoSubmit />
+          </>
+        ));
+
+        const [firstInput] = screen.getAllByRole<HTMLInputElement>('textbox');
+
+        fireEvent.input(firstInput, { target: { value: '123456' } });
+
+        expect(getValues()).toBe('123456');
+        expect(handleSubmit).toHaveBeenCalledTimes(1);
+      });
+
+      it('does not submit an ancestor form when the explicit form id is not a form', async () => {
+        const handleSubmit = vi.fn((event: SubmitEvent & { currentTarget: HTMLFormElement }) => {
+          event.preventDefault();
+        });
+
+        await renderUpstream(() => (
+          <>
+            <div id="verification-form" />
+            <form onSubmit={handleSubmit}>
+              <Otp form="verification-form" name="otp" autoSubmit />
+            </form>
+          </>
+        ));
+
+        const [firstInput] = screen.getAllByRole<HTMLInputElement>('textbox');
+
+        fireEvent.input(firstInput, { target: { value: '123456' } });
+
+        expect(getValues()).toBe('123456');
+        expect(handleSubmit).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('server-side rendering', () => {
+      it('renders visible inputs with unique IDs', () => {
+        createHydrationContainer('OtpWithId');
+
+        const inputs = screen.getByTestId('root').querySelectorAll('input');
+
+        expect(Array.from(inputs, (input) => input.id)).toEqual([
+          'verification-code',
+          'verification-code-2',
+          'verification-code-3',
+          'verification-code-4',
+          'verification-code-5',
+          'verification-code-6',
+        ]);
+      });
+
+      it('renders a hidden validation input with the provided length', () => {
+        createHydrationContainer('OtpNumeric');
+
+        const hiddenInput = document.querySelector<HTMLInputElement>('input[name="otp"]');
+
+        expect(hiddenInput).not.toBeNull();
+        expect(hiddenInput).toHaveAttribute('minlength', '6');
+        expect(hiddenInput).toHaveAttribute('maxlength', '6');
+        expect(hiddenInput).toHaveAttribute('pattern', '\\d{6}');
+      });
     });
   });
 
@@ -1062,6 +1790,97 @@ describe('<OTPField.Root />', () => {
         warnSpy.mockRestore();
       }
     });
+
+    it('is kept when a previously focused slot unmounts after focus moves to a sibling', async () => {
+      // `inputCount` trails `length` by a render, so shrinking both at once warns about a
+      // mismatch that never reaches the DOM. Silencing it keeps the test from passing only on
+      // CI's retry, where `warn`'s dedupe swallows the message it failed on the first time.
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+      function TestCase(props: { firstMounted?: boolean }) {
+        return (
+          <Field.Root data-testid="field">
+            <OTPField.Root
+              length={props.firstMounted !== false ? 3 : 2}
+              defaultValue="1"
+              data-testid="otp"
+            >
+              {props.firstMounted !== false && <OTPField.Input />}
+              <OTPField.Input />
+              <OTPField.Input />
+            </OTPField.Root>
+          </Field.Root>
+        );
+      }
+
+      try {
+        const { setProps } = await renderWithProps<Parameters<typeof TestCase>[0]>(
+          renderUpstream,
+          TestCase,
+          {},
+        );
+        const [first, second] = screen.getAllByRole<HTMLInputElement>('textbox');
+
+        await act(async () => {
+          first.focus();
+        });
+        await act(async () => {
+          second.focus();
+        });
+
+        expect(second).toHaveFocus();
+        expect(screen.getByTestId('field')).toHaveAttribute('data-focused', '');
+        expect(screen.getByTestId('otp')).toHaveAttribute('data-focused', '');
+
+        await setProps({ firstMounted: false });
+
+        expect(second).toHaveFocus();
+        expect(screen.getByTestId('field')).toHaveAttribute('data-focused', '');
+        expect(screen.getByTestId('otp')).toHaveAttribute('data-focused', '');
+      } finally {
+        warnSpy.mockRestore();
+      }
+    });
+
+    it('is removed when the focused slot unmounts but its field remains', async () => {
+      // Unmounting one slot leaves `length` out of sync with the rendered inputs, which is
+      // irrelevant to what this test asserts. `warn` dedupes on the message, so `length={3}`
+      // keeps this silenced warning from consuming the messages other tests assert.
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+      function TestCase(props: { firstMounted?: boolean }) {
+        return (
+          <Field.Root data-testid="field">
+            <OTPField.Root length={3} data-testid="otp">
+              {props.firstMounted !== false && <OTPField.Input />}
+              <OTPField.Input />
+              <OTPField.Input />
+            </OTPField.Root>
+          </Field.Root>
+        );
+      }
+
+      try {
+        const { setProps } = await renderWithProps<Parameters<typeof TestCase>[0]>(
+          renderUpstream,
+          TestCase,
+          {},
+        );
+
+        await act(async () => {
+          screen.getAllByRole<HTMLInputElement>('textbox')[0].focus();
+        });
+        expect(screen.getByTestId('field')).toHaveAttribute('data-focused', '');
+        expect(screen.getByTestId('otp')).toHaveAttribute('data-focused', '');
+
+        await setProps({ firstMounted: false });
+
+        expect(screen.getByTestId('field')).not.toHaveAttribute('data-focused');
+        expect(screen.getByTestId('otp')).not.toHaveAttribute('data-focused');
+      } finally {
+        warnSpy.mockRestore();
+      }
+    });
   });
 
   describeConformance(
@@ -1105,6 +1924,407 @@ describe('<OTPField.Root />', () => {
 
     expect(root).not.toHaveAttribute('data-focused');
   });
+
+  describe('interactions', () => {
+    describe('typing', () => {
+      it('fills consecutive slots when typing multiple characters into the first input', async () => {
+        await renderUpstream(() => <Otp />);
+
+        const [firstInput] = screen.getAllByRole<HTMLInputElement>('textbox');
+
+        fireEvent.input(firstInput, { target: { value: '123456' } });
+
+        expect(getValues()).toBe('123456');
+      });
+
+      it('replaces consecutive slots when typing multiple characters into a later input', async () => {
+        await renderUpstream(() => <Otp defaultValue="123456" />);
+
+        const inputs = screen.getAllByRole<HTMLInputElement>('textbox');
+
+        fireEvent.input(inputs[2], { target: { value: '99' } });
+
+        expect(getValues()).toBe('129956');
+      });
+    });
+
+    describe('pasting', () => {
+      it('fills consecutive slots when pasting a code', async () => {
+        const onValueChange = vi.fn();
+
+        await renderUpstream(() => <Otp onValueChange={onValueChange} />);
+
+        const [firstInput] = screen.getAllByRole<HTMLInputElement>('textbox');
+        pasteText(firstInput, '123456');
+
+        expect(getValues()).toBe('123456');
+        expect(onValueChange).toHaveBeenCalledTimes(1);
+        expect(onValueChange.mock.calls[0]?.[0]).toBe('123456');
+        expect(onValueChange.mock.calls[0]?.[1].reason).toBe(REASONS.inputPaste);
+      });
+    });
+
+    describe('external value changes', () => {
+      it('keeps focus on the tab stop when leading slots unmount as the value is cleared', async () => {
+        const onValueChange = vi.fn();
+
+        function TrailingSlots(props: { length: number; value: string }) {
+          return (
+            <OTPField.Root length={props.length} value={props.value} onValueChange={onValueChange}>
+              {
+                <For
+                  each={Array.from(
+                    { length: props.length },
+                    (_, index) => OTP_LENGTH - props.length + index,
+                  )}
+                  keyed={(slot) => slot}
+                >
+                  {() => <OTPField.Input />}
+                </For>
+              }
+            </OTPField.Root>
+          );
+        }
+
+        const { setProps } = await renderWithProps<Parameters<typeof TrailingSlots>[0]>(
+          renderUpstream,
+          TrailingSlots,
+          { length: OTP_LENGTH, value: '123456' },
+        );
+
+        const lastInput = screen.getAllByRole<HTMLInputElement>('textbox')[5];
+
+        await act(async () => {
+          lastInput.focus();
+        });
+
+        expect(lastInput).toHaveFocus();
+
+        // The slot-count dev warning lags one commit behind a runtime `length` change.
+        vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+        await setProps({ length: 3, value: '' });
+
+        const inputs = screen.getAllByRole<HTMLInputElement>('textbox');
+
+        expect(inputs).toHaveLength(3);
+        expect(inputs[0]).toHaveFocus();
+        expect(inputs[0]).toHaveAttribute('tabindex', '0');
+        expect(inputs[2]).toHaveAttribute('tabindex', '-1');
+      });
+
+      it('keeps focus on a slot that is still reachable after a controlled value shrinks', async () => {
+        const onValueChange = vi.fn();
+        const [value, setValue] = createSignal('111111');
+        await renderUpstream(() => <Otp value={value()} onValueChange={onValueChange} />);
+
+        const inputs = screen.getAllByRole<HTMLInputElement>('textbox');
+
+        await act(async () => {
+          inputs[1].focus();
+        });
+
+        await act(async () => {
+          setValue('111');
+        });
+
+        expect(inputs[1]).toHaveFocus();
+      });
+
+      it('does not move focus into the field when the value is cleared while focus is outside', async () => {
+        function Test() {
+          const [value, setValue] = createSignal('111111', { ownedWrite: true });
+
+          return (
+            <>
+              <Otp value={value()} onValueChange={setValue} />
+              <button type="button" onClick={() => setValue('')}>
+                Clear
+              </button>
+            </>
+          );
+        }
+
+        await renderUpstream(() => <Test />);
+
+        const button = screen.getByRole('button', { name: 'Clear' });
+
+        await act(async () => {
+          button.focus();
+        });
+
+        fireEvent.click(button);
+
+        expect(getValues()).toBe('');
+        expect(button).toHaveFocus();
+      });
+
+      it('accepts typing and Backspace after a controlled clear while focused', async () => {
+        vi.useFakeTimers();
+
+        try {
+          function Test() {
+            const [value, setValue] = createSignal('', { ownedWrite: true });
+
+            return (
+              <Otp
+                value={value()}
+                onValueChange={setValue}
+                onValueComplete={() => {
+                  setTimeout(() => {
+                    setValue('');
+                  }, 300);
+                }}
+              />
+            );
+          }
+
+          await renderUpstream(() => <Test />);
+
+          const inputs = screen.getAllByRole<HTMLInputElement>('textbox');
+
+          await act(async () => {
+            inputs[0].focus();
+          });
+
+          fireEvent.input(inputs[0], { target: { value: '111111' } });
+
+          expect(inputs[5]).toHaveFocus();
+
+          await act(async () => {
+            vi.advanceTimersByTime(300);
+          });
+
+          expect(getValues()).toBe('');
+          expect(inputs[0]).toHaveFocus();
+
+          fireEvent.input(inputs[0], { target: { value: '9' } });
+
+          expect(inputs[1]).toHaveFocus();
+
+          fireEvent.input(inputs[1], { target: { value: '8' } });
+
+          expect(getValues()).toBe('98');
+          expect(inputs[2]).toHaveFocus();
+
+          fireEvent.keyDown(inputs[2], { key: 'Backspace' });
+
+          expect(inputs[1]).toHaveFocus();
+
+          fireEvent.keyDown(inputs[1], { key: 'Backspace' });
+
+          expect(getValues()).toBe('');
+          expect(inputs[0]).toHaveFocus();
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+    });
+
+    describe('keyboard', () => {
+      it('removes a character and moves focus to the previous slot with backspace', async () => {
+        const onValueChange = vi.fn();
+
+        await renderUpstream(() => <Otp defaultValue="1234" onValueChange={onValueChange} />);
+
+        const inputs = screen.getAllByRole<HTMLInputElement>('textbox');
+
+        await act(async () => {
+          inputs[1].focus();
+        });
+
+        fireEvent.keyDown(inputs[1], { key: 'Backspace' });
+
+        expect(getValues()).toBe('134');
+        expect(document.activeElement).toBe(inputs[0]);
+        expect(onValueChange).toHaveBeenCalledTimes(1);
+        expect(onValueChange.mock.calls[0]?.[0]).toBe('134');
+        expect(onValueChange.mock.calls[0]?.[1].reason).toBe(REASONS.keyboard);
+      });
+
+      it('does not fire `onValueChange` for Delete on an empty slot', async () => {
+        const onValueChange = vi.fn();
+
+        await renderUpstream(() => <Otp defaultValue="1" onValueChange={onValueChange} />);
+
+        const inputs = screen.getAllByRole<HTMLInputElement>('textbox');
+
+        await act(async () => {
+          inputs[1].focus();
+        });
+
+        fireEvent.keyDown(inputs[1], { key: 'Delete' });
+
+        expect(getValues()).toBe('1');
+        expect(onValueChange).not.toHaveBeenCalled();
+      });
+
+      it('does not fire `onValueChange` for Backspace on an already-empty first slot', async () => {
+        const onValueChange = vi.fn();
+
+        await renderUpstream(() => <Otp onValueChange={onValueChange} />);
+
+        const [firstInput] = screen.getAllByRole<HTMLInputElement>('textbox');
+
+        await act(async () => {
+          firstInput.focus();
+        });
+
+        fireEvent.keyDown(firstInput, { key: 'Backspace' });
+
+        expect(getValues()).toBe('');
+        expect(document.activeElement).toBe(firstInput);
+        expect(onValueChange).not.toHaveBeenCalled();
+      });
+
+      it('does not move focus later for a stale controlled change', async () => {
+        vi.useFakeTimers();
+
+        try {
+          function Test() {
+            const [value, setValue] = createSignal('', { ownedWrite: true });
+
+            return (
+              <>
+                <Otp value={value()} onValueChange={() => {}} />
+                <button type="button" onClick={() => setValue('9')}>
+                  Apply value
+                </button>
+              </>
+            );
+          }
+
+          await renderUpstream(() => <Test />);
+
+          const inputs = screen.getAllByRole<HTMLInputElement>('textbox');
+
+          await act(async () => {
+            inputs[0].focus();
+          });
+
+          fireEvent.input(inputs[0], { target: { value: '1' } });
+
+          await act(async () => {
+            vi.runAllTimers();
+          });
+
+          fireEvent.click(screen.getByRole('button', { name: 'Apply value' }));
+
+          expect(document.activeElement).toBe(inputs[0]);
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+
+      it('moves focus after an asynchronously accepted controlled change', async () => {
+        vi.useFakeTimers();
+
+        try {
+          function Test() {
+            const [value, setValue] = createSignal('', { ownedWrite: true });
+
+            return (
+              <Otp
+                value={value()}
+                onValueChange={(nextValue) => {
+                  setTimeout(() => {
+                    setValue(nextValue);
+                  }, 10);
+                }}
+              />
+            );
+          }
+
+          await renderUpstream(() => <Test />);
+
+          const inputs = screen.getAllByRole<HTMLInputElement>('textbox');
+
+          await act(async () => {
+            inputs[0].focus();
+          });
+
+          fireEvent.input(inputs[0], { target: { value: '1' } });
+
+          await act(async () => {
+            vi.runAllTimers();
+          });
+
+          expect(document.activeElement).toBe(inputs[1]);
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+    });
+  });
+
+  it('warns when length does not match the rendered input count', async () => {
+    const warnSpy = vi
+      .spyOn(console, 'warn')
+      .mockName('console.warn')
+      .mockImplementation(() => {});
+
+    await renderUpstream(() => (
+      <OTPField.Root length={OTP_LENGTH}>
+        <OTPField.Input />
+        <OTPField.Input />
+        <OTPField.Input />
+        <OTPField.Input />
+        <OTPField.Input />
+      </OTPField.Root>
+    ));
+
+    const warnings = warnSpy.mock.calls.filter(([message]) =>
+      String(message).startsWith('Base UI:'),
+    );
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]?.[0]).toContain(
+      'Base UI: <OTPField.Root> `length` must match the number of rendered <OTPField.Input /> parts.',
+    );
+    expect(warnings[0]?.[0]).toContain('Received `length={6}` but rendered 5 inputs.');
+
+    warnSpy.mockRestore();
+  });
+
+  it('warns with singular input wording when one input is rendered', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    try {
+      await renderUpstream(() => (
+        <OTPField.Root length={2}>
+          <OTPField.Input />
+        </OTPField.Root>
+      ));
+
+      const warnings = warnSpy.mock.calls.filter(([message]) =>
+        String(message).startsWith('Base UI:'),
+      );
+      expect(warnings).toHaveLength(1);
+      expect(warnings[0]?.[0]).toContain('Received `length={2}` but rendered 1 input.');
+    } finally {
+      warnSpy.mockRestore();
+    }
+  });
+
+  it.each([0, -1, 3.7, Number.NaN, Number.POSITIVE_INFINITY])(
+    'warns when length is not a positive integer (%p)',
+    async (invalidLength) => {
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+      try {
+        await renderUpstream(() => <OTPField.Root length={invalidLength} />);
+
+        const warnings = warnSpy.mock.calls.filter(([message]) =>
+          String(message).startsWith('Base UI:'),
+        );
+        expect(warnings).toHaveLength(1);
+        expect(warnings[0]?.[0]).toContain(
+          `Base UI: <OTPField.Root> \`length\` must be a positive integer. Received \`length={${String(invalidLength)}}\`.`,
+        );
+      } finally {
+        warnSpy.mockRestore();
+      }
+    },
+  );
 });
 
 hiddenInputSizeTests({

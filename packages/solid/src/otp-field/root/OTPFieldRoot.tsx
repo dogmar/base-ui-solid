@@ -188,9 +188,9 @@ export function OTPFieldRoot(componentProps: OTPFieldRoot.Props): JSX.Element {
     () => componentProps.name,
   );
 
-  function focusInput(index: number) {
-    const targetIndex = clamp(index, 0, Math.max(inputRefs.current.length - 1, 0));
-    const target = inputRefs.current[targetIndex] as HTMLInputElement | null | undefined;
+  function focusInput(index: number, inputs = inputRefs.current) {
+    const targetIndex = clamp(index, 0, Math.max(inputs.length - 1, 0));
+    const target = inputs[targetIndex] as HTMLInputElement | null | undefined;
     target?.focus();
     target?.select();
   }
@@ -251,11 +251,13 @@ export function OTPFieldRoot(componentProps: OTPFieldRoot.Props): JSX.Element {
     // and Backspace keep working.
     const focusedElement = activeElement(ownerDocument(rootRef.current));
 
+    // The composite list may still include slots removed earlier in this DOM update.
+    const mountedInputs = inputRefs.current.filter((node) => node?.isConnected);
     if (
       focusedElement &&
-      inputRefs.current.indexOf(focusedElement as HTMLElement) > currentValue.length
+      mountedInputs.indexOf(focusedElement as HTMLElement) > currentValue.length
     ) {
-      focusInput(currentValue.length);
+      focusInput(currentValue.length, mountedInputs);
       // Slots may not have their updated indexes yet when leading slots unmount, so sync the
       // tab stop with the redirect target directly.
       setFocusedIndex(currentValue.length);

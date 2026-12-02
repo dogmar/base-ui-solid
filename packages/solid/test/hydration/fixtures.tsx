@@ -1,3 +1,6 @@
+import { CheckboxGroup } from '@base-ui/solid/checkbox-group';
+import { Checkbox } from '@base-ui/solid/checkbox';
+import { OTPField } from '@base-ui/solid/otp-field';
 import { Form } from '@base-ui/solid/form';
 import { Field } from '@base-ui/solid/field';
 import { Input } from '@base-ui/solid/input';
@@ -220,5 +223,80 @@ export function AutocompleteForm3() {
       </Field.Root>
       <button type="submit">Submit</button>
     </Form>
+  );
+}
+
+export function OtpSlots(props: {
+  id?: string;
+  name?: string;
+  required?: boolean;
+  validationType?: 'alphanumeric';
+}) {
+  return (
+    <OTPField.Root length={6} data-testid="root" {...props}>
+      {Array.from({ length: 6 }, () => (
+        <OTPField.Input />
+      ))}
+    </OTPField.Root>
+  );
+}
+
+function FixtureCheckbox(props: {
+  nativeButton: boolean;
+  parent?: boolean;
+  value?: string;
+  'data-testid'?: string;
+}) {
+  return props.nativeButton ? (
+    <Checkbox.Root {...props} render="button" />
+  ) : (
+    <Checkbox.Root {...props} />
+  );
+}
+
+export function CheckboxSharedField(props: { nativeButton: boolean }) {
+  return (
+    <Field.Root name="apples">
+      <Field.Label>Apples</Field.Label>
+      <CheckboxGroup allValues={['fuji', 'gala']}>
+        <FixtureCheckbox parent data-testid="parent" nativeButton={props.nativeButton} />
+        <FixtureCheckbox value="fuji" data-testid="fuji" nativeButton={props.nativeButton} />
+        <FixtureCheckbox value="gala" data-testid="gala" nativeButton={props.nativeButton} />
+      </CheckboxGroup>
+    </Field.Root>
+  );
+}
+
+export function CheckboxFieldItem(props: { nativeButton: boolean; parent: boolean }) {
+  return (
+    <Field.Root name="apple">
+      <CheckboxGroup allValues={['fuji']}>
+        <Field.Item>
+          <Field.Label data-testid="label">Fuji</Field.Label>
+          <FixtureCheckbox
+            parent={props.parent}
+            value={props.parent ? undefined : 'fuji'}
+            nativeButton={props.nativeButton}
+          />
+        </Field.Item>
+      </CheckboxGroup>
+    </Field.Root>
+  );
+}
+
+export function CheckboxFieldGroup(props: { nativeButton: boolean }) {
+  return (
+    <Field.Root name="apple">
+      <CheckboxGroup allValues={['fuji']}>
+        <Field.Item>
+          <Field.Label data-testid="label">All</Field.Label>
+          <FixtureCheckbox parent data-testid="parent" nativeButton={props.nativeButton} />
+        </Field.Item>
+        <Field.Item>
+          <Field.Label data-testid="label">Fuji</Field.Label>
+          <FixtureCheckbox value="fuji" data-testid="fuji" nativeButton={props.nativeButton} />
+        </Field.Item>
+      </CheckboxGroup>
+    </Field.Root>
   );
 }
