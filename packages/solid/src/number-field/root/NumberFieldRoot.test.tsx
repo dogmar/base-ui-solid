@@ -1808,6 +1808,54 @@ describe('<NumberField />', () => {
   });
 
   describe('Field', () => {
+    describe('[data-focused] without a blur event', () => {
+      it('is removed when the focused input becomes disabled', () => {
+        const [disabled, setDisabled] = createSignal(false);
+        render(() => (
+          <Field.Root data-testid="root">
+            <NumberFieldBase.Root disabled={disabled()}>
+              <NumberFieldBase.Input data-testid="first" />
+            </NumberFieldBase.Root>
+          </Field.Root>
+        ));
+
+        const input = screen.getByTestId('first');
+        input.focus();
+        flush();
+
+        expect(screen.getByTestId('root')).toHaveAttribute('data-focused', '');
+
+        setDisabled(true);
+        flush();
+
+        expect(screen.getByTestId('root')).not.toHaveAttribute('data-focused');
+        expect(input).not.toHaveAttribute('data-focused');
+      });
+
+      it('is removed when the focused input unmounts', () => {
+        const [mounted, setMounted] = createSignal(true);
+        render(() => (
+          <Field.Root data-testid="root">
+            <Show when={mounted()}>
+              <NumberFieldBase.Root>
+                <NumberFieldBase.Input data-testid="first" />
+              </NumberFieldBase.Root>
+            </Show>
+          </Field.Root>
+        ));
+
+        screen.getByTestId('first').focus();
+        flush();
+
+        expect(screen.getByTestId('root')).toHaveAttribute('data-focused', '');
+
+        setMounted(false);
+        flush();
+
+        expect(screen.getByTestId('root')).not.toHaveAttribute('data-focused');
+      });
+    });
+
     it('[data-touched]', () => {
       render(() => (
         <Field.Root>
@@ -2391,6 +2439,106 @@ describe('<NumberField />', () => {
 
       expect(screen.getByRole('textbox')).toHaveValue('');
       expect(validate.mock.lastCall?.[0]).toBe(7);
+    });
+
+    it('places the caret at the end of the visible input when forwarding focus', () => {
+      render(() => <NumberField defaultValue={100} />);
+
+      const input = screen.getByRole<HTMLInputElement>('textbox');
+      input.setSelectionRange(0, 0);
+
+      getHiddenInput().focus();
+      flush();
+
+      expect(input).toHaveFocus();
+      expect(input.selectionStart).toBe(input.value.length);
+      expect(input.selectionEnd).toBe(input.value.length);
+    });
+
+    it('keeps a selection the consumer sets in onFocus when forwarding focus', () => {
+      render(() => (
+        <NumberFieldBase.Root defaultValue={100}>
+          <NumberFieldBase.Input
+            onFocus={(event) => (event.currentTarget as HTMLInputElement).select()}
+          />
+        </NumberFieldBase.Root>
+      ));
+
+      const input = screen.getByRole<HTMLInputElement>('textbox');
+
+      getHiddenInput().focus();
+      flush();
+
+      expect(input).toHaveFocus();
+      expect(input.selectionStart).toBe(0);
+      expect(input.selectionEnd).toBe(input.value.length);
+    });
+
+    it.each([{ lockState: 'readOnly' as const }, { lockState: 'disabled' as const }])(
+      'ignores hidden-input autofill when $lockState outside Field',
+      ({ lockState }) => {
+        const onValueChange = vi.fn();
+
+        render(() => (
+          <NumberFieldBase.Root
+            name="quantity"
+            defaultValue={1}
+            readOnly={lockState === 'readOnly'}
+            disabled={lockState === 'disabled'}
+            onValueChange={onValueChange}
+          >
+            <NumberFieldBase.Input />
+          </NumberFieldBase.Root>
+        ));
+
+        fireEvent.input(getHiddenInput(), { target: { value: '42' } });
+        flush();
+
+        expect(onValueChange).not.toHaveBeenCalled();
+        expect(screen.getByRole('textbox')).toHaveValue('1');
+      },
+    );
+
+    it('updates both input form owners when `form` changes or is removed', () => {
+      const inputRef: { current: HTMLInputElement | null } = { current: null };
+      const [form, setForm] = createSignal<string | undefined>('first-form');
+      render(() => (
+        <>
+          <form id="first-form" data-testid="first-form" />
+          <form id="second-form" data-testid="second-form" />
+          <form data-testid="parent-form">
+            <NumberFieldBase.Root form={form()} inputRef={inputRef}>
+              <NumberFieldBase.Input />
+            </NumberFieldBase.Root>
+          </form>
+        </>
+      ));
+
+      const input = screen.getByRole<HTMLInputElement>('textbox');
+      expect(input.form).toBe(screen.getByTestId('first-form'));
+      expect(inputRef.current?.form).toBe(input.form);
+
+      setForm('second-form');
+      flush();
+      expect(input.form).toBe(screen.getByTestId('second-form'));
+      expect(inputRef.current?.form).toBe(input.form);
+
+      setForm(undefined);
+      flush();
+      expect(input.form).toBe(screen.getByTestId('parent-form'));
+      expect(inputRef.current?.form).toBe(input.form);
+    });
+
+    it('grows to a 1px box when reported invalid', () => {
+      render(() => <NumberField required />);
+      const input = getHiddenInput();
+      input.setCustomValidity('Invalid');
+      expect(input.style.width).not.toBe('1px');
+
+      input.reportValidity();
+
+      expect(input.style.width).toBe('1px');
+      expect(input.style.height).toBe('1px');
     });
   });
 

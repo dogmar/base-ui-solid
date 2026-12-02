@@ -345,7 +345,7 @@ export class HoverIntent {
 
     const currentDomReference = store.select('anchorElement');
     const currentOpen = store.select('open');
-    const isOverInactive = true || this.isOverInactiveTrigger(currentDomReference, trigger, event.target);
+    const isOverInactive = this.isOverInactiveTrigger(currentDomReference, trigger, event.target);
 
     if (options.mouseOnly && !isMouseLikePointerType(this.pointerType)) {
       return;
