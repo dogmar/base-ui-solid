@@ -1,7 +1,7 @@
 import { omit } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import type { BaseUIComponentProps, HTMLProps } from '../../internals/types';
-import { useSelectRootContext, useSelectRootPropsContext } from '../root/SelectRootContext';
+import { useSelectRootContext } from '../root/SelectRootContext';
 import { useSelectPositionerContext } from '../positioner/SelectPositionerContext';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { styleDisableScrollbar } from '../../utils/styles';
@@ -18,7 +18,8 @@ export function SelectList(componentProps: SelectList.Props): JSX.Element {
   const elementProps = omit(componentProps, 'render', 'className', 'class', 'style', 'ref');
 
   const store = useSelectRootContext();
-  const { multiple, readOnly } = useSelectRootPropsContext();
+  const multiple = store.useState('multiple');
+  const readOnly = store.useState('readOnly');
   const { alignItemWithTriggerActive } = useSelectPositionerContext();
 
   const hasScrollArrows = store.useState('hasScrollArrows');
