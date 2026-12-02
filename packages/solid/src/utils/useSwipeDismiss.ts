@@ -2,8 +2,9 @@ import { createSignal, untrack, type Accessor } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { ownerDocument } from '../base-utils/owner';
 import { clamp } from '../base-utils/clamp';
-import { contains, getTarget } from '../floating-ui-react/utils/element';
-import { findScrollableTouchTarget, hasScrollableAncestor, type ScrollAxis } from './scrollable';
+import { closest, contains, getTarget } from '../base-utils/shadowDom';
+import { findScrollableAncestor, findScrollableTouchTarget } from './scrollable';
+import type { ScrollAxis } from './scrollable';
 import { getElementAtPoint } from './getElementAtPoint';
 import { getElementTransform } from './getElementTransform';
 import type { RefObject } from '../solid-utils/refs';
@@ -34,10 +35,11 @@ type SwipeProgressDetailsInternal = {
 
 const DEFAULT_SWIPE_THRESHOLD = 40;
 const REVERSE_CANCEL_THRESHOLD = 10;
-const MIN_DRAG_THRESHOLD = 1;
 const MIN_VELOCITY_DURATION_MS = 50;
-const MIN_RELEASE_VELOCITY_DURATION_MS = 16;
+// Under one frame at 240 Hz, so it only damps near-simultaneous samples.
+const MIN_RELEASE_VELOCITY_DURATION_MS = 4;
 const MAX_RELEASE_VELOCITY_AGE_MS = 80;
+const MIN_VELOCITY_SAMPLE_DISTANCE = 1;
 const DEFAULT_IGNORE_SELECTOR = 'button,a,input,select,textarea,label,[role="button"]';
 
 export function getDisplacement(direction: SwipeDirection, deltaX: number, deltaY: number) {
@@ -158,7 +160,6 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
   const ignoreScrollableAncestors = () => options.ignoreScrollableAncestors ?? false;
   const trackDrag = () => options.trackDrag ?? true;
 
-  const ignoreSelector = DEFAULT_IGNORE_SELECTOR;
   const primaryDirection = () => {
     const value = directions();
     return value.length === 1 ? value[0] : undefined;
@@ -170,23 +171,11 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
       typeof options.swipeThreshold === 'number' ? options.swipeThreshold : DEFAULT_SWIPE_THRESHOLD,
     );
 
-  const allowLeft = () => directions().includes('left');
-  const allowRight = () => directions().includes('right');
-  const allowUp = () => directions().includes('up');
-  const allowDown = () => directions().includes('down');
-  const hasHorizontal = () => allowLeft() || allowRight();
-  const hasVertical = () => allowUp() || allowDown();
+  const hasHorizontal = () => directions().includes('left') || directions().includes('right');
+  const hasVertical = () => directions().includes('up') || directions().includes('down');
 
-  const scrollAxes = (): ScrollAxis[] => {
-    const axes: ScrollAxis[] = [];
-    if (hasVertical()) {
-      axes.push('vertical');
-    }
-    if (hasHorizontal()) {
-      axes.push('horizontal');
-    }
-    return axes;
-  };
+  // Consumers only pass directions on a single axis.
+  const scrollAxis = (): ScrollAxis => (hasHorizontal() ? 'horizontal' : 'vertical');
 
   const [currentSwipeDirection, setCurrentSwipeDirection] = createSignal<
     SwipeDirection | undefined
@@ -202,7 +191,6 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
   let maxSwipeDisplacement = 0;
   let cancelledSwipe = false;
   let swipeCancelBaseline = { x: 0, y: 0 };
-  let lockedDirectionState: 'horizontal' | 'vertical' | null = null;
   let isFirstPointerMove = false;
   let pendingSwipe = false;
   let pendingSwipeStartPos: { x: number; y: number } | null = null;
@@ -215,6 +203,7 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
     ((details: { element: HTMLElement; direction: SwipeDirection }) => number) | null = null;
   let swipeStartTime: number | null = null;
   let lastDragSample: { x: number; y: number; time: number } | null = null;
+  let hasStationarySample = false;
   let lastDragVelocity = { x: 0, y: 0 };
   let lastProgressDetails: SwipeProgressDetailsInternal | null = null;
   let isSwipingCurrent = false;
@@ -312,11 +301,22 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
     }
 
     if (lastDragSample && timeStamp > lastDragSample.time) {
+      // Some Android devices emit one effectively stationary move immediately before release.
+      // Keep the last moving sample and its timestamp. Repeated stationary moves still clear
+      // the velocity, and a release after a hold still expires the last moving sample.
+      const stationary =
+        Math.abs(offset.x - lastDragSample.x) < MIN_VELOCITY_SAMPLE_DISTANCE &&
+        Math.abs(offset.y - lastDragSample.y) < MIN_VELOCITY_SAMPLE_DISTANCE;
+      const skipSample = stationary && !hasStationarySample;
+      hasStationarySample = stationary;
+      if (skipSample) {
+        return;
+      }
+
       const durationMs = Math.max(
         timeStamp - lastDragSample.time,
         MIN_RELEASE_VELOCITY_DURATION_MS,
       );
-
       lastDragVelocity = {
         x: (offset.x - lastDragSample.x) / durationMs,
         y: (offset.y - lastDragSample.y) / durationMs,
@@ -341,7 +341,6 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
     maxSwipeDisplacement = 0;
     cancelledSwipe = false;
     swipeCancelBaseline = { x: 0, y: 0 };
-    lockedDirectionState = null;
     isFirstPointerMove = false;
     lastMovePos = null;
     pendingSwipe = false;
@@ -351,6 +350,7 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
     elementSize = { width: 0, height: 0 };
     swipeStartTime = null;
     lastDragSample = null;
+    hasStationarySample = false;
     lastDragVelocity = { x: 0, y: 0 };
     lastProgressDetails = null;
     syncDragStyles(false);
@@ -390,21 +390,9 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
     // The swiped element is positioned relative to the viewport, so the page scroller must not
     // gate the gesture (a reset like `html, body { height: 100%; overflow: auto }` makes `body`
     // a real scroll container). The drawer viewport's native touchmove handler already ignores it.
-    const find = (axis: ScrollAxis) => {
-      const scrollTarget = findScrollableTouchTarget(target, root, axis);
-      const doc = ownerDocument(scrollTarget);
-      return scrollTarget === doc.body || scrollTarget === doc.documentElement
-        ? null
-        : scrollTarget;
-    };
-
-    if (hasHorizontal() && !hasVertical()) {
-      return find('horizontal');
-    }
-    if (hasVertical() && !hasHorizontal()) {
-      return find('vertical');
-    }
-    return find('vertical') ?? find('horizontal');
+    const scrollTarget = findScrollableTouchTarget(target, root, scrollAxis());
+    const doc = ownerDocument(scrollTarget);
+    return scrollTarget === doc.body || scrollTarget === doc.documentElement ? null : scrollTarget;
   }
 
   function startSwipeAtPosition(
@@ -430,15 +418,15 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
     }
     swipeFromScrollable = Boolean(scrollableTarget && ignoreScrollableTarget);
 
-    const isInteractiveElement = target ? target.closest(ignoreSelector) : false;
+    const isInteractiveElement = closest(target, DEFAULT_IGNORE_SELECTOR);
     if (isInteractiveElement && (!touchLike || ignoreSelectorWhenTouch())) {
       return false;
     }
 
     const element = elementRef.current;
-    if (ignoreScrollableAncestors() && element && target && scrollAxes().length > 0) {
+    if (ignoreScrollableAncestors() && element && target) {
       const ignoreAncestors = startOptions?.ignoreScrollableAncestors ?? false;
-      if (!ignoreAncestors && hasScrollableAncestor(target, element, scrollAxes())) {
+      if (!ignoreAncestors && findScrollableAncestor(target, element, scrollAxis()) != null) {
         return false;
       }
     }
@@ -449,6 +437,9 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
 
     dragStartPos = position;
     swipeStartTime = getValidTimeStamp(event.timeStamp);
+    lastDragSample = null;
+    hasStationarySample = false;
+    lastDragVelocity = { x: 0, y: 0 };
     swipeCancelBaseline = position;
     lastMovePos = position;
     swipeThreshold = untrack(swipeThresholdDefault);
@@ -472,7 +463,6 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
     options.onSwipeStart?.(toNativeEvent(event));
 
     setSwiping(true);
-    lockedDirectionState = null;
     isFirstPointerMove = true;
     updateSwipeProgress(0);
     syncDragStyles(true);
@@ -499,7 +489,6 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
     }
 
     setSwiping(false);
-    lockedDirectionState = null;
 
     dragOffset = { x: initialTransform.x, y: initialTransform.y };
     setCurrentSwipeDirection(undefined);
@@ -520,23 +509,6 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
     options.onCancel?.(event);
   }
 
-  function applyDirectionalDamping(deltaX: number, deltaY: number) {
-    const exponent = (value: number) => Math.sign(value) * Math.abs(value) ** 0.5;
-    const dampAxis = (delta: number, allowNegative: boolean, allowPositive: boolean) => {
-      if ((!allowNegative && delta < 0) || (!allowPositive && delta > 0)) {
-        return exponent(delta);
-      }
-      return delta;
-    };
-
-    const newDeltaX = hasHorizontal()
-      ? dampAxis(deltaX, allowLeft(), allowRight())
-      : exponent(deltaX);
-    const newDeltaY = hasVertical() ? dampAxis(deltaY, allowUp(), allowDown()) : exponent(deltaY);
-
-    return { x: newDeltaX, y: newDeltaY };
-  }
-
   function canSwipeFromScrollEdgeOnPendingMove(
     scrollTarget: HTMLElement,
     deltaX: number,
@@ -548,32 +520,31 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
       delta: number,
       scrollOffset: number,
       maxScrollOffset: number,
-      allowTowardStart: boolean,
-      allowTowardEnd: boolean,
+      towardStart: SwipeDirection,
+      towardEnd: SwipeDirection,
     ) =>
-      (delta > 0 && scrollOffset <= 0 && allowTowardStart) ||
-      (delta < 0 && scrollOffset >= Math.max(0, maxScrollOffset) && allowTowardEnd);
+      (delta > 0 && scrollOffset <= 0 && directions().includes(towardStart)) ||
+      (delta < 0 &&
+        scrollOffset >= Math.max(0, maxScrollOffset) &&
+        directions().includes(towardEnd));
 
-    const absDeltaX = Math.abs(deltaX);
-    const absDeltaY = Math.abs(deltaY);
-
-    if (hasVertical() && deltaY !== 0 && (!hasHorizontal() || absDeltaY >= absDeltaX)) {
+    if (hasVertical() && deltaY !== 0) {
       return canSwipeOnAxis(
         deltaY,
         scrollTarget.scrollTop,
         scrollTarget.scrollHeight - scrollTarget.clientHeight,
-        allowDown(),
-        allowUp(),
+        'down',
+        'up',
       );
     }
 
-    if (hasHorizontal() && deltaX !== 0 && (!hasVertical() || absDeltaX > absDeltaY)) {
+    if (hasHorizontal() && deltaX !== 0) {
       return canSwipeOnAxis(
         deltaX,
         scrollTarget.scrollLeft,
         scrollTarget.scrollWidth - scrollTarget.clientWidth,
-        allowRight(),
-        allowLeft(),
+        'right',
+        'left',
       );
     }
 
@@ -655,74 +626,30 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
         if (moveTime !== null) {
           swipeStartTime = moveTime;
         }
+        lastDragSample = null;
+        hasStationarySample = false;
       }
     }
 
-    const clientX = position.x;
-    const clientY = position.y;
-    const movementX = movement.x;
-    const movementY = movement.y;
+    swipeCancelBaseline = updateSwipeCancelBaseline(swipeCancelBaseline, position, movement);
 
-    if (
-      (movementY < 0 && clientY > swipeCancelBaseline.y) ||
-      (movementY > 0 && clientY < swipeCancelBaseline.y)
-    ) {
-      swipeCancelBaseline = { x: swipeCancelBaseline.x, y: clientY };
-    }
+    const deltaX = position.x - dragStartPos.x;
+    const deltaY = position.y - dragStartPos.y;
+    const cancelDeltaY = position.y - swipeCancelBaseline.y;
+    const cancelDeltaX = position.x - swipeCancelBaseline.x;
 
-    if (
-      (movementX < 0 && clientX > swipeCancelBaseline.x) ||
-      (movementX > 0 && clientX < swipeCancelBaseline.x)
-    ) {
-      swipeCancelBaseline = { x: clientX, y: swipeCancelBaseline.y };
-    }
-
-    const deltaX = clientX - dragStartPos.x;
-    const deltaY = clientY - dragStartPos.y;
-    const cancelDeltaY = clientY - swipeCancelBaseline.y;
-    const cancelDeltaX = clientX - swipeCancelBaseline.x;
-
-    let lockedDirection = lockedDirectionState;
-    if (lockedDirection === null && hasHorizontal() && hasVertical()) {
-      const movementDistance = Math.sqrt(deltaX * deltaX + deltaY * deltaY);
-      if (movementDistance >= MIN_DRAG_THRESHOLD) {
-        lockedDirection = Math.abs(deltaX) > Math.abs(deltaY) ? 'horizontal' : 'vertical';
-        lockedDirectionState = lockedDirection;
-      }
-    }
-
-    let candidate: SwipeDirection | undefined;
     if (!intendedSwipeDirection) {
-      if (lockedDirection === 'vertical') {
-        if (deltaY > 0) {
-          candidate = 'down';
-        } else if (deltaY < 0) {
-          candidate = 'up';
-        }
-      } else if (lockedDirection === 'horizontal') {
-        if (deltaX > 0) {
-          candidate = 'right';
-        } else if (deltaX < 0) {
-          candidate = 'left';
-        }
-      } else if (Math.abs(deltaX) >= Math.abs(deltaY)) {
+      let candidate: SwipeDirection;
+      if (Math.abs(deltaX) >= Math.abs(deltaY)) {
         candidate = deltaX > 0 ? 'right' : 'left';
       } else {
         candidate = deltaY > 0 ? 'down' : 'up';
       }
-
-      if (candidate) {
-        const isAllowed =
-          (candidate === 'left' && allowLeft()) ||
-          (candidate === 'right' && allowRight()) ||
-          (candidate === 'up' && allowUp()) ||
-          (candidate === 'down' && allowDown());
-        if (isAllowed) {
-          intendedSwipeDirection = candidate;
-          maxSwipeDisplacement = getDisplacement(candidate, deltaX, deltaY);
-          setCurrentSwipeDirection(candidate);
-          resolveSwipeThreshold(candidate);
-        }
+      if (directions().includes(candidate)) {
+        intendedSwipeDirection = candidate;
+        maxSwipeDisplacement = getDisplacement(candidate, deltaX, deltaY);
+        setCurrentSwipeDirection(candidate);
+        resolveSwipeThreshold(candidate);
       }
     } else {
       const direction = intendedSwipeDirection;
@@ -730,35 +657,21 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
       if (currentDisplacement > swipeThreshold) {
         cancelledSwipe = false;
         setCurrentSwipeDirection(direction);
-      } else if (
-        !(allowLeft() && allowRight()) &&
-        !(allowUp() && allowDown()) &&
-        maxSwipeDisplacement - currentDisplacement >= REVERSE_CANCEL_THRESHOLD
-      ) {
+      } else if (shouldCancelReverseSwipe(directions(), maxSwipeDisplacement, currentDisplacement)) {
         // Mark that a change-of-mind has occurred
         cancelledSwipe = true;
       }
     }
 
-    const dampedDelta = applyDirectionalDamping(deltaX, deltaY);
+    const dampedDelta = applyDirectionalDamping(deltaX, deltaY, directions());
     let newOffsetX = initialTransform.x;
     let newOffsetY = initialTransform.y;
 
-    if (lockedDirection === 'horizontal') {
-      if (hasHorizontal()) {
-        newOffsetX += dampedDelta.x;
-      }
-    } else if (lockedDirection === 'vertical') {
-      if (hasVertical()) {
-        newOffsetY += dampedDelta.y;
-      }
-    } else {
-      if (hasHorizontal()) {
-        newOffsetX += dampedDelta.x;
-      }
-      if (hasVertical()) {
-        newOffsetY += dampedDelta.y;
-      }
+    if (hasHorizontal()) {
+      newOffsetX += dampedDelta.x;
+    }
+    if (hasVertical()) {
+      newOffsetY += dampedDelta.y;
     }
 
     // Only rewrite drag styles when the drag offset actually changed. `syncDragStyles` writes the
@@ -808,11 +721,11 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
 
     const resolvedDragOffset = dragOffset;
     const resolvedInitialTransform = initialTransform;
-    const releaseDeltaX = resolvedDragOffset.x - resolvedInitialTransform.x;
-    const releaseDeltaY = resolvedDragOffset.y - resolvedInitialTransform.y;
+    const deltaX = resolvedDragOffset.x - resolvedInitialTransform.x;
+    const deltaY = resolvedDragOffset.y - resolvedInitialTransform.y;
     const progressDetails: SwipeProgressDetailsInternal = {
-      deltaX: releaseDeltaX,
-      deltaY: releaseDeltaY,
+      deltaX,
+      deltaY,
       direction: intendedSwipeDirection,
     };
 
@@ -823,19 +736,14 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
     }
 
     setSwiping(false);
-    lockedDirectionState = null;
     resetPendingSwipeState();
     sawPrimaryButtonsOnMove = false;
 
     const element = elementRef.current;
-    if (element) {
-      if (!('touches' in event)) {
-        safelyChangePointerCapture(element, event.pointerId, 'releasePointerCapture');
-      }
+    if (element && !('touches' in event)) {
+      safelyChangePointerCapture(element, event.pointerId, 'releasePointerCapture');
     }
 
-    const deltaX = releaseDeltaX;
-    const deltaY = releaseDeltaY;
     const startTime = swipeStartTime;
     const endTime = getValidTimeStamp(event.timeStamp);
     const durationMs =
@@ -854,10 +762,10 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
         const deltaFromLastSampleY = resolvedDragOffset.y - lastSample.y;
         const sampleVelocityX = deltaFromLastSampleX / sampleDurationMs;
         const sampleVelocityY = deltaFromLastSampleY / sampleDurationMs;
-        if (sampleVelocityX !== 0) {
+        if (Math.abs(deltaFromLastSampleX) >= MIN_VELOCITY_SAMPLE_DISTANCE) {
           releaseVelocityX = sampleVelocityX;
         }
-        if (sampleVelocityY !== 0) {
+        if (Math.abs(deltaFromLastSampleY) >= MIN_VELOCITY_SAMPLE_DISTANCE) {
           releaseVelocityY = sampleVelocityY;
         }
       } else {
@@ -878,28 +786,15 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
     });
     const hasReleaseDecision = typeof releaseDecision === 'boolean';
 
-    if (cancelledSwipe && !hasReleaseDecision) {
-      dragOffset = { x: resolvedInitialTransform.x, y: resolvedInitialTransform.y };
-      setCurrentSwipeDirection(undefined);
-      syncDragStyles(false);
-      updateSwipeProgress(0, progressDetails);
-      return;
-    }
-
     let shouldClose = false;
     let dismissDirection: SwipeDirection | undefined;
 
     if (hasReleaseDecision) {
       shouldClose = releaseDecision;
       dismissDirection = intendedSwipeDirection ?? primaryDirection();
-    } else {
-      for (const direction of directions()) {
-        if (getDisplacement(direction, deltaX, deltaY) > swipeThreshold) {
-          shouldClose = true;
-          dismissDirection = direction;
-          break;
-        }
-      }
+    } else if (!cancelledSwipe) {
+      dismissDirection = getDismissDirection(directions(), deltaX, deltaY, swipeThreshold);
+      shouldClose = dismissDirection !== undefined;
     }
 
     if (shouldClose && dismissDirection) {
