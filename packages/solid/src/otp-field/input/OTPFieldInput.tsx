@@ -48,9 +48,16 @@ export function OTPFieldInput(componentProps: OTPFieldInput.Props): JSX.Element 
   // event as an accumulating string (`d`, then `dd`, then `ddd`). Committing those intermediate
   // values would treat them as bulk input and fill too many slots, so the text is only buffered
   // here and committed once on `compositionend`.
-  const [composingValue, setComposingValue] = createSignal<string | null>(null, {
+  // Event handlers read the buffer synchronously, but a Solid 2.0 signal write is only visible
+  // after the next flush, so the handlers use a plain variable and the signal drives rendering.
+  let composing: string | null = null;
+  const [composingValue, setComposingSignal] = createSignal<string | null>(null, {
     ownedWrite: true,
   });
+  function setComposingValue(nextValue: string | null) {
+    composing = nextValue;
+    setComposingSignal(nextValue);
+  }
 
   const slotValue = () => context.value()[index()] ?? '';
   const inputState = getOTPFieldInputState(context.state, slotValue, index);
@@ -85,7 +92,7 @@ export function OTPFieldInput(componentProps: OTPFieldInput.Props): JSX.Element 
   // re-applies the new slot value on flush. (React relies on its controlled
   // input restoration instead.)
   function restoreDomValue(inputElement: HTMLInputElement) {
-    inputElement.value = untrack(() => composingValue() ?? slotValue());
+    inputElement.value = composing ?? untrack(slotValue);
   }
 
   function commitValue(
@@ -241,7 +248,7 @@ export function OTPFieldInput(componentProps: OTPFieldInput.Props): JSX.Element 
       }
     },
     onCompositionEnd(event: CompositionEvent) {
-      if (untrack(composingValue) == null) {
+      if (composing == null) {
         return;
       }
 
@@ -261,7 +268,7 @@ export function OTPFieldInput(componentProps: OTPFieldInput.Props): JSX.Element 
         return;
       }
 
-      if (untrack(composingValue) != null) {
+      if (composing != null) {
         setComposingValue(inputElement.value);
         return;
       }
@@ -271,7 +278,7 @@ export function OTPFieldInput(componentProps: OTPFieldInput.Props): JSX.Element 
     onKeyDown(event: KeyboardEvent) {
       // Browsers deliver real key names (such as `Backspace`) for keydowns inside a composition.
       // The IME owns editing until `compositionend`, so OTP commands must not run on them.
-      if (event.defaultPrevented || untrack(context.disabled) || untrack(composingValue) != null) {
+      if (event.defaultPrevented || untrack(context.disabled) || composing != null) {
         return;
       }
 

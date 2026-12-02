@@ -28,7 +28,7 @@ it('popover payload', async () => {
   await user.click(screen.getByRole('button', { name: 'P2' }));
   await new Promise((r) => setTimeout(r, 100));
   await settle();
-  if (!screen.queryByText('Item 2')) throw new Error(document.body.innerHTML);
+  if (!screen.queryByText('Item 2')) throw new Error('TEXT:' + (document.querySelector('[role=dialog],[role=menu]')?.outerHTML ?? 'none'));
 });
 it('menu payload', async () => {
   (globalThis as any).BASE_UI_ANIMATIONS_DISABLED = true;
@@ -51,5 +51,5 @@ it('menu payload', async () => {
   await user.click(screen.getByRole('button', { name: 'P2' }));
   await new Promise((r) => setTimeout(r, 100));
   await settle();
-  if (!screen.queryByText('Item 2')) throw new Error(document.body.innerHTML);
+  if (!screen.queryByText('Item 2')) throw new Error('TEXT:' + (document.querySelector('[role=dialog],[role=menu]')?.outerHTML ?? 'none'));
 });
