@@ -79,6 +79,6 @@ describe('<Menu.LinkItem />', () => {
     await flushMicrotasks();
 
     expect(onClick).toHaveBeenCalled();
-    expect(screen.queryByRole('menu')).not.toBeNull();
+    expect(screen.getByRole('menu')).not.toBeNull();
   });
 });

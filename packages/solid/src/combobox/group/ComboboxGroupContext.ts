@@ -10,7 +10,7 @@ export interface ComboboxGroupContext {
    * Optional list of items that belong to this group. Used by nested
    * collections to render group-specific items.
    */
-  items?: Accessor<readonly any[] | undefined>;
+  items?: Accessor<readonly any[] | undefined> | undefined;
 }
 
 export const ComboboxGroupContext = createOptionalContext<ComboboxGroupContext>();

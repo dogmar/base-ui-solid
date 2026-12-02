@@ -2,10 +2,8 @@ import { omit } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
-import {
-  NavigationMenuItemContext,
-  type NavigationMenuItemContextValue,
-} from './NavigationMenuItemContext';
+import { NavigationMenuItemContext } from './NavigationMenuItemContext';
+import type { NavigationMenuItemContextValue } from './NavigationMenuItemContext';
 import { useBaseUiId } from '../../internals/useBaseUiId';
 
 /**

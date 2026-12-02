@@ -1,11 +1,20 @@
 import type { JSX } from '@solidjs/web';
 import type { IntrinsicTag, PolymorphicTagProps } from '../internals/polymorphic';
+import { PopoverTrigger as PopoverTriggerImpl } from './trigger/PopoverTrigger';
+import { PopoverPortal as PopoverPortalImpl } from './portal/PopoverPortal';
+import { PopoverPositioner as PopoverPositionerImpl } from './positioner/PopoverPositioner';
+import { PopoverPopup as PopoverPopupImpl } from './popup/PopoverPopup';
+import { PopoverArrow as PopoverArrowImpl } from './arrow/PopoverArrow';
+import { PopoverBackdrop as PopoverBackdropImpl } from './backdrop/PopoverBackdrop';
+import { PopoverTitle as PopoverTitleImpl } from './title/PopoverTitle';
+import { PopoverDescription as PopoverDescriptionImpl } from './description/PopoverDescription';
+import { PopoverClose as PopoverCloseImpl } from './close/PopoverClose';
+import { PopoverViewport as PopoverViewportImpl } from './viewport/PopoverViewport';
 
 // Each part is re-exported through an overloaded wrapper so `render="tag"` re-types its
 // attributes for that tag (see `internals/polymorphic.ts`).
 
 export { PopoverRoot as Root } from './root/PopoverRoot';
-import { PopoverTrigger as PopoverTriggerImpl } from './trigger/PopoverTrigger';
 
 /**
  * A button that opens the popover.
@@ -24,7 +33,6 @@ export declare namespace Trigger {
   export import State = PopoverTriggerImpl.State;
   export import Props = PopoverTriggerImpl.Props;
 }
-import { PopoverPortal as PopoverPortalImpl } from './portal/PopoverPortal';
 
 /**
  * A portal element that moves the popup to a different part of the DOM.
@@ -44,7 +52,6 @@ export declare namespace Portal {
   export import State = PopoverPortalImpl.State;
   export import Props = PopoverPortalImpl.Props;
 }
-import { PopoverPositioner as PopoverPositionerImpl } from './positioner/PopoverPositioner';
 
 /**
  * Positions the popover against the trigger.
@@ -63,7 +70,6 @@ export declare namespace Positioner {
   export import State = PopoverPositionerImpl.State;
   export import Props = PopoverPositionerImpl.Props;
 }
-import { PopoverPopup as PopoverPopupImpl } from './popup/PopoverPopup';
 
 /**
  * A container for the popover contents.
@@ -82,7 +88,6 @@ export declare namespace Popup {
   export import State = PopoverPopupImpl.State;
   export import Props = PopoverPopupImpl.Props;
 }
-import { PopoverArrow as PopoverArrowImpl } from './arrow/PopoverArrow';
 
 /**
  * Displays an element positioned against the popover anchor.
@@ -101,7 +106,6 @@ export declare namespace Arrow {
   export import State = PopoverArrowImpl.State;
   export import Props = PopoverArrowImpl.Props;
 }
-import { PopoverBackdrop as PopoverBackdropImpl } from './backdrop/PopoverBackdrop';
 
 /**
  * An overlay displayed beneath the popover.
@@ -120,7 +124,6 @@ export declare namespace Backdrop {
   export import State = PopoverBackdropImpl.State;
   export import Props = PopoverBackdropImpl.Props;
 }
-import { PopoverTitle as PopoverTitleImpl } from './title/PopoverTitle';
 
 /**
  * A heading that labels the popover.
@@ -139,7 +142,6 @@ export declare namespace Title {
   export import State = PopoverTitleImpl.State;
   export import Props = PopoverTitleImpl.Props;
 }
-import { PopoverDescription as PopoverDescriptionImpl } from './description/PopoverDescription';
 
 /**
  * A paragraph with additional information about the popover.
@@ -158,7 +160,6 @@ export declare namespace Description {
   export import State = PopoverDescriptionImpl.State;
   export import Props = PopoverDescriptionImpl.Props;
 }
-import { PopoverClose as PopoverCloseImpl } from './close/PopoverClose';
 
 /**
  * A button that closes the popover.
@@ -177,7 +178,6 @@ export declare namespace Close {
   export import State = PopoverCloseImpl.State;
   export import Props = PopoverCloseImpl.Props;
 }
-import { PopoverViewport as PopoverViewportImpl } from './viewport/PopoverViewport';
 
 /**
  * A viewport for displaying content transitions.

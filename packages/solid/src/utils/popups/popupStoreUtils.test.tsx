@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Show, createRenderEffect, createSignal, flush } from 'solid-js';
-import { render } from '@solidjs/testing-library';
+import { screen, render } from '@solidjs/testing-library';
 import type { Store } from '../../solid-utils/store';
 import type { PopupStoreContext, PopupStoreState, PopupStoreSelectors } from './store';
 import { usePopupInteractionProps, useTriggerRegistration } from './popupStoreUtils';
@@ -160,9 +160,9 @@ describe('useTriggerRegistration', () => {
       const store = createTestPopupStore();
       const [id, setId] = createSignal<string | undefined>(undefined);
 
-      const { getByTestId } = render(() => <RefOnlyTrigger id={id()} store={store} />);
+      render(() => <RefOnlyTrigger id={id()} store={store} />);
       flush();
-      const element = getByTestId('trigger');
+      const element = screen.getByTestId('trigger');
 
       expect(store.context.triggerElements.size).toBe(0);
 
@@ -177,9 +177,9 @@ describe('useTriggerRegistration', () => {
       const store = createTestPopupStore();
       const [id, setId] = createSignal('first');
 
-      const { getByTestId, unmount } = render(() => <RefOnlyTrigger id={id()} store={store} />);
+      const { unmount } = render(() => <RefOnlyTrigger id={id()} store={store} />);
       flush();
-      const element = getByTestId('trigger');
+      const element = screen.getByTestId('trigger');
 
       expect(store.context.triggerElements.getById('first')).toBe(element);
 

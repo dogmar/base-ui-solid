@@ -1,3 +1,4 @@
+import { describe, it, expect } from 'vitest';
 import { render, screen } from '@solidjs/testing-library';
 import { Avatar } from '..';
 
@@ -34,7 +35,13 @@ describe('<Avatar.Root />', () => {
 
   it('calls refs with the rendered element', () => {
     let called: HTMLElement | null = null;
-    render(() => <Avatar.Root ref={(el: HTMLElement | null) => (called = el)} />);
+    render(() => (
+      <Avatar.Root
+        ref={(el: HTMLElement | null) => {
+          called = el;
+        }}
+      />
+    ));
     expect(called).not.toBeNull();
     expect((called as unknown as HTMLElement).tagName).toBe('SPAN');
   });

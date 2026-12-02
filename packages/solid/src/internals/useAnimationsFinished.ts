@@ -1,4 +1,5 @@
-import { flush, type Accessor } from 'solid-js';
+import { flush } from 'solid-js';
+import type { Accessor } from 'solid-js';
 import { useAnimationFrame } from '../solid-utils/timers';
 import type { RefObject } from '../solid-utils/refs';
 import { resolveRef } from '../utils/resolveRef';

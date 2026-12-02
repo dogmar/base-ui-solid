@@ -1,4 +1,3 @@
-/* eslint-disable react/jsx-fragments */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSignal, flush, Show } from 'solid-js';
 import type { JSX } from '@solidjs/web';
@@ -66,7 +65,7 @@ describe('<Menu.Root />', () => {
       await flushMicrotasks();
 
       expect(trigger).toHaveAttribute('aria-expanded', 'true');
-      expect(screen.queryByRole('menu')).not.toBeNull();
+      expect(screen.getByRole('menu')).not.toBeNull();
 
       fireEvent.click(trigger);
       await flushMicrotasks();
@@ -81,7 +80,7 @@ describe('<Menu.Root />', () => {
       render(() => <BasicMenu rootProps={{ defaultOpen: true }} />);
       await flushMicrotasks();
 
-      expect(screen.queryByRole('menu')).not.toBeNull();
+      expect(screen.getByRole('menu')).not.toBeNull();
     });
 
     it('stays open when open is controlled', async () => {
@@ -92,7 +91,7 @@ describe('<Menu.Root />', () => {
 
       setOpen(true);
       await flushMicrotasks();
-      expect(screen.queryByRole('menu')).not.toBeNull();
+      expect(screen.getByRole('menu')).not.toBeNull();
 
       setOpen(false);
       await flushMicrotasks();
@@ -121,7 +120,7 @@ describe('<Menu.Root />', () => {
 
       fireEvent.click(trigger);
       await flushMicrotasks();
-      expect(screen.queryByRole('menu')).not.toBeNull();
+      expect(screen.getByRole('menu')).not.toBeNull();
 
       fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
       await flushMicrotasks();
@@ -159,7 +158,7 @@ describe('<Menu.Root />', () => {
 
       fireEvent.click(trigger);
       await flushMicrotasks();
-      expect(screen.queryByRole('menu')).not.toBeNull();
+      expect(screen.getByRole('menu')).not.toBeNull();
 
       const outside = screen.getByTestId('outside');
       fireEvent.pointerDown(outside);
@@ -214,7 +213,7 @@ describe('<Menu.Root />', () => {
       await user.keyboard('{ArrowDown}');
       await flushMicrotasks();
 
-      expect(screen.queryByRole('menu')).not.toBeNull();
+      expect(screen.getByRole('menu')).not.toBeNull();
       const item1 = screen.getByTestId('item-1');
       await waitFor(() => {
         expect(item1).toHaveFocus();
@@ -230,7 +229,7 @@ describe('<Menu.Root />', () => {
       await user.keyboard('{ArrowUp}');
       await flushMicrotasks();
 
-      expect(screen.queryByRole('menu')).not.toBeNull();
+      expect(screen.getByRole('menu')).not.toBeNull();
       const item3 = screen.getByTestId('item-3');
       await waitFor(() => {
         expect(item3).toHaveFocus();
@@ -432,7 +431,7 @@ describe('<Menu.Root />', () => {
       fireEvent.click(screen.getByTestId('item-1'));
       await flushMicrotasks();
 
-      expect(screen.queryByRole('menu')).not.toBeNull();
+      expect(screen.getByRole('menu')).not.toBeNull();
     });
 
     it('activates the highlighted item with Enter and closes the menu', async () => {
@@ -634,7 +633,7 @@ describe('<Menu.Root />', () => {
       expect(screen.queryByRole('menu')).toBeNull();
 
       await tick(1);
-      expect(screen.queryByRole('menu')).not.toBeNull();
+      expect(screen.getByRole('menu')).not.toBeNull();
     });
 
     it('closes the menu when the trigger is no longer hovered', async () => {
@@ -646,7 +645,7 @@ describe('<Menu.Root />', () => {
       fireEvent.mouseEnter(trigger);
       fireEvent.mouseMove(trigger);
       await tick(100);
-      expect(screen.queryByRole('menu')).not.toBeNull();
+      expect(screen.getByRole('menu')).not.toBeNull();
 
       fireEvent.mouseLeave(trigger);
       await flushMicrotasks();
@@ -664,7 +663,7 @@ describe('<Menu.Root />', () => {
 
       fireEvent.click(trigger);
       await flushMicrotasks();
-      expect(screen.queryByRole('menu')).not.toBeNull();
+      expect(screen.getByRole('menu')).not.toBeNull();
 
       actionsRef.current!.close();
       await flushMicrotasks();
@@ -750,7 +749,7 @@ describe('<Menu.Root />', () => {
 
       render(() => <App />);
       await flushMicrotasks();
-      expect(screen.queryByRole('menu')).not.toBeNull();
+      expect(screen.getByRole('menu')).not.toBeNull();
 
       const outside = screen.getByTestId('outside');
       fireEvent.pointerDown(outside);

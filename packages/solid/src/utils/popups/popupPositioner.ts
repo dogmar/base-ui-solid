@@ -1,5 +1,6 @@
 import { omit } from 'solid-js';
 import type { JSX } from '@solidjs/web';
+import type { Accessor } from 'solid-js';
 import { useAnchorPositioning } from '../../internals/useAnchorPositioning';
 import { POPUP_COLLISION_AVOIDANCE } from '../../internals/constants';
 import type {
@@ -11,7 +12,6 @@ import type {
 } from '../../internals/useAnchorPositioning';
 import type { BaseUIComponentProps } from '../../internals/types';
 import type { Store } from '../../solid-utils/store';
-import type { Accessor } from 'solid-js';
 import type { AdaptiveOriginMiddleware } from './positioning/adaptiveOriginConstants';
 import { usePositioner } from './positioning/usePositioner';
 import type { PositioningInteractionStore } from './types';

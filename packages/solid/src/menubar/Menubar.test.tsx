@@ -1,4 +1,3 @@
-/* eslint-disable react/jsx-fragments */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSignal, flush } from 'solid-js';
 import type { JSX } from '@solidjs/web';
@@ -242,8 +241,8 @@ describe('<Menubar />', () => {
         await waitFor(() => {
           const fileTrigger = screen.getByTestId('file-trigger');
           expect(fileTrigger).toHaveFocus();
-          expect(screen.queryByTestId('file-menu')).toBe(null);
         });
+        expect(screen.queryByTestId('file-menu')).toBe(null);
 
         await user.keyboard('{Enter}');
         await flushMicrotasks();

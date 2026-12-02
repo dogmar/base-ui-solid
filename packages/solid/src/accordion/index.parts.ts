@@ -5,6 +5,10 @@ import type { IntrinsicTag, PolymorphicTagProps } from '../internals/polymorphic
 // attributes for that tag (see `internals/polymorphic.ts`).
 
 import { AccordionRoot as AccordionRootImpl } from './root/AccordionRoot';
+import { AccordionItem as AccordionItemImpl } from './item/AccordionItem';
+import { AccordionHeader as AccordionHeaderImpl } from './header/AccordionHeader';
+import { AccordionTrigger as AccordionTriggerImpl } from './trigger/AccordionTrigger';
+import { AccordionPanel as AccordionPanelImpl } from './panel/AccordionPanel';
 
 /**
  * Groups all parts of the accordion.
@@ -26,7 +30,6 @@ export declare namespace Root {
   export import ChangeEventReason = AccordionRootImpl.ChangeEventReason;
   export import ChangeEventDetails = AccordionRootImpl.ChangeEventDetails;
 }
-import { AccordionItem as AccordionItemImpl } from './item/AccordionItem';
 
 /**
  * Groups an accordion header with the corresponding panel.
@@ -47,7 +50,6 @@ export declare namespace Item {
   export import ChangeEventReason = AccordionItemImpl.ChangeEventReason;
   export import ChangeEventDetails = AccordionItemImpl.ChangeEventDetails;
 }
-import { AccordionHeader as AccordionHeaderImpl } from './header/AccordionHeader';
 
 /**
  * A heading that labels the corresponding panel.
@@ -66,7 +68,6 @@ export declare namespace Header {
   export import State = AccordionHeaderImpl.State;
   export import Props = AccordionHeaderImpl.Props;
 }
-import { AccordionTrigger as AccordionTriggerImpl } from './trigger/AccordionTrigger';
 
 /**
  * A button that opens and closes the corresponding panel.
@@ -85,7 +86,6 @@ export declare namespace Trigger {
   export import State = AccordionTriggerImpl.State;
   export import Props = AccordionTriggerImpl.Props;
 }
-import { AccordionPanel as AccordionPanelImpl } from './panel/AccordionPanel';
 
 /**
  * A collapsible panel with the accordion item contents.

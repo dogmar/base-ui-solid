@@ -1,4 +1,5 @@
-import { createMemo, createSignal, type Accessor } from 'solid-js';
+import { createMemo, createSignal } from 'solid-js';
+import type { Accessor } from 'solid-js';
 
 type RegisterItem<Key, Item> = (key: Key, item: Item) => () => void;
 

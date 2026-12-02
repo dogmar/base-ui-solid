@@ -31,7 +31,7 @@ import { useTriggerFocusGuards } from '../../utils/popups/useTriggerFocusGuards'
 import { useBaseUiId } from '../../internals/useBaseUiId';
 import { REASONS } from '../../internals/reasons';
 import { useMixedToggleClickHandler } from './useMixedToggleClickHandler';
-import { MenuHandle } from '../store/MenuHandle';
+import type { MenuHandle } from '../store/MenuHandle';
 import type { MenuHandleStore } from '../store/MenuStore';
 import { useMenubarContext } from '../../menubar/MenubarContext';
 import type { MenuParent } from '../root/MenuRoot';
@@ -385,7 +385,7 @@ function MenuTriggerImpl<Payload>(
 
 export interface MenuTriggerProps<Payload = unknown>
   extends NativeButtonProps, BaseUIComponentProps<'button', MenuTriggerState> {
-  children?: JSX.Element;
+  children?: JSX.Element | undefined;
   /**
    * Whether the component should ignore user interaction.
    * @default false

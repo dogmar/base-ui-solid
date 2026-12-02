@@ -1,4 +1,4 @@
-import { expect, vi } from 'vitest';
+import { expect, vi, describe, it } from 'vitest';
 import { flush } from 'solid-js';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
@@ -164,38 +164,38 @@ describe('<Tabs.Tab />', () => {
   });
 
   describe('keyboard activation', () => {
-    (
-      [
-        ['Enter', '{Enter}'],
-        ['Space', ' '],
-      ] as const
-    ).forEach(([label, key]) => {
-      it(`activates the focused tab with ${label} when \`activateOnFocus\` is false`, async () => {
-        render(() => (
-          <Tabs.Root defaultValue={0}>
-            <Tabs.List>
-              <Tabs.Tab value={0}>One</Tabs.Tab>
-              <Tabs.Tab value={1}>Two</Tabs.Tab>
-            </Tabs.List>
-          </Tabs.Root>
-        ));
-        await settle();
+    it.each(
+      (
+        [
+          ['Enter', '{Enter}'],
+          ['Space', ' '],
+        ] as const
+      ).map(([label, key]) => ({ label, key })),
+    )('activates the focused tab with $label when `activateOnFocus` is false', async ({ key }) => {
+      render(() => (
+        <Tabs.Root defaultValue={0}>
+          <Tabs.List>
+            <Tabs.Tab value={0}>One</Tabs.Tab>
+            <Tabs.Tab value={1}>Two</Tabs.Tab>
+          </Tabs.List>
+        </Tabs.Root>
+      ));
+      await settle();
 
-        const [firstTab, secondTab] = screen.getAllByRole('tab');
-        firstTab.focus();
-        await settle();
-        await userEvent.keyboard('{ArrowRight}');
-        await settle();
+      const [firstTab, secondTab] = screen.getAllByRole('tab');
+      firstTab.focus();
+      await settle();
+      await userEvent.keyboard('{ArrowRight}');
+      await settle();
 
-        expect(secondTab).toHaveFocus();
-        expect(secondTab).toHaveAttribute('aria-selected', 'false');
+      expect(secondTab).toHaveFocus();
+      expect(secondTab).toHaveAttribute('aria-selected', 'false');
 
-        await userEvent.keyboard(key);
-        await settle();
+      await userEvent.keyboard(key);
+      await settle();
 
-        expect(secondTab).toHaveAttribute('aria-selected', 'true');
-        expect(firstTab).toHaveAttribute('aria-selected', 'false');
-      });
+      expect(secondTab).toHaveAttribute('aria-selected', 'true');
+      expect(firstTab).toHaveAttribute('aria-selected', 'false');
     });
   });
 });

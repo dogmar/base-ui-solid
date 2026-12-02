@@ -1,3 +1,4 @@
+import { describe, it, expect } from 'vitest';
 import { createSignal, flush } from 'solid-js';
 import { render, screen } from '@solidjs/testing-library';
 import { Meter } from '..';
@@ -8,8 +9,8 @@ describe('<Meter.Root />', () => {
   }
 
   it('renders a div', () => {
-    const { getByTestId } = render(() => <Meter.Root data-testid="root" value={50} />);
-    expect(getByTestId('root').tagName).toBe('DIV');
+    render(() => <Meter.Root data-testid="root" value={50} />);
+    expect(screen.getByTestId('root').tagName).toBe('DIV');
   });
 
   describe('ARIA attributes', () => {
@@ -303,26 +304,30 @@ describe('<Meter.Root />', () => {
 
   describe('rendering', () => {
     it('supports className as a string and as a state function', () => {
-      const { getByTestId } = render(() => (
-        <Meter.Root data-testid="root" value={50} className="a" class="b" />
-      ));
-      const root = getByTestId('root');
+      render(() => <Meter.Root data-testid="root" value={50} className="a" class="b" />);
+      const root = screen.getByTestId('root');
       expect(root.classList.contains('a')).toBe(true);
       expect(root.classList.contains('b')).toBe(true);
     });
 
     it('supports the render prop', () => {
-      const { getByTestId } = render(() => (
+      render(() => (
         <Meter.Root data-testid="root" value={50} render={(props) => <section {...props} />} />
       ));
-      expect(getByTestId('root').tagName).toBe('SECTION');
-      expect(getByTestId('root')).toHaveAttribute('role', 'meter');
+      expect(screen.getByTestId('root').tagName).toBe('SECTION');
+      expect(screen.getByTestId('root')).toHaveAttribute('role', 'meter');
     });
 
     it('calls refs with the rendered element', () => {
       let called: HTMLElement | null = null;
       render(() => (
-        <Meter.Root value={50} ref={(el: HTMLElement | null) => (called = el)} data-testid="root" />
+        <Meter.Root
+          value={50}
+          ref={(el: HTMLElement | null) => {
+            called = el;
+          }}
+          data-testid="root"
+        />
       ));
       expect(called).not.toBeNull();
       expect((called as unknown as HTMLElement).tagName).toBe('DIV');

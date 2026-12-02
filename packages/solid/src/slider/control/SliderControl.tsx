@@ -1,13 +1,13 @@
 import { createEffect, createRenderEffect, omit, onSettled, untrack } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { isElement } from '@floating-ui/utils/dom';
+import type { Coords } from '@floating-ui/dom';
 import { addEventListener } from '../../base-utils/addEventListener';
 import { ownerDocument, ownerWindow } from '../../base-utils/owner';
 import { clamp } from '../../base-utils/clamp';
 import { useAnimationFrame } from '../../solid-utils/timers';
 import { createRef } from '../../solid-utils/refs';
 import { activeElement, contains, getTarget } from '../../base-utils/shadowDom';
-import type { Coords } from '@floating-ui/dom';
 import type { BaseUIComponentProps } from '../../internals/types';
 import {
   createChangeEventDetails,

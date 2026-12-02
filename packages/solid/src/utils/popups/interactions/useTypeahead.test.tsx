@@ -46,8 +46,14 @@ function Combobox(props: CommonProps) {
 
   return (
     <>
-      <input role="combobox" ref={refs.setReference} {...typeahead.reference} />
-      <div role="listbox" ref={refs.setFloating} {...typeahead.floating} />
+      <input
+        role="combobox"
+        aria-expanded={open() ? 'true' : 'false'}
+        aria-controls="test-listbox"
+        ref={refs.setReference}
+        {...typeahead.reference}
+      />
+      <div role="listbox" id="test-listbox" ref={refs.setFloating} {...typeahead.floating} />
     </>
   );
 }
@@ -86,7 +92,7 @@ function ComboboxWithElementsRef(props: {
       elementsRef.current = [];
     });
     return (
-      <div role="listbox" ref={refs.setFloating} {...typeahead.floating}>
+      <div role="listbox" id="test-listbox" ref={refs.setFloating} {...typeahead.floating}>
         <For each={list}>
           {(value, index) => (
             <div
@@ -107,7 +113,13 @@ function ComboboxWithElementsRef(props: {
 
   return (
     <>
-      <input role="combobox" ref={refs.setReference} {...typeahead.reference} />
+      <input
+        role="combobox"
+        aria-expanded={open() ? 'true' : 'false'}
+        aria-controls="test-listbox"
+        ref={refs.setReference}
+        {...typeahead.reference}
+      />
       <Show when={open()}>
         <FloatingList />
       </Show>
@@ -241,7 +253,10 @@ describe('useTypeahead', () => {
     return (
       <>
         <div
+          tabindex={0}
           role="combobox"
+          aria-expanded={open() ? 'true' : 'false'}
+          aria-controls="test-listbox"
           ref={refs.setReference}
           {...typeahead.reference}
           onClick={() => inputRef?.focus()}

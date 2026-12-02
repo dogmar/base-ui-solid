@@ -1,4 +1,3 @@
-/* eslint-disable react/jsx-fragments */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSignal, flush } from 'solid-js';
 import type { JSX } from '@solidjs/web';
@@ -93,7 +92,7 @@ describe('<Autocomplete.Root />', () => {
       await flushMicrotasks();
 
       expect(screen.getByRole('listbox')).toBeVisible();
-      expect(screen.queryByText('banana')).not.toBeNull();
+      expect(screen.getByText('banana')).not.toBeNull();
       expect(screen.queryByText('apple')).toBeNull();
     });
 
@@ -240,9 +239,9 @@ describe('<Autocomplete.Root />', () => {
       await user.keyboard('zzz');
       await flushMicrotasks();
 
-      expect(screen.queryByText('apple')).not.toBeNull();
-      expect(screen.queryByText('banana')).not.toBeNull();
-      expect(screen.queryByText('cherry')).not.toBeNull();
+      expect(screen.getByText('apple')).not.toBeNull();
+      expect(screen.getByText('banana')).not.toBeNull();
+      expect(screen.getByText('cherry')).not.toBeNull();
     });
 
     it('mode="inline": static items with inline completion of the highlighted item', async () => {
@@ -316,6 +315,7 @@ describe('<Autocomplete.Root />', () => {
       await user.keyboard('ban');
       await flushMicrotasks();
 
+      // eslint-disable-next-line testing-library/no-container -- Inspect native form serialization through the rendered form.
       const formData = new FormData(container.querySelector('form')!);
       expect(formData.get('search')).toBe('ban');
     });
@@ -476,7 +476,7 @@ describe('<Autocomplete.Root />', () => {
       await flushMicrotasks();
 
       expect(screen.getAllByRole('group')).toHaveLength(1);
-      expect(screen.queryByText('apple')).not.toBeNull();
+      expect(screen.getByText('apple')).not.toBeNull();
       expect(screen.queryByText('carrot')).toBeNull();
     });
   });

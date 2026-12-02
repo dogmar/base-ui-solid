@@ -79,7 +79,7 @@ describe('<Menu.Popup />', () => {
       </Menu.Root>
     ));
     await flushMicrotasks();
-    expect(screen.queryByTestId('popup')).not.toBeNull();
+    expect(screen.getByTestId('popup')).not.toBeNull();
 
     fireEvent.click(screen.getByTestId('trigger'));
     await flushMicrotasks();

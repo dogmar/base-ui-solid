@@ -4,20 +4,16 @@ import { EMPTY_OBJECT } from '../../base-utils/empty';
 import { TooltipRootContext } from './TooltipRootContext';
 import { useClientPoint } from '../../utils/popups/interactions/useClientPoint';
 import { useDismiss } from '../../utils/popups/interactions/useDismiss';
-import {
-  type BaseUIChangeEventDetails,
-  createChangeEventDetails,
-} from '../../internals/createBaseUIEventDetails';
-import {
-  PopupHandleAttachment,
-  usePopupRoot,
-  type PayloadChildRenderFunction,
-} from '../../utils/popups/popupRoot';
+import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
+import type { BaseUIChangeEventDetails } from '../../internals/createBaseUIEventDetails';
+import { PopupHandleAttachment, usePopupRoot } from '../../utils/popups/popupRoot';
+import type { PayloadChildRenderFunction } from '../../utils/popups/popupRoot';
 import { usePopupInteractionProps } from '../../utils/popups/popupStoreUtils';
 import { mergeProps } from '../../merge-props';
 import type { RefObject } from '../../solid-utils/refs';
 import type { HTMLProps } from '../../internals/types';
-import { TooltipStore, type State as TooltipStoreState } from '../store/TooltipStore';
+import { TooltipStore } from '../store/TooltipStore';
+import type { State as TooltipStoreState } from '../store/TooltipStore';
 import type { TooltipHandle } from '../store/TooltipHandle';
 import { REASONS } from '../../internals/reasons';
 

@@ -1,5 +1,6 @@
+import { describe, it, expect } from 'vitest';
 import { createSignal, flush, Show } from 'solid-js';
-import { render, screen, fireEvent, within } from '@solidjs/testing-library';
+import { render, screen, within } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
 import { Field } from '../index';
 

@@ -113,7 +113,7 @@ export interface MenuRadioGroupProps<Value = any> extends BaseUIComponentProps<
   /**
    * The content of the component.
    */
-  children?: JSX.Element;
+  children?: JSX.Element | undefined;
   /**
    * The controlled value of the radio item that should be currently selected.
    *

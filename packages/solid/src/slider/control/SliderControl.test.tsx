@@ -1,4 +1,4 @@
-import { expect, vi } from 'vitest';
+import { expect, vi, describe, it } from 'vitest';
 import { flush, omit } from 'solid-js';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
 import { Slider } from '../index';
@@ -135,7 +135,7 @@ describe('<Slider.Control />', () => {
     expect(onValueChange).not.toHaveBeenCalled();
   });
 
-  [
+  it.each([
     {
       name: 'horizontal',
       orientation: 'horizontal' as const,
@@ -150,8 +150,9 @@ describe('<Slider.Control />', () => {
       thumbRect: new DOMRect(0, 40, 10, 20),
       pointer: { clientX: 5, clientY: 90 },
     },
-  ].forEach(({ name, orientation, controlRect, thumbRect, pointer }) => {
-    it(`accounts for the thumb size when pressing an inset ${name} control`, async () => {
+  ])(
+    'accounts for the thumb size when pressing an inset $name control',
+    async ({ orientation, controlRect, thumbRect, pointer }) => {
       const onValueChange = vi.fn();
 
       render(() => (
@@ -179,8 +180,8 @@ describe('<Slider.Control />', () => {
         0,
         expect.objectContaining({ activeThumbIndex: 0, reason: 'track-press' }),
       );
-    });
-  });
+    },
+  );
 
   it('releases pointer capture when the interaction ends', async () => {
     render(() => (

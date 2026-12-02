@@ -1,4 +1,3 @@
-/* eslint-disable react/jsx-fragments */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from '@solidjs/testing-library';
 import { isJSDOM } from '#test-utils';

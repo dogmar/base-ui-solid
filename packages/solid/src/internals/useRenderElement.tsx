@@ -1,5 +1,7 @@
-import { createComponent, createMemo, onCleanup, untrack, type Accessor } from 'solid-js';
-import { Dynamic, type JSX } from '@solidjs/web';
+import { createComponent, createMemo, onCleanup, untrack } from 'solid-js';
+import type { Accessor } from 'solid-js';
+import { Dynamic } from '@solidjs/web';
+import type { JSX } from '@solidjs/web';
 import { warn } from '../base-utils/warn';
 import { EMPTY_OBJECT } from '../base-utils/empty';
 import type { BaseUIComponentProps, ComponentRenderFn, HTMLProps, WithBaseUIEvent } from './types';
@@ -7,11 +9,14 @@ import type { StateAttributesMapping } from './getStateAttributesProps';
 import { resolveClassName } from '../utils/resolveClassName';
 import { resolveStyle } from '../utils/resolveStyle';
 import { isEventHandler, mergeSolidClasses, mergeStyles } from '../merge-props/mergeProps';
-import { applyRef, type Ref, type RefInput } from '../solid-utils/refs';
+import { applyRef } from '../solid-utils/refs';
+import type { Ref, RefInput } from '../solid-utils/refs';
 import { createPropsChain, createView } from './propsChain';
 import { createStableChildren } from '../solid-utils/stableChildren';
 
 type IntrinsicTagName = keyof JSX.IntrinsicElements;
+
+const EMPTY_ATTRIBUTES: Record<string, string> = {};
 
 /**
  * Renders a Base UI element. Solid port of the React `useRenderElement`.
@@ -161,7 +166,7 @@ export function useRenderElement<
     applyRef(componentProps.ref, el);
   };
 
-  onCleanup(() => {
+  void onCleanup(() => {
     composedRef(null);
   });
 
@@ -305,8 +310,6 @@ function createStateAttributes<State extends Record<string, any>>(
     },
   };
 }
-
-const EMPTY_ATTRIBUTES: Record<string, string> = {};
 
 /**
  * An object entry of `params.props`. Besides `BaseUIEvent` handlers, its

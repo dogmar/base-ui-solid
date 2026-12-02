@@ -1,6 +1,6 @@
 import { createRenderEffect, createSignal, omit } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import { BaseUIComponentProps } from '../../internals/types';
+import type { BaseUIComponentProps } from '../../internals/types';
 import type { StateAttributesMapping } from '../../internals/getStateAttributesProps';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { useDrawerProviderContext } from '../provider/DrawerProviderContext';

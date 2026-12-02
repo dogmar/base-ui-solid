@@ -1,7 +1,7 @@
 import type { JSX } from '@solidjs/web';
 import type { BaseUIChangeEventDetails } from '../../internals/createBaseUIEventDetails';
-import { REASONS } from '../../internals/reasons';
-import { DialogHandle } from '../store/DialogHandle';
+import type { REASONS } from '../../internals/reasons';
+import type { DialogHandle } from '../store/DialogHandle';
 import type { PayloadChildRenderFunction } from '../../utils/popups/popupRoot';
 import type { RefObject } from '../../solid-utils/refs';
 import { useRenderDialogRoot } from './useRenderDialogRoot';
@@ -73,7 +73,7 @@ export interface DialogRootProps<Payload = unknown> {
    * The content of the dialog.
    * This can be a regular node or a render function that receives the `payload` of the active trigger.
    */
-  children?: JSX.Element | PayloadChildRenderFunction<Payload>;
+  children?: JSX.Element | PayloadChildRenderFunction<Payload> | undefined;
   /**
    * ID of the trigger that the dialog is associated with.
    * This is useful in conjunction with the `open` prop to create a controlled dialog.

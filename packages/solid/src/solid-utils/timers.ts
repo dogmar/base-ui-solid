@@ -11,7 +11,7 @@ export { Timeout, AnimationFrame, Interval };
  */
 export function useTimeout(): Timeout {
   const timeout = Timeout.create();
-  onCleanup(timeout.clear);
+  void onCleanup(timeout.clear);
   return timeout;
 }
 
@@ -21,7 +21,7 @@ export function useTimeout(): Timeout {
  */
 export function useAnimationFrame(): AnimationFrame {
   const frame = AnimationFrame.create();
-  onCleanup(frame.cancel);
+  void onCleanup(frame.cancel);
   return frame;
 }
 
@@ -31,6 +31,6 @@ export function useAnimationFrame(): AnimationFrame {
  */
 export function useInterval(): Interval {
   const interval = Interval.create();
-  onCleanup(interval.clear);
+  void onCleanup(interval.clear);
   return interval;
 }

@@ -1,11 +1,10 @@
 import type { Accessor } from 'solid-js';
 import { useCompositeRootContext } from '../root/CompositeRootContext';
-import {
-  useCompositeListItem,
-  type UseCompositeListItemParameters,
-} from '../list/useCompositeListItem';
+import { useCompositeListItem } from '../list/useCompositeListItem';
+import type { UseCompositeListItemParameters } from '../list/useCompositeListItem';
 import type { HTMLProps } from '../../types';
-import { createRef, useMergedRefs, type RefCallback } from '../../../solid-utils/refs';
+import { createRef, useMergedRefs } from '../../../solid-utils/refs';
+import type { RefCallback } from '../../../solid-utils/refs';
 
 export interface UseCompositeItemParameters<Metadata> extends Pick<
   UseCompositeListItemParameters<Metadata>,

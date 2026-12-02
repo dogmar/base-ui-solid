@@ -1,10 +1,11 @@
-import { createEffect, createRenderEffect, createSignal, omit, type Accessor } from 'solid-js';
-import { isServer, Portal, type JSX } from '@solidjs/web';
+import { createEffect, createRenderEffect, createSignal, omit, Show } from 'solid-js';
+import type { Accessor } from 'solid-js';
+import { isServer, Portal } from '@solidjs/web';
+import type { JSX } from '@solidjs/web';
 import { isNode } from '@floating-ui/utils/dom';
 import { addEventListener } from '../../../base-utils/addEventListener';
 import { mergeCleanups } from '../../../base-utils/mergeCleanups';
 import { EMPTY_OBJECT } from '../../../base-utils/empty';
-import { Show } from 'solid-js';
 import { FocusGuard } from '../focus/FocusGuard';
 import {
   enableFocusInside,
@@ -16,14 +17,13 @@ import {
 import { createChangeEventDetails } from '../../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../../internals/reasons';
 import { createAttribute } from '../createAttribute';
-import {
-  useRenderElement,
-  type UseRenderElementComponentProps,
-} from '../../../internals/useRenderElement';
+import { useRenderElement } from '../../../internals/useRenderElement';
+import type { UseRenderElementComponentProps } from '../../../internals/useRenderElement';
 import { ownerVisuallyHidden } from '../../../internals/constants';
 import { useBaseUiId } from '../../../internals/useBaseUiId';
 import { createOptionalContext, useOptionalContext } from '../../../solid-utils/optionalContext';
-import { createRef, type RefInput, type RefObject } from '../../../solid-utils/refs';
+import { createRef } from '../../../solid-utils/refs';
+import type { RefInput, RefObject } from '../../../solid-utils/refs';
 import type { BaseUIComponentProps, HTMLProps } from '../../../internals/types';
 
 type FocusManagerState = null | {

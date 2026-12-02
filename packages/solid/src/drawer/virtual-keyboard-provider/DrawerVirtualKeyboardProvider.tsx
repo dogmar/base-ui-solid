@@ -12,10 +12,8 @@ import { findScrollableTouchTarget } from '../../utils/scrollable';
 import { getElementAtPoint } from '../../utils/getElementAtPoint';
 import { useAnimationFrame, useTimeout } from '../../solid-utils/timers';
 import * as DrawerViewportCssVars from '../viewport/DrawerViewportCssVars';
-import {
-  DrawerVirtualKeyboardContext,
-  type DrawerVirtualKeyboardContext as DrawerVirtualKeyboardContextValue,
-} from './DrawerVirtualKeyboardContext';
+import { DrawerVirtualKeyboardContext } from './DrawerVirtualKeyboardContext';
+import type { DrawerVirtualKeyboardContext as DrawerVirtualKeyboardContextValue } from './DrawerVirtualKeyboardContext';
 
 const KEYBOARD_RESIZE_THRESHOLD = 60;
 const KEYBOARD_VISIBILITY_MARGIN = 16;
@@ -755,7 +753,7 @@ export function DrawerVirtualKeyboardProvider(
 export interface DrawerVirtualKeyboardProviderState {}
 
 export interface DrawerVirtualKeyboardProviderProps {
-  children?: JSX.Element;
+  children?: JSX.Element | undefined;
 }
 
 export namespace DrawerVirtualKeyboardProvider {

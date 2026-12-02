@@ -6,7 +6,7 @@ import { useRenderElement } from '../../internals/useRenderElement';
 import type { BaseUIComponentProps, NativeButtonProps } from '../../internals/types';
 import { triggerOpenStateMapping } from '../../utils/popups/popupStateMapping';
 import { CLICK_TRIGGER_IDENTIFIER } from '../../internals/constants';
-import { DialogHandle } from '../store/DialogHandle';
+import type { DialogHandle } from '../store/DialogHandle';
 import type { DialogHandleStore } from '../store/DialogStore';
 import { usePopupHandleStore } from '../../utils/popups/usePopupHandleStore';
 import { useTriggerDataForwarding } from '../../utils/popups/popupStoreUtils';

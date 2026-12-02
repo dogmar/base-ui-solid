@@ -1,7 +1,8 @@
 /* eslint-disable no-bitwise */
 import { createEffect, createSignal, onCleanup } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import { CompositeListContext, type CompositeListRegistration } from './CompositeListContext';
+import { CompositeListContext } from './CompositeListContext';
+import type { CompositeListRegistration } from './CompositeListContext';
 
 export type CompositeMetadata<CustomMetadata> = {
   index: number;
@@ -179,7 +180,7 @@ export function CompositeList<Metadata>(props: CompositeList.Props<Metadata>): J
     },
   );
 
-  onCleanup(() => {
+  void onCleanup(() => {
     mutationObserver?.disconnect();
     mutationObserver = null;
     props.elementsRef.current.length = 0;

@@ -1,4 +1,4 @@
-import { expect, vi } from 'vitest';
+import { expect, vi, describe, beforeEach, afterEach, it } from 'vitest';
 import { getViewportRect } from './getViewportRect';
 
 const isJSDOM = /jsdom/i.test(window.navigator.userAgent);

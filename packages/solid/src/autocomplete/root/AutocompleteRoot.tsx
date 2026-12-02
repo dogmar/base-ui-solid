@@ -1,9 +1,11 @@
 import { createEffect, createMemo, createSignal, omit, untrack } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import { AriaCombobox, type AriaComboboxState } from '../../combobox/root/AriaCombobox';
+import { AriaCombobox } from '../../combobox/root/AriaCombobox';
+import type { AriaComboboxState } from '../../combobox/root/AriaCombobox';
 import { useCoreFilter } from '../../combobox/root/utils/useFilter';
 import type { BaseUIChangeEventDetails } from '../../internals/createBaseUIEventDetails';
-import { stringifyAsLabel, type Group } from '../../internals/resolveValueLabel';
+import { stringifyAsLabel } from '../../internals/resolveValueLabel';
+import type { Group } from '../../internals/resolveValueLabel';
 import { REASONS } from '../../internals/reasons';
 import type { RefObject } from '../../solid-utils/refs';
 

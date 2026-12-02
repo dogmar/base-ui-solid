@@ -286,6 +286,32 @@ export default defineConfig(
   },
   baseSpecRules,
   {
+    name: 'Base UI Solid',
+    files: ['packages/solid/**/*.{ts,tsx,mts}'],
+    rules: {
+      // Solid components run once; its reactive primitives are not React hooks.
+      ...Object.fromEntries(
+        baseConfig.flatMap((entry) =>
+          Object.keys(entry.rules ?? {})
+            .filter((rule) => rule.startsWith('react-hooks/'))
+            .map((rule) => [rule, 'off']),
+        ),
+      ),
+      'react-hooks/exhaustive-deps': 'off',
+      // Solid uses DOM property names and shorthand fragments, with no React runtime.
+      'react/no-unknown-property': 'off',
+      'react/jsx-fragments': 'off',
+      'react/jsx-no-useless-fragment': 'off',
+    },
+  },
+  {
+    files: ['packages/solid/**/*.test.{ts,tsx}'],
+    rules: {
+      // The Solid Testing Library renderer does not provide a user-event instance.
+      'base-ui-test/no-standalone-user-event-setup': 'off',
+    },
+  },
+  {
     name: 'MUI ESLint config for docs',
     files: [`docs/**/*${EXTENSION_TS}`],
     extends: createDocsConfig(),

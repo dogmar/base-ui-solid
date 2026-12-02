@@ -1,11 +1,15 @@
 import type { JSX } from '@solidjs/web';
 import type { IntrinsicTag, PolymorphicTagProps } from '../internals/polymorphic';
+import { ToolbarRoot as ToolbarRootImpl } from './root/ToolbarRoot';
+import { ToolbarGroup as ToolbarGroupImpl } from './group/ToolbarGroup';
+import { ToolbarButton as ToolbarButtonImpl } from './button/ToolbarButton';
+import { ToolbarLink as ToolbarLinkImpl } from './link/ToolbarLink';
+import { ToolbarInput as ToolbarInputImpl } from './input/ToolbarInput';
 
 // Each part is re-exported through an overloaded wrapper so `render="tag"` re-types its
 // attributes for that tag (see `internals/polymorphic.ts`).
 
 export { ToolbarSeparator as Separator } from './separator/ToolbarSeparator';
-import { ToolbarRoot as ToolbarRootImpl } from './root/ToolbarRoot';
 
 /**
  * A container for grouping a set of controls, such as buttons, toggle groups, or menus.
@@ -26,7 +30,6 @@ export declare namespace Root {
   export import State = ToolbarRootImpl.State;
   export import Props = ToolbarRootImpl.Props;
 }
-import { ToolbarGroup as ToolbarGroupImpl } from './group/ToolbarGroup';
 
 /**
  * Groups several toolbar items or toggles.
@@ -45,7 +48,6 @@ export declare namespace Group {
   export import State = ToolbarGroupImpl.State;
   export import Props = ToolbarGroupImpl.Props;
 }
-import { ToolbarButton as ToolbarButtonImpl } from './button/ToolbarButton';
 
 /**
  * A button that can be used as-is or as a trigger for other components.
@@ -64,7 +66,6 @@ export declare namespace Button {
   export import State = ToolbarButtonImpl.State;
   export import Props = ToolbarButtonImpl.Props;
 }
-import { ToolbarLink as ToolbarLinkImpl } from './link/ToolbarLink';
 
 /**
  * A link component.
@@ -83,7 +84,6 @@ export declare namespace Link {
   export import State = ToolbarLinkImpl.State;
   export import Props = ToolbarLinkImpl.Props;
 }
-import { ToolbarInput as ToolbarInputImpl } from './input/ToolbarInput';
 
 /**
  * A native input element that integrates with Toolbar keyboard navigation.

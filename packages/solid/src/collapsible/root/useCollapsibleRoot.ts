@@ -1,4 +1,5 @@
-import { createSignal, untrack, type Accessor } from 'solid-js';
+import { createSignal, untrack } from 'solid-js';
+import type { Accessor } from 'solid-js';
 import { useControlled } from '../../solid-utils/useControlled';
 import { useBaseUiId } from '../../internals/useBaseUiId';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';

@@ -340,7 +340,7 @@ export interface SelectItemState {
 
 export interface SelectItemProps
   extends NonNativeButtonProps, Omit<BaseUIComponentProps<'div', SelectItemState>, 'id'> {
-  children?: JSX.Element;
+  children?: JSX.Element | undefined;
   /**
    * A unique value that identifies this select item.
    * @default null

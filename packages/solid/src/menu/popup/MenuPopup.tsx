@@ -301,7 +301,7 @@ export function MenuPopup(props: MenuPopup.Props): JSX.Element {
 }
 
 export interface MenuPopupProps extends BaseUIComponentProps<'div', MenuPopupState> {
-  children?: JSX.Element;
+  children?: JSX.Element | undefined;
   /**
    * @ignore
    */

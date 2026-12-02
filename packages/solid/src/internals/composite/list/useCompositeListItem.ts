@@ -1,4 +1,5 @@
-import { createEffect, createSignal, onCleanup, untrack, type Accessor } from 'solid-js';
+import { createEffect, createSignal, onCleanup, untrack } from 'solid-js';
+import type { Accessor } from 'solid-js';
 import { useCompositeListContext } from './CompositeListContext';
 import type { CompositeMetadata } from './CompositeList';
 import type { RefObject } from '../../../solid-utils/refs';
@@ -97,7 +98,7 @@ export function useCompositeListItem<Metadata>(
     }
   });
 
-  onCleanup(() => {
+  void onCleanup(() => {
     unsubscribe();
     if (componentNode) {
       unregister(componentNode);

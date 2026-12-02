@@ -1,4 +1,3 @@
-/* eslint-disable react/jsx-fragments */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSignal, flush } from 'solid-js';
 import type { JSX } from '@solidjs/web';
@@ -945,7 +944,7 @@ describe.skipIf(!isJSDOM)('<Popover.Root /> with real timers', () => {
       });
     });
 
-    function renderPopoverWithMenuTriggers(onOpenChange?: PopoverRoot.Props['onOpenChange']) {
+    function setupPopoverWithMenuTriggers(onOpenChange?: PopoverRoot.Props['onOpenChange']) {
       const menuHandle = Menu.createHandle<number>();
       render(() => (
         <Popover.Root defaultOpen onOpenChange={onOpenChange}>
@@ -983,7 +982,7 @@ describe.skipIf(!isJSDOM)('<Popover.Root /> with real timers', () => {
 
     it('keeps the popover open while pressing between the triggers of a nested menu', async () => {
       const handlePopoverOpenChange = vi.fn();
-      const user = renderPopoverWithMenuTriggers(handlePopoverOpenChange);
+      const user = setupPopoverWithMenuTriggers(handlePopoverOpenChange);
       await settle();
 
       const menuTrigger1 = screen.getByRole('button', { name: 'Menu 1' });
@@ -1003,7 +1002,7 @@ describe.skipIf(!isJSDOM)('<Popover.Root /> with real timers', () => {
     });
 
     it('closes on Escape after a nested menu that switched triggers has closed', async () => {
-      const user = renderPopoverWithMenuTriggers();
+      const user = setupPopoverWithMenuTriggers();
       await settle();
 
       await user.click(screen.getByRole('button', { name: 'Menu 1' }));

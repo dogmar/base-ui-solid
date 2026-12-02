@@ -31,6 +31,7 @@ describe('<Toast.Portal />', () => {
 
     const portal = screen.getByTestId('portal');
     expect(portal.parentElement).toBe(document.body);
+    // eslint-disable-next-line testing-library/no-container -- Verify portal placement relative to the original render container.
     expect(container.contains(portal)).toBe(false);
     expect(portal.contains(screen.getByTestId('viewport'))).toBe(true);
   });

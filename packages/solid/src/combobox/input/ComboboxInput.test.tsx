@@ -173,6 +173,7 @@ describe('<Combobox.Input />', () => {
 
     // Single selection mode: the hidden input owns the name.
     expect(input).not.toHaveAttribute('name');
+    // eslint-disable-next-line testing-library/no-container -- Hidden inputs have no accessible role; inspect the native form control.
     const hidden = container.querySelector('input[name="fruit"]');
     expect(hidden).not.toBeNull();
 
@@ -181,6 +182,7 @@ describe('<Combobox.Input />', () => {
     await user.click(screen.getByText('banana'));
     await flushMicrotasks();
 
+    // eslint-disable-next-line testing-library/no-container -- Inspect native form serialization through the rendered form.
     const formData = new FormData(container.querySelector('form')!);
     expect(formData.get('fruit')).toBe('banana');
   });

@@ -1,4 +1,4 @@
-import { expect, vi } from 'vitest';
+import { expect, vi, describe, it } from 'vitest';
 import { createSignal, flush } from 'solid-js';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
@@ -94,12 +94,14 @@ describe('<Toolbar.Input />', () => {
   });
 
   describe('keyboard navigation', () => {
-    (
-      [
-        ['horizontal', ARROW_RIGHT, ARROW_LEFT],
-        ['vertical', ARROW_DOWN, ARROW_UP],
-      ] as const
-    ).forEach((entry) => {
+    describe.each(
+      (
+        [
+          ['horizontal', ARROW_RIGHT, ARROW_LEFT],
+          ['vertical', ARROW_DOWN, ARROW_UP],
+        ] as const
+      ).map((entry) => ({ entry })),
+    )('entry=$entry', ({ entry }) => {
       const [orientation, nextKey, prevKey] = entry;
 
       it(`orientation: ${orientation}`, async () => {

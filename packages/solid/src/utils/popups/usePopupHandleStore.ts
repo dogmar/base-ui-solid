@@ -1,4 +1,5 @@
-import { createMemo, createRenderEffect, createSignal, type Accessor } from 'solid-js';
+import { createMemo, createRenderEffect, createSignal } from 'solid-js';
+import type { Accessor } from 'solid-js';
 import type { PopupHandleStoreProvider } from './popupHandle';
 
 /**

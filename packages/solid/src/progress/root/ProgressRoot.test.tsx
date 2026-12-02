@@ -1,3 +1,4 @@
+import { describe, it, expect } from 'vitest';
 import { createSignal, flush } from 'solid-js';
 import { render, screen } from '@solidjs/testing-library';
 import { Progress } from '..';
@@ -21,8 +22,8 @@ function TestProgress(props: ProgressRoot.Props) {
 
 describe('<Progress.Root />', () => {
   it('renders a div', () => {
-    const { getByTestId } = render(() => <Progress.Root data-testid="root" value={50} />);
-    expect(getByTestId('root').tagName).toBe('DIV');
+    render(() => <Progress.Root data-testid="root" value={50} />);
+    expect(screen.getByTestId('root').tagName).toBe('DIV');
   });
 
   describe('ARIA attributes', () => {
@@ -65,12 +66,12 @@ describe('<Progress.Root />', () => {
       const [value, setValue] = createSignal<number | null>(null);
       render(() => <TestProgress value={value()} />);
       const progressbar = screen.getByRole('progressbar');
-      const value_ = screen.getByTestId('value');
+      const nextValue = screen.getByTestId('value');
       const indicator = screen.getByTestId('indicator');
       const parts = [
         progressbar,
         screen.getByTestId('label'),
-        value_,
+        nextValue,
         screen.getByTestId('track'),
         indicator,
       ];
@@ -82,7 +83,7 @@ describe('<Progress.Root />', () => {
       });
       expect(progressbar).not.toHaveAttribute('aria-valuenow');
       expect(progressbar).toHaveAttribute('aria-valuetext', 'indeterminate progress');
-      expect(value_).toBeEmptyDOMElement();
+      expect(nextValue).toBeEmptyDOMElement();
       expect(indicator.style.width).toBe('');
 
       setValue(50);
@@ -93,7 +94,7 @@ describe('<Progress.Root />', () => {
         expect(part).not.toHaveAttribute('data-complete');
       });
       expect(progressbar).toHaveAttribute('aria-valuenow', '50');
-      expect(value_.textContent).toBe(formatPercent(0.5));
+      expect(nextValue.textContent).toBe(formatPercent(0.5));
       expect(indicator.style.width).toBe('50%');
 
       setValue(100);
@@ -104,7 +105,7 @@ describe('<Progress.Root />', () => {
         expect(part).toHaveAttribute('data-complete');
       });
       expect(progressbar).toHaveAttribute('aria-valuenow', '100');
-      expect(value_.textContent).toBe(formatPercent(1));
+      expect(nextValue.textContent).toBe(formatPercent(1));
       expect(indicator.style.width).toBe('100%');
 
       setValue(null);
@@ -116,7 +117,7 @@ describe('<Progress.Root />', () => {
       });
       expect(progressbar).not.toHaveAttribute('aria-valuenow');
       expect(progressbar).toHaveAttribute('aria-valuetext', 'indeterminate progress');
-      expect(value_).toBeEmptyDOMElement();
+      expect(nextValue).toBeEmptyDOMElement();
       expect(indicator.style.width).toBe('');
     });
   });
@@ -364,7 +365,7 @@ describe('<Progress.Root />', () => {
 
   describe('rendering', () => {
     it('supports className merging and the render prop', () => {
-      const { getByTestId } = render(() => (
+      render(() => (
         <Progress.Root
           data-testid="root"
           value={50}
@@ -372,7 +373,7 @@ describe('<Progress.Root />', () => {
           render={(props, state) => <section {...props} data-state-status={state.status} />}
         />
       ));
-      const root = getByTestId('root');
+      const root = screen.getByTestId('root');
       expect(root.tagName).toBe('SECTION');
       expect(root).toHaveAttribute('role', 'progressbar');
       expect(root.classList.contains('status-progressing')).toBe(true);
@@ -384,7 +385,9 @@ describe('<Progress.Root />', () => {
       render(() => (
         <Progress.Root
           value={50}
-          ref={(el: HTMLElement | null) => (called = el)}
+          ref={(el: HTMLElement | null) => {
+            called = el;
+          }}
           data-testid="root"
         />
       ));

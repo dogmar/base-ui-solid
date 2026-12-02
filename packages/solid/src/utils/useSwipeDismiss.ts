@@ -1,4 +1,5 @@
-import { createSignal, untrack, type Accessor } from 'solid-js';
+import { createSignal, untrack } from 'solid-js';
+import type { Accessor } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { ownerDocument } from '../base-utils/owner';
 import { clamp } from '../base-utils/clamp';
@@ -657,7 +658,9 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
       if (currentDisplacement > swipeThreshold) {
         cancelledSwipe = false;
         setCurrentSwipeDirection(direction);
-      } else if (shouldCancelReverseSwipe(directions(), maxSwipeDisplacement, currentDisplacement)) {
+      } else if (
+        shouldCancelReverseSwipe(directions(), maxSwipeDisplacement, currentDisplacement)
+      ) {
         // Mark that a change-of-mind has occurred
         cancelledSwipe = true;
       }

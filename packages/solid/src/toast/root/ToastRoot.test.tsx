@@ -1,4 +1,3 @@
-/* eslint-disable react/jsx-fragments */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createSignal, flush, For, Show } from 'solid-js';
 import { Portal } from '@solidjs/web';

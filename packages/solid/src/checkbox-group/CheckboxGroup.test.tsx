@@ -1,3 +1,4 @@
+import { describe, it, expect } from 'vitest';
 import { createSignal, flush, Show } from 'solid-js';
 import { render, screen, fireEvent, waitFor } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
@@ -938,8 +939,9 @@ describe('<CheckboxGroup />', () => {
       expect(new Set(ids).size).toBe(ids.length);
     }
 
-    [false, true].forEach((nativeButton) => {
-      it(`keeps checkbox ids unique when the group shares one Field.Root (nativeButton=${nativeButton})`, async () => {
+    it.each([false, true].map((nativeButton) => ({ nativeButton })))(
+      'keeps checkbox ids unique when the group shares one Field.Root (nativeButton=$nativeButton)',
+      async ({ nativeButton }) => {
         render(() => (
           <Field.Root name="apples">
             <Field.Label>Apples</Field.Label>
@@ -977,11 +979,12 @@ describe('<CheckboxGroup />', () => {
             screen.getByTestId('gala').id,
           ]);
         });
-      });
-    });
+      },
+    );
 
-    [false, true].forEach((nativeButton) => {
-      it(`keeps ids unique without allValues in a shared Field.Root (nativeButton=${nativeButton})`, async () => {
+    it.each([false, true].map((nativeButton) => ({ nativeButton })))(
+      'keeps ids unique without allValues in a shared Field.Root (nativeButton=$nativeButton)',
+      async ({ nativeButton }) => {
         render(() => (
           <Field.Root name="apples">
             <Field.Label>Apples</Field.Label>
@@ -1003,8 +1006,8 @@ describe('<CheckboxGroup />', () => {
         await waitFor(() => {
           expectUniqueIds(nativeButton ? 3 : 5);
         });
-      });
-    });
+      },
+    );
 
     it('labels the group rather than pointing Field.Label at one checkbox inside it', async () => {
       render(() => (

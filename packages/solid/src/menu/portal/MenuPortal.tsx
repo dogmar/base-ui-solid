@@ -1,11 +1,12 @@
 import { createSignal, omit, Show } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import { type BaseUIComponentProps } from '../../internals/types';
+import type { BaseUIComponentProps } from '../../internals/types';
 import { ownerVisuallyHidden } from '../../internals/constants';
 import { useMenuRootContext } from '../root/MenuRootContext';
 import { MenuPortalContext } from './MenuPortalContext';
 import { IsolatedFloatingPortalLite } from '../../utils/popups/portal/IsolatedFloatingPortalLite';
-import { applyRef, type RefObject } from '../../solid-utils/refs';
+import { applyRef } from '../../solid-utils/refs';
+import type { RefObject } from '../../solid-utils/refs';
 
 /**
  * A portal element that moves the popup to a different part of the DOM.

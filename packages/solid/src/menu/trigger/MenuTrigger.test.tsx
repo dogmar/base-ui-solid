@@ -100,7 +100,7 @@ describe('<Menu.Trigger />', () => {
     fireEvent.click(trigger);
     await flushMicrotasks();
 
-    expect(screen.queryByRole('menu')).not.toBeNull();
+    expect(screen.getByRole('menu')).not.toBeNull();
     expect(trigger).toHaveAttribute('aria-expanded', 'true');
   });
 
@@ -127,7 +127,7 @@ describe('<Menu.Trigger />', () => {
     fireEvent.click(trigger);
     await flushMicrotasks();
 
-    expect(screen.queryByRole('menu')).not.toBeNull();
+    expect(screen.getByRole('menu')).not.toBeNull();
     expect(trigger.previousElementSibling).toHaveAttribute('data-base-ui-focus-guard');
     expect(trigger).toHaveFocus();
   });

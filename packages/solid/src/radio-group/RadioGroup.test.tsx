@@ -1,11 +1,12 @@
-import { expect, vi } from 'vitest';
+import { expect, vi, describe, it } from 'vitest';
 import { Show, createSignal, flush } from 'solid-js';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
 import { Radio } from '../radio';
 import { Field } from '../field';
 import { Form } from '../form';
-import { DirectionProvider, type TextDirection } from '../direction-provider';
+import { DirectionProvider } from '../direction-provider';
+import type { TextDirection } from '../direction-provider';
 import { RadioGroup } from '.';
 
 async function flushMicrotasks() {

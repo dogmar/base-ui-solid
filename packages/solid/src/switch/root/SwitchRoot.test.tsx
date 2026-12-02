@@ -1,3 +1,4 @@
+import { describe, it, expect } from 'vitest';
 import { createSignal, flush, Show } from 'solid-js';
 import { render, screen, fireEvent, waitFor } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
@@ -63,8 +64,9 @@ describe('<Switch.Root />', () => {
       expect(switchElement).toHaveAttribute('aria-checked', 'false');
     });
 
-    ['Enter', 'Space'].forEach((key) => {
-      it(`can be activated with ${key} key`, async () => {
+    it.each(['Enter', 'Space'].map((key) => ({ key })))(
+      'can be activated with $key key',
+      async ({ key }) => {
         render(() => <Switch.Root />);
 
         const switchEl = screen.getByRole('switch');
@@ -76,8 +78,8 @@ describe('<Switch.Root />', () => {
         await userEvent.keyboard(`[${key}]`);
         flush();
         expect(switchEl).toHaveAttribute('aria-checked', 'true');
-      });
-    });
+      },
+    );
   });
 
   describe('extra props', () => {
@@ -163,6 +165,7 @@ describe('<Switch.Root />', () => {
   describe('hidden input', () => {
     it('grows to a 1px box when reported invalid', () => {
       const { container } = render(() => <Switch.Root required />);
+      // eslint-disable-next-line testing-library/no-container -- Hidden inputs have no accessible role; inspect the native form control.
       const input = container.querySelector<HTMLInputElement>('input[aria-hidden]')!;
       input.setCustomValidity('Invalid');
       expect(input.style.width).not.toBe('1px');
@@ -486,6 +489,7 @@ describe('<Switch.Root />', () => {
         <Switch.Root name="test-switch" uncheckedValue="off" defaultChecked={false} />
       ));
 
+      // eslint-disable-next-line testing-library/no-container -- Hidden inputs have no accessible role; inspect the native form control.
       const hidden = container.querySelector<HTMLInputElement>('input[type="hidden"]');
       expect(hidden).not.toBe(null);
       expect(hidden).toHaveAttribute('name', 'test-switch');
@@ -494,16 +498,19 @@ describe('<Switch.Root />', () => {
       screen.getByRole('switch').click();
       flush();
 
+      // eslint-disable-next-line testing-library/no-container -- Hidden inputs have no accessible role; inspect the native form control.
       expect(container.querySelector('input[type="hidden"]')).toBe(null);
 
       screen.getByRole('switch').click();
       flush();
 
+      // eslint-disable-next-line testing-library/no-container -- Hidden inputs have no accessible role; inspect the native form control.
       expect(container.querySelector<HTMLInputElement>('input[type="hidden"]')!.value).toBe('off');
     });
 
     it('does not render the unchecked hidden input without a name', () => {
       const { container } = render(() => <Switch.Root uncheckedValue="off" />);
+      // eslint-disable-next-line testing-library/no-container -- Hidden inputs have no accessible role; inspect the native form control.
       expect(container.querySelector('input[type="hidden"]')).toBe(null);
     });
 
@@ -512,6 +519,7 @@ describe('<Switch.Root />', () => {
         <Switch.Root name="test-switch" uncheckedValue="off" disabled />
       ));
 
+      // eslint-disable-next-line testing-library/no-container -- Hidden inputs have no accessible role; inspect the native form control.
       const hidden = container.querySelector<HTMLInputElement>('input[type="hidden"]');
       expect(hidden).toBeDisabled();
     });

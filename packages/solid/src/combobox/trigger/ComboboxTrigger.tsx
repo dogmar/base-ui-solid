@@ -1,7 +1,7 @@
 import { omit, untrack } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { ownerDocument } from '../../base-utils/owner';
-import { BaseUIComponentProps, HTMLProps, NativeButtonProps } from '../../internals/types';
+import type { BaseUIComponentProps, HTMLProps, NativeButtonProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { useButton } from '../../internals/use-button';
 import { useComboboxInputValueContext, useComboboxRootContext } from '../root/ComboboxRootContext';
@@ -82,7 +82,7 @@ export function ComboboxTrigger(componentProps: ComboboxTrigger.Props): JSX.Elem
   const listEmpty = useListEmpty();
   const popupSide = usePopupSide(store);
 
-  useLabelableId({
+  void useLabelableId({
     get id() {
       return untrack(inputInsidePopup) ? (componentProps.id as string | undefined) : undefined;
     },

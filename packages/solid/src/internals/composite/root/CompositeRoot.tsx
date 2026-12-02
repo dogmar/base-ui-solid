@@ -1,7 +1,8 @@
 import { omit, untrack } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { EMPTY_ARRAY, EMPTY_OBJECT } from '../../../base-utils/empty';
-import { CompositeList, type CompositeMetadata } from '../list/CompositeList';
+import { CompositeList } from '../list/CompositeList';
+import type { CompositeMetadata } from '../list/CompositeList';
 import { useCompositeRoot } from './useCompositeRoot';
 import { CompositeRootContext } from './CompositeRootContext';
 import { useRenderElement } from '../../useRenderElement';

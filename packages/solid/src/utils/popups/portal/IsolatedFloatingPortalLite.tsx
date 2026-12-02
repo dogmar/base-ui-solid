@@ -1,14 +1,13 @@
-/* eslint-disable react/jsx-fragments */
 import { createRenderEffect, createSignal, omit, Show } from 'solid-js';
-import { isServer, Portal, type JSX } from '@solidjs/web';
-import { type BaseUIComponentProps, type HTMLProps } from '../../../internals/types';
-import {
-  useRenderElement,
-  type UseRenderElementComponentProps,
-} from '../../../internals/useRenderElement';
+import { isServer, Portal } from '@solidjs/web';
+import type { JSX } from '@solidjs/web';
+import type { BaseUIComponentProps, HTMLProps } from '../../../internals/types';
+import { useRenderElement } from '../../../internals/useRenderElement';
+import type { UseRenderElementComponentProps } from '../../../internals/useRenderElement';
 import { useBaseUiId } from '../../../internals/useBaseUiId';
 import { IsolateChildren } from '../../../solid-utils/isolateChildren';
-import { createRef, type RefObject } from '../../../solid-utils/refs';
+import { createRef } from '../../../solid-utils/refs';
+import type { RefObject } from '../../../solid-utils/refs';
 import { usePortalContext } from './FloatingPortal';
 
 type PortalContainer = HTMLElement | ShadowRoot | RefObject<HTMLElement | ShadowRoot | null> | null;

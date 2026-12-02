@@ -1,5 +1,6 @@
 import { omit, Show } from 'solid-js';
-import { Portal, type JSX } from '@solidjs/web';
+import { Portal } from '@solidjs/web';
+import type { JSX } from '@solidjs/web';
 import { platform } from '../../base-utils/platform';
 import { ownerDocument } from '../../base-utils/owner';
 import { useNumberFieldRootContext } from '../root/NumberFieldRootContext';

@@ -1,8 +1,8 @@
 import { createEffect, createRenderEffect, onCleanup } from 'solid-js';
+import { isElement } from '@floating-ui/utils/dom';
 import { addEventListener } from '../../../base-utils/addEventListener';
 import { mergeCleanups } from '../../../base-utils/mergeCleanups';
 import { useTimeout } from '../../../solid-utils/timers';
-import { isElement } from '@floating-ui/utils/dom';
 import { createChangeEventDetails } from '../../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../../internals/reasons';
 import type { PopupInteractionStore } from '../types';

@@ -9,10 +9,11 @@ import { PopupTree, PopupTreeNode, usePopupNodeId } from '../tree/PopupTree';
 import {
   getGridNavigatedIndex,
   isIndexOutOfListBounds,
-  type DisabledIndices,
 } from '../../../internals/composite/listIndex';
+import type { DisabledIndices } from '../../../internals/composite/listIndex';
 import { useFloating } from '../../../../test/floating-ui-tests/useFloating';
-import { useListNavigation, type UseListNavigationProps } from './useListNavigation';
+import { useListNavigation } from './useListNavigation';
+import type { UseListNavigationProps } from './useListNavigation';
 
 async function settle() {
   for (let i = 0; i < 3; i += 1) {
@@ -131,18 +132,17 @@ function App(
       // The real floating elements have `tabindex="-1"`; jsdom needs it for
       // `.focus()` on the container to take effect.
       <div role="menu" tabindex={-1} ref={refs.setFloating} {...(nav.floating ?? {})}>
-        <ul>
+        <ul role="listbox" id="test-listbox">
           <For each={['one', 'two', 'three']}>
             {(string, index) => (
               <li
+                role="option"
                 data-testid={`item-${index()}`}
                 aria-selected={activeIndex() === index() ? 'true' : 'false'}
                 style={
-                  index() === 0
-                    ? props.hideFirstItem
-                      ? { display: 'none' }
-                      : props.firstItemStyle
-                    : undefined
+                  index() === 0 && props.hideFirstItem
+                    ? { display: 'none' }
+                    : index() === 0 && props.firstItemStyle
                 }
                 tabindex={-1}
                 aria-disabled={isItemDisabled(index()) ? 'true' : undefined}
@@ -1302,10 +1302,11 @@ describe('useListNavigation', () => {
         });
         return (
           <div role="menu" tabindex={-1} ref={refs.setFloating} {...(nav.floating ?? {})}>
-            <ul>
+            <ul role="listbox" id="test-listbox">
               <For each={['one', 'two', 'three']}>
                 {(string, index) => (
                   <li
+                    role="option"
                     data-testid={`item-${index()}`}
                     aria-selected={activeIndex() === index() ? 'true' : 'false'}
                     tabindex={-1}
@@ -1325,7 +1326,13 @@ describe('useListNavigation', () => {
 
       return (
         <>
-          <input role="combobox" ref={refs.setReference} {...(nav.reference ?? {})} />
+          <input
+            role="combobox"
+            aria-expanded={open() ? 'true' : 'false'}
+            aria-controls="test-listbox"
+            ref={refs.setReference}
+            {...(nav.reference ?? {})}
+          />
           <Show when={open()}>
             <Menu />
           </Show>

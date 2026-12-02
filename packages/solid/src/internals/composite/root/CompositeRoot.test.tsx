@@ -1,4 +1,4 @@
-import { expect, vi } from 'vitest';
+import { expect, vi, describe, it } from 'vitest';
 import { createSignal, flush, Show } from 'solid-js';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
 import { DirectionProvider } from '../../../direction-provider';

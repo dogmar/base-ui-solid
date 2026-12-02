@@ -1,12 +1,5 @@
-import {
-  createEffect,
-  createMemo,
-  createSignal,
-  omit,
-  untrack,
-  Show,
-  type Accessor,
-} from 'solid-js';
+import { createEffect, createMemo, createSignal, omit, untrack, Show } from 'solid-js';
+import type { Accessor } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { clamp } from '../../base-utils/clamp';
 import { warn } from '../../base-utils/warn';
@@ -180,7 +173,6 @@ export function OTPFieldRoot(componentProps: OTPFieldRoot.Props): JSX.Element {
 
   /* istanbul ignore else -- `process.env.NODE_ENV` is a build-time constant under test */
   if (process.env.NODE_ENV !== 'production') {
-    // eslint-disable-next-line react-hooks/rules-of-hooks
     useOTPFieldRootDevWarnings({
       inputCount,
       length,

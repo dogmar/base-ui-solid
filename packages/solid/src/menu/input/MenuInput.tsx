@@ -11,7 +11,8 @@ import { useFilterDropdownValueContext } from '../../filter-dropdown/root/Filter
 import { useMenuFilterKeyDown } from '../filter-root/useMenuFilterKeyDown';
 import { useMenuFilterPart } from '../filter-root/MenuFilterContext';
 import { useMenuRootContext } from '../root/MenuRootContext';
-import { applyRef, type RefInput } from '../../solid-utils/refs';
+import { applyRef } from '../../solid-utils/refs';
+import type { RefInput } from '../../solid-utils/refs';
 import type { HTMLProps } from '../../internals/types';
 
 /**

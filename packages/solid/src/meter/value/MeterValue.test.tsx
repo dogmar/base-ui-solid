@@ -1,3 +1,4 @@
+import { describe, it, expect } from 'vitest';
 import { createSignal, flush } from 'solid-js';
 import { render, screen } from '@solidjs/testing-library';
 import { Meter } from '..';

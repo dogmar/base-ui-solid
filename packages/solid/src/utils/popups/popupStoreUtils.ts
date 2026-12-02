@@ -1,4 +1,5 @@
-import { createRenderEffect, onCleanup, untrack, type Accessor } from 'solid-js';
+import { createRenderEffect, onCleanup, untrack } from 'solid-js';
+import type { Accessor } from 'solid-js';
 import { EMPTY_OBJECT } from '../../base-utils/empty';
 import type { InteractionType } from '../../base-utils/useEnhancedClickHandler';
 import { FOCUSABLE_ATTRIBUTE } from './constants';

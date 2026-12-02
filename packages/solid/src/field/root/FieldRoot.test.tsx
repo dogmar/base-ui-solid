@@ -1,3 +1,4 @@
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { createSignal, flush, Show } from 'solid-js';
 import { render, screen, waitFor, fireEvent } from '@solidjs/testing-library';
 import { Field } from '../index';
@@ -53,14 +54,14 @@ describe('<Field.Root />', () => {
     });
 
     it('suppresses computed validity while disabled', () => {
-      const { getByTestId } = render(() => (
+      render(() => (
         <Field.Root data-testid="field" disabled validationMode="onChange" validate={() => 'error'}>
           <Field.Control data-testid="control" />
         </Field.Root>
       ));
 
-      expect(getByTestId('field')).not.toHaveAttribute('data-valid');
-      expect(getByTestId('field')).not.toHaveAttribute('data-invalid');
+      expect(screen.getByTestId('field')).not.toHaveAttribute('data-valid');
+      expect(screen.getByTestId('field')).not.toHaveAttribute('data-invalid');
     });
   });
 
@@ -106,26 +107,26 @@ describe('<Field.Root />', () => {
       expect(control).not.toHaveAttribute('aria-invalid');
     });
 
-    (
-      [
-        ['empty string', ''],
-        ['null', null],
-        ['undefined', undefined],
-        ['empty array', [] as string[]],
-      ] as const
-    ).forEach(([label, result]) => {
-      it(`treats ${label} result as valid`, () => {
-        render(() => (
-          <Field.Root data-testid="field" validationMode="onChange" validate={() => result as any}>
-            <Field.Control data-testid="control" />
-          </Field.Root>
-        ));
+    it.each(
+      (
+        [
+          ['empty string', ''],
+          ['null', null],
+          ['undefined', undefined],
+          ['empty array', [] as string[]],
+        ] as const
+      ).map(([label, result]) => ({ label, result })),
+    )('treats $label result as valid', ({ result }) => {
+      render(() => (
+        <Field.Root data-testid="field" validationMode="onChange" validate={() => result as any}>
+          <Field.Control data-testid="control" />
+        </Field.Root>
+      ));
 
-        fireEvent.input(screen.getByTestId('control'), { target: { value: 'a' } });
-        flush();
+      fireEvent.input(screen.getByTestId('control'), { target: { value: 'a' } });
+      flush();
 
-        expect(screen.getByTestId('field')).toHaveAttribute('data-valid', '');
-      });
+      expect(screen.getByTestId('field')).toHaveAttribute('data-valid', '');
     });
 
     it('supports async validation', async () => {

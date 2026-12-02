@@ -5,6 +5,7 @@ import type { IntrinsicTag, PolymorphicTagProps } from '../internals/polymorphic
 // attributes for that tag (see `internals/polymorphic.ts`).
 
 import { FieldsetRoot as FieldsetRootImpl } from './root/FieldsetRoot';
+import { FieldsetLegend as FieldsetLegendImpl } from './legend/FieldsetLegend';
 
 /**
  * Groups a shared legend with related controls.
@@ -23,7 +24,6 @@ export declare namespace Root {
   export import State = FieldsetRootImpl.State;
   export import Props = FieldsetRootImpl.Props;
 }
-import { FieldsetLegend as FieldsetLegendImpl } from './legend/FieldsetLegend';
 
 /**
  * An accessible label that is automatically associated with the fieldset.

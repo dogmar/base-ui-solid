@@ -1,4 +1,3 @@
-/* eslint-disable react/jsx-fragments */
 import { createRenderEffect, omit, onCleanup, untrack, Show } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import type { InteractionType } from '../../base-utils/useEnhancedClickHandler';

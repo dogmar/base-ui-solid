@@ -1,3 +1,4 @@
+import { describe, it, expect } from 'vitest';
 import { createSignal, flush } from 'solid-js';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
 import { Separator } from '../separator';
@@ -318,7 +319,7 @@ describe('useRenderElement inputs', () => {
   it('calls handlers from a function entry with the element as `this`', () => {
     // A function entry's output is used unwrapped, so its handlers see the element as `this`,
     // as they did when the merged object was spread directly.
-    let receiver: unknown;
+    const receiver = vi.fn();
     function Part() {
       return useRenderElement(
         'button',
@@ -327,7 +328,7 @@ describe('useRenderElement inputs', () => {
           props: [
             () => ({
               onClick(this: unknown) {
-                receiver = this;
+                receiver(this);
               },
             }),
           ],
@@ -338,7 +339,7 @@ describe('useRenderElement inputs', () => {
     const button = container.firstElementChild as HTMLElement;
     fireEvent.click(button);
 
-    expect(receiver).toBe(button);
+    expect(receiver).toHaveBeenCalledExactlyOnceWith(button);
   });
 
   it('does not run function entries while disabled', () => {

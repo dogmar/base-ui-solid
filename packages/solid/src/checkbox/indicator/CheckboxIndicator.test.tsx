@@ -1,3 +1,4 @@
+import { describe, beforeEach, it, expect } from 'vitest';
 import { render, screen } from '@solidjs/testing-library';
 import { Checkbox } from '../index';
 import { CheckboxRootContext } from '../root/CheckboxRootContext';

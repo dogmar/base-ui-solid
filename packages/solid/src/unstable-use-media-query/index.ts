@@ -1,4 +1,5 @@
-import { createSignal, onCleanup, type Accessor } from 'solid-js';
+import { createSignal, onCleanup } from 'solid-js';
+import type { Accessor } from 'solid-js';
 import { addEventListener } from '../base-utils/addEventListener';
 
 /**
@@ -28,7 +29,7 @@ export function useMediaQuery(query: string, options: useMediaQuery.Options): Ac
   const removeListener = addEventListener(mediaQueryList, 'change', () => {
     setMatches(mediaQueryList.matches);
   });
-  onCleanup(removeListener);
+  void onCleanup(removeListener);
 
   return matches;
 }

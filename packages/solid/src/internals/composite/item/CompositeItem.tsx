@@ -52,7 +52,7 @@ export interface CompositeItemProps<Metadata, State extends Record<string, any>>
   BaseUIComponentProps<any, State>,
   'render' | 'className' | 'class' | 'style'
 > {
-  children?: JSX.Element;
+  children?: JSX.Element | undefined;
   metadata?: Metadata | undefined;
   refs?: Ref<HTMLElement>[] | undefined;
   props?: Array<Record<string, any> | (() => Record<string, any>)> | undefined;

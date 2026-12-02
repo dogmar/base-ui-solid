@@ -1,14 +1,13 @@
-/* eslint-disable react/jsx-fragments */
 import { createEffect, createRenderEffect, omit, onCleanup, untrack, Show } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { rectToClientRect } from '@floating-ui/utils';
+import { platform as floatingPlatform } from '@floating-ui/dom';
+import type { ClientRectObject } from '@floating-ui/utils';
 import { addEventListener } from '../../base-utils/addEventListener';
 import { platform } from '../../base-utils/platform';
 import { ownerDocument, ownerWindow } from '../../base-utils/owner';
 import type { InteractionType } from '../../base-utils/useEnhancedClickHandler';
 import { clamp } from '../../base-utils/clamp';
-import { platform as floatingPlatform } from '@floating-ui/dom';
-import type { ClientRectObject } from '@floating-ui/utils';
 import { FloatingFocusManager } from '../../utils/popups/focus/FloatingFocusManager';
 import type { FloatingFocusManagerProps } from '../../utils/popups/focus/FloatingFocusManager';
 import type { BaseUIComponentProps, HTMLProps } from '../../internals/types';
@@ -20,7 +19,8 @@ import { useSelectPositionerContext } from '../positioner/SelectPositionerContex
 import { styleDisableScrollbar } from '../../utils/styles';
 import { useOpenChangeComplete } from '../../internals/useOpenChangeComplete';
 import { useRenderElement } from '../../internals/useRenderElement';
-import { clearStyles, LIST_FUNCTIONAL_STYLES, type PositionerInlineStyles } from './utils';
+import { clearStyles, LIST_FUNCTIONAL_STYLES } from './utils';
+import type { PositionerInlineStyles } from './utils';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
 import { useToolbarRootContext } from '../../toolbar/root/ToolbarRootContext';
@@ -185,7 +185,7 @@ export function SelectPopupPlain(componentProps: SelectPopupPlainProps): JSX.Ele
   };
 
   store.context.scrollHandlerRef.current = handleScroll;
-  onCleanup(() => {
+  void onCleanup(() => {
     if (store.context.scrollHandlerRef.current === handleScroll) {
       store.context.scrollHandlerRef.current = null;
     }
@@ -578,7 +578,7 @@ export function SelectPopup(props: SelectPopup.Props): JSX.Element {
 }
 
 export interface SelectPopupProps extends BaseUIComponentProps<'div', SelectPopupState> {
-  children?: JSX.Element;
+  children?: JSX.Element | undefined;
   /**
    * Determines the element to focus when the select popup is closed.
    *

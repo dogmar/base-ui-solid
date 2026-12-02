@@ -1,11 +1,5 @@
-import {
-  createEffect,
-  createRenderEffect,
-  createSignal,
-  onCleanup,
-  untrack,
-  type Accessor,
-} from 'solid-js';
+import { createEffect, createRenderEffect, createSignal, onCleanup, untrack } from 'solid-js';
+import type { Accessor } from 'solid-js';
 import { addEventListener } from '../../base-utils/addEventListener';
 import { AnimationFrame } from '../../base-utils/useAnimationFrame';
 import { Timeout } from '../../base-utils/useTimeout';
@@ -16,7 +10,8 @@ import { createChangeEventDetails } from '../../internals/createBaseUIEventDetai
 import { REASONS } from '../../internals/reasons';
 import { useOpenChangeComplete } from '../../internals/useOpenChangeComplete';
 import { useAnimationsFinished } from '../../internals/useAnimationsFinished';
-import { applyRef, createRef, type RefCallback, type RefInput } from '../../solid-utils/refs';
+import { applyRef, createRef } from '../../solid-utils/refs';
+import type { RefCallback, RefInput } from '../../solid-utils/refs';
 import * as CollapsiblePanelDataAttributes from './CollapsiblePanelDataAttributes';
 import type { CollapsibleRoot } from '../root/CollapsibleRoot';
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
@@ -140,7 +135,7 @@ export function useCollapsiblePanel(
     },
   );
 
-  onCleanup(() => {
+  void onCleanup(() => {
     restorePendingTemporaryStyle();
   });
 

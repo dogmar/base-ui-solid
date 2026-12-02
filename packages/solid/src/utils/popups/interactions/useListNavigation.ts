@@ -1,8 +1,8 @@
 import { createRenderEffect, untrack } from 'solid-js';
+import { isElement, isHTMLElement } from '@floating-ui/utils/dom';
 import { ownerDocument } from '../../../base-utils/owner';
 import { platform } from '../../../base-utils/platform';
 import { activeElement, contains, getTarget } from '../../../base-utils/shadowDom';
-import { isElement, isHTMLElement } from '@floating-ui/utils/dom';
 import { createChangeEventDetails } from '../../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../../internals/reasons';
 import type { HTMLProps } from '../../../internals/types';
@@ -15,7 +15,6 @@ import {
   getNextListIndex,
   isIndexOutOfListBounds,
 } from '../../../internals/composite/listIndex';
-import type { DisabledIndices } from '../../../internals/composite/listIndex';
 import type { gridNavigation } from './gridNavigation';
 import { ARROW_DOWN, ARROW_LEFT, ARROW_RIGHT, ARROW_UP } from '../constants';
 import { getFloatingFocusElement, isTypeableCombobox, isTypeableElement } from '../element';

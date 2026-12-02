@@ -1,4 +1,3 @@
-/* eslint-disable react/jsx-fragments */
 import { createMemo, omit, untrack, Show } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { usePopoverRootContext } from '../root/PopoverRootContext';

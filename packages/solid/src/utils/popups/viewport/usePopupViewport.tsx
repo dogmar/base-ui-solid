@@ -7,13 +7,13 @@ import {
   onCleanup,
   Show,
   untrack,
-  type Accessor,
 } from 'solid-js';
+import type { Accessor } from 'solid-js';
 import type { JSX } from '@solidjs/web';
+import type { Dimensions } from '@floating-ui/dom';
 import { ownerDocument } from '../../../base-utils/owner';
 import { useAnimationFrame } from '../../../solid-utils/timers';
 import { createRef } from '../../../solid-utils/refs';
-import type { Dimensions } from '@floating-ui/dom';
 import { useAnimationsFinished } from '../../../internals/useAnimationsFinished';
 import type { StateAttributesMapping } from '../../../internals/getStateAttributesProps';
 import { useDirection } from '../../../internals/direction-context/DirectionContext';

@@ -4,7 +4,8 @@ import type { JSX } from '@solidjs/web';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
 import { firePointer, isJSDOM } from '#test-utils';
 import { createRef } from '../solid-utils/refs';
-import { getDisplacement, useSwipeDismiss, type UseSwipeDismissOptions } from './useSwipeDismiss';
+import { getDisplacement, useSwipeDismiss } from './useSwipeDismiss';
+import type { UseSwipeDismissOptions } from './useSwipeDismiss';
 
 async function settle() {
   flush();

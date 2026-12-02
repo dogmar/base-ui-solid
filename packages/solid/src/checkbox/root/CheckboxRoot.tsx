@@ -4,7 +4,8 @@ import { EMPTY_OBJECT } from '../../base-utils/empty';
 import { ownerWindow } from '../../base-utils/owner';
 import { getDefaultFormSubmitter } from '../../base-utils/getDefaultFormSubmitter';
 import { useControlled } from '../../solid-utils/useControlled';
-import { applyRef, createRef, type RefInput } from '../../solid-utils/refs';
+import { applyRef, createRef } from '../../solid-utils/refs';
+import type { RefInput } from '../../solid-utils/refs';
 import { visuallyHiddenInput, visuallyHiddenInputPinned } from '../../solid-utils/visuallyHidden';
 import { getCheckboxStateAttributesMapping } from '../utils/getCheckboxStateAttributesMapping';
 import { dispatchClickWithModifiers } from '../../utils/dispatchClickWithModifiers';
@@ -206,7 +207,7 @@ export function CheckboxRoot(componentProps: CheckboxRoot.Props): JSX.Element {
     );
     syncInputValueAttribute(element, untrack(hiddenInputValue));
   };
-  onCleanup(() => {
+  void onCleanup(() => {
     handleInputRef(null);
   });
 
@@ -267,13 +268,13 @@ export function CheckboxRoot(componentProps: CheckboxRoot.Props): JSX.Element {
   // the native "on" submission value applies; Solid's reactive `value` binding
   // writes the property (coercing undefined to ""), so manage the attribute
   // manually instead.
-  const hiddenInputValue = () => {
+  function hiddenInputValue() {
     const valueProp = componentProps.value;
     if (valueProp === undefined) {
       return undefined;
     }
     return (groupContext ? checked() && valueProp : valueProp) || '';
-  };
+  }
 
   function syncInputValueAttribute(
     element: HTMLInputElement | null,

@@ -1,4 +1,4 @@
-import { expect } from 'vitest';
+import { expect, describe, it } from 'vitest';
 import { flush } from 'solid-js';
 import { render, screen } from '@solidjs/testing-library';
 import { Toolbar } from '..';
@@ -12,13 +12,19 @@ async function flushMicrotasks() {
 }
 
 describe('<Toolbar.Separator />', () => {
-  (
-    [
-      ['horizontal', 'vertical'],
-      ['vertical', 'horizontal'],
-    ] as const
-  ).forEach(([separatorOrientation, toolbarOrientation]) => {
-    it(`uses a ${separatorOrientation} separator in a ${toolbarOrientation} toolbar`, async () => {
+  it.each(
+    (
+      [
+        ['horizontal', 'vertical'],
+        ['vertical', 'horizontal'],
+      ] as const
+    ).map(([separatorOrientation, toolbarOrientation]) => ({
+      separatorOrientation,
+      toolbarOrientation,
+    })),
+  )(
+    'uses a $separatorOrientation separator in a $toolbarOrientation toolbar',
+    async ({ separatorOrientation, toolbarOrientation }) => {
       render(() => (
         <Toolbar.Root orientation={toolbarOrientation}>
           <Toolbar.Separator />
@@ -29,8 +35,8 @@ describe('<Toolbar.Separator />', () => {
       const separator = screen.getByRole('separator');
       expect(separator).toHaveAttribute('aria-orientation', separatorOrientation);
       expect(separator).toHaveAttribute('data-orientation', separatorOrientation);
-    });
-  });
+    },
+  );
 
   it('allows its orientation to be overridden', async () => {
     render(() => (

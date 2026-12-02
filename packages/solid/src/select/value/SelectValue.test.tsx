@@ -1,9 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { flush } from 'solid-js';
-import type { JSX } from '@solidjs/web';
-import { render, screen } from '@solidjs/testing-library';
+import { render, screen, fireEvent } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
-import { fireEvent } from '@solidjs/testing-library';
 import { Select } from '..';
 
 async function flushMicrotasks() {

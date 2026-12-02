@@ -1,6 +1,7 @@
 import { omit } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import { AriaCombobox, type AriaComboboxState } from './AriaCombobox';
+import { AriaCombobox } from './AriaCombobox';
+import type { AriaComboboxState } from './AriaCombobox';
 import type { RefObject } from '../../solid-utils/refs';
 
 /**

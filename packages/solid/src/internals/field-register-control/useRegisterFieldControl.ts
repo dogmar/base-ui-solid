@@ -1,4 +1,5 @@
-import { createRenderEffect, onCleanup, type Accessor } from 'solid-js';
+import { createRenderEffect, onCleanup } from 'solid-js';
+import type { Accessor } from 'solid-js';
 import { useFieldRootContext } from '../field-root-context/FieldRootContext';
 import type { FieldControlRegistration } from './useFieldControlRegistration';
 
@@ -36,7 +37,7 @@ export function useRegisterFieldControl(
     },
   );
 
-  onCleanup(() => {
+  void onCleanup(() => {
     registerFieldControl(source, undefined);
   });
 }

@@ -236,13 +236,23 @@ describe.skipIf(!isJSDOM).each([
           </Portal>
         );
         return props.ancestor ? (
-          <div ref={(el: HTMLDivElement) => (container.current = el)} data-testid="container">
+          <div
+            ref={(el: HTMLDivElement) => {
+              container.current = el;
+            }}
+            data-testid="container"
+          >
             {content}
           </div>
         ) : (
           <>
             {content}
-            <div ref={(el: HTMLDivElement) => (container.current = el)} data-testid="container" />
+            <div
+              ref={(el: HTMLDivElement) => {
+                container.current = el;
+              }}
+              data-testid="container"
+            />
           </>
         );
       }

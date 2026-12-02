@@ -1,4 +1,5 @@
-import { createRenderEffect, onCleanup, type Accessor } from 'solid-js';
+import { createRenderEffect, onCleanup } from 'solid-js';
+import type { Accessor } from 'solid-js';
 import { useBaseUiId } from '../internals/useBaseUiId';
 
 const UNSET = Symbol('base-ui-unset-label-id');
@@ -27,7 +28,7 @@ export function useRegisteredLabelId(
     },
   );
 
-  onCleanup(() => {
+  void onCleanup(() => {
     if (lastSyncedId === UNSET) {
       return;
     }

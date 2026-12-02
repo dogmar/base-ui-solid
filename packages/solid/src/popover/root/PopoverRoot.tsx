@@ -12,8 +12,8 @@ import {
   PopupHandleAttachment,
   usePopupRoot,
   usePopupRootSync,
-  type PayloadChildRenderFunction,
 } from '../../utils/popups/popupRoot';
+import type { PayloadChildRenderFunction } from '../../utils/popups/popupRoot';
 import { usePopupInteractionProps } from '../../utils/popups/popupStoreUtils';
 import type { RefObject } from '../../solid-utils/refs';
 import type { HTMLProps } from '../../internals/types';

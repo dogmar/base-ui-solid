@@ -1,4 +1,4 @@
-import { expect, vi } from 'vitest';
+import { expect, vi, describe, it } from 'vitest';
 import { createSignal, flush, Show } from 'solid-js';
 import { render, screen, waitFor } from '@solidjs/testing-library';
 import { createRef } from '../../../solid-utils/refs';
@@ -495,7 +495,13 @@ describe('<CompositeList />', () => {
       });
       return (
         <div ref={ref} data-testid={props.testId}>
-          <span ref={(el) => (textRef.current = el)}>{props.text}</span>
+          <span
+            ref={(el) => {
+              textRef.current = el;
+            }}
+          >
+            {props.text}
+          </span>
           {props.useTextRef ? '-ignored' : ''}
         </div>
       );

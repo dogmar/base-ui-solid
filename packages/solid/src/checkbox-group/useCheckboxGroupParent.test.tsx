@@ -1,3 +1,4 @@
+import { describe, it, expect } from 'vitest';
 import { createSignal, flush, Show } from 'solid-js';
 import { render, screen, fireEvent, waitFor } from '@solidjs/testing-library';
 import { CheckboxGroup } from './index';
@@ -220,8 +221,9 @@ describe('useCheckboxGroupParent', () => {
     });
   });
 
-  [false, true].forEach((nativeButton) => {
-    it(`keeps a rendered child id in aria-controls (nativeButton=${nativeButton})`, async () => {
+  it.each([false, true].map((nativeButton) => ({ nativeButton })))(
+    'keeps a rendered child id in aria-controls (nativeButton=$nativeButton)',
+    async ({ nativeButton }) => {
       render(() => (
         <CheckboxGroup allValues={['a']}>
           <Checkbox.Root
@@ -245,8 +247,8 @@ describe('useCheckboxGroupParent', () => {
       await waitFor(() => {
         expect(screen.getByTestId('parent')).toHaveAttribute('aria-controls', 'rendered');
       });
-    });
-  });
+    },
+  );
 
   it('references the exposed child rather than its custom-id input without nativeButton', async () => {
     render(() => (
@@ -415,11 +417,11 @@ describe('useCheckboxGroupParent', () => {
 
     expect(parent).toHaveAttribute('aria-checked', 'mixed');
     expect(checkboxA).toHaveAttribute('aria-checked', 'true');
-    checkboxes.forEach((checkbox) => {
-      if (checkbox !== checkboxA) {
-        expect(checkbox).toHaveAttribute('aria-checked', 'false');
-      }
-    });
+    expect(
+      checkboxes
+        .filter((checkbox) => checkbox !== checkboxA)
+        .map((checkbox) => checkbox.getAttribute('aria-checked')),
+    ).toEqual(['false', 'false']);
   });
 
   it('lets a parent checkbox cancel a parent-enabled group change', () => {

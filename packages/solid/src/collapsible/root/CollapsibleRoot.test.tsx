@@ -1,5 +1,5 @@
-import { createSignal, flush } from 'solid-js';
-import { Show } from 'solid-js';
+import { describe, it, expect } from 'vitest';
+import { createSignal, flush, Show } from 'solid-js';
 import { render, screen, waitFor } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
 import { Collapsible } from '..';

@@ -1,9 +1,10 @@
-import { expect, vi } from 'vitest';
+import { expect, vi, describe, it } from 'vitest';
 import { createSignal, flush } from 'solid-js';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
 import { reset as resetLogOnce } from '../base-utils/error';
-import { DirectionProvider, type TextDirection } from '../direction-provider';
+import { DirectionProvider } from '../direction-provider';
+import type { TextDirection } from '../direction-provider';
 import type { Orientation } from '../internals/types';
 import { Toggle } from '../toggle';
 import { ToggleGroup } from '.';
@@ -396,14 +397,16 @@ describe('<ToggleGroup />', () => {
   });
 
   describe('keyboard interactions', () => {
-    (
-      [
-        ['ltr', 'horizontal', 'ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp'],
-        ['ltr', 'vertical', 'ArrowDown', 'ArrowUp', 'ArrowRight', 'ArrowLeft'],
-        ['rtl', 'horizontal', 'ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp'],
-        ['rtl', 'vertical', 'ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight'],
-      ] as const
-    ).forEach((entry) => {
+    describe.each(
+      (
+        [
+          ['ltr', 'horizontal', 'ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp'],
+          ['ltr', 'vertical', 'ArrowDown', 'ArrowUp', 'ArrowRight', 'ArrowLeft'],
+          ['rtl', 'horizontal', 'ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp'],
+          ['rtl', 'vertical', 'ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight'],
+        ] as const
+      ).map((entry) => ({ entry })),
+    )('entry=$entry', ({ entry }) => {
       const [direction, orientation, nextKey, prevKey, ignoredNextKey, ignoredPrevKey] = entry;
 
       describe(direction, () => {

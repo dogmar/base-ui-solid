@@ -11,7 +11,8 @@ import { useFormContext } from '../../internals/form-context/FormContext';
 import { LabelableProvider } from '../../internals/labelable-provider';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
-import { applyRef, type RefInput } from '../../solid-utils/refs';
+import { applyRef } from '../../solid-utils/refs';
+import type { RefInput } from '../../solid-utils/refs';
 import { useFieldValidation } from './useFieldValidation';
 import { useFieldControlRegistration } from '../../internals/field-register-control/useFieldControlRegistration';
 
@@ -198,7 +199,7 @@ function FieldRootInner(componentProps: FieldRoot.Props): JSX.Element {
       };
     },
   );
-  onCleanup(() => {
+  void onCleanup(() => {
     applyRef(
       untrack(() => componentProps.actionsRef),
       null,

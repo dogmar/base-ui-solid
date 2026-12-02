@@ -11,7 +11,8 @@ import { PopupTree, PopupTreeNode, usePopupNodeId, usePopupParentNodeId } from '
 import { FloatingPortal } from '../portal/FloatingPortal';
 import { useFloating } from '../../../../test/floating-ui-tests/useFloating';
 import type { PopupInteractionStore } from '../types';
-import { normalizeProp, useDismiss, type UseDismissProps } from './useDismiss';
+import { normalizeProp, useDismiss } from './useDismiss';
+import type { UseDismissProps } from './useDismiss';
 import { useFocus } from './useFocus';
 
 async function settle() {
@@ -305,6 +306,7 @@ describe('useDismiss', () => {
       // The React test renders inside `FloatingFocusManager`, whose `markOthers`
       // marks the pre-existing outside elements as inert. Simulate that marking
       // here since the focus manager is a separate module.
+      // eslint-disable-next-line testing-library/no-container -- Simulate the focus manager marking the outside container inert.
       container.setAttribute('data-base-ui-inert', '');
 
       const thirdParty = document.createElement('div');

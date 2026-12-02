@@ -1,4 +1,5 @@
-import { createMemo, getOwner, runWithOwner, untrack, type Accessor } from 'solid-js';
+import { createMemo, getOwner, runWithOwner, untrack } from 'solid-js';
+import type { Accessor } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 
 function resolveDeep(value: unknown): unknown {

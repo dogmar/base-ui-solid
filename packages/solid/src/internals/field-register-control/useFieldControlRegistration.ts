@@ -115,7 +115,7 @@ export function useFieldControlRegistration(params: UseFieldControlRegistrationP
     },
   );
 
-  onCleanup(() => {
+  void onCleanup(() => {
     const id = registrationValue?.id;
     if (id) {
       formRef.current.fields.delete(id);

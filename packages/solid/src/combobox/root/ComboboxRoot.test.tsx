@@ -1,8 +1,7 @@
-/* eslint-disable react/jsx-fragments */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSignal, flush } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
+import { render, screen, waitFor } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
 import { Combobox } from '..';
 import { Field } from '../../field';
@@ -185,7 +184,7 @@ describe('<Combobox.Root />', () => {
       await user.keyboard('ban');
       await flushMicrotasks();
 
-      expect(screen.queryByText('banana')).not.toBeNull();
+      expect(screen.getByText('banana')).not.toBeNull();
       expect(screen.queryByText('apple')).toBeNull();
       expect(screen.queryByText('cherry')).toBeNull();
     });
@@ -194,9 +193,9 @@ describe('<Combobox.Root />', () => {
       render(() => <BasicCombobox rootProps={{ defaultOpen: true }} />);
       await flushMicrotasks();
 
-      expect(screen.queryByText('apple')).not.toBeNull();
-      expect(screen.queryByText('banana')).not.toBeNull();
-      expect(screen.queryByText('cherry')).not.toBeNull();
+      expect(screen.getByText('apple')).not.toBeNull();
+      expect(screen.getByText('banana')).not.toBeNull();
+      expect(screen.getByText('cherry')).not.toBeNull();
     });
 
     it('matches case-insensitively via the collator filter', async () => {
@@ -208,7 +207,7 @@ describe('<Combobox.Root />', () => {
       await user.keyboard('BAN');
       await flushMicrotasks();
 
-      expect(screen.queryByText('banana')).not.toBeNull();
+      expect(screen.getByText('banana')).not.toBeNull();
       expect(screen.queryByText('apple')).toBeNull();
     });
 
@@ -237,7 +236,7 @@ describe('<Combobox.Root />', () => {
       await user.keyboard('y');
       await flushMicrotasks();
 
-      expect(screen.queryByText('cherry')).not.toBeNull();
+      expect(screen.getByText('cherry')).not.toBeNull();
       expect(screen.queryByText('apple')).toBeNull();
       expect(screen.queryByText('banana')).toBeNull();
     });
@@ -251,9 +250,9 @@ describe('<Combobox.Root />', () => {
       await user.keyboard('zzz');
       await flushMicrotasks();
 
-      expect(screen.queryByText('apple')).not.toBeNull();
-      expect(screen.queryByText('banana')).not.toBeNull();
-      expect(screen.queryByText('cherry')).not.toBeNull();
+      expect(screen.getByText('apple')).not.toBeNull();
+      expect(screen.getByText('banana')).not.toBeNull();
+      expect(screen.getByText('cherry')).not.toBeNull();
     });
 
     it('limits the number of rendered items with the limit prop', async () => {
@@ -273,9 +272,9 @@ describe('<Combobox.Root />', () => {
       await user.click(input);
       await flushMicrotasks();
 
-      expect(screen.queryByText('apple')).not.toBeNull();
-      expect(screen.queryByText('banana')).not.toBeNull();
-      expect(screen.queryByText('cherry')).not.toBeNull();
+      expect(screen.getByText('apple')).not.toBeNull();
+      expect(screen.getByText('banana')).not.toBeNull();
+      expect(screen.getByText('cherry')).not.toBeNull();
     });
   });
 
@@ -690,6 +689,7 @@ describe('<Combobox.Root />', () => {
       ));
       await flushMicrotasks();
 
+      // eslint-disable-next-line testing-library/no-container -- Hidden inputs have no accessible role; inspect the native form control.
       const hiddenInputs = container.querySelectorAll('input[type="hidden"][name="fruits"]');
       expect(hiddenInputs).toHaveLength(2);
       expect((hiddenInputs[0] as HTMLInputElement).value).toBe('apple');
@@ -835,7 +835,7 @@ describe('<Combobox.Root />', () => {
       await user.keyboard('car');
       await flushMicrotasks();
 
-      expect(screen.queryByText('carrot')).not.toBeNull();
+      expect(screen.getByText('carrot')).not.toBeNull();
       expect(screen.queryByText('apple')).toBeNull();
       expect(screen.getAllByRole('group')).toHaveLength(1);
     });
@@ -910,6 +910,7 @@ describe('<Combobox.Root />', () => {
       ));
       await flushMicrotasks();
 
+      // eslint-disable-next-line testing-library/no-container -- Hidden inputs have no accessible role; inspect the native form control.
       const hidden = container.querySelector('input[name="fruit"]') as HTMLInputElement;
       expect(hidden).not.toBeNull();
       expect(hidden.value).toBe('banana');
@@ -933,6 +934,7 @@ describe('<Combobox.Root />', () => {
       ));
       await flushMicrotasks();
 
+      // eslint-disable-next-line testing-library/no-container -- Hidden inputs have no accessible role; inspect the native form control.
       const hidden = container.querySelector('input[name="fruit"]') as HTMLInputElement;
       expect(hidden.value).toBe('2');
     });

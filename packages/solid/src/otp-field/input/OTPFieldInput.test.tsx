@@ -1,4 +1,4 @@
-import { expect, vi } from 'vitest';
+import { expect, vi, describe, it } from 'vitest';
 import { createSignal, flush } from 'solid-js';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
 import { OTPField } from '../index';
@@ -541,11 +541,9 @@ describe('<OTPField.Input />', () => {
 
     // Unfocused: the active slot is the first empty one.
     expect(inputs[2]).toHaveAttribute('tabindex', '0');
-    inputs.forEach((input, index) => {
-      if (index !== 2) {
-        expect(input).toHaveAttribute('tabindex', '-1');
-      }
-    });
+    expect(
+      inputs.filter((_, index) => index !== 2).map((input) => input.getAttribute('tabindex')),
+    ).toEqual(Array(inputs.length - 1).fill('-1'));
 
     inputs[0].focus();
     await flushMicrotasks();

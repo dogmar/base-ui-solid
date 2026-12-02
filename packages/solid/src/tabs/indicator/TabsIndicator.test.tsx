@@ -1,4 +1,4 @@
-import { expect } from 'vitest';
+import { expect, describe, it } from 'vitest';
 import { flush } from 'solid-js';
 import { render, screen } from '@solidjs/testing-library';
 import { Tabs } from '..';
@@ -54,6 +54,7 @@ describe('<Tabs.Indicator />', () => {
     await settle();
 
     expect(screen.queryByTestId('indicator')).toBe(null);
+    // eslint-disable-next-line testing-library/no-container -- Verify that an inactive indicator leaves no DOM element.
     expect(container.querySelector('span')).toBe(null);
   });
 

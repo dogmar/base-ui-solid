@@ -1,4 +1,5 @@
-import { createSignal, createEffect, untrack, type Accessor } from 'solid-js';
+import { createSignal, createEffect, untrack } from 'solid-js';
+import type { Accessor } from 'solid-js';
 import { error } from '../base-utils/error';
 
 export interface UseControlledProps<T = unknown> {

@@ -1,3 +1,4 @@
+import { describe, it, expect } from 'vitest';
 import { createSignal, flush, Show } from 'solid-js';
 import { render, screen, fireEvent, waitFor } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
@@ -5,7 +6,6 @@ import { Checkbox } from '../index';
 import { CheckboxGroup } from '../../checkbox-group';
 import { Field } from '../../field';
 import { Form } from '../../form';
-import { createRef } from '../../solid-utils/refs';
 
 describe('<Checkbox.Root />', () => {
   describe('ARIA attributes', () => {
@@ -30,8 +30,9 @@ describe('<Checkbox.Root />', () => {
   });
 
   describe('id', () => {
-    [false, true].forEach((nativeButton) => {
-      it(`drops an explicit id when the prop is removed (nativeButton=${nativeButton})`, async () => {
+    it.each([false, true].map((nativeButton) => ({ nativeButton })))(
+      'drops an explicit id when the prop is removed (nativeButton=$nativeButton)',
+      async ({ nativeButton }) => {
         const [id, setId] = createSignal<string | undefined>('explicit');
 
         render(() => (
@@ -66,8 +67,8 @@ describe('<Checkbox.Root />', () => {
         const control = getLabelControl();
         expect(control.id).not.toBe('');
         expect(label).toHaveAttribute('for', control.id);
-      });
-    });
+      },
+    );
   });
 
   describe('prop: onClick', () => {
@@ -1472,6 +1473,7 @@ describe('<Checkbox.Root />', () => {
   describe('hidden input', () => {
     it('grows to a 1px box when reported invalid', () => {
       const { container } = render(() => <Checkbox.Root required />);
+      // eslint-disable-next-line testing-library/no-container -- Hidden inputs have no accessible role; inspect the native form control.
       const input = container.querySelector<HTMLInputElement>('input[aria-hidden]')!;
       input.setCustomValidity('Invalid');
       expect(input.style.width).not.toBe('1px');

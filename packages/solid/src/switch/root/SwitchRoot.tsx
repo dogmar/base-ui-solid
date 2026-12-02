@@ -1,7 +1,8 @@
 import { createEffect, createMemo, omit, onCleanup, untrack, Show } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { useControlled } from '../../solid-utils/useControlled';
-import { applyRef, createRef, type RefInput } from '../../solid-utils/refs';
+import { applyRef, createRef } from '../../solid-utils/refs';
+import type { RefInput } from '../../solid-utils/refs';
 import { visuallyHiddenInput, visuallyHiddenInputPinned } from '../../solid-utils/visuallyHidden';
 import { useRenderElement } from '../../internals/useRenderElement';
 import type { BaseUIComponentProps, HTMLProps, NonNativeButtonProps } from '../../internals/types';
@@ -19,10 +20,8 @@ import { useLabelableContext } from '../../internals/labelable-provider/Labelabl
 import { useAriaLabelledBy } from '../../internals/labelable-provider/useAriaLabelledBy';
 import { resolveRenderedAriaLabel } from '../../internals/resolveRenderedAriaLabel';
 import { useLabelableId } from '../../internals/labelable-provider/useLabelableId';
-import {
-  createChangeEventDetails,
-  type BaseUIChangeEventDetails,
-} from '../../internals/createBaseUIEventDetails';
+import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
+import type { BaseUIChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
 import { useValueChanged } from '../../internals/useValueChanged';
 import { handleHiddenInputInvalid } from '../../internals/handleHiddenInputInvalid';
@@ -94,7 +93,7 @@ export function SwitchRoot(componentProps: SwitchRoot.Props): JSX.Element {
       untrack(() => componentProps.value),
     );
   };
-  onCleanup(() => {
+  void onCleanup(() => {
     handleInputRef(null);
   });
 

@@ -15,7 +15,8 @@ import { platform } from '../../base-utils/platform';
 import { formatNumber } from '../../base-utils/formatNumber';
 import { activeElement } from '../../base-utils/shadowDom';
 import { useControlled } from '../../solid-utils/useControlled';
-import { applyRef, createRef, type RefInput } from '../../solid-utils/refs';
+import { applyRef, createRef } from '../../solid-utils/refs';
+import type { RefInput } from '../../solid-utils/refs';
 import type { InputMode } from './NumberFieldRootContext';
 import { NumberFieldRootContext } from './NumberFieldRootContext';
 import { useFieldRootContext } from '../../internals/field-root-context/FieldRootContext';
@@ -134,7 +135,7 @@ export function NumberFieldRoot(componentProps: NumberFieldRoot.Props): JSX.Elem
     );
     validation.inputRef.current = element;
   };
-  onCleanup(() => {
+  void onCleanup(() => {
     handleHiddenInputRef(null);
   });
 

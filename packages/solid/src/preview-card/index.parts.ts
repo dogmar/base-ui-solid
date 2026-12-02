@@ -1,11 +1,17 @@
 import type { JSX } from '@solidjs/web';
 import type { IntrinsicTag, PolymorphicTagProps } from '../internals/polymorphic';
+import { PreviewCardPortal as PreviewCardPortalImpl } from './portal/PreviewCardPortal';
+import { PreviewCardTrigger as PreviewCardTriggerImpl } from './trigger/PreviewCardTrigger';
+import { PreviewCardPositioner as PreviewCardPositionerImpl } from './positioner/PreviewCardPositioner';
+import { PreviewCardPopup as PreviewCardPopupImpl } from './popup/PreviewCardPopup';
+import { PreviewCardArrow as PreviewCardArrowImpl } from './arrow/PreviewCardArrow';
+import { PreviewCardBackdrop as PreviewCardBackdropImpl } from './backdrop/PreviewCardBackdrop';
+import { PreviewCardViewport as PreviewCardViewportImpl } from './viewport/PreviewCardViewport';
 
 // Each part is re-exported through an overloaded wrapper so `render="tag"` re-types its
 // attributes for that tag (see `internals/polymorphic.ts`).
 
 export { PreviewCardRoot as Root } from './root/PreviewCardRoot';
-import { PreviewCardPortal as PreviewCardPortalImpl } from './portal/PreviewCardPortal';
 
 /**
  * A portal element that moves the popup to a different part of the DOM.
@@ -25,7 +31,6 @@ export declare namespace Portal {
   export import State = PreviewCardPortalImpl.State;
   export import Props = PreviewCardPortalImpl.Props;
 }
-import { PreviewCardTrigger as PreviewCardTriggerImpl } from './trigger/PreviewCardTrigger';
 
 /**
  * A link that opens the preview card.
@@ -46,7 +51,6 @@ export declare namespace Trigger {
   export import State = PreviewCardTriggerImpl.State;
   export import Props = PreviewCardTriggerImpl.Props;
 }
-import { PreviewCardPositioner as PreviewCardPositionerImpl } from './positioner/PreviewCardPositioner';
 
 /**
  * Positions the popup against the trigger.
@@ -65,7 +69,6 @@ export declare namespace Positioner {
   export import State = PreviewCardPositionerImpl.State;
   export import Props = PreviewCardPositionerImpl.Props;
 }
-import { PreviewCardPopup as PreviewCardPopupImpl } from './popup/PreviewCardPopup';
 
 /**
  * A container for the preview card contents.
@@ -84,7 +87,6 @@ export declare namespace Popup {
   export import State = PreviewCardPopupImpl.State;
   export import Props = PreviewCardPopupImpl.Props;
 }
-import { PreviewCardArrow as PreviewCardArrowImpl } from './arrow/PreviewCardArrow';
 
 /**
  * Displays an element positioned against the preview card anchor.
@@ -103,7 +105,6 @@ export declare namespace Arrow {
   export import State = PreviewCardArrowImpl.State;
   export import Props = PreviewCardArrowImpl.Props;
 }
-import { PreviewCardBackdrop as PreviewCardBackdropImpl } from './backdrop/PreviewCardBackdrop';
 
 /**
  * A presentational overlay displayed beneath the popup.
@@ -122,7 +123,6 @@ export declare namespace Backdrop {
   export import State = PreviewCardBackdropImpl.State;
   export import Props = PreviewCardBackdropImpl.Props;
 }
-import { PreviewCardViewport as PreviewCardViewportImpl } from './viewport/PreviewCardViewport';
 
 /**
  * A viewport for displaying content transitions.

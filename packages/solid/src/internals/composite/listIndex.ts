@@ -1,9 +1,9 @@
 import { floor } from '@floating-ui/utils';
 import { getComputedStyle } from '@floating-ui/utils/dom';
 
+import type { Dimensions } from '@floating-ui/dom';
 import { closest } from '../../base-utils/shadowDom';
 import { isElementDisabled } from '../../base-utils/isElementDisabled';
-import type { Dimensions } from '@floating-ui/dom';
 import { stopEvent } from '../../utils/popups/event';
 import { ARROW_DOWN, ARROW_LEFT, ARROW_RIGHT, ARROW_UP } from '../../utils/popups/constants';
 

@@ -1,4 +1,5 @@
-import { createRenderEffect, createSignal, type Accessor } from 'solid-js';
+import { createRenderEffect, createSignal } from 'solid-js';
+import type { Accessor } from 'solid-js';
 import { ownerDocument } from '../../base-utils/owner';
 import { useScrollLock } from '../../solid-utils/useScrollLock';
 

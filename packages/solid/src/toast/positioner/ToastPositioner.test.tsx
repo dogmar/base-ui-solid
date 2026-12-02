@@ -1,4 +1,3 @@
-/* eslint-disable react/jsx-fragments */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flush, For } from 'solid-js';
 import { fireEvent, render, screen } from '@solidjs/testing-library';

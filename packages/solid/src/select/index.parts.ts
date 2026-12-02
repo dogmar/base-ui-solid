@@ -1,11 +1,27 @@
 import type { JSX } from '@solidjs/web';
 import type { IntrinsicTag, PolymorphicTagProps } from '../internals/polymorphic';
+import { SelectLabel as SelectLabelImpl } from './label/SelectLabel';
+import { SelectTrigger as SelectTriggerImpl } from './trigger/SelectTrigger';
+import { SelectValue as SelectValueImpl } from './value/SelectValue';
+import { SelectIcon as SelectIconImpl } from './icon/SelectIcon';
+import { SelectPortal as SelectPortalImpl } from './portal/SelectPortal';
+import { SelectBackdrop as SelectBackdropImpl } from './backdrop/SelectBackdrop';
+import { SelectPositioner as SelectPositionerImpl } from './positioner/SelectPositioner';
+import { SelectPopup as SelectPopupImpl } from './popup/SelectPopup';
+import { SelectList as SelectListImpl } from './list/SelectList';
+import { SelectItem as SelectItemImpl } from './item/SelectItem';
+import { SelectItemIndicator as SelectItemIndicatorImpl } from './item-indicator/SelectItemIndicator';
+import { SelectItemText as SelectItemTextImpl } from './item-text/SelectItemText';
+import { SelectArrow as SelectArrowImpl } from './arrow/SelectArrow';
+import { SelectScrollDownArrow as SelectScrollDownArrowImpl } from './scroll-down-arrow/SelectScrollDownArrow';
+import { SelectScrollUpArrow as SelectScrollUpArrowImpl } from './scroll-up-arrow/SelectScrollUpArrow';
+import { SelectGroup as SelectGroupImpl } from './group/SelectGroup';
+import { SelectGroupLabel as SelectGroupLabelImpl } from './group-label/SelectGroupLabel';
 
 // Each part is re-exported through an overloaded wrapper so `render="tag"` re-types its
 // attributes for that tag (see `internals/polymorphic.ts`).
 
 export { SelectRoot as Root } from './root/SelectRoot';
-import { SelectLabel as SelectLabelImpl } from './label/SelectLabel';
 
 /**
  * An accessible label that is automatically associated with the select trigger.
@@ -24,7 +40,6 @@ export declare namespace Label {
   export import State = SelectLabelImpl.State;
   export import Props = SelectLabelImpl.Props;
 }
-import { SelectTrigger as SelectTriggerImpl } from './trigger/SelectTrigger';
 
 /**
  * A button that opens the select popup.
@@ -43,7 +58,6 @@ export declare namespace Trigger {
   export import State = SelectTriggerImpl.State;
   export import Props = SelectTriggerImpl.Props;
 }
-import { SelectValue as SelectValueImpl } from './value/SelectValue';
 
 /**
  * A text label of the currently selected item.
@@ -62,7 +76,6 @@ export declare namespace Value {
   export import State = SelectValueImpl.State;
   export import Props = SelectValueImpl.Props;
 }
-import { SelectIcon as SelectIconImpl } from './icon/SelectIcon';
 
 /**
  * An icon that indicates that the trigger button opens a select popup.
@@ -81,7 +94,6 @@ export declare namespace Icon {
   export import State = SelectIconImpl.State;
   export import Props = SelectIconImpl.Props;
 }
-import { SelectPortal as SelectPortalImpl } from './portal/SelectPortal';
 
 /**
  * A portal element that moves the popup to a different part of the DOM.
@@ -101,7 +113,6 @@ export declare namespace Portal {
   export import State = SelectPortalImpl.State;
   export import Props = SelectPortalImpl.Props;
 }
-import { SelectBackdrop as SelectBackdropImpl } from './backdrop/SelectBackdrop';
 
 /**
  * An overlay displayed beneath the select popup.
@@ -120,7 +131,6 @@ export declare namespace Backdrop {
   export import State = SelectBackdropImpl.State;
   export import Props = SelectBackdropImpl.Props;
 }
-import { SelectPositioner as SelectPositionerImpl } from './positioner/SelectPositioner';
 
 /**
  * Positions the select popup.
@@ -139,7 +149,6 @@ export declare namespace Positioner {
   export import State = SelectPositionerImpl.State;
   export import Props = SelectPositionerImpl.Props;
 }
-import { SelectPopup as SelectPopupImpl } from './popup/SelectPopup';
 
 /**
  * A container for the select list.
@@ -158,7 +167,6 @@ export declare namespace Popup {
   export import Props = SelectPopupImpl.Props;
   export import State = SelectPopupImpl.State;
 }
-import { SelectList as SelectListImpl } from './list/SelectList';
 
 /**
  * A container for the select items.
@@ -177,7 +185,6 @@ export declare namespace List {
   export import Props = SelectListImpl.Props;
   export import State = SelectListImpl.State;
 }
-import { SelectItem as SelectItemImpl } from './item/SelectItem';
 
 /**
  * An individual option in the select popup.
@@ -196,7 +203,6 @@ export declare namespace Item {
   export import State = SelectItemImpl.State;
   export import Props = SelectItemImpl.Props;
 }
-import { SelectItemIndicator as SelectItemIndicatorImpl } from './item-indicator/SelectItemIndicator';
 
 /**
  * Indicates whether the select item is selected.
@@ -215,7 +221,6 @@ export declare namespace ItemIndicator {
   export import State = SelectItemIndicatorImpl.State;
   export import Props = SelectItemIndicatorImpl.Props;
 }
-import { SelectItemText as SelectItemTextImpl } from './item-text/SelectItemText';
 
 /**
  * A text label of the select item.
@@ -234,7 +239,6 @@ export declare namespace ItemText {
   export import State = SelectItemTextImpl.State;
   export import Props = SelectItemTextImpl.Props;
 }
-import { SelectArrow as SelectArrowImpl } from './arrow/SelectArrow';
 
 /**
  * Displays an element positioned against the select popup anchor.
@@ -253,7 +257,6 @@ export declare namespace Arrow {
   export import State = SelectArrowImpl.State;
   export import Props = SelectArrowImpl.Props;
 }
-import { SelectScrollDownArrow as SelectScrollDownArrowImpl } from './scroll-down-arrow/SelectScrollDownArrow';
 
 /**
  * An element that scrolls the select popup down when hovered. Does not render when using touch input.
@@ -274,7 +277,6 @@ export declare namespace ScrollDownArrow {
   export import State = SelectScrollDownArrowImpl.State;
   export import Props = SelectScrollDownArrowImpl.Props;
 }
-import { SelectScrollUpArrow as SelectScrollUpArrowImpl } from './scroll-up-arrow/SelectScrollUpArrow';
 
 /**
  * An element that scrolls the select popup up when hovered. Does not render when using touch input.
@@ -293,7 +295,6 @@ export declare namespace ScrollUpArrow {
   export import State = SelectScrollUpArrowImpl.State;
   export import Props = SelectScrollUpArrowImpl.Props;
 }
-import { SelectGroup as SelectGroupImpl } from './group/SelectGroup';
 
 /**
  * Groups related select items with the corresponding label.
@@ -312,7 +313,6 @@ export declare namespace Group {
   export import State = SelectGroupImpl.State;
   export import Props = SelectGroupImpl.Props;
 }
-import { SelectGroupLabel as SelectGroupLabelImpl } from './group-label/SelectGroupLabel';
 
 /**
  * An accessible label that is automatically associated with its parent group.

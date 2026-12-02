@@ -1,4 +1,4 @@
-import { expect, vi } from 'vitest';
+import { expect, vi, describe, it } from 'vitest';
 import { createSignal, flush, Show } from 'solid-js';
 import { render, screen, fireEvent, waitFor } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
@@ -1785,14 +1785,10 @@ describe('<NumberField />', () => {
 
         expect(hiddenInput).not.toBe(null);
 
-        if (withField) {
-          expect(screen.getByTestId('error')).toHaveTextContent('test');
-          if (lockState === 'disabled') {
-            expect(input).not.toHaveAttribute('aria-invalid');
-          } else {
-            expect(input).toHaveAttribute('aria-invalid', 'true');
-          }
-        }
+        expect(screen.queryByTestId('error')?.textContent).toBe(withField ? 'test' : undefined);
+        expect(input.getAttribute('aria-invalid')).toBe(
+          withField && lockState !== 'disabled' ? 'true' : null,
+        );
 
         fireEvent.input(hiddenInput, { target: { value: '42' } });
         await settle();
@@ -1800,9 +1796,7 @@ describe('<NumberField />', () => {
         expect(onValueChange).not.toHaveBeenCalled();
         expect(input).toHaveValue('1');
 
-        if (withField) {
-          expect(screen.getByTestId('error')).toHaveTextContent('test');
-        }
+        expect(screen.queryByTestId('error')?.textContent).toBe(withField ? 'test' : undefined);
       },
     );
   });

@@ -5,6 +5,10 @@ import type { IntrinsicTag, PolymorphicTagProps } from '../internals/polymorphic
 // attributes for that tag (see `internals/polymorphic.ts`).
 
 import { TabsRoot as TabsRootImpl } from './root/TabsRoot';
+import { TabsTab as TabsTabImpl } from './tab/TabsTab';
+import { TabsIndicator as TabsIndicatorImpl } from './indicator/TabsIndicator';
+import { TabsPanel as TabsPanelImpl } from './panel/TabsPanel';
+import { TabsList as TabsListImpl } from './list/TabsList';
 
 /**
  * Groups the tabs and the corresponding panels.
@@ -26,7 +30,6 @@ export declare namespace Root {
   export import ChangeEventReason = TabsRootImpl.ChangeEventReason;
   export import ChangeEventDetails = TabsRootImpl.ChangeEventDetails;
 }
-import { TabsTab as TabsTabImpl } from './tab/TabsTab';
 
 /**
  * An individual interactive tab button that toggles the corresponding panel.
@@ -50,7 +53,6 @@ export declare namespace Tab {
   export import State = TabsTabImpl.State;
   export import Props = TabsTabImpl.Props;
 }
-import { TabsIndicator as TabsIndicatorImpl } from './indicator/TabsIndicator';
 
 /**
  * A visual indicator that can be styled to match the position of the currently active tab.
@@ -69,7 +71,6 @@ export declare namespace Indicator {
   export import State = TabsIndicatorImpl.State;
   export import Props = TabsIndicatorImpl.Props;
 }
-import { TabsPanel as TabsPanelImpl } from './panel/TabsPanel';
 
 /**
  * A panel displayed when the corresponding tab is active.
@@ -89,7 +90,6 @@ export declare namespace Panel {
   export import State = TabsPanelImpl.State;
   export import Props = TabsPanelImpl.Props;
 }
-import { TabsList as TabsListImpl } from './list/TabsList';
 
 /**
  * Groups the individual tab buttons.

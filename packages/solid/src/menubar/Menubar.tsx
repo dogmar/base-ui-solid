@@ -6,7 +6,7 @@ import {
   usePopupNodeId,
   usePopupTree,
 } from '../utils/popups/tree/PopupTree';
-import { type MenuRoot } from '../menu/root/MenuRoot';
+import type { MenuRoot } from '../menu/root/MenuRoot';
 import type { BaseUIComponentProps } from '../internals/types';
 import { MenubarContext, useMenubarContext } from './MenubarContext';
 import { CompositeRoot } from '../internals/composite/root/CompositeRoot';
@@ -16,7 +16,8 @@ import type { MenuNodeOpenChangeDetails } from '../menu/utils/menuTreeEvents';
 import type { StateAttributesMapping } from '../internals/getStateAttributesProps';
 import * as MenubarDataAttributes from './MenubarDataAttributes';
 import { REASONS } from '../internals/reasons';
-import { createRef, type Ref } from '../solid-utils/refs';
+import { createRef } from '../solid-utils/refs';
+import type { Ref } from '../solid-utils/refs';
 
 const menubarStateAttributesMapping: StateAttributesMapping<MenubarState> = {
   hasSubmenuOpen(value) {

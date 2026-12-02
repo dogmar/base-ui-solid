@@ -5,7 +5,7 @@ import { EMPTY_OBJECT } from '../../base-utils/empty';
 import { contains, getTarget } from '../../base-utils/shadowDom';
 import { useScrollLock } from '../../solid-utils/useScrollLock';
 import { useDismiss } from '../../utils/popups/interactions/useDismiss';
-import { DialogStore } from '../store/DialogStore';
+import type { DialogStore } from '../store/DialogStore';
 import { usePopupInteractionProps } from '../../utils/popups/popupStoreUtils';
 import type { HTMLProps } from '../../internals/types';
 

@@ -1,4 +1,3 @@
-/* eslint-disable react/jsx-fragments */
 import { describe, expect, it, vi } from 'vitest';
 import { createSignal, flush, omit } from 'solid-js';
 import type { JSX } from '@solidjs/web';

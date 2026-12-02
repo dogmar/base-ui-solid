@@ -8,10 +8,10 @@ import {
   For,
 } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import { EMPTY_ARRAY, EMPTY_OBJECT } from '../../base-utils/empty';
-import { activeElement, closest, contains, getTarget } from '../../base-utils/shadowDom';
 import { isHTMLElement } from '@floating-ui/utils/dom';
 import { getOverflowAncestors } from '@floating-ui/dom';
+import { EMPTY_ARRAY, EMPTY_OBJECT } from '../../base-utils/empty';
+import { activeElement, closest, contains, getTarget } from '../../base-utils/shadowDom';
 import type { ElementProps } from '../../utils/popups/types';
 import { useDismiss } from '../../utils/popups/interactions/useDismiss';
 import { useSingleAnchorPopupRoot } from '../../utils/popups/popupRoot';
@@ -42,7 +42,8 @@ import { useFieldRootContext } from '../../internals/field-root-context/FieldRoo
 import { useRegisterFieldControl } from '../../internals/field-register-control/useRegisterFieldControl';
 import { useFormContext } from '../../internals/form-context/FormContext';
 import { useLabelableId } from '../../internals/labelable-provider/useLabelableId';
-import { createCollatorItemFilter, type FilterItemToString } from './utils';
+import { createCollatorItemFilter } from './utils';
+import type { FilterItemToString } from './utils';
 import { useCoreFilter } from './utils/useFilter';
 import { useOpenInteractionType } from '../../utils/popups/interactions/useOpenInteractionType';
 import { isScrollableY } from '../../utils/scrollable';
@@ -51,10 +52,10 @@ import { useValueChanged } from '../../internals/useValueChanged';
 import { NOOP } from '../../internals/noop';
 import { getHiddenInputType } from '../../internals/getHiddenInputType';
 import { mergeProps } from '../../merge-props';
+import type { Group } from '../../internals/resolveValueLabel';
 import {
   stringifyAsLabel,
   stringifyAsValue,
-  Group,
   flattenLeafItems,
   isGroupedItems,
 } from '../../internals/resolveValueLabel';
@@ -70,13 +71,11 @@ import {
 import { INITIAL_LAST_HIGHLIGHT, NO_ACTIVE_VALUE } from './utils/constants';
 import { useDirection } from '../../internals/direction-context/DirectionContext';
 import { handleHiddenInputInvalid } from '../../internals/handleHiddenInputInvalid';
-import {
-  findCollectionItem,
-  type ComboboxItemCollection,
-  type ItemCollection,
-} from '../items/itemCollection';
+import { findCollectionItem } from '../items/itemCollection';
+import type { ComboboxItemCollection, ItemCollection } from '../items/itemCollection';
 import { useControlled } from '../../solid-utils/useControlled';
-import { applyRef, createRef, type RefInput, type RefObject } from '../../solid-utils/refs';
+import { applyRef, createRef } from '../../solid-utils/refs';
+import type { RefInput, RefObject } from '../../solid-utils/refs';
 import { visuallyHiddenInput, visuallyHiddenInputPinned } from '../../solid-utils/visuallyHidden';
 
 type InternalAriaComboboxProps<Value, Mode extends SelectionMode, Item = Value> = AriaComboboxProps<
@@ -617,7 +616,6 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
 
   const activeIndex = store.useState('activeIndex');
   const selectedIndex = store.useState('selectedIndex');
-  const positionerElement = store.useState('positionerElement');
   const listElement = store.useState('listElement');
   const triggerElement = store.useState('triggerElement');
   const inputElement = store.useState('inputElement');
@@ -1873,7 +1871,7 @@ type ComboboxItemValueType<ItemValue, Mode extends SelectionMode> = Mode extends
   : ItemValue;
 
 interface ComboboxRootProps<ItemValue, Item = ItemValue> {
-  children?: JSX.Element;
+  children?: JSX.Element | undefined;
   /**
    * Identifies the field when a form is submitted.
    */

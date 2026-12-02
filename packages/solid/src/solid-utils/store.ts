@@ -11,7 +11,8 @@
  *   reactive inputs and register Solid effects, so they must be called during
  *   component setup (inside an owner).
  */
-import { createMemo, createRenderEffect, createSignal, onCleanup, type Accessor } from 'solid-js';
+import { createMemo, createRenderEffect, createSignal, onCleanup } from 'solid-js';
+import type { Accessor } from 'solid-js';
 import { NOOP } from '../base-utils/empty';
 
 export type SelectorFunction<State> = (state: State, ...args: any[]) => any;
@@ -58,7 +59,7 @@ export class Store<
   /**
    * Non-reactive values such as refs, callbacks, etc.
    */
-  readonly context: Context;
+  declare readonly context: Context;
 
   // The private fields are typed loosely (`any` in place of the generic parameters) on purpose:
   // private property types still take part in structural assignability between two
@@ -67,22 +68,22 @@ export class Store<
   // `MenuStore`, unassignable to the base-shaped store type that shared popup utilities accept
   // (`Store<PopupStoreState<unknown>, PopupStoreContext<never>, PopupStoreSelectors>`).
   // The public, strictly typed API is unaffected.
-  private selectors: Record<string, SelectorFunction<any>> | undefined;
+  declare private selectors: Record<string, SelectorFunction<any>> | undefined;
 
   /**
    * The current state, updated synchronously by `setState`/`set`/`update`.
    * Reading it does not subscribe; use `useState(key)` for reactive reads.
    */
-  private currentState: State;
+  declare private currentState: State;
 
-  private readonly trackedState: Accessor<State>;
+  declare private readonly trackedState: Accessor<State>;
 
-  private readonly writeTrackedState: (state: any) => void;
+  declare private readonly writeTrackedState: (state: any) => void;
 
-  private listeners: Set<Listener<any>>;
+  declare private listeners: Set<Listener<any>>;
 
   // Internal state to handle recursive `setState()` calls
-  private updateTick: number;
+  declare private updateTick: number;
 
   constructor(state: State, context: Context = {} as Context, selectors?: Selectors) {
     this.currentState = state;

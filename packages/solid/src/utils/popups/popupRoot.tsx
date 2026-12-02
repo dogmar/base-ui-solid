@@ -1,4 +1,5 @@
-import { createRenderEffect, onCleanup, untrack, type Accessor } from 'solid-js';
+import { createRenderEffect, onCleanup, untrack } from 'solid-js';
+import type { Accessor } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import type { InteractionType } from '../../base-utils/useEnhancedClickHandler';
 import { useBaseUiId } from '../../internals/useBaseUiId';
@@ -7,7 +8,8 @@ import { createChangeEventDetails } from '../../internals/createBaseUIEventDetai
 import type { BaseUIChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
 import type { Store } from '../../solid-utils/store';
-import { applyRef, type RefObject } from '../../solid-utils/refs';
+import { applyRef } from '../../solid-utils/refs';
+import type { RefObject } from '../../solid-utils/refs';
 import { usePopupParentNodeId, usePopupTree } from './tree/PopupTree';
 import type {
   PopupStoreState,
@@ -261,7 +263,7 @@ function usePopupRootTransitions<StoreT extends PopupRootStore>(
 export function renderPopupRootChildren<StoreT, Payload>(parameters: {
   store: StoreT;
   handle: PopupRootStoreHandle<StoreT> | undefined;
-  interactions?: JSX.Element;
+  interactions?: JSX.Element | undefined;
   children: JSX.Element | PayloadChildRenderFunction<Payload>;
   payload: Accessor<Payload | undefined>;
 }): JSX.Element {

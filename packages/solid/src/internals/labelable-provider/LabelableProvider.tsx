@@ -93,7 +93,7 @@ export function LabelableProvider(props: LabelableProvider.Props): JSX.Element {
 export interface LabelableProviderState {}
 
 export interface LabelableProviderProps {
-  children?: JSX.Element;
+  children?: JSX.Element | undefined;
 }
 
 export namespace LabelableProvider {

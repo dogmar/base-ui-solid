@@ -1,4 +1,5 @@
-import { createMemo, createRenderEffect, type Accessor } from 'solid-js';
+import { createMemo, createRenderEffect } from 'solid-js';
+import type { Accessor } from 'solid-js';
 import { useFilterDropdownItemContext } from '../root/FilterDropdownRootContext';
 import type { FilterDropdownGroupContext } from './FilterDropdownGroupContext';
 import { useFilterDropdownGroupContext } from './FilterDropdownGroupContext';

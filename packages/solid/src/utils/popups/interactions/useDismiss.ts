@@ -1,8 +1,4 @@
 import { createEffect, createMemo, createRenderEffect, onCleanup, untrack } from 'solid-js';
-import { addEventListener } from '../../../base-utils/addEventListener';
-import { mergeCleanups } from '../../../base-utils/mergeCleanups';
-import { ownerDocument } from '../../../base-utils/owner';
-import { Timeout } from '../../../base-utils/useTimeout';
 import {
   getComputedStyle,
   getParentNode,
@@ -11,6 +7,10 @@ import {
   isLastTraversableNode,
   isShadowRoot,
 } from '@floating-ui/utils/dom';
+import { addEventListener } from '../../../base-utils/addEventListener';
+import { mergeCleanups } from '../../../base-utils/mergeCleanups';
+import { ownerDocument } from '../../../base-utils/owner';
+import { Timeout } from '../../../base-utils/useTimeout';
 import { platform } from '../../../base-utils/platform';
 import { useTimeout } from '../../../solid-utils/timers';
 import { contains, getTarget } from '../../../base-utils/shadowDom';
@@ -78,6 +78,8 @@ function isTargetWithinSolidSubtree(
       return true;
     }
     const host = typeof node.host === 'string' ? undefined : node.host;
+    // Solid stores the logical portal parent on this runtime property.
+    // eslint-disable-next-line no-underscore-dangle
     node = (node._$host || node.parentNode || host) as typeof node;
   }
 

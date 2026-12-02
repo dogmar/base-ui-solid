@@ -5,6 +5,10 @@ import type { IntrinsicTag, PolymorphicTagProps } from '../internals/polymorphic
 // attributes for that tag (see `internals/polymorphic.ts`).
 
 import { ProgressRoot as ProgressRootImpl } from './root/ProgressRoot';
+import { ProgressTrack as ProgressTrackImpl } from './track/ProgressTrack';
+import { ProgressIndicator as ProgressIndicatorImpl } from './indicator/ProgressIndicator';
+import { ProgressValue as ProgressValueImpl } from './value/ProgressValue';
+import { ProgressLabel as ProgressLabelImpl } from './label/ProgressLabel';
 
 /**
  * Groups all parts of the progress bar and provides the task completion status to screen readers.
@@ -23,7 +27,6 @@ export declare namespace Root {
   export import State = ProgressRootImpl.State;
   export import Props = ProgressRootImpl.Props;
 }
-import { ProgressTrack as ProgressTrackImpl } from './track/ProgressTrack';
 
 /**
  * Contains the progress bar indicator.
@@ -42,7 +45,6 @@ export declare namespace Track {
   export import State = ProgressTrackImpl.State;
   export import Props = ProgressTrackImpl.Props;
 }
-import { ProgressIndicator as ProgressIndicatorImpl } from './indicator/ProgressIndicator';
 
 /**
  * Visualizes the completion status of the task.
@@ -61,7 +63,6 @@ export declare namespace Indicator {
   export import State = ProgressIndicatorImpl.State;
   export import Props = ProgressIndicatorImpl.Props;
 }
-import { ProgressValue as ProgressValueImpl } from './value/ProgressValue';
 
 /**
  * A text element displaying the current value.
@@ -80,7 +81,6 @@ export declare namespace Value {
   export import State = ProgressValueImpl.State;
   export import Props = ProgressValueImpl.Props;
 }
-import { ProgressLabel as ProgressLabelImpl } from './label/ProgressLabel';
 
 /**
  * An accessible label for the progress bar.

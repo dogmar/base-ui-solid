@@ -1,4 +1,4 @@
-import { expect, vi } from 'vitest';
+import { expect, vi, describe, it } from 'vitest';
 import { flush } from 'solid-js';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
@@ -115,7 +115,7 @@ describe('<Radio.Root />', () => {
       const handleParentClick = vi.fn();
       render(() => (
         <RadioGroup>
-          {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
+          {}
           <div onClick={handleParentClick}>
             <Radio.Root value="a" data-testid="radio" />
           </div>
@@ -134,7 +134,7 @@ describe('<Radio.Root />', () => {
       const handleParentClick = vi.fn();
       render(() => (
         <RadioGroup>
-          {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
+          {}
           <div onClick={handleParentClick}>
             <Radio.Root
               value="a"
@@ -156,7 +156,6 @@ describe('<Radio.Root />', () => {
     it('does not propagate a click to ancestors when selecting with arrow keys', async () => {
       const handleParentClick = vi.fn();
       render(() => (
-        // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
         <div onClick={handleParentClick}>
           <RadioGroup defaultValue="a">
             <Radio.Root value="a" data-testid="radio-a" />
@@ -309,6 +308,7 @@ describe('<Radio.Root />', () => {
       ));
       await flushMicrotasks();
 
+      // eslint-disable-next-line testing-library/no-container -- Hidden inputs have no accessible role; inspect the native form control.
       const input = container.querySelector<HTMLInputElement>('input[aria-hidden]')!;
       // Unnamed radios are never missing a value, so fail the way Field validation does.
       input.setCustomValidity('Invalid');

@@ -1,4 +1,5 @@
-import { createEffect, type Accessor } from 'solid-js';
+import { createEffect } from 'solid-js';
+import type { Accessor } from 'solid-js';
 
 /**
  * Calls `onChange` whenever the reactive `value` changes (not on the initial run).

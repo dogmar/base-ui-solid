@@ -74,7 +74,7 @@ describe('<Menu.RadioGroup />', () => {
 
     expect(screen.getByTestId('item-b')).toHaveAttribute('aria-checked', 'true');
     expect(screen.getByTestId('item-a')).toHaveAttribute('aria-checked', 'false');
-    expect(screen.queryByRole('menu')).not.toBeNull();
+    expect(screen.getByRole('menu')).not.toBeNull();
   });
 
   it('works as a controlled component and reports the reason', async () => {

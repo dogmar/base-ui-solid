@@ -7,7 +7,8 @@ import { useFormContext } from '../../internals/form-context/FormContext';
 import type { Form } from '../../form';
 import { getCombinedFieldValidityData } from '../utils/getCombinedFieldValidityData';
 import type { HTMLProps } from '../../internals/types';
-import { createRef, type RefObject } from '../../solid-utils/refs';
+import { createRef } from '../../solid-utils/refs';
+import type { RefObject } from '../../solid-utils/refs';
 import { useTimeout } from '../../solid-utils/timers';
 import type { FieldValidityData, FieldRootState } from './FieldRoot';
 

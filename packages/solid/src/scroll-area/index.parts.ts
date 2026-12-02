@@ -5,6 +5,11 @@ import type { IntrinsicTag, PolymorphicTagProps } from '../internals/polymorphic
 // attributes for that tag (see `internals/polymorphic.ts`).
 
 import { ScrollAreaRoot as ScrollAreaRootImpl } from './root/ScrollAreaRoot';
+import { ScrollAreaViewport as ScrollAreaViewportImpl } from './viewport/ScrollAreaViewport';
+import { ScrollAreaScrollbar as ScrollAreaScrollbarImpl } from './scrollbar/ScrollAreaScrollbar';
+import { ScrollAreaContent as ScrollAreaContentImpl } from './content/ScrollAreaContent';
+import { ScrollAreaThumb as ScrollAreaThumbImpl } from './thumb/ScrollAreaThumb';
+import { ScrollAreaCorner as ScrollAreaCornerImpl } from './corner/ScrollAreaCorner';
 
 /**
  * Groups all parts of the scroll area.
@@ -23,7 +28,6 @@ export declare namespace Root {
   export import State = ScrollAreaRootImpl.State;
   export import Props = ScrollAreaRootImpl.Props;
 }
-import { ScrollAreaViewport as ScrollAreaViewportImpl } from './viewport/ScrollAreaViewport';
 
 /**
  * The actual scrollable container of the scroll area.
@@ -42,7 +46,6 @@ export declare namespace Viewport {
   export import Props = ScrollAreaViewportImpl.Props;
   export import State = ScrollAreaViewportImpl.State;
 }
-import { ScrollAreaScrollbar as ScrollAreaScrollbarImpl } from './scrollbar/ScrollAreaScrollbar';
 
 /**
  * A vertical or horizontal scrollbar for the scroll area.
@@ -61,7 +64,6 @@ export declare namespace Scrollbar {
   export import State = ScrollAreaScrollbarImpl.State;
   export import Props = ScrollAreaScrollbarImpl.Props;
 }
-import { ScrollAreaContent as ScrollAreaContentImpl } from './content/ScrollAreaContent';
 
 /**
  * A container for the content of the scroll area.
@@ -80,7 +82,6 @@ export declare namespace Content {
   export import State = ScrollAreaContentImpl.State;
   export import Props = ScrollAreaContentImpl.Props;
 }
-import { ScrollAreaThumb as ScrollAreaThumbImpl } from './thumb/ScrollAreaThumb';
 
 /**
  * The draggable part of the scrollbar that indicates the current scroll position.
@@ -99,7 +100,6 @@ export declare namespace Thumb {
   export import State = ScrollAreaThumbImpl.State;
   export import Props = ScrollAreaThumbImpl.Props;
 }
-import { ScrollAreaCorner as ScrollAreaCornerImpl } from './corner/ScrollAreaCorner';
 
 /**
  * A small rectangular area that appears at the intersection of horizontal and vertical scrollbars.

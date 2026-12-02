@@ -1,5 +1,6 @@
+import { describe, it, expect } from 'vitest';
 import { createSignal, flush } from 'solid-js';
-import { render } from '@solidjs/testing-library';
+import { screen, render } from '@solidjs/testing-library';
 import { Separator } from '.';
 
 describe('<Separator />', () => {
@@ -40,14 +41,14 @@ describe('<Separator />', () => {
   });
 
   it('forwards other props and children', () => {
-    const { getByTestId } = render(() => (
+    render(() => (
       <Separator data-testid="sep" id="my-separator">
         <span data-testid="child" />
       </Separator>
     ));
-    const separator = getByTestId('sep');
+    const separator = screen.getByTestId('sep');
     expect(separator).toHaveAttribute('id', 'my-separator');
-    expect(getByTestId('child')).toBeInTheDocument();
+    expect(screen.getByTestId('child')).toBeInTheDocument();
   });
 
   it('supports the render prop function form', () => {
@@ -98,7 +99,14 @@ describe('<Separator />', () => {
 
   it('calls refs with the rendered element', () => {
     let called: HTMLElement | null = null;
-    render(() => <Separator ref={(el: HTMLElement | null) => (called = el)} data-testid="sep" />);
+    render(() => (
+      <Separator
+        ref={(el: HTMLElement | null) => {
+          called = el;
+        }}
+        data-testid="sep"
+      />
+    ));
     expect(called).not.toBeNull();
     expect((called as unknown as HTMLElement).tagName).toBe('DIV');
   });

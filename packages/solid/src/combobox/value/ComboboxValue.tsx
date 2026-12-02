@@ -52,12 +52,12 @@ export interface ComboboxValueProps {
    * Treat the value as read-only: in `multiple` mode it may be a shared frozen array
    * when nothing is selected.
    */
-  children?: JSX.Element | ((selectedValue: any) => JSX.Element);
+  children?: JSX.Element | ((selectedValue: any) => JSX.Element) | undefined;
   /**
    * The placeholder value to display when no value is selected.
    * This is overridden by `children` if specified, or by a null item's label in `items`.
    */
-  placeholder?: JSX.Element;
+  placeholder?: JSX.Element | undefined;
 }
 
 export namespace ComboboxValue {

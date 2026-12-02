@@ -1,4 +1,5 @@
-import { createRenderEffect, createSignal, onCleanup, untrack, type Accessor } from 'solid-js';
+import { createRenderEffect, createSignal, onCleanup, untrack } from 'solid-js';
+import type { Accessor } from 'solid-js';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
 import type { FilterDropdownRoot } from './FilterDropdownRootContext';

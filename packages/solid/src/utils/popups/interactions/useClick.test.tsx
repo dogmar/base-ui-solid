@@ -1,5 +1,6 @@
+import { describe, it, expect } from 'vitest';
 import { createSignal, flush } from 'solid-js';
-import { render } from '@solidjs/testing-library';
+import { screen, render } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
 import { useClick } from './useClick';
 import { useFloatingRootStore } from '../floating-root/useFloatingRootStore';
@@ -43,38 +44,38 @@ function App(props: UseClickProps & { initiallyOpen?: boolean }) {
 describe('useClick', () => {
   it('opens on click and toggles closed on repeated click', async () => {
     const user = userEvent.setup();
-    const { getByTestId, queryByRole } = render(() => <App />);
-    const button = getByTestId('reference');
+    render(() => <App />);
+    const button = screen.getByTestId('reference');
 
     await user.click(button);
     flush();
-    expect(queryByRole('tooltip')).not.toBeNull();
+    expect(screen.getByRole('tooltip')).not.toBeNull();
 
     await user.click(button);
     flush();
-    expect(queryByRole('tooltip')).toBeNull();
+    expect(screen.queryByRole('tooltip')).toBeNull();
   });
 
   it('does not close on repeated click when toggle is false', async () => {
     const user = userEvent.setup();
-    const { getByTestId, queryByRole } = render(() => <App toggle={false} />);
-    const button = getByTestId('reference');
+    render(() => <App toggle={false} />);
+    const button = screen.getByTestId('reference');
 
     await user.click(button);
     flush();
-    expect(queryByRole('tooltip')).not.toBeNull();
+    expect(screen.getByRole('tooltip')).not.toBeNull();
 
     await user.click(button);
     flush();
-    expect(queryByRole('tooltip')).not.toBeNull();
+    expect(screen.getByRole('tooltip')).not.toBeNull();
   });
 
   it('does nothing when disabled', async () => {
     const user = userEvent.setup();
-    const { getByTestId, queryByRole } = render(() => <App enabled={false} />);
+    render(() => <App enabled={false} />);
 
-    await user.click(getByTestId('reference'));
+    await user.click(screen.getByTestId('reference'));
     flush();
-    expect(queryByRole('tooltip')).toBeNull();
+    expect(screen.queryByRole('tooltip')).toBeNull();
   });
 });

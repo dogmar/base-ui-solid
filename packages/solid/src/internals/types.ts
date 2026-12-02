@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web';
-import type { Ref, RefInput } from '../solid-utils/refs';
+import type { RefInput } from '../solid-utils/refs';
 
 /**
  * Props that can be spread on a rendered element, plus a Base UI ref of any

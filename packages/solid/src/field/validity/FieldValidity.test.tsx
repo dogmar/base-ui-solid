@@ -1,6 +1,8 @@
+import { describe, it, expect } from 'vitest';
 import { flush } from 'solid-js';
 import { render, screen, fireEvent } from '@solidjs/testing-library';
-import { Field, type FieldValidityState } from '../index';
+import { Field } from '../index';
+import type { FieldValidityState } from '../index';
 
 describe('<Field.Validity />', () => {
   it('passes default validity data before any validation', () => {

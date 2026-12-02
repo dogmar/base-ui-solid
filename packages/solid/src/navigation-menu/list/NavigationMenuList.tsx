@@ -75,7 +75,7 @@ export function NavigationMenuList(componentProps: NavigationMenuList.Props): JS
     });
 
     setDismissProps(() => dismiss);
-    onCleanup(() => {
+    void onCleanup(() => {
       setDismissProps((prev) => (prev === dismiss ? undefined : prev));
     });
 

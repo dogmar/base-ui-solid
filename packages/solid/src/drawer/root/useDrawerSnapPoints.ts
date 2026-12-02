@@ -1,5 +1,6 @@
 import { getComputedStyle } from '@floating-ui/utils/dom';
-import { createMemo, createRenderEffect, createSignal, type Accessor } from 'solid-js';
+import { createMemo, createRenderEffect, createSignal } from 'solid-js';
+import type { Accessor } from 'solid-js';
 import { ownerDocument } from '../../base-utils/owner';
 import { clamp } from '../../base-utils/clamp';
 import { useDialogRootContext } from '../../dialog/root/DialogRootContext';

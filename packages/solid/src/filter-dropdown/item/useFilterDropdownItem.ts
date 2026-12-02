@@ -1,4 +1,5 @@
-import { createRenderEffect, createSignal, onCleanup, untrack, type Accessor } from 'solid-js';
+import { createRenderEffect, createSignal, onCleanup, untrack } from 'solid-js';
+import type { Accessor } from 'solid-js';
 import { useFilterDropdownItemContext } from '../root/FilterDropdownRootContext';
 import type { FilterDropdownItemContext } from '../root/FilterDropdownRootContext';
 import { useFilterDropdownGroupContext } from '../group/FilterDropdownGroupContext';

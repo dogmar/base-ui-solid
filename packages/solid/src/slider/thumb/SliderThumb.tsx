@@ -12,7 +12,8 @@ import { ownerWindow } from '../../base-utils/owner';
 import { clamp } from '../../base-utils/clamp';
 import { formatNumber } from '../../base-utils/formatNumber';
 import { visuallyHidden } from '../../solid-utils/visuallyHidden';
-import { applyRef, createRef, type RefInput } from '../../solid-utils/refs';
+import { applyRef, createRef } from '../../solid-utils/refs';
+import type { RefInput } from '../../solid-utils/refs';
 import { contains } from '../../base-utils/shadowDom';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { mergeProps } from '../../merge-props';
@@ -593,7 +594,7 @@ export function SliderThumb(componentProps: SliderThumb.Props): JSX.Element {
       element,
     );
   };
-  onCleanup(() => {
+  void onCleanup(() => {
     handleInputRef(null);
   });
 

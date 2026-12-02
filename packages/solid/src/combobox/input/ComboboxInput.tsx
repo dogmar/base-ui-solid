@@ -1,8 +1,7 @@
-/* eslint-disable react/jsx-fragments */
 import { createRenderEffect, createSignal, flush, omit, untrack, Show } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { platform } from '../../base-utils/platform';
-import { BaseUIComponentProps, HTMLProps } from '../../internals/types';
+import type { BaseUIComponentProps, HTMLProps } from '../../internals/types';
 import { useBaseUiId } from '../../internals/useBaseUiId';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { useComboboxInputValueContext, useComboboxRootContext } from '../root/ComboboxRootContext';

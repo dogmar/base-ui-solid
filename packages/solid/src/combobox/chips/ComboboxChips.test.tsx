@@ -1,7 +1,7 @@
-/* eslint-disable react/jsx-fragments */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flush } from 'solid-js';
-import { Portal, type JSX } from '@solidjs/web';
+import { Portal } from '@solidjs/web';
+import type { JSX } from '@solidjs/web';
 import { render, screen } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
 import { Combobox } from '..';

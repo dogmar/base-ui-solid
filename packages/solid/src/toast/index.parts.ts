@@ -1,11 +1,20 @@
 import type { JSX } from '@solidjs/web';
 import type { IntrinsicTag, PolymorphicTagProps } from '../internals/polymorphic';
+import { ToastViewport as ToastViewportImpl } from './viewport/ToastViewport';
+import { ToastRoot as ToastRootImpl } from './root/ToastRoot';
+import { ToastContent as ToastContentImpl } from './content/ToastContent';
+import { ToastDescription as ToastDescriptionImpl } from './description/ToastDescription';
+import { ToastTitle as ToastTitleImpl } from './title/ToastTitle';
+import { ToastClose as ToastCloseImpl } from './close/ToastClose';
+import { ToastAction as ToastActionImpl } from './action/ToastAction';
+import { ToastPortal as ToastPortalImpl } from './portal/ToastPortal';
+import { ToastPositioner as ToastPositionerImpl } from './positioner/ToastPositioner';
+import { ToastArrow as ToastArrowImpl } from './arrow/ToastArrow';
 
 // Each part is re-exported through an overloaded wrapper so `render="tag"` re-types its
 // attributes for that tag (see `internals/polymorphic.ts`).
 
 export { ToastProvider as Provider } from './provider/ToastProvider';
-import { ToastViewport as ToastViewportImpl } from './viewport/ToastViewport';
 
 /**
  * A container viewport for toasts.
@@ -24,7 +33,6 @@ export declare namespace Viewport {
   export import State = ToastViewportImpl.State;
   export import Props = ToastViewportImpl.Props;
 }
-import { ToastRoot as ToastRootImpl } from './root/ToastRoot';
 
 /**
  * Groups all parts of an individual toast.
@@ -44,7 +52,6 @@ export declare namespace Root {
   export import State = ToastRootImpl.State;
   export import Props = ToastRootImpl.Props;
 }
-import { ToastContent as ToastContentImpl } from './content/ToastContent';
 
 /**
  * A container for the contents of a toast.
@@ -63,7 +70,6 @@ export declare namespace Content {
   export import State = ToastContentImpl.State;
   export import Props = ToastContentImpl.Props;
 }
-import { ToastDescription as ToastDescriptionImpl } from './description/ToastDescription';
 
 /**
  * A description that describes the toast.
@@ -83,7 +89,6 @@ export declare namespace Description {
   export import State = ToastDescriptionImpl.State;
   export import Props = ToastDescriptionImpl.Props;
 }
-import { ToastTitle as ToastTitleImpl } from './title/ToastTitle';
 
 /**
  * A title that labels the toast.
@@ -102,7 +107,6 @@ export declare namespace Title {
   export import State = ToastTitleImpl.State;
   export import Props = ToastTitleImpl.Props;
 }
-import { ToastClose as ToastCloseImpl } from './close/ToastClose';
 
 /**
  * Closes the toast when clicked.
@@ -121,7 +125,6 @@ export declare namespace Close {
   export import State = ToastCloseImpl.State;
   export import Props = ToastCloseImpl.Props;
 }
-import { ToastAction as ToastActionImpl } from './action/ToastAction';
 
 /**
  * Performs an action when clicked.
@@ -140,7 +143,6 @@ export declare namespace Action {
   export import State = ToastActionImpl.State;
   export import Props = ToastActionImpl.Props;
 }
-import { ToastPortal as ToastPortalImpl } from './portal/ToastPortal';
 
 /**
  * A portal element that moves the viewport to a different part of the DOM.
@@ -160,7 +162,6 @@ export declare namespace Portal {
   export import State = ToastPortalImpl.State;
   export import Props = ToastPortalImpl.Props;
 }
-import { ToastPositioner as ToastPositionerImpl } from './positioner/ToastPositioner';
 
 /**
  * Positions the toast against the anchor.
@@ -179,7 +180,6 @@ export declare namespace Positioner {
   export import State = ToastPositionerImpl.State;
   export import Props = ToastPositionerImpl.Props;
 }
-import { ToastArrow as ToastArrowImpl } from './arrow/ToastArrow';
 
 /**
  * Displays an element positioned against the toast anchor.

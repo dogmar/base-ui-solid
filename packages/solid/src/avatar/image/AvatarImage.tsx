@@ -140,7 +140,7 @@ export function AvatarImage(componentProps: AvatarImage.Props): JSX.Element {
     },
   );
 
-  onCleanup(() => {
+  void onCleanup(() => {
     setRootImageLoadingStatus('idle');
   });
 

@@ -1,4 +1,5 @@
-import { Store, type SelectorFunction } from '../../solid-utils/store';
+import { Store } from '../../solid-utils/store';
+import type { SelectorFunction } from '../../solid-utils/store';
 
 /**
  * A `Store` whose state never changes.

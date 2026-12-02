@@ -7,11 +7,8 @@ import { PreviewCardRootContext, usePreviewCardRootContext } from './PreviewCard
 import type { BaseUIChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import type { REASONS } from '../../internals/reasons';
 import { PreviewCardStore } from '../store/PreviewCardStore';
-import {
-  PopupHandleAttachment,
-  usePopupRoot,
-  type PayloadChildRenderFunction,
-} from '../../utils/popups/popupRoot';
+import { PopupHandleAttachment, usePopupRoot } from '../../utils/popups/popupRoot';
+import type { PayloadChildRenderFunction } from '../../utils/popups/popupRoot';
 import { usePopupInteractionProps } from '../../utils/popups/popupStoreUtils';
 import type { PreviewCardHandle } from '../store/PreviewCardHandle';
 import type { RefObject } from '../../solid-utils/refs';

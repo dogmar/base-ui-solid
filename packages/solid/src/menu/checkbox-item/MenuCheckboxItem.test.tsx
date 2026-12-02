@@ -79,7 +79,7 @@ describe('<Menu.CheckboxItem />', () => {
     fireEvent.click(screen.getByTestId('item'));
     await flushMicrotasks();
 
-    expect(screen.queryByRole('menu')).not.toBeNull();
+    expect(screen.getByRole('menu')).not.toBeNull();
   });
 
   it('closes the menu when closeOnClick is true', async () => {

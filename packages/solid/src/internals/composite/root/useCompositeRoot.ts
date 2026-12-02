@@ -1,4 +1,5 @@
-import { createRenderEffect, createSignal, untrack, type Accessor } from 'solid-js';
+import { createRenderEffect, createSignal, untrack } from 'solid-js';
+import type { Accessor } from 'solid-js';
 import { isElementDisabled } from '../../../base-utils/isElementDisabled';
 import { EMPTY_ARRAY } from '../../../base-utils/empty';
 import type { TextDirection } from '../../direction-context/DirectionContext';
@@ -18,13 +19,14 @@ import {
   isIndexOutOfListBounds,
   isNativeInput,
   scrollIntoViewIfNeeded,
-  type ModifierKey,
 } from '../composite';
+import type { ModifierKey } from '../composite';
 import { ACTIVE_COMPOSITE_ITEM } from '../constants';
 import type { CompositeMetadata } from '../list/CompositeList';
 import type { HTMLProps } from '../../types';
 import { getTarget } from '../../../base-utils/shadowDom';
-import { applyRef, createRef, type Ref, type RefCallback } from '../../../solid-utils/refs';
+import { applyRef, createRef } from '../../../solid-utils/refs';
+import type { Ref, RefCallback } from '../../../solid-utils/refs';
 import type { CompositeGridNavigator } from './gridNavigation';
 
 export interface UseCompositeRootParameters {

@@ -5,8 +5,8 @@ import {
   onCleanup,
   untrack,
   useContext,
-  type Accessor,
 } from 'solid-js';
+import type { Accessor } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { Timeout, useTimeout } from '../../../solid-utils/timers';
 

@@ -1,5 +1,5 @@
 import { EMPTY_OBJECT } from '../base-utils/empty';
-import { REASONS } from './reasons';
+import type { REASONS } from './reasons';
 
 interface ReasonToEventMap {
   [REASONS.none]: Event;

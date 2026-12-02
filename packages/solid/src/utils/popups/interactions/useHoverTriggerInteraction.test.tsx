@@ -1,5 +1,5 @@
 import { vi, expect, it, describe, beforeEach, afterEach } from 'vitest';
-import { Show, createRenderEffect, createSignal, flush, onCleanup } from 'solid-js';
+import { Show, createRenderEffect, createSignal, flush } from 'solid-js';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
 import { isJSDOM } from '#test-utils';
 import { mergePropsN } from '../../../merge-props';

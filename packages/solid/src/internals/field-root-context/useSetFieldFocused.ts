@@ -1,4 +1,5 @@
-import { createRenderEffect, untrack, type Accessor } from 'solid-js';
+import { createRenderEffect, untrack } from 'solid-js';
+import type { Accessor } from 'solid-js';
 import type { RefObject } from '../../solid-utils/refs';
 import { useFieldRootContext } from './FieldRootContext';
 

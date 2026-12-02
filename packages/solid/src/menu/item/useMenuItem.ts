@@ -4,7 +4,8 @@ import { mergeProps } from '../../merge-props';
 import type { HTMLProps } from '../../internals/types';
 import type { MenuHandleStore } from '../store/MenuStore';
 import { useMenuItemCommonProps } from './useMenuItemCommonProps';
-import { createRef, useMergedRefs, type RefObject } from '../../solid-utils/refs';
+import { createRef, useMergedRefs } from '../../solid-utils/refs';
+import type { RefObject } from '../../solid-utils/refs';
 
 export const REGULAR_ITEM = {
   type: 'regular-item' as const,

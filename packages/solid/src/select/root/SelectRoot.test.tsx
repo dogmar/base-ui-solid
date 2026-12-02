@@ -1,4 +1,3 @@
-/* eslint-disable react/jsx-fragments */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSignal, flush } from 'solid-js';
 import type { JSX } from '@solidjs/web';
@@ -408,7 +407,7 @@ describe('<Select.Root />', () => {
       // Wait for the focus-driven force mount that renders the hidden items.
       await flushMicrotasks();
       await waitFor(() => {
-        expect(screen.queryByText('beta')).not.toBeNull();
+        expect(screen.getByText('beta')).not.toBeNull();
       });
 
       await user.keyboard('b');
@@ -575,6 +574,7 @@ describe('<Select.Root />', () => {
       await flushMicrotasks();
 
       const hiddenInputs = Array.from(
+        // eslint-disable-next-line testing-library/no-container -- Hidden inputs have no accessible role; inspect the native form control.
         container.querySelectorAll<HTMLInputElement>('input[type="hidden"][name="languages"]'),
       );
       expect(hiddenInputs.map((input) => input.value)).toEqual(['a', 'c']);
@@ -588,6 +588,7 @@ describe('<Select.Root />', () => {
       ));
       await flushMicrotasks();
 
+      // eslint-disable-next-line testing-library/no-container -- Hidden inputs have no accessible role; inspect the native form control.
       const hiddenInput = container.querySelector<HTMLInputElement>('input[name="font"]');
       expect(hiddenInput).not.toBeNull();
       expect(hiddenInput!.value).toBe('b');
@@ -605,6 +606,7 @@ describe('<Select.Root />', () => {
       await user.click(screen.getByRole('option', { name: 'c' }));
       await flushMicrotasks();
 
+      // eslint-disable-next-line testing-library/no-container -- Hidden inputs have no accessible role; inspect the native form control.
       const hiddenInput = container.querySelector<HTMLInputElement>('input[name="font"]');
       expect(hiddenInput!.value).toBe('c');
     });
@@ -635,6 +637,7 @@ describe('<Select.Root />', () => {
       ));
       await flushMicrotasks();
 
+      // eslint-disable-next-line testing-library/no-container -- Hidden inputs have no accessible role; inspect the native form control.
       const hiddenInput = container.querySelector<HTMLInputElement>('input[name="fruit"]');
       expect(hiddenInput!.value).toBe('b');
     });
@@ -649,6 +652,7 @@ describe('<Select.Root />', () => {
       ));
       await flushMicrotasks();
 
+      // eslint-disable-next-line testing-library/no-container -- Hidden inputs have no accessible role; inspect the native form control.
       const hiddenInput = container.querySelector<HTMLInputElement>('input[name="font"]');
       expect(hiddenInput).not.toBeNull();
       expect(hiddenInput!.value).toBe('a');
@@ -890,7 +894,7 @@ describe('<Select.Root />', () => {
       await flushMicrotasks();
 
       // The popup remains mounted until the `unmount` action is called.
-      expect(screen.queryByRole('listbox')).not.toBeNull();
+      expect(screen.getByRole('listbox')).not.toBeNull();
 
       actionsRef.current!.unmount();
       await flushMicrotasks();
@@ -904,7 +908,9 @@ describe('<Select.Root />', () => {
       // `a` renders first but sits in the middle of the value array, so neither end of that
       // array points at it and only the rendered order does.
       const user = userEvent.setup();
-      render(() => <BasicSelect rootProps={{ multiple: true, defaultValue: ['b', 'a', 'c'] } as any} />);
+      render(() => (
+        <BasicSelect rootProps={{ multiple: true, defaultValue: ['b', 'a', 'c'] } as any} />
+      ));
       await flushMicrotasks();
 
       await user.click(screen.getByTestId('trigger'));

@@ -84,7 +84,7 @@ export function CheckboxGroup(componentProps: CheckboxGroup.Props): JSX.Element 
 
   // The group is the field's control and takes its name from `aria-labelledby`, so `Field.Label`
   // must not point `htmlFor` (rendered as `for`) at one arbitrary checkbox inside the group.
-  useLabelableId({ id: null });
+  void useLabelableId({ id: null });
 
   const id = useBaseUiId(() =>
     typeof componentProps.id === 'string' ? componentProps.id : undefined,

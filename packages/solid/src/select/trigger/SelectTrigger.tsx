@@ -10,7 +10,7 @@ import { useLabelableContext } from '../../internals/labelable-provider/Labelabl
 import { pressableTriggerOpenStateMapping } from '../../utils/popups/popupStateMapping';
 import { fieldValidityMapping } from '../../internals/field-constants/constants';
 import { useRenderElement } from '../../internals/useRenderElement';
-import { StateAttributesMapping } from '../../internals/getStateAttributesProps';
+import type { StateAttributesMapping } from '../../internals/getStateAttributesProps';
 import { isMouseWithinBounds } from '../../utils/getPseudoElementBounds';
 import { getFloatingFocusElement } from '../../utils/popups/element';
 import { mergeProps } from '../../merge-props';
@@ -86,7 +86,7 @@ export function SelectTrigger(componentProps: SelectTrigger.Props): JSX.Element 
   const id = () => componentProps.id ?? rootId();
   const ariaLabelledBy = () => resolveAriaLabelledBy(fieldLabelId(), selectLabelId());
 
-  useLabelableId({
+  void useLabelableId({
     get id() {
       return componentProps.id as string | undefined;
     },
@@ -317,7 +317,7 @@ export interface SelectTriggerState extends FieldRootState {
 
 export interface SelectTriggerProps
   extends NativeButtonProps, BaseUIComponentProps<'button', SelectTriggerState> {
-  children?: JSX.Element;
+  children?: JSX.Element | undefined;
   /**
    * Whether the component should ignore user interaction.
    */

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createRenderEffect, createSignal, flush, For, type Accessor } from 'solid-js';
+import { createRenderEffect, createSignal, flush, For } from 'solid-js';
+import type { Accessor } from 'solid-js';
 import { render } from '@solidjs/testing-library';
 import { useItemRegistry } from './useItemRegistry';
 
@@ -11,7 +12,7 @@ function Item(props: { id: string; registerItem: (id: string, value: string) => 
   return null;
 }
 
-function renderRegistry(items: Accessor<string[]>) {
+function setupRegistry(items: Accessor<string[]>) {
   const snapshots: ReadonlyMap<string, string>[] = [];
   function App() {
     const { items: registeredItems, registerItem } = useItemRegistry<string, string>();
@@ -28,7 +29,7 @@ function renderRegistry(items: Accessor<string[]>) {
 describe('useItemRegistry', () => {
   it('publishes one immutable snapshot for all registrations in a pass', () => {
     const [items, setItems] = createSignal(['a', 'b', 'c']);
-    const snapshots = renderRegistry(items);
+    const snapshots = setupRegistry(items);
     const latest = () => snapshots[snapshots.length - 1];
 
     expect(Array.from(latest().keys())).toEqual(['a', 'b', 'c']);
@@ -46,7 +47,7 @@ describe('useItemRegistry', () => {
 
   it('publishes an empty snapshot once the last item unregisters', () => {
     const [items, setItems] = createSignal(['a', 'b']);
-    const snapshots = renderRegistry(items);
+    const snapshots = setupRegistry(items);
     expect(Array.from(snapshots[snapshots.length - 1].keys())).toEqual(['a', 'b']);
 
     setItems([]);

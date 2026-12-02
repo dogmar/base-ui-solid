@@ -1,6 +1,6 @@
 import { createEffect, createMemo, createSignal, onCleanup } from 'solid-js';
-import { addEventListener } from '../../../base-utils/addEventListener';
 import { getWindow } from '@floating-ui/utils/dom';
+import { addEventListener } from '../../../base-utils/addEventListener';
 import { contains, getTarget } from '../../../base-utils/shadowDom';
 import type { ElementProps, PopupInteractionContext, PopupInteractionStore } from '../types';
 import type { HTMLProps } from '../../../internals/types';

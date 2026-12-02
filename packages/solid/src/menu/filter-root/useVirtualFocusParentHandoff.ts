@@ -1,4 +1,5 @@
-import { createRenderEffect, type Accessor } from 'solid-js';
+import { createRenderEffect } from 'solid-js';
+import type { Accessor } from 'solid-js';
 import { ownerDocument } from '../../base-utils/owner';
 import { activeElement, contains } from '../../base-utils/shadowDom';
 import type { MenuParent, MenuRoot } from '../root/MenuRoot';

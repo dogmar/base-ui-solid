@@ -1,4 +1,4 @@
-import { expect, vi } from 'vitest';
+import { expect, vi, beforeEach, afterEach, describe, it } from 'vitest';
 import { createSignal, flush, Show } from 'solid-js';
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
@@ -6,7 +6,8 @@ import type { JSX } from '@solidjs/web';
 import { isJSDOM } from '#test-utils';
 import { useFloating } from '../../../../test/floating-ui-tests/useFloating';
 import { FloatingPortal } from '../portal/FloatingPortal';
-import { FloatingFocusManager, type FloatingFocusManagerProps } from './FloatingFocusManager';
+import { FloatingFocusManager } from './FloatingFocusManager';
+import type { FloatingFocusManagerProps } from './FloatingFocusManager';
 import { createRef } from '../../../solid-utils/refs';
 
 async function flushMicrotasks() {
@@ -517,7 +518,12 @@ describe.skipIf(!isJSDOM)('FloatingFocusManager', () => {
             </div>
             <Show when={open()}>
               <FloatingFocusManager store={context.rootStore} modal={false}>
-                <div role="listbox" ref={refs.setFloating} data-testid="floating" />
+                <div
+                  role="listbox"
+                  id="test-listbox"
+                  ref={refs.setFloating}
+                  data-testid="floating"
+                />
               </FloatingFocusManager>
             </Show>
           </>
@@ -561,6 +567,8 @@ describe.skipIf(!isJSDOM)('FloatingFocusManager', () => {
           <>
             <input
               role="combobox"
+              aria-expanded={open() ? 'true' : 'false'}
+              aria-controls="test-listbox"
               data-testid="reference"
               ref={refs.setReference}
               onFocus={() => setOpen(true)}
@@ -569,7 +577,12 @@ describe.skipIf(!isJSDOM)('FloatingFocusManager', () => {
             <button data-testid="btn-2" />
             <Show when={open()}>
               <FloatingFocusManager store={context.rootStore} modal={false}>
-                <div role="listbox" ref={refs.setFloating} data-testid="floating" />
+                <div
+                  role="listbox"
+                  id="test-listbox"
+                  ref={refs.setFloating}
+                  data-testid="floating"
+                />
               </FloatingFocusManager>
             </Show>
           </>

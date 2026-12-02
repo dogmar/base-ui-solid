@@ -1,4 +1,4 @@
-import { expect, vi } from 'vitest';
+import { expect, vi, describe, beforeAll, it } from 'vitest';
 import { flush } from 'solid-js';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
@@ -52,25 +52,25 @@ describe('<Slider.Thumb />', () => {
   });
 
   describe('ARIA attributes', () => {
-    (['aria-label', 'aria-labelledby', 'aria-describedby', 'aria-valuetext'] as const).forEach(
-      (attr) => {
-        it(`forwards ${attr} to the input`, async () => {
-          render(() => (
-            <Slider.Root defaultValue={50}>
-              <Slider.Control>
-                <Slider.Thumb
-                  {...{
-                    [attr]: 'test',
-                  }}
-                />
-              </Slider.Control>
-            </Slider.Root>
-          ));
-          await settle();
-          expect(screen.getByRole('slider')).toHaveAttribute(attr, 'test');
-        });
-      },
-    );
+    it.each(
+      (['aria-label', 'aria-labelledby', 'aria-describedby', 'aria-valuetext'] as const).map(
+        (attr) => ({ attr }),
+      ),
+    )('forwards $attr to the input', async ({ attr }) => {
+      render(() => (
+        <Slider.Root defaultValue={50}>
+          <Slider.Control>
+            <Slider.Thumb
+              {...{
+                [attr]: 'test',
+              }}
+            />
+          </Slider.Control>
+        </Slider.Root>
+      ));
+      await settle();
+      expect(screen.getByRole('slider')).toHaveAttribute(attr, 'test');
+    });
 
     it('prefers getAriaValueText over a direct aria-valuetext prop', async () => {
       render(() => (
@@ -107,8 +107,9 @@ describe('<Slider.Thumb />', () => {
       expect(handleKeyDown).toHaveBeenCalledTimes(1);
     });
 
-    ['ArrowRight', 'PageUp'].forEach((key) => {
-      it(`forwards handled ${key} key events`, async () => {
+    it.each(['ArrowRight', 'PageUp'].map((key) => ({ key })))(
+      'forwards handled $key key events',
+      async ({ key }) => {
         const handleKeyDown = vi.fn();
         render(() => (
           <Slider.Root defaultValue={50}>
@@ -125,8 +126,8 @@ describe('<Slider.Thumb />', () => {
         flush();
 
         expect(handleKeyDown).toHaveBeenCalledTimes(1);
-      });
-    });
+      },
+    );
 
     it('allows preventing the internal key handling', async () => {
       const handleKeyDown = vi.fn((event: KeyboardEvent) => {

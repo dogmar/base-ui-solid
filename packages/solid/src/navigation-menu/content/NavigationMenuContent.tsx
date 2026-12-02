@@ -1,6 +1,6 @@
 import { createRenderEffect, createSignal, omit, Show, untrack } from 'solid-js';
-import { Portal, type JSX } from '@solidjs/web';
-import { EMPTY_OBJECT } from '../../base-utils/empty';
+import { Portal } from '@solidjs/web';
+import type { JSX } from '@solidjs/web';
 import { contains, getTarget } from '../../base-utils/shadowDom';
 import { PopupTreeNode } from '../../utils/popups/tree/PopupTree';
 import type { BaseUIComponentProps, HTMLProps } from '../../internals/types';

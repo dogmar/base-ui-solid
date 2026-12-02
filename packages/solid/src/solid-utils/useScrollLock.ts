@@ -5,7 +5,8 @@
  * and copied verbatim from the React source; only the hook wrapper is translated
  * to Solid (reactive parameters arrive as accessors).
  */
-import { createRenderEffect, type Accessor } from 'solid-js';
+import { createRenderEffect } from 'solid-js';
+import type { Accessor } from 'solid-js';
 import { isOverflowElement } from '@floating-ui/utils/dom';
 import { addEventListener } from '../base-utils/addEventListener';
 import { platform } from '../base-utils/platform';

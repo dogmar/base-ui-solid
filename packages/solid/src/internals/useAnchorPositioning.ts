@@ -1,15 +1,8 @@
-import {
-  createEffect,
-  createMemo,
-  createRenderEffect,
-  createSignal,
-  untrack,
-  type Accessor,
-} from 'solid-js';
+import { createEffect, createMemo, createRenderEffect, createSignal, untrack } from 'solid-js';
+import type { Accessor } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { getSide, getAlignment, getSideAxis } from '@floating-ui/utils';
 import type { Rect } from '@floating-ui/utils';
-import { ownerDocument, ownerWindow } from '../base-utils/owner';
 import {
   autoUpdate,
   flip,
@@ -27,6 +20,7 @@ import type {
   AutoUpdateOptions,
   Middleware,
 } from '@floating-ui/dom';
+import { ownerDocument, ownerWindow } from '../base-utils/owner';
 import type {
   UseFloatingOptions,
   UseFloatingReturn,
@@ -39,7 +33,8 @@ import { arrow } from '../utils/popups/positioning/arrow';
 import { hide } from '../utils/popups/positioning/hideMiddleware';
 import { DEFAULT_SIDES } from '../utils/popups/positioning/adaptiveOriginConstants';
 import * as CommonPositionerCssVars from '../utils/popups/positioning/CommonPositionerCssVars';
-import { createRef, type RefObject } from '../solid-utils/refs';
+import { createRef } from '../solid-utils/refs';
+import type { RefObject } from '../solid-utils/refs';
 
 export { useFloatingRootStore } from '../utils/popups/floating-root/useFloatingRootStore';
 export type { UseFloatingRootStoreOptions } from '../utils/popups/floating-root/useFloatingRootStore';

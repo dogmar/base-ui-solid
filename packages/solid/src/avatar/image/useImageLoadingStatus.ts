@@ -1,4 +1,5 @@
-import { createRenderEffect, createSignal, type Accessor } from 'solid-js';
+import { createRenderEffect, createSignal } from 'solid-js';
+import type { Accessor } from 'solid-js';
 import { isServer } from '@solidjs/web';
 import { NOOP } from '../../internals/noop';
 import type { ImageLoadingStatus } from '../root/AvatarRoot';

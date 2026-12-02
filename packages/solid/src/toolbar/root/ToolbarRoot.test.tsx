@@ -1,8 +1,9 @@
-import { expect, vi } from 'vitest';
+import { expect, vi, describe, it } from 'vitest';
 import { flush } from 'solid-js';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
-import { DirectionProvider, type TextDirection } from '../../direction-provider';
+import { DirectionProvider } from '../../direction-provider';
+import type { TextDirection } from '../../direction-provider';
 import type { Orientation } from '../../internals/types';
 import { Toggle } from '../../toggle';
 import { ToggleGroup } from '../../toggle-group';
@@ -98,14 +99,16 @@ describe('<Toolbar.Root />', () => {
   });
 
   describe('keyboard navigation', () => {
-    (
-      [
-        ['ltr', 'horizontal', 'ArrowRight', 'ArrowLeft'],
-        ['ltr', 'vertical', 'ArrowDown', 'ArrowUp'],
-        ['rtl', 'horizontal', 'ArrowLeft', 'ArrowRight'],
-        ['rtl', 'vertical', 'ArrowDown', 'ArrowUp'],
-      ] as const
-    ).forEach((entry) => {
+    describe.each(
+      (
+        [
+          ['ltr', 'horizontal', 'ArrowRight', 'ArrowLeft'],
+          ['ltr', 'vertical', 'ArrowDown', 'ArrowUp'],
+          ['rtl', 'horizontal', 'ArrowLeft', 'ArrowRight'],
+          ['rtl', 'vertical', 'ArrowDown', 'ArrowUp'],
+        ] as const
+      ).map((entry) => ({ entry })),
+    )('entry=$entry', ({ entry }) => {
       const [direction, orientation, nextKey, prevKey] = entry;
 
       describe(direction, () => {

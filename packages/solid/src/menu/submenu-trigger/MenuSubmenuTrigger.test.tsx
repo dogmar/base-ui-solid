@@ -97,7 +97,7 @@ describe('<Menu.SubmenuTrigger />', () => {
     await user.keyboard('{ArrowRight}');
     await flushMicrotasks();
 
-    expect(screen.queryByTestId('submenu-popup')).not.toBeNull();
+    expect(screen.getByTestId('submenu-popup')).not.toBeNull();
     expect(submenuTrigger).toHaveAttribute('aria-expanded', 'true');
     await waitFor(() => {
       expect(screen.getByTestId('subitem-1')).toHaveFocus();
@@ -133,7 +133,7 @@ describe('<Menu.SubmenuTrigger />', () => {
       expect(screen.queryByTestId('submenu-popup')).toBeNull();
     });
     // The parent menu stays open.
-    expect(screen.queryByTestId('root-popup')).not.toBeNull();
+    expect(screen.getByTestId('root-popup')).not.toBeNull();
     await waitFor(() => {
       expect(submenuTrigger).toHaveFocus();
     });
@@ -187,7 +187,7 @@ describe('<Menu.SubmenuTrigger />', () => {
 
     await tick(100);
 
-    expect(screen.queryByTestId('submenu-popup')).not.toBeNull();
+    expect(screen.getByTestId('submenu-popup')).not.toBeNull();
   });
 
   it('does not open the submenu on hover when openOnHover is false', async () => {
@@ -223,7 +223,7 @@ describe('<Menu.SubmenuTrigger />', () => {
     fireEvent.click(submenuTrigger);
     await flushMicrotasks();
 
-    expect(screen.queryByTestId('submenu-popup')).not.toBeNull();
+    expect(screen.getByTestId('submenu-popup')).not.toBeNull();
   });
 
   it('closes the whole tree when Escape is pressed in a submenu by default', async () => {
@@ -255,7 +255,7 @@ describe('<Menu.SubmenuTrigger />', () => {
       expect(screen.queryByTestId('submenu-popup')).toBeNull();
     });
     // By default, Escape closes only the submenu, not the parent menu.
-    expect(screen.queryByTestId('root-popup')).not.toBeNull();
+    expect(screen.getByTestId('root-popup')).not.toBeNull();
   });
 
   it('closes the parent menu as well when closeParentOnEsc is true', async () => {
@@ -310,7 +310,7 @@ describe('<Menu.SubmenuTrigger />', () => {
     await user.keyboard('{ArrowRight}');
     await flushMicrotasks();
 
-    expect(screen.queryByTestId('submenu-popup')).not.toBeNull();
+    expect(screen.getByTestId('submenu-popup')).not.toBeNull();
 
     const item1 = screen.getByTestId('item-1');
     fireEvent.mouseMove(item1);
@@ -319,7 +319,7 @@ describe('<Menu.SubmenuTrigger />', () => {
     await waitFor(() => {
       expect(screen.queryByTestId('submenu-popup')).toBeNull();
     });
-    expect(screen.queryByTestId('root-popup')).not.toBeNull();
+    expect(screen.getByTestId('root-popup')).not.toBeNull();
   });
 
   it('item navigation works inside the submenu', async () => {

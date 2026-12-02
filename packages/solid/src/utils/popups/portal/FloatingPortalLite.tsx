@@ -1,6 +1,7 @@
 import { omit, Show } from 'solid-js';
-import { Portal, type JSX } from '@solidjs/web';
-import { type BaseUIComponentProps, type HTMLProps } from '../../../internals/types';
+import { Portal } from '@solidjs/web';
+import type { JSX } from '@solidjs/web';
+import type { BaseUIComponentProps, HTMLProps } from '../../../internals/types';
 import type { RefObject } from '../../../solid-utils/refs';
 import { useFloatingPortalNode } from './FloatingPortal';
 

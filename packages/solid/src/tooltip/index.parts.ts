@@ -1,11 +1,16 @@
 import type { JSX } from '@solidjs/web';
 import type { IntrinsicTag, PolymorphicTagProps } from '../internals/polymorphic';
+import { TooltipTrigger as TooltipTriggerImpl } from './trigger/TooltipTrigger';
+import { TooltipPortal as TooltipPortalImpl } from './portal/TooltipPortal';
+import { TooltipPositioner as TooltipPositionerImpl } from './positioner/TooltipPositioner';
+import { TooltipPopup as TooltipPopupImpl } from './popup/TooltipPopup';
+import { TooltipArrow as TooltipArrowImpl } from './arrow/TooltipArrow';
+import { TooltipViewport as TooltipViewportImpl } from './viewport/TooltipViewport';
 
 // Each part is re-exported through an overloaded wrapper so `render="tag"` re-types its
 // attributes for that tag (see `internals/polymorphic.ts`).
 
 export { TooltipRoot as Root } from './root/TooltipRoot';
-import { TooltipTrigger as TooltipTriggerImpl } from './trigger/TooltipTrigger';
 
 /**
  * An element to attach the tooltip to.
@@ -24,7 +29,6 @@ export declare namespace Trigger {
   export import State = TooltipTriggerImpl.State;
   export import Props = TooltipTriggerImpl.Props;
 }
-import { TooltipPortal as TooltipPortalImpl } from './portal/TooltipPortal';
 
 /**
  * A portal element that moves the popup to a different part of the DOM.
@@ -44,7 +48,6 @@ export declare namespace Portal {
   export import State = TooltipPortalImpl.State;
   export import Props = TooltipPortalImpl.Props;
 }
-import { TooltipPositioner as TooltipPositionerImpl } from './positioner/TooltipPositioner';
 
 /**
  * Positions the tooltip against the trigger.
@@ -63,7 +66,6 @@ export declare namespace Positioner {
   export import State = TooltipPositionerImpl.State;
   export import Props = TooltipPositionerImpl.Props;
 }
-import { TooltipPopup as TooltipPopupImpl } from './popup/TooltipPopup';
 
 /**
  * A container for the tooltip contents.
@@ -82,7 +84,6 @@ export declare namespace Popup {
   export import State = TooltipPopupImpl.State;
   export import Props = TooltipPopupImpl.Props;
 }
-import { TooltipArrow as TooltipArrowImpl } from './arrow/TooltipArrow';
 
 /**
  * Displays an element positioned against the tooltip anchor.
@@ -102,7 +103,6 @@ export declare namespace Arrow {
   export import Props = TooltipArrowImpl.Props;
 }
 export { TooltipProvider as Provider } from './provider/TooltipProvider';
-import { TooltipViewport as TooltipViewportImpl } from './viewport/TooltipViewport';
 
 /**
  * A viewport for displaying content transitions.

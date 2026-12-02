@@ -1,8 +1,9 @@
-import { expect, expect as expectVitest, vi } from 'vitest';
+import { expect, expect as expectVitest, vi, describe, beforeAll, afterAll, it } from 'vitest';
 import { Show, createSignal, flush } from 'solid-js';
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
-import { DirectionProvider, type TextDirection } from '../../direction-provider';
+import { DirectionProvider } from '../../direction-provider';
+import type { TextDirection } from '../../direction-provider';
 import { Field } from '../../field';
 import { Form } from '../../form';
 import { REASONS } from '../../internals/reasons';
@@ -115,7 +116,7 @@ describe('<Slider.Root />', () => {
   });
 
   describe('ARIA attributes', () => {
-    it('it has the correct aria attributes', async () => {
+    it('has the correct aria attributes', async () => {
       render(() => (
         <Slider.Root defaultValue={30} aria-labelledby="labelId" data-testid="root">
           <Slider.Value />
@@ -995,619 +996,637 @@ describe('<Slider.Root />', () => {
   });
 
   describe('keyboard interactions', () => {
-    (
-      [
-        ['ltr', 'horizontal', [ARROW_LEFT, ARROW_DOWN], [ARROW_RIGHT, ARROW_UP]],
-        ['ltr', 'vertical', [ARROW_LEFT, ARROW_DOWN], [ARROW_RIGHT, ARROW_UP]],
-        ['rtl', 'horizontal', [ARROW_RIGHT, ARROW_DOWN], [ARROW_LEFT, ARROW_UP]],
-        ['rtl', 'vertical', [ARROW_RIGHT, ARROW_DOWN], [ARROW_LEFT, ARROW_UP]],
-      ] as Array<[TextDirection, Orientation, string[], string[]]>
-    ).forEach(([direction, orientation, decrementKeys, incrementKeys]) => {
-      describe(String(direction), () => {
-        describe(`orientation: ${orientation}`, () => {
-          decrementKeys.forEach((key) => {
-            it(`key: ${key} decrements the value`, async () => {
-              const handleValueChange = vi.fn();
-              render(() => (
-                <div dir={direction}>
-                  <DirectionProvider direction={direction}>
-                    <Slider.Root
-                      orientation={orientation}
-                      defaultValue={20}
-                      onValueChange={handleValueChange}
-                    >
-                      <Slider.Control>
-                        <Slider.Track>
-                          <Slider.Indicator />
-                          <Slider.Thumb data-testid="thumb" />
-                        </Slider.Track>
-                      </Slider.Control>
-                    </Slider.Root>
-                  </DirectionProvider>
-                </div>
-              ));
-              await settle();
+    describe.each(
+      (
+        [
+          ['ltr', 'horizontal', [ARROW_LEFT, ARROW_DOWN], [ARROW_RIGHT, ARROW_UP]],
+          ['ltr', 'vertical', [ARROW_LEFT, ARROW_DOWN], [ARROW_RIGHT, ARROW_UP]],
+          ['rtl', 'horizontal', [ARROW_RIGHT, ARROW_DOWN], [ARROW_LEFT, ARROW_UP]],
+          ['rtl', 'vertical', [ARROW_RIGHT, ARROW_DOWN], [ARROW_LEFT, ARROW_UP]],
+        ] as Array<[TextDirection, Orientation, string[], string[]]>
+      ).map(([direction, orientation, decrementKeys, incrementKeys]) => ({
+        direction,
+        orientation,
+        decrementKeys,
+        incrementKeys,
+      })),
+    )(
+      'direction=$direction, orientation=$orientation, decrementKeys=$decrementKeys, incrementKeys=$incrementKeys',
+      ({ direction, orientation, decrementKeys, incrementKeys }) => {
+        describe(direction, () => {
+          describe(`orientation: ${orientation}`, () => {
+            describe.each(decrementKeys.map((key) => ({ key })))('key=$key', ({ key }) => {
+              it(`key: ${key} decrements the value`, async () => {
+                const handleValueChange = vi.fn();
+                render(() => (
+                  <div dir={direction}>
+                    <DirectionProvider direction={direction}>
+                      <Slider.Root
+                        orientation={orientation}
+                        defaultValue={20}
+                        onValueChange={handleValueChange}
+                      >
+                        <Slider.Control>
+                          <Slider.Track>
+                            <Slider.Indicator />
+                            <Slider.Thumb data-testid="thumb" />
+                          </Slider.Track>
+                        </Slider.Control>
+                      </Slider.Root>
+                    </DirectionProvider>
+                  </div>
+                ));
+                await settle();
 
-              const input = screen.getByRole('slider');
+                const input = screen.getByRole('slider');
 
-              await userEvent.keyboard('[Tab]');
-              expect(input).toHaveFocus();
+                await userEvent.keyboard('[Tab]');
+                expect(input).toHaveFocus();
 
-              await userEvent.keyboard(`[${key}]`);
-              expect(handleValueChange.mock.calls.length).toBe(1);
-              expect(handleValueChange.mock.calls[0][0]).toEqual(19);
-              expect(input).toHaveAttribute('aria-valuenow', '19');
+                await userEvent.keyboard(`[${key}]`);
+                expect(handleValueChange.mock.calls.length).toBe(1);
+                expect(handleValueChange.mock.calls[0][0]).toEqual(19);
+                expect(input).toHaveAttribute('aria-valuenow', '19');
+              });
+
+              it(`key: ${key} decrements the value by largeStep when Shift is pressed`, async () => {
+                const handleValueChange = vi.fn();
+                render(() => (
+                  <div dir={direction}>
+                    <DirectionProvider direction={direction}>
+                      <Slider.Root
+                        orientation={orientation}
+                        defaultValue={20}
+                        largeStep={10}
+                        onValueChange={handleValueChange}
+                      >
+                        <Slider.Control>
+                          <Slider.Track>
+                            <Slider.Indicator />
+                            <Slider.Thumb data-testid="thumb" />
+                          </Slider.Track>
+                        </Slider.Control>
+                      </Slider.Root>
+                    </DirectionProvider>
+                  </div>
+                ));
+                await settle();
+
+                const input = screen.getByRole('slider');
+
+                await userEvent.keyboard('[Tab]');
+                expect(input).toHaveFocus();
+
+                await userEvent.keyboard(`{Shift>}{${key}}`);
+                expect(handleValueChange.mock.calls.length).toBe(1);
+                expect(handleValueChange.mock.calls[0][0]).toEqual(10);
+                expect(input).toHaveAttribute('aria-valuenow', '10');
+              });
+
+              it(`key: ${key} stops at min when decrementing while Shift is pressed`, async () => {
+                const handleValueChange = vi.fn();
+                render(() => (
+                  <div dir={direction}>
+                    <DirectionProvider direction={direction}>
+                      <Slider.Root
+                        orientation={orientation}
+                        defaultValue={20}
+                        largeStep={10}
+                        min={15}
+                        onValueChange={handleValueChange}
+                      >
+                        <Slider.Control>
+                          <Slider.Track>
+                            <Slider.Indicator />
+                            <Slider.Thumb data-testid="thumb" />
+                          </Slider.Track>
+                        </Slider.Control>
+                      </Slider.Root>
+                    </DirectionProvider>
+                  </div>
+                ));
+                await settle();
+
+                const input = screen.getByRole('slider');
+
+                await userEvent.keyboard('[Tab]');
+                expect(input).toHaveFocus();
+
+                await userEvent.keyboard(`{Shift>}{${key}}`);
+                expect(handleValueChange.mock.calls.length).toBe(1);
+                expect(handleValueChange.mock.calls[0][0]).toEqual(15);
+                expect(input).toHaveAttribute('aria-valuenow', '15');
+              });
             });
 
-            it(`key: ${key} decrements the value by largeStep when Shift is pressed`, async () => {
-              const handleValueChange = vi.fn();
-              render(() => (
-                <div dir={direction}>
-                  <DirectionProvider direction={direction}>
-                    <Slider.Root
-                      orientation={orientation}
-                      defaultValue={20}
-                      largeStep={10}
-                      onValueChange={handleValueChange}
-                    >
-                      <Slider.Control>
-                        <Slider.Track>
-                          <Slider.Indicator />
-                          <Slider.Thumb data-testid="thumb" />
-                        </Slider.Track>
-                      </Slider.Control>
-                    </Slider.Root>
-                  </DirectionProvider>
-                </div>
-              ));
-              await settle();
+            describe.each(incrementKeys.map((key) => ({ key })))('key=$key', ({ key }) => {
+              it(`key: ${key} increments the value`, async () => {
+                const handleValueChange = vi.fn();
+                render(() => (
+                  <div dir={direction}>
+                    <DirectionProvider direction={direction}>
+                      <Slider.Root
+                        orientation={orientation}
+                        defaultValue={20}
+                        onValueChange={handleValueChange}
+                      >
+                        <Slider.Control>
+                          <Slider.Track>
+                            <Slider.Indicator />
+                            <Slider.Thumb data-testid="thumb" />
+                          </Slider.Track>
+                        </Slider.Control>
+                      </Slider.Root>
+                    </DirectionProvider>
+                  </div>
+                ));
+                await settle();
 
-              const input = screen.getByRole('slider');
+                const input = screen.getByRole('slider');
 
-              await userEvent.keyboard('[Tab]');
-              expect(input).toHaveFocus();
+                await userEvent.keyboard('[Tab]');
+                expect(input).toHaveFocus();
 
-              await userEvent.keyboard(`{Shift>}{${key}}`);
-              expect(handleValueChange.mock.calls.length).toBe(1);
-              expect(handleValueChange.mock.calls[0][0]).toEqual(10);
-              expect(input).toHaveAttribute('aria-valuenow', '10');
+                await userEvent.keyboard(`[${key}]`);
+                expect(handleValueChange.mock.calls.length).toBe(1);
+                expect(handleValueChange.mock.calls[0][0]).toEqual(21);
+                expect(input).toHaveAttribute('aria-valuenow', '21');
+              });
+
+              it(`key: ${key} rounds fractional values to the configured step`, async () => {
+                const handleValueChange = vi.fn();
+                render(() => (
+                  <div dir={direction}>
+                    <DirectionProvider direction={direction}>
+                      <Slider.Root
+                        orientation={orientation}
+                        defaultValue={0.2}
+                        min={0}
+                        max={1}
+                        step={0.1}
+                        onValueChange={handleValueChange}
+                      >
+                        <Slider.Control>
+                          <Slider.Track>
+                            <Slider.Indicator />
+                            <Slider.Thumb data-testid="thumb" />
+                          </Slider.Track>
+                        </Slider.Control>
+                      </Slider.Root>
+                    </DirectionProvider>
+                  </div>
+                ));
+                await settle();
+
+                const input = screen.getByRole('slider');
+
+                await userEvent.keyboard('[Tab]');
+                expect(input).toHaveFocus();
+
+                await userEvent.keyboard(`[${key}]`);
+                expect(handleValueChange.mock.calls.length).toBe(1);
+                expect(handleValueChange.mock.calls[0][0]).toEqual(0.3);
+                expect(input).toHaveAttribute('aria-valuenow', '0.3');
+              });
+
+              it(`key: ${key} increments the value by largeStep when Shift is pressed`, async () => {
+                const handleValueChange = vi.fn();
+                render(() => (
+                  <div dir={direction}>
+                    <DirectionProvider direction={direction}>
+                      <Slider.Root
+                        orientation={orientation}
+                        defaultValue={20}
+                        largeStep={10}
+                        onValueChange={handleValueChange}
+                      >
+                        <Slider.Control>
+                          <Slider.Track>
+                            <Slider.Indicator />
+                            <Slider.Thumb data-testid="thumb" />
+                          </Slider.Track>
+                        </Slider.Control>
+                      </Slider.Root>
+                    </DirectionProvider>
+                  </div>
+                ));
+                await settle();
+
+                const input = screen.getByRole('slider');
+
+                await userEvent.keyboard('[Tab]');
+                expect(input).toHaveFocus();
+
+                await userEvent.keyboard(`{Shift>}{${key}}`);
+                expect(handleValueChange.mock.calls.length).toBe(1);
+                expect(handleValueChange.mock.calls[0][0]).toEqual(30);
+                expect(input).toHaveAttribute('aria-valuenow', '30');
+              });
+
+              it(`key: ${key} stops at max when incrementing while Shift is pressed`, async () => {
+                const handleValueChange = vi.fn();
+                render(() => (
+                  <div dir={direction}>
+                    <DirectionProvider direction={direction}>
+                      <Slider.Root
+                        orientation={orientation}
+                        defaultValue={20}
+                        largeStep={10}
+                        max={21}
+                        onValueChange={handleValueChange}
+                      >
+                        <Slider.Control>
+                          <Slider.Track>
+                            <Slider.Indicator />
+                            <Slider.Thumb data-testid="thumb" />
+                          </Slider.Track>
+                        </Slider.Control>
+                      </Slider.Root>
+                    </DirectionProvider>
+                  </div>
+                ));
+                await settle();
+
+                const input = screen.getByRole('slider');
+
+                await userEvent.keyboard('[Tab]');
+                expect(input).toHaveFocus();
+
+                await userEvent.keyboard(`{Shift>}{${key}}`);
+                expect(handleValueChange.mock.calls.length).toBe(1);
+                expect(handleValueChange.mock.calls[0][0]).toEqual(21);
+                expect(input).toHaveAttribute('aria-valuenow', '21');
+              });
             });
 
-            it(`key: ${key} stops at min when decrementing while Shift is pressed`, async () => {
-              const handleValueChange = vi.fn();
-              render(() => (
-                <div dir={direction}>
-                  <DirectionProvider direction={direction}>
-                    <Slider.Root
-                      orientation={orientation}
-                      defaultValue={20}
-                      largeStep={10}
-                      min={15}
-                      onValueChange={handleValueChange}
-                    >
-                      <Slider.Control>
-                        <Slider.Track>
-                          <Slider.Indicator />
-                          <Slider.Thumb data-testid="thumb" />
-                        </Slider.Track>
-                      </Slider.Control>
-                    </Slider.Root>
-                  </DirectionProvider>
-                </div>
-              ));
-              await settle();
+            describe('key: End', () => {
+              it('sets value to max in a single value slider', async () => {
+                const handleValueChange = vi.fn();
+                render(() => (
+                  <div dir={direction}>
+                    <DirectionProvider direction={direction}>
+                      <Slider.Root
+                        orientation={orientation}
+                        defaultValue={20}
+                        max={77}
+                        onValueChange={handleValueChange}
+                      >
+                        <Slider.Control>
+                          <Slider.Track>
+                            <Slider.Indicator />
+                            <Slider.Thumb data-testid="thumb" />
+                          </Slider.Track>
+                        </Slider.Control>
+                      </Slider.Root>
+                    </DirectionProvider>
+                  </div>
+                ));
+                await settle();
 
-              const input = screen.getByRole('slider');
+                const input = screen.getByRole('slider');
 
-              await userEvent.keyboard('[Tab]');
-              expect(input).toHaveFocus();
+                await userEvent.keyboard('[Tab]');
+                expect(input).toHaveFocus();
 
-              await userEvent.keyboard(`{Shift>}{${key}}`);
-              expect(handleValueChange.mock.calls.length).toBe(1);
-              expect(handleValueChange.mock.calls[0][0]).toEqual(15);
-              expect(input).toHaveAttribute('aria-valuenow', '15');
-            });
-          });
+                await userEvent.keyboard(`[${END}]`);
+                expect(handleValueChange.mock.calls.length).toBe(1);
+                expect(handleValueChange.mock.calls[0][0]).toEqual(77);
+                expect(input).toHaveAttribute('aria-valuenow', '77');
+              });
 
-          incrementKeys.forEach((key) => {
-            it(`key: ${key} increments the value`, async () => {
-              const handleValueChange = vi.fn();
-              render(() => (
-                <div dir={direction}>
-                  <DirectionProvider direction={direction}>
-                    <Slider.Root
-                      orientation={orientation}
-                      defaultValue={20}
-                      onValueChange={handleValueChange}
-                    >
-                      <Slider.Control>
-                        <Slider.Track>
-                          <Slider.Indicator />
-                          <Slider.Thumb data-testid="thumb" />
-                        </Slider.Track>
-                      </Slider.Control>
-                    </Slider.Root>
-                  </DirectionProvider>
-                </div>
-              ));
-              await settle();
+              it('sets value to the maximum possible value in a range slider', async () => {
+                const handleValueChange = vi.fn();
+                render(() => (
+                  <div dir={direction}>
+                    <DirectionProvider direction={direction}>
+                      <Slider.Root
+                        defaultValue={[20, 50]}
+                        max={77}
+                        onValueChange={handleValueChange}
+                      >
+                        <Slider.Control>
+                          <Slider.Track>
+                            <Slider.Indicator />
+                            <Slider.Thumb index={0} />
+                            <Slider.Thumb index={1} />
+                          </Slider.Track>
+                        </Slider.Control>
+                      </Slider.Root>
+                    </DirectionProvider>
+                  </div>
+                ));
+                await settle();
 
-              const input = screen.getByRole('slider');
+                const [input1, input2] = screen.getAllByRole('slider');
 
-              await userEvent.keyboard('[Tab]');
-              expect(input).toHaveFocus();
+                await userEvent.keyboard('[Tab]');
+                expect(input1).toHaveFocus();
 
-              await userEvent.keyboard(`[${key}]`);
-              expect(handleValueChange.mock.calls.length).toBe(1);
-              expect(handleValueChange.mock.calls[0][0]).toEqual(21);
-              expect(input).toHaveAttribute('aria-valuenow', '21');
-            });
+                await userEvent.keyboard(`[${END}]`);
+                expect(handleValueChange.mock.calls.length).toBe(1);
+                expect(handleValueChange.mock.calls[0][0]).toEqual([50, 50]);
+                await userEvent.keyboard(`[${END}]`);
+                expect(handleValueChange.mock.calls.length).toBe(1);
 
-            it(`key: ${key} rounds fractional values to the configured step`, async () => {
-              const handleValueChange = vi.fn();
-              render(() => (
-                <div dir={direction}>
-                  <DirectionProvider direction={direction}>
-                    <Slider.Root
-                      orientation={orientation}
-                      defaultValue={0.2}
-                      min={0}
-                      max={1}
-                      step={0.1}
-                      onValueChange={handleValueChange}
-                    >
-                      <Slider.Control>
-                        <Slider.Track>
-                          <Slider.Indicator />
-                          <Slider.Thumb data-testid="thumb" />
-                        </Slider.Track>
-                      </Slider.Control>
-                    </Slider.Root>
-                  </DirectionProvider>
-                </div>
-              ));
-              await settle();
+                await userEvent.keyboard('[Tab]');
+                expect(input2).toHaveFocus();
 
-              const input = screen.getByRole('slider');
-
-              await userEvent.keyboard('[Tab]');
-              expect(input).toHaveFocus();
-
-              await userEvent.keyboard(`[${key}]`);
-              expect(handleValueChange.mock.calls.length).toBe(1);
-              expect(handleValueChange.mock.calls[0][0]).toEqual(0.3);
-              expect(input).toHaveAttribute('aria-valuenow', '0.3');
+                await userEvent.keyboard(`[${END}]`);
+                expect(handleValueChange.mock.calls.length).toBe(2);
+                expect(handleValueChange.mock.calls[1][0]).toEqual([50, 77]);
+              });
             });
 
-            it(`key: ${key} increments the value by largeStep when Shift is pressed`, async () => {
-              const handleValueChange = vi.fn();
-              render(() => (
-                <div dir={direction}>
-                  <DirectionProvider direction={direction}>
-                    <Slider.Root
-                      orientation={orientation}
-                      defaultValue={20}
-                      largeStep={10}
-                      onValueChange={handleValueChange}
-                    >
-                      <Slider.Control>
-                        <Slider.Track>
-                          <Slider.Indicator />
-                          <Slider.Thumb data-testid="thumb" />
-                        </Slider.Track>
-                      </Slider.Control>
-                    </Slider.Root>
-                  </DirectionProvider>
-                </div>
-              ));
-              await settle();
+            describe('key: Home', () => {
+              it('sets value to min in a single value slider', async () => {
+                const handleValueChange = vi.fn();
+                render(() => (
+                  <div dir={direction}>
+                    <DirectionProvider direction={direction}>
+                      <Slider.Root
+                        orientation={orientation}
+                        defaultValue={20}
+                        min={17}
+                        onValueChange={handleValueChange}
+                      >
+                        <Slider.Control>
+                          <Slider.Track>
+                            <Slider.Indicator />
+                            <Slider.Thumb data-testid="thumb" />
+                          </Slider.Track>
+                        </Slider.Control>
+                      </Slider.Root>
+                    </DirectionProvider>
+                  </div>
+                ));
+                await settle();
 
-              const input = screen.getByRole('slider');
+                const input = screen.getByRole('slider');
 
-              await userEvent.keyboard('[Tab]');
-              expect(input).toHaveFocus();
+                await userEvent.keyboard('[Tab]');
+                expect(input).toHaveFocus();
 
-              await userEvent.keyboard(`{Shift>}{${key}}`);
-              expect(handleValueChange.mock.calls.length).toBe(1);
-              expect(handleValueChange.mock.calls[0][0]).toEqual(30);
-              expect(input).toHaveAttribute('aria-valuenow', '30');
+                await userEvent.keyboard(`[${HOME}]`);
+                expect(handleValueChange.mock.calls.length).toBe(1);
+                expect(handleValueChange.mock.calls[0][0]).toEqual(17);
+                expect(input).toHaveAttribute('aria-valuenow', '17');
+              });
+
+              it('sets value to the minimum possible value in a range slider', async () => {
+                const handleValueChange = vi.fn();
+                render(() => (
+                  <div dir={direction}>
+                    <DirectionProvider direction={direction}>
+                      <Slider.Root
+                        defaultValue={[20, 50]}
+                        min={7}
+                        onValueChange={handleValueChange}
+                      >
+                        <Slider.Control>
+                          <Slider.Track>
+                            <Slider.Indicator />
+                            <Slider.Thumb index={0} />
+                            <Slider.Thumb index={1} />
+                          </Slider.Track>
+                        </Slider.Control>
+                      </Slider.Root>
+                    </DirectionProvider>
+                  </div>
+                ));
+                await settle();
+
+                const [input1, input2] = screen.getAllByRole('slider');
+
+                await userEvent.keyboard('[Tab]');
+                await userEvent.keyboard('[Tab]');
+                expect(input2).toHaveFocus();
+
+                await userEvent.keyboard(`[${HOME}]`);
+                expect(handleValueChange.mock.calls.length).toBe(1);
+                expect(handleValueChange.mock.calls[0][0]).toEqual([20, 20]);
+                await userEvent.keyboard(`[${HOME}]`);
+                expect(handleValueChange.mock.calls.length).toBe(1);
+
+                await userEvent.keyboard('{Shift>}{Tab}');
+                expect(input1).toHaveFocus();
+
+                await userEvent.keyboard(`[${HOME}]`);
+                expect(handleValueChange.mock.calls.length).toBe(2);
+                expect(handleValueChange.mock.calls[1][0]).toEqual([7, 20]);
+              });
             });
 
-            it(`key: ${key} stops at max when incrementing while Shift is pressed`, async () => {
-              const handleValueChange = vi.fn();
-              render(() => (
-                <div dir={direction}>
-                  <DirectionProvider direction={direction}>
-                    <Slider.Root
-                      orientation={orientation}
-                      defaultValue={20}
-                      largeStep={10}
-                      max={21}
-                      onValueChange={handleValueChange}
-                    >
-                      <Slider.Control>
-                        <Slider.Track>
-                          <Slider.Indicator />
-                          <Slider.Thumb data-testid="thumb" />
-                        </Slider.Track>
-                      </Slider.Control>
-                    </Slider.Root>
-                  </DirectionProvider>
-                </div>
-              ));
-              await settle();
+            describe('key: PageUp', () => {
+              it('increments the value by largeStep', async () => {
+                const handleValueChange = vi.fn();
+                render(() => (
+                  <div dir={direction}>
+                    <DirectionProvider direction={direction}>
+                      <Slider.Root
+                        orientation={orientation}
+                        defaultValue={20}
+                        largeStep={5}
+                        onValueChange={handleValueChange}
+                      >
+                        <Slider.Control>
+                          <Slider.Track>
+                            <Slider.Indicator />
+                            <Slider.Thumb data-testid="thumb" />
+                          </Slider.Track>
+                        </Slider.Control>
+                      </Slider.Root>
+                    </DirectionProvider>
+                  </div>
+                ));
+                await settle();
 
-              const input = screen.getByRole('slider');
+                const input = screen.getByRole('slider');
 
-              await userEvent.keyboard('[Tab]');
-              expect(input).toHaveFocus();
+                await userEvent.keyboard('[Tab]');
+                expect(input).toHaveFocus();
 
-              await userEvent.keyboard(`{Shift>}{${key}}`);
-              expect(handleValueChange.mock.calls.length).toBe(1);
-              expect(handleValueChange.mock.calls[0][0]).toEqual(21);
-              expect(input).toHaveAttribute('aria-valuenow', '21');
-            });
-          });
+                await userEvent.keyboard('[PageUp]');
+                expect(handleValueChange.mock.calls.length).toBe(1);
+                expect(handleValueChange.mock.calls[0][0]).toEqual(25);
+                expect(input).toHaveAttribute('aria-valuenow', '25');
+              });
 
-          describe('key: End', () => {
-            it('sets value to max in a single value slider', async () => {
-              const handleValueChange = vi.fn();
-              render(() => (
-                <div dir={direction}>
-                  <DirectionProvider direction={direction}>
-                    <Slider.Root
-                      orientation={orientation}
-                      defaultValue={20}
-                      max={77}
-                      onValueChange={handleValueChange}
-                    >
-                      <Slider.Control>
-                        <Slider.Track>
-                          <Slider.Indicator />
-                          <Slider.Thumb data-testid="thumb" />
-                        </Slider.Track>
-                      </Slider.Control>
-                    </Slider.Root>
-                  </DirectionProvider>
-                </div>
-              ));
-              await settle();
+              it('preserves largeStep increments when step uses a different grid', async () => {
+                const handleValueChange = vi.fn();
+                render(() => (
+                  <div dir={direction}>
+                    <DirectionProvider direction={direction}>
+                      <Slider.Root
+                        orientation={orientation}
+                        defaultValue={20}
+                        step={2}
+                        largeStep={5}
+                        onValueChange={handleValueChange}
+                      >
+                        <Slider.Control>
+                          <Slider.Track>
+                            <Slider.Indicator />
+                            <Slider.Thumb data-testid="thumb" />
+                          </Slider.Track>
+                        </Slider.Control>
+                      </Slider.Root>
+                    </DirectionProvider>
+                  </div>
+                ));
+                await settle();
 
-              const input = screen.getByRole('slider');
+                const input = screen.getByRole('slider');
 
-              await userEvent.keyboard('[Tab]');
-              expect(input).toHaveFocus();
+                await userEvent.keyboard('[Tab]');
+                expect(input).toHaveFocus();
 
-              await userEvent.keyboard(`[${END}]`);
-              expect(handleValueChange.mock.calls.length).toBe(1);
-              expect(handleValueChange.mock.calls[0][0]).toEqual(77);
-              expect(input).toHaveAttribute('aria-valuenow', '77');
-            });
+                await userEvent.keyboard('[PageUp]');
+                expect(handleValueChange.mock.calls.length).toBe(1);
+                expect(handleValueChange.mock.calls[0][0]).toEqual(25);
+                expect(input).toHaveAttribute('aria-valuenow', '25');
+              });
 
-            it('sets value to the maximum possible value in a range slider', async () => {
-              const handleValueChange = vi.fn();
-              render(() => (
-                <div dir={direction}>
-                  <DirectionProvider direction={direction}>
-                    <Slider.Root defaultValue={[20, 50]} max={77} onValueChange={handleValueChange}>
-                      <Slider.Control>
-                        <Slider.Track>
-                          <Slider.Indicator />
-                          <Slider.Thumb index={0} />
-                          <Slider.Thumb index={1} />
-                        </Slider.Track>
-                      </Slider.Control>
-                    </Slider.Root>
-                  </DirectionProvider>
-                </div>
-              ));
-              await settle();
+              it('does not exceed max', async () => {
+                const handleValueChange = vi.fn();
+                render(() => (
+                  <div dir={direction}>
+                    <DirectionProvider direction={direction}>
+                      <Slider.Root
+                        orientation={orientation}
+                        defaultValue={20}
+                        largeStep={5}
+                        max={21}
+                        onValueChange={handleValueChange}
+                      >
+                        <Slider.Control>
+                          <Slider.Track>
+                            <Slider.Indicator />
+                            <Slider.Thumb data-testid="thumb" />
+                          </Slider.Track>
+                        </Slider.Control>
+                      </Slider.Root>
+                    </DirectionProvider>
+                  </div>
+                ));
+                await settle();
 
-              const [input1, input2] = screen.getAllByRole('slider');
+                const input = screen.getByRole('slider');
 
-              await userEvent.keyboard('[Tab]');
-              expect(input1).toHaveFocus();
+                await userEvent.keyboard('[Tab]');
+                expect(input).toHaveFocus();
 
-              await userEvent.keyboard(`[${END}]`);
-              expect(handleValueChange.mock.calls.length).toBe(1);
-              expect(handleValueChange.mock.calls[0][0]).toEqual([50, 50]);
-              await userEvent.keyboard(`[${END}]`);
-              expect(handleValueChange.mock.calls.length).toBe(1);
-
-              await userEvent.keyboard('[Tab]');
-              expect(input2).toHaveFocus();
-
-              await userEvent.keyboard(`[${END}]`);
-              expect(handleValueChange.mock.calls.length).toBe(2);
-              expect(handleValueChange.mock.calls[1][0]).toEqual([50, 77]);
-            });
-          });
-
-          describe('key: Home', () => {
-            it('sets value to min in a single value slider', async () => {
-              const handleValueChange = vi.fn();
-              render(() => (
-                <div dir={direction}>
-                  <DirectionProvider direction={direction}>
-                    <Slider.Root
-                      orientation={orientation}
-                      defaultValue={20}
-                      min={17}
-                      onValueChange={handleValueChange}
-                    >
-                      <Slider.Control>
-                        <Slider.Track>
-                          <Slider.Indicator />
-                          <Slider.Thumb data-testid="thumb" />
-                        </Slider.Track>
-                      </Slider.Control>
-                    </Slider.Root>
-                  </DirectionProvider>
-                </div>
-              ));
-              await settle();
-
-              const input = screen.getByRole('slider');
-
-              await userEvent.keyboard('[Tab]');
-              expect(input).toHaveFocus();
-
-              await userEvent.keyboard(`[${HOME}]`);
-              expect(handleValueChange.mock.calls.length).toBe(1);
-              expect(handleValueChange.mock.calls[0][0]).toEqual(17);
-              expect(input).toHaveAttribute('aria-valuenow', '17');
+                await userEvent.keyboard('[PageUp]');
+                expect(handleValueChange.mock.calls.length).toBe(1);
+                expect(handleValueChange.mock.calls[0][0]).toEqual(21);
+                expect(input).toHaveAttribute('aria-valuenow', '21');
+              });
             });
 
-            it('sets value to the minimum possible value in a range slider', async () => {
-              const handleValueChange = vi.fn();
-              render(() => (
-                <div dir={direction}>
-                  <DirectionProvider direction={direction}>
-                    <Slider.Root defaultValue={[20, 50]} min={7} onValueChange={handleValueChange}>
-                      <Slider.Control>
-                        <Slider.Track>
-                          <Slider.Indicator />
-                          <Slider.Thumb index={0} />
-                          <Slider.Thumb index={1} />
-                        </Slider.Track>
-                      </Slider.Control>
-                    </Slider.Root>
-                  </DirectionProvider>
-                </div>
-              ));
-              await settle();
+            describe('key: PageDown', () => {
+              it('decrements the value by largeStep', async () => {
+                const handleValueChange = vi.fn();
+                render(() => (
+                  <div dir={direction}>
+                    <DirectionProvider direction={direction}>
+                      <Slider.Root
+                        orientation={orientation}
+                        defaultValue={20}
+                        largeStep={5}
+                        onValueChange={handleValueChange}
+                      >
+                        <Slider.Control>
+                          <Slider.Track>
+                            <Slider.Indicator />
+                            <Slider.Thumb data-testid="thumb" />
+                          </Slider.Track>
+                        </Slider.Control>
+                      </Slider.Root>
+                    </DirectionProvider>
+                  </div>
+                ));
+                await settle();
 
-              const [input1, input2] = screen.getAllByRole('slider');
+                const input = screen.getByRole('slider');
 
-              await userEvent.keyboard('[Tab]');
-              await userEvent.keyboard('[Tab]');
-              expect(input2).toHaveFocus();
+                await userEvent.keyboard('[Tab]');
+                expect(input).toHaveFocus();
 
-              await userEvent.keyboard(`[${HOME}]`);
-              expect(handleValueChange.mock.calls.length).toBe(1);
-              expect(handleValueChange.mock.calls[0][0]).toEqual([20, 20]);
-              await userEvent.keyboard(`[${HOME}]`);
-              expect(handleValueChange.mock.calls.length).toBe(1);
+                await userEvent.keyboard('[PageDown]');
+                expect(handleValueChange.mock.calls.length).toBe(1);
+                expect(handleValueChange.mock.calls[0][0]).toEqual(15);
+                expect(input).toHaveAttribute('aria-valuenow', '15');
+              });
 
-              await userEvent.keyboard('{Shift>}{Tab}');
-              expect(input1).toHaveFocus();
+              it('does not go below min', async () => {
+                const handleValueChange = vi.fn();
+                render(() => (
+                  <div dir={direction}>
+                    <DirectionProvider direction={direction}>
+                      <Slider.Root
+                        orientation={orientation}
+                        defaultValue={20}
+                        largeStep={5}
+                        min={17}
+                        onValueChange={handleValueChange}
+                      >
+                        <Slider.Control>
+                          <Slider.Track>
+                            <Slider.Indicator />
+                            <Slider.Thumb data-testid="thumb" />
+                          </Slider.Track>
+                        </Slider.Control>
+                      </Slider.Root>
+                    </DirectionProvider>
+                  </div>
+                ));
+                await settle();
 
-              await userEvent.keyboard(`[${HOME}]`);
-              expect(handleValueChange.mock.calls.length).toBe(2);
-              expect(handleValueChange.mock.calls[1][0]).toEqual([7, 20]);
-            });
-          });
+                const input = screen.getByRole('slider');
 
-          describe('key: PageUp', () => {
-            it('increments the value by largeStep', async () => {
-              const handleValueChange = vi.fn();
-              render(() => (
-                <div dir={direction}>
-                  <DirectionProvider direction={direction}>
-                    <Slider.Root
-                      orientation={orientation}
-                      defaultValue={20}
-                      largeStep={5}
-                      onValueChange={handleValueChange}
-                    >
-                      <Slider.Control>
-                        <Slider.Track>
-                          <Slider.Indicator />
-                          <Slider.Thumb data-testid="thumb" />
-                        </Slider.Track>
-                      </Slider.Control>
-                    </Slider.Root>
-                  </DirectionProvider>
-                </div>
-              ));
-              await settle();
+                await userEvent.keyboard('[Tab]');
+                expect(input).toHaveFocus();
 
-              const input = screen.getByRole('slider');
-
-              await userEvent.keyboard('[Tab]');
-              expect(input).toHaveFocus();
-
-              await userEvent.keyboard('[PageUp]');
-              expect(handleValueChange.mock.calls.length).toBe(1);
-              expect(handleValueChange.mock.calls[0][0]).toEqual(25);
-              expect(input).toHaveAttribute('aria-valuenow', '25');
-            });
-
-            it('preserves largeStep increments when step uses a different grid', async () => {
-              const handleValueChange = vi.fn();
-              render(() => (
-                <div dir={direction}>
-                  <DirectionProvider direction={direction}>
-                    <Slider.Root
-                      orientation={orientation}
-                      defaultValue={20}
-                      step={2}
-                      largeStep={5}
-                      onValueChange={handleValueChange}
-                    >
-                      <Slider.Control>
-                        <Slider.Track>
-                          <Slider.Indicator />
-                          <Slider.Thumb data-testid="thumb" />
-                        </Slider.Track>
-                      </Slider.Control>
-                    </Slider.Root>
-                  </DirectionProvider>
-                </div>
-              ));
-              await settle();
-
-              const input = screen.getByRole('slider');
-
-              await userEvent.keyboard('[Tab]');
-              expect(input).toHaveFocus();
-
-              await userEvent.keyboard('[PageUp]');
-              expect(handleValueChange.mock.calls.length).toBe(1);
-              expect(handleValueChange.mock.calls[0][0]).toEqual(25);
-              expect(input).toHaveAttribute('aria-valuenow', '25');
-            });
-
-            it('does not exceed max', async () => {
-              const handleValueChange = vi.fn();
-              render(() => (
-                <div dir={direction}>
-                  <DirectionProvider direction={direction}>
-                    <Slider.Root
-                      orientation={orientation}
-                      defaultValue={20}
-                      largeStep={5}
-                      max={21}
-                      onValueChange={handleValueChange}
-                    >
-                      <Slider.Control>
-                        <Slider.Track>
-                          <Slider.Indicator />
-                          <Slider.Thumb data-testid="thumb" />
-                        </Slider.Track>
-                      </Slider.Control>
-                    </Slider.Root>
-                  </DirectionProvider>
-                </div>
-              ));
-              await settle();
-
-              const input = screen.getByRole('slider');
-
-              await userEvent.keyboard('[Tab]');
-              expect(input).toHaveFocus();
-
-              await userEvent.keyboard('[PageUp]');
-              expect(handleValueChange.mock.calls.length).toBe(1);
-              expect(handleValueChange.mock.calls[0][0]).toEqual(21);
-              expect(input).toHaveAttribute('aria-valuenow', '21');
-            });
-          });
-
-          describe('key: PageDown', () => {
-            it('decrements the value by largeStep', async () => {
-              const handleValueChange = vi.fn();
-              render(() => (
-                <div dir={direction}>
-                  <DirectionProvider direction={direction}>
-                    <Slider.Root
-                      orientation={orientation}
-                      defaultValue={20}
-                      largeStep={5}
-                      onValueChange={handleValueChange}
-                    >
-                      <Slider.Control>
-                        <Slider.Track>
-                          <Slider.Indicator />
-                          <Slider.Thumb data-testid="thumb" />
-                        </Slider.Track>
-                      </Slider.Control>
-                    </Slider.Root>
-                  </DirectionProvider>
-                </div>
-              ));
-              await settle();
-
-              const input = screen.getByRole('slider');
-
-              await userEvent.keyboard('[Tab]');
-              expect(input).toHaveFocus();
-
-              await userEvent.keyboard('[PageDown]');
-              expect(handleValueChange.mock.calls.length).toBe(1);
-              expect(handleValueChange.mock.calls[0][0]).toEqual(15);
-              expect(input).toHaveAttribute('aria-valuenow', '15');
-            });
-
-            it('does not go below min', async () => {
-              const handleValueChange = vi.fn();
-              render(() => (
-                <div dir={direction}>
-                  <DirectionProvider direction={direction}>
-                    <Slider.Root
-                      orientation={orientation}
-                      defaultValue={20}
-                      largeStep={5}
-                      min={17}
-                      onValueChange={handleValueChange}
-                    >
-                      <Slider.Control>
-                        <Slider.Track>
-                          <Slider.Indicator />
-                          <Slider.Thumb data-testid="thumb" />
-                        </Slider.Track>
-                      </Slider.Control>
-                    </Slider.Root>
-                  </DirectionProvider>
-                </div>
-              ));
-              await settle();
-
-              const input = screen.getByRole('slider');
-
-              await userEvent.keyboard('[Tab]');
-              expect(input).toHaveFocus();
-
-              await userEvent.keyboard('[PageDown]');
-              expect(handleValueChange.mock.calls.length).toBe(1);
-              expect(handleValueChange.mock.calls[0][0]).toEqual(17);
-              expect(input).toHaveAttribute('aria-valuenow', '17');
+                await userEvent.keyboard('[PageDown]');
+                expect(handleValueChange.mock.calls.length).toBe(1);
+                expect(handleValueChange.mock.calls[0][0]).toEqual(17);
+                expect(input).toHaveAttribute('aria-valuenow', '17');
+              });
             });
           });
         });
-      });
+      },
+    );
 
-      it('keypresses should correct invalid values', async () => {
-        function App() {
-          const [val, setVal] = createSignal(5.4698);
-          return (
-            <Slider.Root
-              value={val()}
-              onValueChange={(next) => setVal(next as number)}
-              min={0}
-              max={10}
-              step={1}
-            >
-              <Slider.Control>
-                <Slider.Track>
-                  <Slider.Indicator />
-                  <Slider.Thumb data-testid="thumb" />
-                </Slider.Track>
-              </Slider.Control>
-            </Slider.Root>
-          );
-        }
-        render(() => <App />);
-        await settle();
+    it('keypresses should correct invalid values', async () => {
+      function App() {
+        const [val, setVal] = createSignal(5.4698);
+        return (
+          <Slider.Root
+            value={val()}
+            onValueChange={(next) => setVal(next as number)}
+            min={0}
+            max={10}
+            step={1}
+          >
+            <Slider.Control>
+              <Slider.Track>
+                <Slider.Indicator />
+                <Slider.Thumb data-testid="thumb" />
+              </Slider.Track>
+            </Slider.Control>
+          </Slider.Root>
+        );
+      }
+      render(() => <App />);
+      await settle();
 
-        const input = screen.getByRole('slider');
+      const input = screen.getByRole('slider');
 
-        expect(input).toHaveAttribute('aria-valuenow', '5.4698');
-        await userEvent.keyboard('[Tab]');
-        expect(input).toHaveFocus();
-        await userEvent.keyboard(`[${ARROW_RIGHT}]`);
-        expect(input).toHaveAttribute('aria-valuenow', '6');
-      });
+      expect(input).toHaveAttribute('aria-valuenow', '5.4698');
+      await userEvent.keyboard('[Tab]');
+      expect(input).toHaveFocus();
+      await userEvent.keyboard(`[${ARROW_RIGHT}]`);
+      expect(input).toHaveAttribute('aria-valuenow', '6');
     });
   });
 

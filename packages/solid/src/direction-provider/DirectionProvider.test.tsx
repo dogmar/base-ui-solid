@@ -1,6 +1,8 @@
+import { describe, it, expect } from 'vitest';
 import { createSignal, flush } from 'solid-js';
-import { render } from '@solidjs/testing-library';
-import { DirectionProvider, useDirection, type TextDirection } from '.';
+import { screen, render } from '@solidjs/testing-library';
+import { DirectionProvider, useDirection } from '.';
+import type { TextDirection } from '.';
 
 function DirectionProbe() {
   const direction = useDirection();
@@ -9,34 +11,34 @@ function DirectionProbe() {
 
 describe('<DirectionProvider />', () => {
   it('defaults useDirection to ltr outside a provider', () => {
-    const { getByTestId } = render(() => <DirectionProbe />);
+    render(() => <DirectionProbe />);
 
-    expect(getByTestId('direction')).toHaveTextContent('ltr');
+    expect(screen.getByTestId('direction')).toHaveTextContent('ltr');
   });
 
   it('provides the configured direction to descendants', () => {
     const [direction, setDirection] = createSignal<TextDirection>('rtl', { ownedWrite: true });
-    const { getByTestId } = render(() => (
+    render(() => (
       <DirectionProvider direction={direction()}>
         <DirectionProbe />
       </DirectionProvider>
     ));
 
-    expect(getByTestId('direction')).toHaveTextContent('rtl');
+    expect(screen.getByTestId('direction')).toHaveTextContent('rtl');
 
     setDirection('ltr');
     flush();
 
-    expect(getByTestId('direction')).toHaveTextContent('ltr');
+    expect(screen.getByTestId('direction')).toHaveTextContent('ltr');
   });
 
   it('defaults to ltr when no direction is passed', () => {
-    const { getByTestId } = render(() => (
+    render(() => (
       <DirectionProvider>
         <DirectionProbe />
       </DirectionProvider>
     ));
 
-    expect(getByTestId('direction')).toHaveTextContent('ltr');
+    expect(screen.getByTestId('direction')).toHaveTextContent('ltr');
   });
 });

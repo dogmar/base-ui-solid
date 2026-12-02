@@ -1,4 +1,3 @@
-/* eslint-disable react/jsx-fragments */
 import {
   createEffect,
   createMemo,
@@ -158,7 +157,6 @@ export function MenuRootInternal<Payload = unknown>(
 
   const floatingTreeRoot = store.useState('popupTree');
 
-  const activeTriggerElement = store.useState('activeTriggerElement');
   const positionerElement = store.useState('positionerElement');
   const hoverEnabled = store.useState('hoverEnabled');
   const disabled = store.useState('disabled');
@@ -875,7 +873,7 @@ export interface MenuRootProps<Payload = unknown> {
    * The content of the menu.
    * This can be a regular node or a render function that receives the `payload` of the active trigger.
    */
-  children?: JSX.Element | PayloadChildRenderFunction<Payload>;
+  children?: JSX.Element | PayloadChildRenderFunction<Payload> | undefined;
 }
 
 export interface MenuRootActions {

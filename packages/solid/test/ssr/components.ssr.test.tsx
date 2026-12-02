@@ -1,3 +1,4 @@
+import { describe, expect } from 'vitest';
 import type { JSX } from '@solidjs/web';
 import {
   Accordion,

@@ -18,8 +18,8 @@ import {
   getNextTabbable,
   getPreviousTabbable,
   getTabbableNearElement,
-  type FocusableElement,
 } from './tabbable';
+import type { FocusableElement } from './tabbable';
 import { isElementVisible } from '../../../internals/composite/listIndex';
 import type { PopupInteractionStore } from '../types';
 import { createChangeEventDetails } from '../../../internals/createBaseUIEventDetails';
@@ -32,7 +32,8 @@ import { CLICK_TRIGGER_IDENTIFIER } from '../../../internals/constants';
 import type { FloatingUIOpenChangeDetails } from '../../../internals/types';
 import { resolveRef } from '../../resolveRef';
 import { useAnimationFrame, useTimeout } from '../../../solid-utils/timers';
-import { applyRef, createRef, useMergedRefs, type RefObject } from '../../../solid-utils/refs';
+import { applyRef, createRef, useMergedRefs } from '../../../solid-utils/refs';
+import type { RefObject } from '../../../solid-utils/refs';
 
 // TODO(types): mirrors `InteractionType` from `@base-ui/utils/useEnhancedClickHandler`,
 // which is a React hook module the Solid port must not import.
