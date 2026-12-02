@@ -1,3 +1,4 @@
+import { Accordion } from '@base-ui/solid/accordion';
 import { NavigationMenu } from '@base-ui/solid/navigation-menu';
 import { Avatar } from '@base-ui/solid/avatar';
 import { Select } from '@base-ui/solid/select';
@@ -470,5 +471,54 @@ export function NavigationMenuServerContent(props: { keepMounted: boolean }) {
         </NavigationMenu.Positioner>
       </NavigationMenu.Portal>
     </NavigationMenu.Root>
+  );
+}
+
+export function AccordionAssociations() {
+  return (
+    <Accordion.Root defaultValue={[0]}>
+      <Accordion.Item value={0}>
+        <Accordion.Header>
+          <Accordion.Trigger>Trigger 1</Accordion.Trigger>
+        </Accordion.Header>
+        <Accordion.Panel>Panel contents 1</Accordion.Panel>
+      </Accordion.Item>
+    </Accordion.Root>
+  );
+}
+
+export function AnimatedOpenAccordion() {
+  return (
+    <>
+      <style>{`
+            @keyframes panel-slide-down {
+              from {
+                height: 0;
+              }
+
+              to {
+                height: var(--accordion-panel-height);
+              }
+            }
+          `}</style>
+
+      <Accordion.Root defaultValue={[0]}>
+        <Accordion.Item value={0}>
+          <Accordion.Header>
+            <Accordion.Trigger>Trigger</Accordion.Trigger>
+          </Accordion.Header>
+          <Accordion.Panel
+            data-testid="panel"
+            style={{
+              'animation-duration': '100ms',
+              'animation-name': 'panel-slide-down',
+              'animation-timing-function': 'linear',
+            }}
+          >
+            This is panel content
+          </Accordion.Panel>
+        </Accordion.Item>
+      </Accordion.Root>
+    </>
   );
 }

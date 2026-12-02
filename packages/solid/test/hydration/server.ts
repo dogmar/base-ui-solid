@@ -2,6 +2,8 @@ import { createComponent } from 'solid-js';
 import { renderToString, generateHydrationScript } from '@solidjs/web';
 import {
   NavigationMenuServerContent,
+  AccordionAssociations,
+  AnimatedOpenAccordion,
   CachedAvatar,
   CheckboxSharedField,
   CheckboxFieldItem,
@@ -49,6 +51,8 @@ export function renderFixtures() {
   }
   return {
     ...checkboxFixtures,
+    AnimatedOpenAccordion: renderToString(() => createComponent(AnimatedOpenAccordion, {})),
+    AccordionAssociations: renderToString(() => createComponent(AccordionAssociations, {})),
     KeptNavigationMenuContent: renderToString(() =>
       createComponent(NavigationMenuServerContent, { keepMounted: true }),
     ),
