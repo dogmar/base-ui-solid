@@ -1,18 +1,17 @@
-import { createRenderEffect, omit, onCleanup, Show, untrack } from 'solid-js';
+import { createMemo, createRenderEffect, omit, onCleanup, Show, untrack } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { useNavigationMenuRootContext } from '../root/NavigationMenuRootContext';
-import { FocusGuard } from '../../utils/FocusGuard';
+import { contains } from '../../base-utils/shadowDom';
+import { FocusGuard } from '../../utils/popups/focus/FocusGuard';
 import {
   getNextTabbable,
   getPreviousTabbable,
   isOutsideEvent,
-  contains,
-} from '../../floating-ui-react/utils';
+} from '../../utils/popups/focus/tabbable';
 import { useNavigationMenuPositionerContext } from '../positioner/NavigationMenuPositionerContext';
 import { useBaseUiId } from '../../internals/useBaseUiId';
-import { useFloatingRootContextState } from '../utils/useNavigationMenuAnchorPositioning';
 import { IsolateChildren } from '../../solid-utils/isolateChildren';
 
 function Guards(props: { children: JSX.Element }): JSX.Element {
@@ -23,12 +22,12 @@ function Guards(props: { children: JSX.Element }): JSX.Element {
     afterOutsideRef,
     positionerElement,
     viewportElement,
-    floatingRootContext,
+    floatingRootStore,
   } = useNavigationMenuRootContext();
   const hasPositioner = Boolean(useNavigationMenuPositionerContext(true));
 
   const referenceElement = () => positionerElement() || viewportElement();
-  const showGuards = () => Boolean(floatingRootContext()) || hasPositioner;
+  const showGuards = () => Boolean(floatingRootStore()) || hasPositioner;
 
   // Read the children once; toggling the guards must not re-create them.
   const children = untrack(() => props.children);
@@ -89,7 +88,7 @@ export function NavigationMenuViewport(componentProps: NavigationMenuViewport.Pr
   const {
     setViewportElement,
     setViewportTargetElement,
-    floatingRootContext,
+    floatingRootStore,
     prevTriggerElementRef,
     viewportInert,
     setViewportInert,
@@ -97,7 +96,13 @@ export function NavigationMenuViewport(componentProps: NavigationMenuViewport.Pr
 
   const positioning = useNavigationMenuPositionerContext(true);
   const hasPositioner = Boolean(positioning);
-  const domReference = useFloatingRootContextState(floatingRootContext, 'domReferenceElement');
+  // Solid port note: React reads `(floatingRootStore || EMPTY_ROOT_STORE).useState(...)` on every
+  // render. The active store changes identity, so the subscription is re-created per store.
+  const domReferenceReader = createMemo(() => {
+    const store = floatingRootStore();
+    return store ? store.useState('anchorElement') : undefined;
+  });
+  const domReference = () => domReferenceReader()?.() ?? null;
 
   createRenderEffect(
     () => domReference(),

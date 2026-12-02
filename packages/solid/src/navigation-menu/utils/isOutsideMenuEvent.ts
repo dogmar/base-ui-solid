@@ -1,5 +1,5 @@
-import type { FloatingTreeType } from '../../floating-ui-react';
-import { contains, getNodeChildren } from '../../floating-ui-react/utils';
+import { contains } from '../../base-utils/shadowDom';
+import type { PopupTreeRegistry } from '../../utils/popups/tree/PopupTreeRegistry';
 import type { RefObject } from '../../solid-utils/refs';
 
 interface Targets {
@@ -10,18 +10,14 @@ interface Targets {
 interface Params {
   popupElement: HTMLElement | null;
   rootRef: RefObject<HTMLDivElement>;
-  tree: FloatingTreeType | null;
+  tree: PopupTreeRegistry | null;
   nodeId: string | undefined;
 }
 
 export function isOutsideMenuEvent({ currentTarget, relatedTarget }: Targets, params: Params) {
   const { popupElement, rootRef, tree, nodeId } = params;
 
-  const nodeChildrenContains = tree
-    ? getNodeChildren(tree.nodesRef.current, nodeId).some((node) =>
-        contains(node.context?.elements.floating() ?? null, relatedTarget),
-      )
-    : false;
+  const nodeChildrenContains = tree?.descendantContains(nodeId, relatedTarget);
 
   if (!popupElement) {
     return !contains(rootRef.current, relatedTarget) && !nodeChildrenContains;

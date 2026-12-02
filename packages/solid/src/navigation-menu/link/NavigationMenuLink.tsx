@@ -1,6 +1,6 @@
 import { omit, untrack } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import { useFloatingTree } from '../../floating-ui-react';
+import { usePopupTree } from '../../utils/popups/tree/PopupTree';
 import type { BaseUIComponentProps, HTMLProps } from '../../internals/types';
 import {
   useNavigationMenuRootContext,
@@ -34,7 +34,7 @@ export function NavigationMenuLink(componentProps: NavigationMenuLink.Props): JS
 
   const { setValue, popupElement, positionerElement, rootRef } = useNavigationMenuRootContext();
   const nodeId = useNavigationMenuTreeContext();
-  const tree = useFloatingTree();
+  const tree = usePopupTree();
 
   const state: NavigationMenuLinkState = {
     get active() {
