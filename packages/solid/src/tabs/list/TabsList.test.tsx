@@ -147,7 +147,7 @@ describe('<Tabs.List />', () => {
         <Tabs.Root value={0}>
           <Tabs.List>
             <Tabs.Tab value={0} />
-            <Tabs.Tab value={1} render={<button type="button" disabled />} />
+            <Tabs.Tab value={1} render={(props) => <button {...props} disabled />} />
             <Tabs.Tab value={2} />
           </Tabs.List>
         </Tabs.Root>

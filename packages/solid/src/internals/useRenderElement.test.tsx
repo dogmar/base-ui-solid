@@ -3,6 +3,8 @@ import { fireEvent, render, screen } from '@solidjs/testing-library';
 import { Separator } from '../separator';
 import { Switch } from '../switch';
 import { Popover } from '../popover';
+import { Toolbar } from '../toolbar';
+import type { HTMLProps } from './types';
 
 describe('useRenderElement children', () => {
   it('updates a bare reactive text child', () => {
@@ -173,5 +175,97 @@ describe('useRenderElement conformance', () => {
 
     expect(renderSpy).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('button', { name: 'Open' })).toBe(trigger);
+  });
+});
+
+describe('render prop tiers', () => {
+  it('tier 1: renders a tag string with every attribute, handler and ref applied', () => {
+    const onClick = vi.fn();
+    let ref: HTMLElement | null = null;
+    render(() => (
+      <Toolbar.Root>
+        <Toolbar.Button
+          render="a"
+          href="#docs"
+          onClick={onClick}
+          ref={(el: HTMLElement | null) => {
+            ref = el;
+          }}
+        >
+          Docs
+        </Toolbar.Button>
+      </Toolbar.Root>
+    ));
+    const link = screen.getByText('Docs');
+
+    expect(link.tagName).toBe('A');
+    expect(link).toHaveAttribute('href', '#docs');
+    expect(link).toHaveAttribute('data-orientation', 'horizontal');
+    // `type="button"` is a default for the button element, not the rendered tag.
+    expect(link).not.toHaveAttribute('type');
+    expect(link).not.toHaveAttribute('disabled');
+    expect(ref).toBe(link);
+
+    fireEvent.click(link);
+    expect(onClick).toHaveBeenCalledTimes(1);
+  });
+
+  it('tier 1: infers `nativeButton` from the tag', () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      render(() => (
+        <Popover.Root>
+          <Popover.Trigger render="span">Open</Popover.Trigger>
+        </Popover.Root>
+      ));
+      flush();
+      const trigger = screen.getByText('Open');
+
+      expect(trigger.tagName).toBe('SPAN');
+      // A non-native trigger gets button semantics from attributes instead.
+      expect(trigger).toHaveAttribute('role', 'button');
+      expect(trigger).toHaveAttribute('tabindex', '0');
+      expect([...errorSpy.mock.calls, ...warnSpy.mock.calls].flat().join('\n')).not.toContain(
+        'nativeButton',
+      );
+    } finally {
+      errorSpy.mockRestore();
+      warnSpy.mockRestore();
+    }
+  });
+
+  it('tier 2: accepts a component reference, which can read the state', () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    function FancyRoot(props: HTMLProps<HTMLElement>, state: Switch.Root.State) {
+      return <span {...props} data-flair={state.checked ? 'on' : 'off'} />;
+    }
+    try {
+      render(() => <Switch.Root defaultChecked render={FancyRoot} />);
+      const root = screen.getByRole('switch');
+
+      expect(root.tagName).toBe('SPAN');
+      expect(root).toHaveAttribute('data-checked', '');
+      expect(root).toHaveAttribute('data-flair', 'on');
+      // Component references are a supported form, not a mistake to warn about.
+      expect(warnSpy.mock.calls.flat().join('\n')).not.toContain('starts with an uppercase letter');
+    } finally {
+      warnSpy.mockRestore();
+    }
+  });
+
+  it('tier 3: a render function keeps full control of the markup', () => {
+    render(() => (
+      <Switch.Root
+        nativeButton
+        render={(props) => (
+          <span data-testid="shell">
+            <button {...props} />
+          </span>
+        )}
+      />
+    ));
+
+    expect(screen.getByTestId('shell').firstElementChild).toBe(screen.getByRole('switch'));
   });
 });

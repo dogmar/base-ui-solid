@@ -25,6 +25,7 @@ import { useListEmpty, usePopupSide } from '../utils/parts';
 import { mergeProps } from '../../merge-props';
 import { createRef } from '../../solid-utils/refs';
 import { useTimeout } from '../../solid-utils/timers';
+import { resolveNativeButton } from '../../utils/resolveNativeButton';
 
 /**
  * A button that opens the popup.
@@ -146,7 +147,7 @@ export function ComboboxTrigger(componentProps: ComboboxTrigger.Props): JSX.Elem
 
   const { buttonRef, getButtonProps } = useButton({
     get native() {
-      return componentProps.nativeButton ?? true;
+      return resolveNativeButton(componentProps, true);
     },
     get disabled() {
       return disabled();

@@ -9,6 +9,7 @@ import {
   useFilterDropdownRootContext,
   useFilterDropdownValueContext,
 } from '../root/FilterDropdownRootContext';
+import { resolveNativeButton } from '../../utils/resolveNativeButton';
 
 /**
  * @internal
@@ -36,7 +37,7 @@ export function FilterDropdownClear(componentProps: FilterDropdownClear.Props): 
       return disabled();
     },
     get native() {
-      return componentProps.nativeButton ?? true;
+      return resolveNativeButton(componentProps, true);
     },
   });
 

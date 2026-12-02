@@ -23,6 +23,7 @@ import { createChangeEventDetails } from '../../internals/createBaseUIEventDetai
 import { mergeProps } from '../../merge-props';
 import { createRef } from '../../solid-utils/refs';
 import { useMenuFilterItem } from '../filter-root/MenuFilterContext';
+import { resolveNativeButton } from '../../utils/resolveNativeButton';
 
 const VOICE_OVER_EXPANDED_PROPS = { 'aria-expanded': undefined };
 
@@ -197,7 +198,7 @@ export function MenuSubmenuTriggerPlain(componentProps: MenuSubmenuTriggerPlainP
     store,
     typingRef: parentMenuStore.context.typingRef,
     get nativeButton() {
-      return componentProps.nativeButton ?? false;
+      return resolveNativeButton(componentProps, false);
     },
     itemMetadata,
     get nodeId() {

@@ -15,6 +15,7 @@ import { createChangeEventDetails } from '../../internals/createBaseUIEventDetai
 import { REASONS } from '../../internals/reasons';
 import type { MenuRoot } from '../root/MenuRoot';
 import { mergeProps } from '../../merge-props';
+import { resolveNativeButton } from '../../utils/resolveNativeButton';
 
 /**
  * @internal
@@ -70,7 +71,7 @@ export function MenuRadioItemPlain(componentProps: MenuRadioItem.Props): JSX.Ele
     },
     store,
     get nativeButton() {
-      return componentProps.nativeButton ?? false;
+      return resolveNativeButton(componentProps, false);
     },
     get nodeId() {
       return nodeId();

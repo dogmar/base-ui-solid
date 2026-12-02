@@ -35,6 +35,7 @@ import { createChangeEventDetails } from '../../internals/createBaseUIEventDetai
 import { REASONS } from '../../internals/reasons';
 import { useValueChanged } from '../../internals/useValueChanged';
 import { handleHiddenInputInvalid } from '../../internals/handleHiddenInputInvalid';
+import { resolveNativeButton } from '../../utils/resolveNativeButton';
 
 export const PARENT_CHECKBOX = 'data-parent';
 
@@ -91,7 +92,7 @@ export function CheckboxRoot(componentProps: CheckboxRoot.Props): JSX.Element {
   const parentProp = () => componentProps.parent ?? false;
   const readOnly = () => componentProps.readOnly ?? false;
   const required = () => componentProps.required ?? false;
-  const nativeButton = () => componentProps.nativeButton ?? false;
+  const nativeButton = () => resolveNativeButton(componentProps, false);
 
   const parentContext = () =>
     groupContext && groupContext.allValues() !== undefined ? groupContext.parent : undefined;

@@ -15,6 +15,7 @@ import { useClick } from '../../utils/popups/interactions/useClick';
 import { useOpenMethodTriggerProps } from '../../utils/popups/interactions/useOpenInteractionType';
 import { mergeProps } from '../../merge-props';
 import { createRef } from '../../solid-utils/refs';
+import { resolveNativeButton } from '../../utils/resolveNativeButton';
 
 /**
  * A button that opens the dialog.
@@ -97,7 +98,7 @@ function DialogTriggerImpl<Payload>(
       return disabled();
     },
     get native() {
-      return componentProps.nativeButton ?? true;
+      return resolveNativeButton(componentProps, true);
     },
   });
 

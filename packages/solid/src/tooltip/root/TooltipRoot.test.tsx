@@ -977,7 +977,7 @@ describe.skipIf(!isJSDOM)('<Tooltip.Root />', () => {
   it('falls back to the event target when the composed path is empty', async () => {
     render(() => (
       <Tooltip.Root>
-        <Tooltip.Trigger data-testid="outer-trigger" render={<span />}>
+        <Tooltip.Trigger data-testid="outer-trigger" render="span">
           Outer
           <Tooltip.Root>
             <Tooltip.Trigger data-testid="inner-trigger">Inner</Tooltip.Trigger>

@@ -26,6 +26,7 @@ import { handleHiddenInputInvalid } from '../../internals/handleHiddenInputInval
 import { applyRef, createRef, type Ref } from '../../solid-utils/refs';
 import { visuallyHiddenInput, visuallyHiddenInputPinned } from '../../solid-utils/visuallyHidden';
 import { RadioRootContext } from './RadioRootContext';
+import { resolveNativeButton } from '../../utils/resolveNativeButton';
 
 /**
  * Represents the radio button itself.
@@ -79,7 +80,7 @@ export function RadioRoot<Value>(componentProps: RadioRoot.Props<Value>): JSX.El
   const form = () => groupContext?.form();
   const name = () => groupContext?.name();
   const touched = () => groupContext?.touched() ?? false;
-  const nativeButton = () => componentProps.nativeButton ?? false;
+  const nativeButton = () => resolveNativeButton(componentProps, false);
 
   const checked = () =>
     groupContext

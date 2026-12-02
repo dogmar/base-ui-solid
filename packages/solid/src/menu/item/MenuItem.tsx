@@ -8,6 +8,7 @@ import { useBaseUiId } from '../../internals/useBaseUiId';
 import type { BaseUIComponentProps, NonNativeButtonProps } from '../../internals/types';
 import { useCompositeListItem } from '../../internals/composite/list/useCompositeListItem';
 import { mergeProps } from '../../merge-props';
+import { resolveNativeButton } from '../../utils/resolveNativeButton';
 
 /**
  * @internal
@@ -57,7 +58,7 @@ export function MenuItemPlain(componentProps: MenuItem.Props): JSX.Element {
     },
     store,
     get nativeButton() {
-      return componentProps.nativeButton ?? false;
+      return resolveNativeButton(componentProps, false);
     },
     get nodeId() {
       return nodeId();

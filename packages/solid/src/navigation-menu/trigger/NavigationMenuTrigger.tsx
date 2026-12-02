@@ -54,6 +54,7 @@ import { mergeProps } from '../../merge-props';
 import { useDirection } from '../../internals/direction-context/DirectionContext';
 import { useTimeout, useAnimationFrame } from '../../solid-utils/timers';
 import { applyRef, createRef } from '../../solid-utils/refs';
+import { resolveNativeButton } from '../../utils/resolveNativeButton';
 
 const DEFAULT_SIZE = { width: 0, height: 0 };
 
@@ -76,7 +77,7 @@ export function NavigationMenuTrigger(componentProps: NavigationMenuTrigger.Prop
     'ref',
   );
 
-  const nativeButton = () => componentProps.nativeButton ?? true;
+  const nativeButton = () => resolveNativeButton(componentProps, true);
   const disabled = () => componentProps.disabled ?? false;
 
   const {

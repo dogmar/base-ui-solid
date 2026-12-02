@@ -1,5 +1,5 @@
-import { createMemo, onCleanup, untrack, type Accessor } from 'solid-js';
-import { Dynamic, insert, spread, type JSX } from '@solidjs/web';
+import { createComponent, createMemo, onCleanup, untrack, type Accessor } from 'solid-js';
+import { Dynamic, type JSX } from '@solidjs/web';
 import { warn } from '../base-utils/warn';
 import { EMPTY_OBJECT } from '../base-utils/empty';
 import type { BaseUIComponentProps, ComponentRenderFn, HTMLProps, WithBaseUIEvent } from './types';
@@ -21,7 +21,8 @@ type IntrinsicTagName = keyof JSX.IntrinsicElements;
  * the keys that depend on it, the element is never re-created, and `children` is read once.
  * Prop objects passed via `params.props` should use getters for reactive values.
  *
- * @param element The default HTML element to render. Can be overridden by the `render` prop.
+ * @param element The default HTML element to render. The `render` prop can name another tag or
+ *   take over rendering with a function.
  * @param componentProps The component's own props; `render`, `className`, `class` and `style` are used here.
  * @param params Additional parameters for rendering the element.
  */
@@ -54,6 +55,12 @@ export function useRenderElement<
   });
   const chain = createPropsChain(params.props);
 
+  // The element actually rendered: a `render` tag string replaces the default one.
+  const renderedTag = () => {
+    const renderProp = componentProps.render;
+    return typeof renderProp === 'string' ? renderProp : element;
+  };
+
   // State `data-*` attributes first, then the props chain, as in `{ ...stateProps, ...props }`.
   function getMerged(key: string) {
     return chain.has(key) ? chain.get(key) : stateAttributes.get(key);
@@ -79,11 +86,11 @@ export function useRenderElement<
       }
       case 'type': {
         const value = getMerged('type');
-        return element === 'button' && value === undefined ? 'button' : value;
+        return renderedTag() === 'button' && value === undefined ? 'button' : value;
       }
       case 'alt': {
         const value = getMerged('alt');
-        return element === 'img' && value === undefined ? '' : value;
+        return renderedTag() === 'img' && value === undefined ? '' : value;
       }
       default: {
         const value = getMerged(key);
@@ -108,10 +115,10 @@ export function useRenderElement<
     if (resolveStyle(componentProps.style, state) !== undefined) {
       keys.add('style');
     }
-    if (element === 'button') {
+    if (renderedTag() === 'button') {
       keys.add('type');
     }
-    if (element === 'img') {
+    if (renderedTag() === 'img') {
       keys.add('alt');
     }
     return keys;
@@ -184,14 +191,32 @@ export function useRenderElement<
     const renderProp = componentProps.render;
 
     return untrack(() => {
-      if (renderProp) {
-        return evaluateRenderProp(renderProp, renderProps, state, composedRef, resolvedChildren);
+      if (typeof renderProp === 'function') {
+        // A render function and a component reference share one path: called once, untracked,
+        // with its own owner, like a component. The second argument is the state, for functions
+        // that declare it.
+        const render = renderProp as ComponentRenderFn<any, State>;
+        return createComponent((props: Record<string, any>) => render(props, state), renderProps);
       }
 
-      if (typeof element === 'string') {
+      const tag = typeof renderProp === 'string' ? renderProp : element;
+      if (typeof tag === 'string') {
         // `component` comes after the spread so `Dynamic` finds it without asking `renderProps`
         // for its keys inside its own memo, which would re-create the element on key changes.
-        return <Dynamic {...renderProps} component={element as IntrinsicTagName} />;
+        return <Dynamic {...renderProps} component={tag as IntrinsicTagName} />;
+      }
+
+      if (process.env.NODE_ENV !== 'production' && renderProp != null) {
+        // TODO: fix mui/no-guarded-throw
+        // eslint-disable-next-line mui/no-guarded-throw
+        throw new Error(
+          [
+            'Base UI: The `render` prop was provided an invalid value.',
+            'Provide a tag name (`render="a"`), a component, or a function that takes props and',
+            'state and returns the element to render.',
+            'https://base-ui.com/r/invalid-render-prop',
+          ].join('\n'),
+        );
       }
 
       // Unreachable, but the typings on `useRenderElement` need to be reworked
@@ -258,87 +283,6 @@ function createStateAttributes<State extends Record<string, any>>(
 
 const EMPTY_ATTRIBUTES: Record<string, string> = {};
 
-function evaluateRenderProp<State>(
-  render: NonNullable<UseRenderElementComponentProps<State>['render']>,
-  renderProps: Record<string, any>,
-  state: State,
-  composedRef: (el: any) => void,
-  resolvedChildren: Accessor<JSX.Element> | undefined,
-): JSX.Element {
-  if (typeof render === 'function') {
-    if (process.env.NODE_ENV !== 'production') {
-      warnIfRenderPropLooksLikeComponent(render as { name: string });
-    }
-    return (render as ComponentRenderFn<any, State>)(renderProps, state);
-  }
-
-  if (typeof Element !== 'undefined' && render instanceof Element) {
-    // A plain DOM element created by JSX: spread the merged props onto it,
-    // preserving any class it already carries.
-    const initialClass = render.getAttribute('class') ?? undefined;
-    const elementProps = new Proxy(renderProps, {
-      get(target, key) {
-        const value = Reflect.get(target, key);
-        if (key === 'class') {
-          return mergeSolidClasses(initialClass, value);
-        }
-        return value;
-      },
-    });
-    spread(render, elementProps, true);
-    // Mirror React's cloneElement semantics: the component's children replace
-    // the render element's own children when provided.
-    if (resolvedChildren !== undefined) {
-      render.textContent = '';
-      insert(render, resolvedChildren);
-    }
-    composedRef(render);
-    return render as unknown as JSX.Element;
-  }
-
-  if (process.env.NODE_ENV !== 'production') {
-    // TODO: fix mui/no-guarded-throw
-    // eslint-disable-next-line mui/no-guarded-throw
-    throw new Error(
-      [
-        'Base UI: The `render` prop was provided an invalid value.',
-        'Provide a function that takes props and state and returns the element to render,',
-        'or a plain DOM element created with JSX.',
-        'https://base-ui.com/r/invalid-render-prop',
-      ].join('\n'),
-    );
-  }
-
-  return render as JSX.Element;
-}
-
-const COMPONENT_IDENTIFIER_PATTERN = /^[A-Z][A-Za-z0-9$]*$/;
-const LOWERCASE_CHARACTER_PATTERN = /[a-z]/;
-
-function warnIfRenderPropLooksLikeComponent(renderFn: { name: string }) {
-  const functionName = renderFn.name;
-  if (functionName.length === 0) {
-    return;
-  }
-
-  if (!COMPONENT_IDENTIFIER_PATTERN.test(functionName)) {
-    return;
-  }
-
-  if (!LOWERCASE_CHARACTER_PATTERN.test(functionName)) {
-    return;
-  }
-
-  warn(
-    `The \`render\` prop received a function named \`${functionName}\` that starts with an uppercase letter.`,
-    'This usually means a component was passed directly as `render={Component}`.',
-    'Base UI calls `render` as a plain function once, with the props to spread as the first argument.',
-    'If this is an intentional render callback, rename it to start with a lowercase letter.',
-    'Use `render={(props) => <Component {...props} />}` instead.',
-    'https://base-ui.com/r/invalid-render-prop',
-  );
-}
-
 /**
  * An object entry of `params.props`. Besides `BaseUIEvent` handlers, its
  * `children` may be an accessor: the engine reads it once through `children()`,
@@ -394,9 +338,10 @@ export interface UseRenderElementComponentProps<State> {
    */
   class?: JSX.ClassValue | undefined;
   /**
-   * The render prop (function or DOM element) to override the default element.
+   * Overrides the default element: a tag name to render instead, or a function (or component)
+   * that receives the props to spread and the state, and returns the element.
    */
-  render?: undefined | JSX.Element | ComponentRenderFn<HTMLProps, State>;
+  render?: undefined | IntrinsicTagName | ComponentRenderFn<HTMLProps, State>;
   /**
    * The style to apply to the rendered element.
    * Can be a style object/string or a function that accepts the state and returns one.

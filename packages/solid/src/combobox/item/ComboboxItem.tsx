@@ -18,6 +18,7 @@ import {
 } from '../../internals/itemEquality';
 import { mergeProps } from '../../merge-props';
 import { createRef } from '../../solid-utils/refs';
+import { resolveNativeButton } from '../../utils/resolveNativeButton';
 
 /**
  * An individual item in the list.
@@ -179,7 +180,7 @@ export function ComboboxItem(componentProps: ComboboxItem.Props): JSX.Element {
     },
     focusableWhenDisabled: true,
     get native() {
-      return componentProps.nativeButton ?? false;
+      return resolveNativeButton(componentProps, false);
     },
     composite: true,
   });

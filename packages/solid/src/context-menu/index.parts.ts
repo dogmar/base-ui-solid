@@ -1,5 +1,29 @@
+import type { JSX } from '@solidjs/web';
+import type { IntrinsicTag, PolymorphicTagProps } from '../internals/polymorphic';
+
+// Each part is re-exported through an overloaded wrapper so `render="tag"` re-types its
+// attributes for that tag (see `internals/polymorphic.ts`).
+
 export { ContextMenuRoot as Root } from './root/ContextMenuRoot';
-export { ContextMenuTrigger as Trigger } from './trigger/ContextMenuTrigger';
+import { ContextMenuTrigger as ContextMenuTriggerImpl } from './trigger/ContextMenuTrigger';
+
+/**
+ * An area that opens the menu on right click or long press.
+ * Renders a `<div>` element.
+ *
+ * Documentation: [Base UI Context Menu](https://base-ui.com/react/components/context-menu)
+ */
+export function Trigger(props: Parameters<typeof ContextMenuTriggerImpl>[0]): JSX.Element;
+export function Trigger<Tag extends IntrinsicTag>(
+  props: PolymorphicTagProps<Parameters<typeof ContextMenuTriggerImpl>[0], 'div', Tag>,
+): JSX.Element;
+export function Trigger(props: any): JSX.Element {
+  return ContextMenuTriggerImpl(props);
+}
+export declare namespace Trigger {
+  export import State = ContextMenuTriggerImpl.State;
+  export import Props = ContextMenuTriggerImpl.Props;
+}
 
 export { MenuBackdrop as Backdrop } from '../menu/backdrop/MenuBackdrop';
 export { MenuPortal as Portal } from '../menu/portal/MenuPortal';

@@ -6,6 +6,7 @@ import { useButton } from '../../internals/use-button/useButton';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { mergeProps } from '../../merge-props';
 import { isRenderableNode } from '../utils/isRenderableNode';
+import { resolveNativeButton } from '../../utils/resolveNativeButton';
 
 /**
  * Performs an action when clicked.
@@ -28,27 +29,17 @@ export function ToastAction(componentProps: ToastAction.Props): JSX.Element {
   const ctx = useToastRootContext();
 
   const renderProp = untrack(() => componentProps.render);
-  // Snapshot the render element's own children before `useRenderElement`
-  // replaces them, so a childless content fallback can restore them.
-  const renderOwnChildren: Node[] =
-    renderProp instanceof Element ? Array.from(renderProp.childNodes) : [];
 
   const computedChildren = () => ctx.toast.actionProps?.children ?? componentProps.children;
 
-  const childrenThunk = (() => {
-    const value = computedChildren();
-    if (isRenderableNode(value)) {
-      return value;
-    }
-    return renderOwnChildren.length > 0 ? (renderOwnChildren as unknown as JSX.Element) : value;
-  }) as unknown as JSX.Element;
+  const childrenThunk = (() => computedChildren()) as unknown as JSX.Element;
 
   const { getButtonProps, buttonRef } = useButton({
     get disabled() {
       return componentProps.disabled;
     },
     get native() {
-      return componentProps.nativeButton ?? true;
+      return resolveNativeButton(componentProps, true);
     },
   });
 
@@ -77,9 +68,6 @@ export function ToastAction(componentProps: ToastAction.Props): JSX.Element {
 
   const shouldRender = createMemo(() => {
     if (isRenderableNode(computedChildren())) {
-      return true;
-    }
-    if (renderOwnChildren.length > 0) {
       return true;
     }
     if (typeof renderProp === 'function') {

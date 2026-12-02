@@ -25,6 +25,7 @@ import { createRef } from '../../solid-utils/refs';
 import { useTimeout } from '../../solid-utils/timers';
 import { useSelectFilterImpl, useUnfilteredTriggerProps } from '../filter-root/SelectFilterContext';
 import * as SelectTriggerDataAttributes from './SelectTriggerDataAttributes';
+import { resolveNativeButton } from '../../utils/resolveNativeButton';
 
 const SELECTED_DELAY = 400;
 
@@ -105,7 +106,7 @@ export function SelectTrigger(componentProps: SelectTrigger.Props): JSX.Element 
       return disabled();
     },
     get native() {
-      return componentProps.nativeButton ?? true;
+      return resolveNativeButton(componentProps, true);
     },
   });
 
