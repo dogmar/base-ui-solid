@@ -8,6 +8,7 @@ export function useAriaLabelledBy(
   labelSourceRef: RefObject<LabelSource>,
   enableFallback: Accessor<boolean> = () => true,
   labelSourceId?: Accessor<string | undefined>,
+  ariaLabel?: Accessor<string | undefined>,
 ): Accessor<string | undefined> {
   const [fallbackAriaLabelledBy, setFallbackAriaLabelledBy] = createSignal<string | undefined>(
     undefined,
@@ -18,7 +19,10 @@ export function useAriaLabelledBy(
     const sourceId = labelSourceId?.();
     return sourceId ? `${sourceId}-label` : undefined;
   });
-  const ariaLabelledBy = () => explicitAriaLabelledBy() ?? labelId() ?? fallbackAriaLabelledBy();
+  // A non-blank `aria-label` wins over any associated label, as it does on native inputs.
+  const hasAriaLabel = () => Boolean(ariaLabel?.()?.trim());
+  const ariaLabelledBy = () =>
+    explicitAriaLabelledBy() ?? (hasAriaLabel() ? undefined : labelId()) ?? fallbackAriaLabelledBy();
 
   // Fallback for <span> controls labelled by wrapping/sibling native <label>.
   // The React version runs after every commit; here the effect re-runs when its
@@ -28,12 +32,13 @@ export function useAriaLabelledBy(
     () => ({
       explicit: explicitAriaLabelledBy(),
       label: labelId(),
+      hasAriaLabel: hasAriaLabel(),
       fallbackEnabled: enableFallback(),
       generated: generatedLabelId(),
     }),
     (current) => {
       const nextAriaLabelledBy =
-        current.explicit || current.label || !current.fallbackEnabled
+        current.explicit || current.label || current.hasAriaLabel || !current.fallbackEnabled
           ? undefined
           : getAriaLabelledBy(labelSourceRef.current, current.generated);
 

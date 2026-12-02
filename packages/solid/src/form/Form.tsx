@@ -1,10 +1,8 @@
 import { createEffect, createRenderEffect, createSignal, omit, onCleanup, untrack } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { EMPTY_OBJECT } from '../base-utils/empty';
-import {
-  createGenericEventDetails,
-  type BaseUIGenericEventDetails,
-} from '../internals/createBaseUIEventDetails';
+import { createGenericEventDetails } from '../internals/createBaseUIEventDetails';
+import type { BaseUIGenericEventDetails } from '../internals/createBaseUIEventDetails';
 import { REASONS } from '../internals/reasons';
 import type { BaseUIComponentProps } from '../internals/types';
 import { FormContext, type Errors } from '../internals/form-context/FormContext';

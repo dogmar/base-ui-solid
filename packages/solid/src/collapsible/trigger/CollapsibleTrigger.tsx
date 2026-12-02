@@ -7,7 +7,7 @@ import { useRenderElement } from '../../internals/useRenderElement';
 import type { BaseUIComponentProps, NativeButtonProps } from '../../internals/types';
 import { useButton } from '../../internals/use-button';
 import { useCollapsibleRootContext } from '../root/CollapsibleRootContext';
-import { type CollapsibleRootState } from '../root/CollapsibleRoot';
+import type { CollapsibleRootState } from '../root/CollapsibleRoot';
 
 const stateAttributesMapping: StateAttributesMapping<CollapsibleRootState> = {
   ...triggerOpenStateMapping,
@@ -34,20 +34,31 @@ export function CollapsibleTrigger(componentProps: CollapsibleTrigger.Props): JS
     'ref',
   );
 
-  const disabled = () => Boolean(componentProps.disabled ?? context.disabled());
+  const disabled = () => Boolean(componentProps.disabled || context.disabled());
 
   const { getButtonProps, buttonRef } = useButton({
     get disabled() {
       return disabled();
     },
-    focusableWhenDisabled: true,
     get native() {
       return componentProps.nativeButton ?? true;
     },
   });
 
+  const state: CollapsibleTriggerState = {
+    get open() {
+      return context.state.open;
+    },
+    get transitionStatus() {
+      return context.state.transitionStatus;
+    },
+    get disabled() {
+      return disabled();
+    },
+  };
+
   return useRenderElement('button', componentProps, {
-    state: context.state,
+    state,
     ref: buttonRef,
     props: [
       {

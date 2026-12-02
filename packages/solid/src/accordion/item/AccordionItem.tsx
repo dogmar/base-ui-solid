@@ -2,10 +2,8 @@ import { createSignal, omit, untrack } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useBaseUiId } from '../../internals/useBaseUiId';
-import {
-  useCollapsibleRoot,
-  type UseCollapsibleRootParameters,
-} from '../../collapsible/root/useCollapsibleRoot';
+import { useCollapsibleRoot } from '../../collapsible/root/useCollapsibleRoot';
+import type { UseCollapsibleRootParameters } from '../../collapsible/root/useCollapsibleRoot';
 import type { CollapsibleRoot, CollapsibleRootState } from '../../collapsible/root/CollapsibleRoot';
 import { CollapsibleRootContext } from '../../collapsible/root/CollapsibleRootContext';
 import { useCompositeListItem } from '../../internals/composite/list/useCompositeListItem';
@@ -14,8 +12,8 @@ import { useAccordionRootContext } from '../root/AccordionRootContext';
 import { AccordionItemContext } from './AccordionItemContext';
 import { accordionStateAttributesMapping } from './stateAttributesMapping';
 import { useRenderElement } from '../../internals/useRenderElement';
-import { type BaseUIChangeEventDetails } from '../../internals/createBaseUIEventDetails';
-import { REASONS } from '../../internals/reasons';
+import type { BaseUIChangeEventDetails } from '../../internals/createBaseUIEventDetails';
+import type { REASONS } from '../../internals/reasons';
 
 /**
  * Groups an accordion header with the corresponding panel.
@@ -46,7 +44,7 @@ export function AccordionItem(componentProps: AccordionItem.Props): JSX.Element 
 
   const disabled = () => (componentProps.disabled ?? false) || rootContext.disabled();
 
-  const isOpen = () => rootContext.value().indexOf(value()) !== -1;
+  const isOpen = () => rootContext.value().includes(value());
 
   const onOpenChange = (nextOpen: boolean, eventDetails: CollapsibleRoot.ChangeEventDetails) => {
     componentProps.onOpenChange?.(nextOpen, eventDetails);

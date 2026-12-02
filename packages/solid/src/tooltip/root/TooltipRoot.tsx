@@ -1,25 +1,25 @@
-import { createMemo, createRenderEffect, onCleanup, untrack, Show } from 'solid-js';
+import { createMemo, createRenderEffect, untrack, Show } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { EMPTY_OBJECT } from '../../base-utils/empty';
 import { IsolateChildren } from '../../solid-utils/isolateChildren';
 import { TooltipRootContext } from './TooltipRootContext';
-import { useClientPoint, useDismiss } from '../../floating-ui-react';
+import { useClientPoint } from '../../utils/popups/interactions/useClientPoint';
+import { useDismiss } from '../../utils/popups/interactions/useDismiss';
 import {
   type BaseUIChangeEventDetails,
   createChangeEventDetails,
 } from '../../internals/createBaseUIEventDetails';
 import {
   PopupHandleAttachment,
-  useImplicitActiveTrigger,
-  usePopupRootStore,
-  useOpenStateTransitions,
-  usePopupInteractionProps,
+  usePopupRoot,
   type PayloadChildRenderFunction,
-} from '../../utils/legacy-popups';
+} from '../../utils/popups/popupRoot';
+import { usePopupInteractionProps } from '../../utils/popups/popupStoreUtils';
 import { mergeProps } from '../../merge-props';
-import { applyRef, type RefObject } from '../../solid-utils/refs';
+import type { RefObject } from '../../solid-utils/refs';
+import type { HTMLProps } from '../../internals/types';
 import { TooltipStore, type State as TooltipStoreState } from '../store/TooltipStore';
-import { type TooltipHandle } from '../store/TooltipHandle';
+import type { TooltipHandle } from '../store/TooltipHandle';
 import { REASONS } from '../../internals/reasons';
 
 /**
@@ -32,32 +32,19 @@ export function TooltipRoot<Payload = unknown>(props: TooltipRoot.Props<Payload>
   const disabled = () => props.disabled ?? false;
   const trackCursorAxis = () => props.trackCursorAxis ?? 'none';
 
-  const store = usePopupRootStore(
-    (floatingId, nested) =>
-      new TooltipStore<Payload>(
-        untrack(() => ({
-          open: props.defaultOpen ?? false,
-          openProp: props.open,
-          activeTriggerId: props.defaultTriggerId ?? null,
-          triggerIdProp: props.triggerId,
-        })),
-        floatingId,
-        nested,
-      ),
+  const { store, open, mounted, payload, transitionStatus } = usePopupRoot(
+    props,
+    (initialState, defaultPopupId) => new TooltipStore<Payload>(initialState, defaultPopupId),
+    {
+      closeOnActiveTriggerUnmount: true,
+      get disabled() {
+        return disabled();
+      },
+    },
   );
 
-  store.useControlledProp('openProp', () => props.open);
-  store.useControlledProp('triggerIdProp', () => props.triggerId);
-
-  store.useContextCallback('onOpenChange', () => props.onOpenChange);
-  store.useContextCallback('onOpenChangeComplete', () => props.onOpenChangeComplete);
-
   const openState = store.useState('open');
-  const open = () => !disabled() && openState();
-
   const activeTriggerId = store.useState('activeTriggerId');
-  const mounted = store.useState('mounted');
-  const payload = store.useState('payload') as () => Payload | undefined;
 
   store.useSyncedValues({
     get trackCursorAxis() {
@@ -71,8 +58,6 @@ export function TooltipRoot<Payload = unknown>(props: TooltipRoot.Props<Payload>
     },
   });
 
-  useImplicitActiveTrigger(store, { closeOnActiveTriggerUnmount: true });
-  const { forceUnmount, transitionStatus } = useOpenStateTransitions(open, store);
   const isInstantPhase = store.useState('isInstantPhase');
   const instantType = store.useState('instantType');
   const lastOpenChangeReason = store.useState('lastOpenChangeReason');
@@ -129,28 +114,6 @@ export function TooltipRoot<Payload = unknown>(props: TooltipRoot.Props<Payload>
       }
     },
   );
-
-  const actions: TooltipRoot.Actions = {
-    unmount: forceUnmount,
-    close: () => store.setOpen(false, createChangeEventDetails(REASONS.imperativeAction)),
-  };
-
-  createRenderEffect(
-    () => props.actionsRef,
-    (actionsRef) => {
-      if (actionsRef) {
-        applyRef(actionsRef, actions);
-        return () => applyRef(actionsRef, null);
-      }
-      return undefined;
-    },
-  );
-  void onCleanup(() => {
-    const actionsRef = untrack(() => props.actionsRef);
-    if (actionsRef && actionsRef.current === actions) {
-      applyRef(actionsRef, null);
-    }
-  });
 
   const shouldRenderInteractions = () =>
     open() || mounted() || (!disabled() && trackCursorAxis() !== 'none');
@@ -223,10 +186,12 @@ export interface TooltipRootProps<Payload = unknown> {
   trackCursorAxis?: 'none' | 'x' | 'y' | 'both' | undefined;
   /**
    * A ref to imperative actions.
-   * - `unmount`: Unmounts the tooltip popup.
+   * - `unmount`: Ends the closing phase of the tooltip after an externally controlled closing animation finishes.
+   * Call `preventUnmountOnClose()` in `onOpenChange` first, otherwise the tooltip completes closing on its own.
+   * Whether it leaves the DOM is decided by `keepMounted` on the portal.
    * - `close`: Closes the tooltip imperatively when called.
    */
-  actionsRef?: RefObject<TooltipRoot.Actions | null> | undefined;
+  actionsRef?: RefObject<TooltipRoot.Actions> | undefined;
   /**
    * Whether the tooltip is disabled.
    * @default false
@@ -273,7 +238,8 @@ export type TooltipRootChangeEventReason =
 
 export type TooltipRootChangeEventDetails =
   BaseUIChangeEventDetails<TooltipRoot.ChangeEventReason> & {
-    preventUnmountOnClose(): void;
+    /** Prevents the popup from unmounting until the `unmount` action is called. */
+    preventUnmountOnClose: () => void;
   };
 
 export namespace TooltipRoot {
@@ -296,15 +262,14 @@ function TooltipInteractions<Payload>(props: {
   trackCursorAxis: 'none' | 'x' | 'y' | 'both';
 }): JSX.Element {
   const store = untrack(() => props.store);
-  const floatingRootContext = store.state.floatingRootContext;
 
-  const dismiss = useDismiss(floatingRootContext, {
+  const dismiss = useDismiss(store, {
     get enabled() {
       return props.enabled && !props.disabled;
     },
     referencePress: () => store.select('closeOnClick'),
   });
-  const clientPoint = useClientPoint(floatingRootContext, {
+  const clientPoint = useClientPoint(store, {
     get enabled() {
       return props.enabled && !props.disabled && props.trackCursorAxis !== 'none';
     },
@@ -316,9 +281,10 @@ function TooltipInteractions<Payload>(props: {
   // Both hooks return `trigger: reference` (same object identity), so the active and
   // inactive trigger props can never differ. `useClientPoint` has no floating-side props.
   // Memoized (like the React version's `useMemo`) so the synced store values keep a stable
-  // identity between changes of the underlying hook outputs.
-  const triggerProps = createMemo(() =>
-    props.enabled ? mergeProps(clientPoint.reference, dismiss.reference) : EMPTY_OBJECT,
+  // identity between changes of the underlying hook outputs (PORTING.md rule 33).
+  const triggerProps = createMemo(
+    (): HTMLProps =>
+      props.enabled ? mergeProps(clientPoint.reference, dismiss.reference) : EMPTY_OBJECT,
   );
   usePopupInteractionProps(store, {
     get activeTriggerProps() {
@@ -327,7 +293,7 @@ function TooltipInteractions<Payload>(props: {
     get inactiveTriggerProps() {
       return triggerProps();
     },
-    get popupProps() {
+    get popupProps(): HTMLProps {
       return (props.enabled ? dismiss.floating : undefined) ?? EMPTY_OBJECT;
     },
   });
