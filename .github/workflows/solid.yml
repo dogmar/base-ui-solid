@@ -45,3 +45,9 @@ jobs:
       - name: Server-render tests
         working-directory: packages/solid
         run: pnpm exec vitest run --config vitest.ssr.config.mts
+      - name: Lint rule and audit script tests
+        working-directory: packages/solid
+        run: pnpm test:tools
+      - name: Lint children handling
+        working-directory: packages/solid
+        run: pnpm lint:children

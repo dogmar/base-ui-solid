@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it } from 'vitest';
-import { flush } from 'solid-js';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createSignal, flush } from 'solid-js';
 import { render, screen } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
 import { Autocomplete } from '..';
@@ -62,5 +62,51 @@ describe('<Autocomplete.Value />', () => {
     await flushMicrotasks();
 
     expect(screen.getByTestId('value').textContent).toBe('static');
+  });
+
+  it('creates static children once while the value changes', async () => {
+    const created = vi.fn();
+    function Child() {
+      created();
+      return <span data-testid="child">custom</span>;
+    }
+    const [value, setValue] = createSignal('a');
+    render(() => (
+      <Autocomplete.Root items={['apple']} value={value()}>
+        <Autocomplete.Input data-testid="input" />
+        <Autocomplete.Value>
+          <Child />
+        </Autocomplete.Value>
+      </Autocomplete.Root>
+    ));
+    await flushMicrotasks();
+    expect(screen.getByTestId('input')).toHaveValue('a');
+    expect(created).toHaveBeenCalledTimes(1);
+
+    setValue('b');
+    await flushMicrotasks();
+    expect(screen.getByTestId('input')).toHaveValue('b');
+
+    expect(created).toHaveBeenCalledTimes(1);
+    expect(screen.getAllByTestId('child')).toHaveLength(1);
+  });
+
+  it('calls a render function with the current value', async () => {
+    const [value, setValue] = createSignal('a');
+    render(() => (
+      <Autocomplete.Root items={['apple']} value={value()}>
+        <Autocomplete.Input data-testid="input" />
+        <span data-testid="value">
+          <Autocomplete.Value>{(current: string) => `value: ${current}`}</Autocomplete.Value>
+        </span>
+      </Autocomplete.Root>
+    ));
+    await flushMicrotasks();
+    expect(screen.getByTestId('value').textContent).toBe('value: a');
+
+    setValue('b');
+    await flushMicrotasks();
+
+    expect(screen.getByTestId('value').textContent).toBe('value: b');
   });
 });

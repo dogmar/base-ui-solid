@@ -9,6 +9,18 @@ JSDoc), with the framework-specific parts translated using the rules below.
 Read `node_modules/solid-js/CHEATSHEET.md` before porting — Solid 2.0 differs from
 both React and Solid 1.x. The rules below are the project-specific decisions.
 
+## Upstream syncs
+
+Follow the `solid-upstream-sync` skill (`.agents/skills/solid-upstream-sync/SKILL.md`) for every
+sync, re-port or new port. Its checks:
+
+- `pnpm audit:react-children --range <from>..<to>` lists the React components in the upstream range
+  whose `children` handling needs `children()` in Solid (advisory; see rules 32 and 32a).
+- `pnpm lint:children` checks the Solid code for the same problems and must pass (CI runs it). For
+  a false positive, put `// solid-port-ignore <rule> -- <reason>` on the line before the reported
+  code; the reason is required and an unused directive is reported.
+- `pnpm test:tools` tests the lint rules and the audit script.
+
 ## Ground rules
 
 1. **Components run once.** Never destructure `componentProps`. Use
@@ -285,6 +297,8 @@ If a port needs another pure module from `packages/utils/src`, vendor it into
     value), resolve it once with Solid's `children(() => props.children)` and read the accessor
     instead: it builds the nodes once and keeps them, and it leaves a render function (one taking
     arguments) untouched. A single pass-through (`{props.children}` once in JSX) needs neither.
+    `pnpm lint:children` (`solid-port/resolve-children`) reports the cases above, including a
+    local helper that reads children and is called from two places or inside a computation.
     33a. Render dynamic lists of store-backed components with `<For keyed>`
     (e.g. `<For each={manager.toasts} keyed={(t) => t.id}>`), never raw
     `array.map()` in JSX: mapping re-creates every item on any store write,
