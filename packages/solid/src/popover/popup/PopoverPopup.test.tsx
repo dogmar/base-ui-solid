@@ -36,6 +36,52 @@ describe.skipIf(!isJSDOM)('<Popover.Popup />', () => {
     expect(popup).toHaveAttribute('tabindex', '-1');
   });
 
+  describe('prop: id', () => {
+    it('uses a custom id for the popup and the trigger', async () => {
+      render(() => (
+        <Popover.Root>
+          <Popover.Trigger data-testid="trigger">Open</Popover.Trigger>
+          <Popover.Portal>
+            <Popover.Positioner>
+              <Popover.Popup data-testid="popup" id="custom-popup" />
+            </Popover.Positioner>
+          </Popover.Portal>
+        </Popover.Root>
+      ));
+      await settle();
+
+      const trigger = screen.getByTestId('trigger');
+      fireEvent.click(trigger);
+      await settle();
+
+      const popup = screen.getByTestId('popup');
+      expect(popup).toHaveAttribute('id', 'custom-popup');
+      expect(trigger).toHaveAttribute('aria-controls', 'custom-popup');
+    });
+
+    it('keeps the generated id when undefined', async () => {
+      render(() => (
+        <Popover.Root>
+          <Popover.Trigger data-testid="trigger">Open</Popover.Trigger>
+          <Popover.Portal>
+            <Popover.Positioner>
+              <Popover.Popup data-testid="popup" id={undefined} />
+            </Popover.Positioner>
+          </Popover.Portal>
+        </Popover.Root>
+      ));
+      await settle();
+
+      const trigger = screen.getByTestId('trigger');
+      fireEvent.click(trigger);
+      await settle();
+
+      const popup = screen.getByTestId('popup');
+      expect(popup.id).not.toBe('');
+      expect(trigger).toHaveAttribute('aria-controls', popup.id);
+    });
+  });
+
   it('is labelled by the title and described by the description', async () => {
     render(() => (
       <Popover.Root defaultOpen>
