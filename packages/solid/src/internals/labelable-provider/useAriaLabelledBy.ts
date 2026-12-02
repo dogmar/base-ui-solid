@@ -22,7 +22,9 @@ export function useAriaLabelledBy(
   // A non-blank `aria-label` wins over any associated label, as it does on native inputs.
   const hasAriaLabel = () => Boolean(ariaLabel?.()?.trim());
   const ariaLabelledBy = () =>
-    explicitAriaLabelledBy() ?? (hasAriaLabel() ? undefined : labelId()) ?? fallbackAriaLabelledBy();
+    explicitAriaLabelledBy() ??
+    (hasAriaLabel() ? undefined : labelId()) ??
+    fallbackAriaLabelledBy();
 
   // Fallback for <span> controls labelled by wrapping/sibling native <label>.
   // The React version runs after every commit; here the effect re-runs when its

@@ -134,9 +134,7 @@ export function RadioGroup<Value>(componentProps: RadioGroup.Props<Value>): JSX.
         ? (inputRefProp as (instance: HTMLInputElement) => unknown)(hiddenInput)
         : applyRef(inputRefProp, hiddenInput);
     inputRefCleanup =
-      typeof result === 'function'
-        ? (result as () => void)
-        : () => applyRef(inputRefProp, null);
+      typeof result === 'function' ? (result as () => void) : () => applyRef(inputRefProp, null);
   }
 
   createRenderEffect(
