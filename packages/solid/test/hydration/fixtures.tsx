@@ -1,3 +1,4 @@
+import { Avatar } from '@base-ui/solid/avatar';
 import { Select } from '@base-ui/solid/select';
 import { CheckboxGroup } from '@base-ui/solid/checkbox-group';
 import { Checkbox } from '@base-ui/solid/checkbox';
@@ -430,5 +431,21 @@ export function FocusedFieldControl() {
       <Field.Label data-testid="label">Name</Field.Label>
       <Field.Control autofocus />
     </Field.Root>
+  );
+}
+
+export const TRANSPARENT_IMAGE_DATA_URI =
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+export function CachedAvatar(props: { keepMounted?: boolean }) {
+  return (
+    <Avatar.Root>
+      <Avatar.Image
+        data-testid="image"
+        keepMounted={props.keepMounted}
+        src={TRANSPARENT_IMAGE_DATA_URI}
+        alt="Jane Doe"
+      />
+      <Avatar.Fallback>JD</Avatar.Fallback>
+    </Avatar.Root>
   );
 }

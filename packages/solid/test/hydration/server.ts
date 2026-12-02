@@ -1,6 +1,7 @@
 import { createComponent } from 'solid-js';
 import { renderToString, generateHydrationScript } from '@solidjs/web';
 import {
+  CachedAvatar,
   CheckboxSharedField,
   CheckboxFieldItem,
   CheckboxFieldGroup,
@@ -47,6 +48,8 @@ export function renderFixtures() {
   }
   return {
     ...checkboxFixtures,
+    CachedAvatar: renderToString(() => createComponent(CachedAvatar, {})),
+    KeptCachedAvatar: renderToString(() => createComponent(CachedAvatar, { keepMounted: true })),
     FocusedFieldControl: renderToString(() => createComponent(FocusedFieldControl, {})),
     FieldRemoveLabel: renderToString(() => createComponent(FieldRemoveLabel, {})),
     FieldSwapControl: renderToString(() => createComponent(FieldSwapControl, {})),

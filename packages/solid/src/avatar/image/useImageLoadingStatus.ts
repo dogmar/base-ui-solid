@@ -1,6 +1,5 @@
-import { createRenderEffect, createSignal } from 'solid-js';
+import { createEffect, createSignal } from 'solid-js';
 import type { Accessor } from 'solid-js';
-import { isServer } from '@solidjs/web';
 import { NOOP } from '../../internals/noop';
 import type { ImageLoadingStatus } from '../root/AvatarRoot';
 
@@ -24,7 +23,7 @@ export function useImageLoadingStatus(
     ownedWrite: true,
   });
 
-  createRenderEffect(
+  createEffect(
     () => ({
       enabled: enabled(),
       src: src(),
@@ -34,9 +33,9 @@ export function useImageLoadingStatus(
       referrerPolicy: options.referrerpolicy,
     }),
     (current) => {
-      // React loads the image in `useIsoLayoutEffect`, which never runs on the server. Solid
-      // render effects do, so skip it there: the status stays `idle` and the fallback renders.
-      if (isServer || !current.enabled) {
+      // Begin preloading after hydration claims the server-rendered fallback. A cached
+      // image can resolve immediately and replace that fallback during the same flush.
+      if (!current.enabled) {
         return NOOP;
       }
 
