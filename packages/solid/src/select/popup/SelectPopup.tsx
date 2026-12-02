@@ -537,10 +537,11 @@ export function SelectPopupPlain(componentProps: SelectPopupPlainProps): JSX.Ele
       <Show when={!disableStyleElements}>{styleDisableScrollbar.getElement(nonce)}</Show>
       <IsolateChildren>
         <FloatingFocusManager
-          context={floatingRootContext}
+          store={store}
           modal={false}
           disabled={!mounted()}
           openInteractionType={openMethod()}
+          initialFocus={componentProps.initialFocus}
           returnFocus={componentProps.finalFocus}
           restoreFocus
         >
@@ -549,6 +550,18 @@ export function SelectPopupPlain(componentProps: SelectPopupPlainProps): JSX.Ele
       </IsolateChildren>
     </>
   );
+}
+
+/**
+ * A container for the select list.
+ * Renders a `<div>` element.
+ *
+ * Documentation: [Base UI Select](https://base-ui.com/react/components/select)
+ */
+export function SelectPopup(props: SelectPopup.Props): JSX.Element {
+  // Solid port note: the filterable select's injected `useSelectFilterImpl()?.Popup` is not
+  // ported yet (`Select.FilterProvider` is pending); a plain select always renders the plain popup.
+  return <SelectPopupPlain {...props} />;
 }
 
 export interface SelectPopupProps extends BaseUIComponentProps<'div', SelectPopupState> {
@@ -586,6 +599,10 @@ export interface SelectPopupState {
    * The transition status of the component.
    */
   transitionStatus: TransitionStatus;
+  /**
+   * Whether transitions should be skipped.
+   */
+  instant: 'click' | 'dismiss' | undefined;
 }
 
 export namespace SelectPopup {
