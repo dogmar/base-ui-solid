@@ -171,3 +171,16 @@ test('contained benchmark honors persisted settings and completes a measured run
   await expect(page.getByRole('status')).toContainText('Ready');
   await expect(page.getByRole('button', { name: 'Dialog', exact: true })).toHaveCount(500);
 });
+
+test('toolbar placeholder link keeps the example mounted on pointer and keyboard activation', async ({
+  page,
+}) => {
+  await page.goto('./#/components/toolbar');
+  const link = page.getByRole('link', { name: 'Edited 51m ago' });
+  await link.click();
+  await expect(page).toHaveURL(/#\/components\/toolbar$/);
+  await link.focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/#\/components\/toolbar$/);
+  await expect(page.getByRole('toolbar')).toBeVisible();
+});

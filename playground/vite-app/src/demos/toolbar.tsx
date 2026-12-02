@@ -90,7 +90,7 @@ export default function ExampleToolbar() {
         </Select.Portal>
       </Select.Root>
       <Toolbar.Separator class={styles.Separator} />
-      <Toolbar.Link class={styles.Link} href="#">
+      <Toolbar.Link class={styles.Link} href="#" onClick={(event) => event.preventDefault()}>
         Edited 51m ago
       </Toolbar.Link>
     </Toolbar.Root>
