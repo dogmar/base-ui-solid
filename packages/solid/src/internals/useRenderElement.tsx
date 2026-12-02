@@ -43,16 +43,30 @@ export function useRenderElement<
     return enabledParam !== false;
   };
 
-  const stateAttributes = createStateAttributes(state, params.stateAttributesMapping, () => {
-    if (process.env.NODE_ENV !== 'production' && params.state != null && params.state !== state) {
-      warn(
-        'A component replaced the `state` object it passes to `useRenderElement`.',
-        'The state object must be created once per component and keep the same identity,',
-        'with getters for reactive values; the replacement is ignored.',
-      );
-    }
+  const stateAttributes = createStateAttributes(
+    state,
+    () => params.stateAttributesMapping,
+    () => {
+      if (process.env.NODE_ENV !== 'production' && params.state != null && params.state !== state) {
+        warn(
+          'A component replaced the `state` object it passes to `useRenderElement`.',
+          'The state object must be created once per component and keep the same identity,',
+          'with getters for reactive values; the replacement is ignored.',
+        );
+      }
+    },
+  );
+  // Read through accessors, so a caller passing `props` or `stateAttributesMapping` through a
+  // getter (as `useRender` callers may) keeps them live.
+  const chain = createPropsChain(() => params.props);
+
+  // Resolved once per change, however many keys read them.
+  const resolvedClassName = createMemo(() => resolveClassName(componentProps.className, state), {
+    lazy: true,
   });
-  const chain = createPropsChain(params.props);
+  const resolvedStyle = createMemo(() => resolveStyle(componentProps.style, state), {
+    lazy: true,
+  });
 
   // State `data-*` attributes first, then the props chain, as in `{ ...stateProps, ...props }`.
   function getMerged(key: string) {
@@ -63,7 +77,7 @@ export function useRenderElement<
     switch (key) {
       case 'class': {
         let value = getMerged('class');
-        const className = resolveClassName(componentProps.className, state);
+        const className = resolvedClassName();
         if (className !== undefined) {
           value = mergeSolidClasses(value, className);
         }
@@ -73,7 +87,7 @@ export function useRenderElement<
         return value;
       }
       case 'style': {
-        const style = resolveStyle(componentProps.style, state);
+        const style = resolvedStyle();
         const value = getMerged('style');
         return style === undefined ? value : mergeStyles(value, style);
       }
@@ -96,34 +110,36 @@ export function useRenderElement<
     }
   }
 
-  function elementPropKeys() {
-    const keys = new Set([...stateAttributes.keys(), ...chain.keys()]);
-    keys.delete('ref');
-    if (
-      resolveClassName(componentProps.className, state) !== undefined ||
-      componentProps.class !== undefined
-    ) {
-      keys.add('class');
-    }
-    if (resolveStyle(componentProps.style, state) !== undefined) {
-      keys.add('style');
-    }
-    if (element === 'button') {
-      keys.add('type');
-    }
-    if (element === 'img') {
-      keys.add('alt');
-    }
-    return keys;
-  }
+  // Memoized: the spread, `in` checks and every handler lookup consult the key set.
+  const elementPropKeys = createMemo(
+    () => {
+      const keys = new Set([...stateAttributes.keys(), ...chain.keys()]);
+      keys.delete('ref');
+      if (resolvedClassName() !== undefined || componentProps.class !== undefined) {
+        keys.add('class');
+      }
+      if (resolvedStyle() !== undefined) {
+        keys.add('style');
+      }
+      if (element === 'button') {
+        keys.add('type');
+      }
+      if (element === 'img') {
+        keys.add('alt');
+      }
+      return keys;
+    },
+    { lazy: true },
+  );
 
   const dispatchers = new Map<string, (...args: unknown[]) => unknown>();
   function getDispatcher(key: string) {
     let dispatcher = dispatchers.get(key);
     if (!dispatcher) {
-      dispatcher = (...args: unknown[]) => {
+      dispatcher = function dispatch(this: unknown, ...args: unknown[]) {
         const handler = untrack(() => getMerged(key));
-        return typeof handler === 'function' ? handler(...args) : undefined;
+        // Keep `this` (the element, for DOM listeners), as when the handler is attached directly.
+        return typeof handler === 'function' ? handler.apply(this, args) : undefined;
       };
       dispatchers.set(key, dispatcher);
     }
@@ -147,16 +163,15 @@ export function useRenderElement<
   // when any one changes, so without per-child memos a toggling sibling (a focus guard) would
   // re-create the others or re-insert their nodes, losing focus. The memos also make a render
   // function that reads `props.children` twice get the same nodes.
-  const childrenEntry = chain.childrenEntry;
-  const resolvedChildren = childrenEntry
-    ? createStableChildren(() => childrenEntry.children)
+  const resolvedChildren = untrack(() => chain.childrenEntry() !== undefined)
+    ? createStableChildren(() => chain.childrenEntry()?.children)
     : undefined;
 
   // The props a render function (or the default element) spreads: the element props plus the
   // composed ref and the children.
   const renderProps = createView({
     keys: () => {
-      const keys = elementPropKeys();
+      const keys = new Set(elementPropKeys());
       keys.add('ref');
       if (resolvedChildren) {
         keys.add('children');
@@ -207,7 +222,7 @@ export function useRenderElement<
  */
 function createStateAttributes<State extends Record<string, any>>(
   state: State,
-  mapping: StateAttributesMapping<State> | undefined,
+  readMapping: () => StateAttributesMapping<State> | undefined,
   onCompute: () => void,
 ) {
   const records: Array<Accessor<Record<string, string>>> = [];
@@ -215,21 +230,26 @@ function createStateAttributes<State extends Record<string, any>>(
   /* eslint-disable-next-line guard-for-in */
   for (const key in state) {
     records.push(
-      createMemo(() => {
-        onCompute();
-        const value = state[key];
+      createMemo(
+        () => {
+          onCompute();
+          const value = state[key];
+          const mapping = readMapping();
 
-        if (mapping?.hasOwnProperty(key)) {
-          return mapping[key]!(value) ?? EMPTY_ATTRIBUTES;
-        }
-        if (value === true) {
-          return { [`data-${key.toLowerCase()}`]: '' };
-        }
-        if (value) {
-          return { [`data-${key.toLowerCase()}`]: value.toString() };
-        }
-        return EMPTY_ATTRIBUTES;
-      }),
+          if (mapping?.hasOwnProperty(key)) {
+            return mapping[key]!(value) ?? EMPTY_ATTRIBUTES;
+          }
+          if (value === true) {
+            return { [`data-${key.toLowerCase()}`]: '' };
+          }
+          if (value) {
+            return { [`data-${key.toLowerCase()}`]: value.toString() };
+          }
+          return EMPTY_ATTRIBUTES;
+        },
+        // Evaluated on first read, so a part rendered with `enabled: false` does no work.
+        { lazy: true },
+      ),
     );
   }
 
