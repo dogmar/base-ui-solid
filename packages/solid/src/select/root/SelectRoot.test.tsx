@@ -765,4 +765,137 @@ describe('<Select.Root />', () => {
       expect(screen.queryByRole('listbox')).toBeNull();
     });
   });
+
+  describe('prop: onItemHighlighted', () => {
+    it('reports the highlighted value and index with the reason for each change', async () => {
+      const user = userEvent.setup();
+      const onItemHighlighted = vi.fn();
+      render(() => <BasicSelect rootProps={{ onItemHighlighted }} />);
+      await flushMicrotasks();
+
+      const reports = () =>
+        onItemHighlighted.mock.calls.map(([value, details]) => [
+          value,
+          details.reason,
+          details.index,
+        ]);
+
+      screen.getByTestId('trigger').focus();
+      await user.keyboard('[ArrowDown]');
+      await waitFor(() => {
+        expect(screen.getByRole('option', { name: 'a' })).toHaveFocus();
+      });
+      await user.keyboard('[ArrowDown]');
+      await user.hover(screen.getByRole('option', { name: 'c' }));
+      await waitFor(() => {
+        expect(screen.getByRole('option', { name: 'c' })).toHaveAttribute('data-highlighted');
+      });
+      await user.unhover(screen.getByRole('option', { name: 'c' }));
+      await waitFor(() => {
+        expect(screen.getByRole('option', { name: 'c' })).not.toHaveAttribute('data-highlighted');
+      });
+      await user.keyboard('[ArrowUp]');
+      await user.keyboard('[Escape]');
+      await waitFor(() => {
+        expect(screen.queryByRole('listbox')).toBe(null);
+      });
+
+      expect(reports()).toEqual([
+        ['a', REASONS.none, 0],
+        ['b', REASONS.keyboard, 1],
+        ['c', REASONS.pointer, 2],
+        [undefined, REASONS.pointer, -1],
+        ['c', REASONS.keyboard, 2],
+        [undefined, REASONS.none, -1],
+      ]);
+    });
+
+    it('reports a typeahead match as a keyboard highlight', async () => {
+      const user = userEvent.setup();
+      const onItemHighlighted = vi.fn();
+      render(() => (
+        <Select.Root onItemHighlighted={onItemHighlighted}>
+          <Select.Trigger data-testid="trigger">
+            <Select.Value />
+          </Select.Trigger>
+          <Select.Portal>
+            <Select.Positioner>
+              <Select.Popup>
+                <Select.Item value="apple">Apple</Select.Item>
+                <Select.Item value="banana">Banana</Select.Item>
+              </Select.Popup>
+            </Select.Positioner>
+          </Select.Portal>
+        </Select.Root>
+      ));
+      await flushMicrotasks();
+
+      screen.getByTestId('trigger').focus();
+      await user.keyboard('[ArrowDown]');
+      await waitFor(() => {
+        expect(screen.getByRole('option', { name: 'Apple' })).toHaveFocus();
+      });
+      onItemHighlighted.mockClear();
+
+      await user.keyboard('b');
+      await waitFor(() => {
+        expect(onItemHighlighted).toHaveBeenCalledTimes(1);
+      });
+      expect(onItemHighlighted.mock.calls[0][0]).toBe('banana');
+      expect(onItemHighlighted.mock.calls[0][1].reason).toBe(REASONS.keyboard);
+    });
+  });
+
+  describe('imperative actions', () => {
+    it('closes the select when the `close` action is called', async () => {
+      const onOpenChange = vi.fn();
+      const actionsRef = { current: null as Select.Root.Actions | null };
+      render(() => <BasicSelect rootProps={{ actionsRef, onOpenChange }} />);
+      await flushMicrotasks();
+
+      fireEvent.click(screen.getByTestId('trigger'));
+      await flushMicrotasks();
+      expect(screen.getByRole('listbox')).toBeVisible();
+
+      actionsRef.current!.close();
+      await flushMicrotasks();
+
+      expect(screen.queryByRole('listbox')).toBeNull();
+      expect(onOpenChange.mock.lastCall?.[0]).toBe(false);
+      expect(onOpenChange.mock.lastCall?.[1].reason).toBe(REASONS.imperativeAction);
+    });
+
+    it('keeps the popup mounted after close until `unmount` when `preventUnmountOnClose` is called', async () => {
+      const actionsRef = { current: null as Select.Root.Actions | null };
+      render(() => (
+        <BasicSelect
+          rootProps={{
+            actionsRef,
+            onOpenChange: (nextOpen, details) => {
+              if (!nextOpen) {
+                details.preventUnmountOnClose();
+              }
+            },
+          }}
+        />
+      ));
+      await flushMicrotasks();
+
+      const trigger = screen.getByTestId('trigger');
+      fireEvent.click(trigger);
+      await flushMicrotasks();
+      expect(screen.getByRole('listbox')).toBeVisible();
+
+      fireEvent.click(trigger);
+      await flushMicrotasks();
+
+      // The popup remains mounted until the `unmount` action is called.
+      expect(screen.queryByRole('listbox')).not.toBeNull();
+
+      actionsRef.current!.unmount();
+      await flushMicrotasks();
+
+      expect(screen.queryByRole('listbox')).toBeNull();
+    });
+  });
 });
