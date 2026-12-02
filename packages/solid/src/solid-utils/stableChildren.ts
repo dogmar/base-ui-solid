@@ -13,22 +13,21 @@ function resolveDeep(value: unknown): unknown {
 }
 
 /**
- * Returns a stable accessor over `children` for use inside the reactive merged
- * props of `useRenderElement`.
+ * Returns a stable accessor over `children`, used by `useRenderElement` to insert an element's
+ * children.
  *
- * The merged-props memo re-evaluates whenever any element prop changes (state
- * data-attributes included). Reading `props.children` directly there would
- * re-create the entire child subtree on every such change. This helper:
+ * Solid resolves an array of function children inside one computation and re-invokes every one of
+ * them when any one changes. A sibling that toggles (a focus guard, a conditional part) would then
+ * re-create the others, or make array reconciliation re-insert their nodes and drop focus. This
+ * helper:
  *
  * - evaluates the raw children lazily, on first read, under the owner where the
  *   helper was created so context providers resolve properly;
- * - reads the children getter in its own memo, isolated from element props. It
- *   re-runs only for signals the getter reads synchronously: a bare reactive
- *   child such as `{label()}`, `{arg.payload ?? 'none'}` or
- *   `{open() ? <A /> : <B />}` compiles to a getter that reads the signal
- *   itself. Element and component children track nothing
- *   at this level (components run untracked, and JSX puts dynamic parts in their
- *   own computations), so they are created once;
+ * - reads the children getter in its own memo. It re-runs only for signals the getter reads
+ *   synchronously: a bare reactive child such as `{label()}`, `{arg.payload ?? 'none'}` or
+ *   `{open() ? <A /> : <B />}` compiles to a getter that reads the signal itself. Element and
+ *   component children track nothing at this level (components run untracked, and JSX puts
+ *   dynamic parts in their own computations), so they are created once;
  * - wraps each top-level child in its own memo, so a reactive child (e.g. a
  *   conditionally rendered Base UI part) only re-creates itself, leaving its
  *   siblings' DOM nodes untouched.
