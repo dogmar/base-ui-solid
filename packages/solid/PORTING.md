@@ -247,3 +247,28 @@ Study these before porting anything:
 - `src/toggle/Toggle.tsx` — interactive: `useControlled`, `useButton`, event
   details, state attributes, group context.
 - `src/internals/useRenderElement.tsx`, `src/merge-props/mergeProps.ts` — the engine.
+
+## New-popup-system ports (v1.9 re-port wave)
+
+36. **Solid's `Store` is invariant in `State`.** Private function-typed properties
+    (`writeTrackedState`, `listeners`) force strict contravariance, unlike React's
+    method-declared `ReactStore`, which is bivariant. A shared constraint meant to
+    accept every popup store (e.g. `PopupRootStore` in `utils/popups/popupRoot.tsx`)
+    must therefore use `Store<any, …>` in the state slot — a
+    `Store<Readonly<PopupStoreState<unknown>>, …>` bound is unsatisfiable by any
+    store with a richer state shape, and the failed bound silently collapses the
+    call site's generic inference to the constraint itself. Precision comes back
+    through per-call-site `StoreT` inference.
+37. **`actionsRef` props drop React's `| null`.** React spells the prop
+    `React.RefObject<Actions | null>` because its ref type demands it; the Solid
+    `RefObject<T>` already types `current` as `T | null`, and the new popup infra
+    (`PopupRootProps`) takes `RefObject<Actions>`. Writing `RefObject<Actions | null>`
+    makes the Root's props fail the `usePopupRoot` constraint (invariant generic),
+    with the same silent inference collapse as rule 36.
+38. **Store-backed selector overrides must type their parameter at the base state.**
+    A component store that overrides a shared selector (e.g. Dialog's
+    `positionerElement: (state) => state.popupElement`) must declare the parameter as
+    `PopupStoreState<unknown>`, not the component's richer `State<…>`: the selectors
+    object is compared property-wise (strict contravariance), so a richer parameter
+    makes the whole store fail `typeof popupStoreSelectors`-bound helpers such as
+    `usePopupInteractionProps`.
