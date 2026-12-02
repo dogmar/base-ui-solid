@@ -383,7 +383,9 @@ export function DrawerPopup(componentProps: DrawerPopup.Props): JSX.Element {
           : currentActiveSnapPointOffset;
     }
 
-    let dragStyles: JSX.CSSProperties = swipe ? swipe.getDragStyles() : (EMPTY_OBJECT as JSX.CSSProperties);
+    let dragStyles: JSX.CSSProperties = swipe
+      ? swipe.getDragStyles()
+      : (EMPTY_OBJECT as JSX.CSSProperties);
     if (shouldApplySnapPoints && currentSwipeDirection === 'down') {
       const baseOffset = currentActiveSnapPointOffset ?? 0;
       const movementValue = Number.parseFloat(

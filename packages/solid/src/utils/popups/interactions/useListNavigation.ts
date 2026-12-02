@@ -664,9 +664,7 @@ export function useListNavigation(
       // Reset the index if no item is focused. Focus can also rest on a container inside the
       // popup, such as a list that holds the `menu` role. Keys bubbling from a portaled nested
       // popup are not in this popup's DOM, so they navigate from the current index.
-      const focusedElement = activeElement(
-        ownerDocument(event.currentTarget as Element | null),
-      );
+      const focusedElement = activeElement(ownerDocument(event.currentTarget as Element | null));
       if (
         latestOpen() &&
         !virtual() &&
@@ -729,7 +727,9 @@ export function useListNavigation(
         return;
       }
 
-      const relatedTarget = isElement(event.relatedTarget) ? (event.relatedTarget as Element) : null;
+      const relatedTarget = isElement(event.relatedTarget)
+        ? (event.relatedTarget as Element)
+        : null;
       if (
         !focusItemOnHover() ||
         props.listRef.current.some((listItem) => contains(listItem, relatedTarget))

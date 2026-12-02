@@ -624,9 +624,11 @@ describe('<ToggleGroup />', () => {
     });
 
     it('does not change the value when the event is canceled', async () => {
-      const onValueChange = vi.fn((_value: string[], eventDetails: ToggleGroup.ChangeEventDetails) => {
-        eventDetails.cancel();
-      });
+      const onValueChange = vi.fn(
+        (_value: string[], eventDetails: ToggleGroup.ChangeEventDetails) => {
+          eventDetails.cancel();
+        },
+      );
 
       render(() => (
         <ToggleGroup onValueChange={onValueChange}>

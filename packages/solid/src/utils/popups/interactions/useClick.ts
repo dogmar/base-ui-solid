@@ -226,7 +226,12 @@ export function useClick(store: PopupInteractionStore, props: UseClickProps = {}
           openEventType === 'keydown' ||
           openEventType === 'keyup',
       );
-      setOpenWithTouchDelay(nextOpen, event, event.currentTarget as HTMLElement, currentPointerType);
+      setOpenWithTouchDelay(
+        nextOpen,
+        event,
+        event.currentTarget as HTMLElement,
+        currentPointerType,
+      );
     },
     onKeyDown() {
       pointerType = undefined;

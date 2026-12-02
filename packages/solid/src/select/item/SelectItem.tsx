@@ -2,11 +2,7 @@ import { createRenderEffect, omit, untrack } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { useSelectRootContext, useSelectRootPropsContext } from '../root/SelectRootContext';
 import { useCompositeListItem } from '../../internals/composite/list/useCompositeListItem';
-import type {
-  BaseUIComponentProps,
-  HTMLProps,
-  NonNativeButtonProps,
-} from '../../internals/types';
+import type { BaseUIComponentProps, HTMLProps, NonNativeButtonProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { SelectItemContext } from './SelectItemContext';
 import { useButton } from '../../internals/use-button';
@@ -147,7 +143,10 @@ export function SelectItem(componentProps: SelectItem.Props): JSX.Element {
         : [...currentValue, untrack(itemValue)];
       store.context.setValue(nextValue, createChangeEventDetails(REASONS.itemPress, event));
     } else {
-      store.context.setValue(untrack(itemValue), createChangeEventDetails(REASONS.itemPress, event));
+      store.context.setValue(
+        untrack(itemValue),
+        createChangeEventDetails(REASONS.itemPress, event),
+      );
       store.context.setOpen(false, createChangeEventDetails(REASONS.itemPress, event));
     }
   }

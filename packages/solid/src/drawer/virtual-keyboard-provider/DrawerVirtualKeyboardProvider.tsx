@@ -5,7 +5,12 @@ import { addEventListener } from '../../base-utils/addEventListener';
 import { ownerDocument, ownerWindow } from '../../base-utils/owner';
 import { clamp } from '../../base-utils/clamp';
 import { useDialogRootContext } from '../../dialog/root/DialogRootContext';
-import { activeElement, contains, getTarget, isInteractiveElement } from '../../floating-ui-react/utils/element';
+import {
+  activeElement,
+  contains,
+  getTarget,
+  isInteractiveElement,
+} from '../../floating-ui-react/utils/element';
 import { findScrollableTouchTarget } from '../../utils/scrollable';
 import { getElementAtPoint } from '../../utils/getElementAtPoint';
 import { useAnimationFrame, useTimeout } from '../../solid-utils/timers';

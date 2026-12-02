@@ -60,8 +60,7 @@ export interface FloatingRootStoreContext extends PopupInteractionContext {
    * its own open state.
    */
   onOpenChange:
-    | ((open: boolean, eventDetails: BaseUIChangeEventDetails<string>) => void)
-    | undefined;
+    ((open: boolean, eventDetails: BaseUIChangeEventDetails<string>) => void) | undefined;
 }
 
 const selectors = {
@@ -86,8 +85,7 @@ interface FloatingRootStoreOptions {
   popupNodeId?: string | undefined;
   popupParentNodeId?: string | null | undefined;
   onOpenChange:
-    | ((open: boolean, eventDetails: BaseUIChangeEventDetails<string>) => void)
-    | undefined;
+    ((open: boolean, eventDetails: BaseUIChangeEventDetails<string>) => void) | undefined;
 }
 
 /**

@@ -16,15 +16,7 @@ import { useFieldItemContext } from '../item/FieldItemContext';
  * Documentation: [Base UI Field](https://base-ui.com/react/components/field)
  */
 export function FieldDescription(componentProps: FieldDescription.Props): JSX.Element {
-  const elementProps = omit(
-    componentProps,
-    'render',
-    'id',
-    'className',
-    'class',
-    'style',
-    'ref',
-  );
+  const elementProps = omit(componentProps, 'render', 'id', 'className', 'class', 'style', 'ref');
 
   const id = useBaseUiId(() =>
     typeof componentProps.id === 'string' ? componentProps.id : undefined,

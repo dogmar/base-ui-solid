@@ -372,10 +372,7 @@ export type PopupUnmountState<State extends PopupStoreState<unknown>> = Partial<
 >;
 
 type PopupUnmountKey =
-  | 'activeTriggerId'
-  | 'activeTriggerElement'
-  | 'mounted'
-  | 'preventUnmountingOnClose';
+  'activeTriggerId' | 'activeTriggerElement' | 'mounted' | 'preventUnmountingOnClose';
 
 /**
  * The store of a popup Root. It holds the state every popup shares and runs every open change in

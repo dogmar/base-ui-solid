@@ -29,10 +29,7 @@ export function CollapsibleRoot(componentProps: CollapsibleRoot.Props): JSX.Elem
     'ref',
   );
 
-  const onOpenChange = (
-    open: boolean,
-    eventDetails: CollapsibleRoot.ChangeEventDetails,
-  ) => {
+  const onOpenChange = (open: boolean, eventDetails: CollapsibleRoot.ChangeEventDetails) => {
     componentProps.onOpenChange?.(open, eventDetails);
   };
 

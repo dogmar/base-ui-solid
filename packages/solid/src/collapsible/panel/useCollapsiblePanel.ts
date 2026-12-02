@@ -1,4 +1,11 @@
-import { createEffect, createRenderEffect, createSignal, onCleanup, untrack, type Accessor } from 'solid-js';
+import {
+  createEffect,
+  createRenderEffect,
+  createSignal,
+  onCleanup,
+  untrack,
+  type Accessor,
+} from 'solid-js';
 import { addEventListener } from '../../base-utils/addEventListener';
 import { AnimationFrame } from '../../base-utils/useAnimationFrame';
 import { warn } from '../../base-utils/warn';

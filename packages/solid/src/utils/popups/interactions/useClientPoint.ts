@@ -126,7 +126,11 @@ export function useClientPoint(
     store.set('anchorOverride', reference);
   };
 
-  const setReference = (newX: number | null, newY: number | null, referenceElement?: Element | null) => {
+  const setReference = (
+    newX: number | null,
+    newY: number | null,
+    referenceElement?: Element | null,
+  ) => {
     if (initial) {
       return;
     }

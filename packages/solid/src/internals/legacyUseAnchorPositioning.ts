@@ -180,7 +180,8 @@ export function useAnchorPositioningWithHook(
 
   const collisionAvoidanceSide = () => params.collisionAvoidance.side || 'flip';
   const collisionAvoidanceAlign = () => params.collisionAvoidance.align || 'flip';
-  const collisionAvoidanceFallbackAxisSide = () => params.collisionAvoidance.fallbackAxisSide || 'end';
+  const collisionAvoidanceFallbackAxisSide = () =>
+    params.collisionAvoidance.fallbackAxisSide || 'end';
   const shiftCrossAxis = () => params.shift?.crossAxis ?? false;
   const shiftRootBoundary = () => params.shift?.rootBoundary;
 
@@ -234,7 +235,8 @@ export function useAnchorPositioningWithHook(
   // presence.
   const arrowRef = createRef<Element>();
 
-  const shiftDisabled = () => collisionAvoidanceAlign() === 'none' && collisionAvoidanceSide() !== 'shift';
+  const shiftDisabled = () =>
+    collisionAvoidanceAlign() === 'none' && collisionAvoidanceSide() !== 'shift';
   const crossAxisShiftEnabled = () =>
     !shiftDisabled() && (sticky() || shiftCrossAxis() || collisionAvoidanceSide() === 'shift');
 

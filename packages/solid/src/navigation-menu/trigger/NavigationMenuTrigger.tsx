@@ -378,7 +378,12 @@ export function NavigationMenuTrigger(componentProps: NavigationMenuTrigger.Prop
       positionerElement: positionerElement(),
     }),
     (current) => {
-      if (!current.open || !current.isActiveItem || !current.popupElement || !current.positionerElement) {
+      if (
+        !current.open ||
+        !current.isActiveItem ||
+        !current.popupElement ||
+        !current.positionerElement
+      ) {
         return undefined;
       }
 
@@ -465,7 +470,12 @@ export function NavigationMenuTrigger(componentProps: NavigationMenuTrigger.Prop
       transitionStatus: transitionStatus(),
     }),
     (current) => {
-      if (untrack(isActiveItem) && current.open && current.popupElement && current.positionerElement) {
+      if (
+        untrack(isActiveItem) &&
+        current.open &&
+        current.popupElement &&
+        current.positionerElement
+      ) {
         if (skipAutoSizeSyncRef.current) {
           skipAutoSizeSyncRef.current = false;
           return;
@@ -642,10 +652,7 @@ export function NavigationMenuTrigger(componentProps: NavigationMenuTrigger.Prop
 
       if (currentOrientation === 'horizontal' && nextTriggerRect.left !== prevTriggerRect.left) {
         setActivationDirection(isMovingRight ? 'right' : 'left');
-      } else if (
-        currentOrientation === 'vertical' &&
-        nextTriggerRect.top !== prevTriggerRect.top
-      ) {
+      } else if (currentOrientation === 'vertical' && nextTriggerRect.top !== prevTriggerRect.top) {
         setActivationDirection(isMovingDown ? 'down' : 'up');
       }
     }

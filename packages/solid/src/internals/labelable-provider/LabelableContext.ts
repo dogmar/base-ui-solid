@@ -15,7 +15,9 @@ export interface LabelableContext {
    * The `id` of the label.
    */
   labelId: Accessor<string | undefined>;
-  setLabelId: (value: string | undefined | ((prev: string | undefined) => string | undefined)) => void;
+  setLabelId: (
+    value: string | undefined | ((prev: string | undefined) => string | undefined),
+  ) => void;
   /**
    * An array of `id`s of elements that provide an accessible description.
    */

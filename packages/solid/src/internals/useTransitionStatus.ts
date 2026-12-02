@@ -45,12 +45,7 @@ export function useTransitionStatus(
         setTransitionStatus('starting');
       }
 
-      if (
-        !current.open &&
-        current.mounted &&
-        current.status !== 'ending' &&
-        !deferEndingState
-      ) {
+      if (!current.open && current.mounted && current.status !== 'ending' && !deferEndingState) {
         setTransitionStatus('ending');
       }
 

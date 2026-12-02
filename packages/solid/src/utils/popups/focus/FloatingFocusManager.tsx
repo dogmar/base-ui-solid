@@ -584,8 +584,7 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): JSX.Elem
             // focused again. Otherwise, the popup remains open on the second Tab sequence:
             // click input -> Tab (closes) -> click input -> Tab.
             // Allow closing when `isUntrappedTypeableCombobox` regardless of the previously focused element.
-            (deps.isUntrappedTypeableCombobox ||
-              relatedTarget !== getPreviouslyFocusedElement())
+            (deps.isUntrappedTypeableCombobox || relatedTarget !== getPreviouslyFocusedElement())
           ) {
             preventReturnFocusRef.current = true;
             // A popup that stays mounted after it closed (during its exit animation or after
@@ -613,7 +612,8 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): JSX.Elem
       }
 
       return mergeCleanups(
-        domReferenceElement && addEventListener(domReferenceElement, 'focusout', handleFocusOutside),
+        domReferenceElement &&
+          addEventListener(domReferenceElement, 'focusout', handleFocusOutside),
         domReferenceElement &&
           addEventListener(domReferenceElement, 'pointerdown', handlePointerDown),
         deps.floating && addEventListener(deps.floating, 'focusin', handleFocusIn),

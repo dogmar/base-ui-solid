@@ -14,14 +14,25 @@ import { avatarStateAttributesMapping } from '../root/stateAttributesMapping';
  * Documentation: [Base UI Avatar](https://base-ui.com/react/components/avatar)
  */
 export function AvatarFallback(componentProps: AvatarFallback.Props): JSX.Element {
-  const elementProps = omit(componentProps, 'className', 'class', 'render', 'delay', 'style', 'ref');
+  const elementProps = omit(
+    componentProps,
+    'className',
+    'class',
+    'render',
+    'delay',
+    'style',
+    'ref',
+  );
 
   const delay = () => componentProps.delay ?? 0;
 
   const { imageLoadingStatus } = useAvatarRootContext();
-  const [delayPassed, setDelayPassed] = createSignal(untrack(() => delay() === 0), {
-    ownedWrite: true,
-  });
+  const [delayPassed, setDelayPassed] = createSignal(
+    untrack(() => delay() === 0),
+    {
+      ownedWrite: true,
+    },
+  );
   const timeout = useTimeout();
 
   createEffect(

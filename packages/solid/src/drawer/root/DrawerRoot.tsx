@@ -1,4 +1,11 @@
-import { createEffect, createMemo, createRenderEffect, createSignal, onCleanup, untrack } from 'solid-js';
+import {
+  createEffect,
+  createMemo,
+  createRenderEffect,
+  createSignal,
+  onCleanup,
+  untrack,
+} from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { addEventListener } from '../../base-utils/addEventListener';
 import { ownerWindow } from '../../base-utils/owner';

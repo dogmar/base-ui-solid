@@ -493,9 +493,8 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): JSX.Elem
                 getNodeAncestors(tree.nodesRef.current, nodeId).find((node) => {
                   const nodeFloating = node.context?.elements.floating() ?? null;
                   return (
-                    [nodeFloating, getFloatingFocusElement(nodeFloating)].includes(
-                      relatedTarget,
-                    ) || node.context?.elements.domReference() === relatedTarget
+                    [nodeFloating, getFloatingFocusElement(nodeFloating)].includes(relatedTarget) ||
+                    node.context?.elements.domReference() === relatedTarget
                   );
                 })))
           );
@@ -564,8 +563,7 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): JSX.Elem
             // focused again. Otherwise, the popup remains open on the second Tab sequence:
             // click input -> Tab (closes) -> click input -> Tab.
             // Allow closing when `isUntrappedTypeableCombobox` regardless of the previously focused element.
-            (deps.isUntrappedTypeableCombobox ||
-              relatedTarget !== getPreviouslyFocusedElement())
+            (deps.isUntrappedTypeableCombobox || relatedTarget !== getPreviouslyFocusedElement())
           ) {
             preventReturnFocusRef.current = true;
             store.setOpen(false, createChangeEventDetails(REASONS.focusOut, event));
@@ -589,7 +587,8 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): JSX.Elem
       }
 
       return mergeCleanups(
-        domReferenceElement && addEventListener(domReferenceElement, 'focusout', handleFocusOutside),
+        domReferenceElement &&
+          addEventListener(domReferenceElement, 'focusout', handleFocusOutside),
         domReferenceElement &&
           addEventListener(domReferenceElement, 'pointerdown', handlePointerDown),
         deps.floating && addEventListener(deps.floating, 'focusin', handleFocusIn),
@@ -1034,9 +1033,7 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): JSX.Elem
                   const prevTabbable = getPreviousTabbable(domReference());
                   prevTabbable?.focus();
                 } else {
-                  resolveRef(
-                    props.nextFocusableElement ?? portalContext?.afterOutsideRef,
-                  )?.focus();
+                  resolveRef(props.nextFocusableElement ?? portalContext?.afterOutsideRef)?.focus();
                 }
               }
             }

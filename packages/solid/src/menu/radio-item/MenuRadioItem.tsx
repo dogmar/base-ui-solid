@@ -98,7 +98,10 @@ export function MenuRadioItem(componentProps: MenuRadioItem.Props): JSX.Element 
       preventUnmountOnClose: NOOP,
     }) as MenuRoot.ChangeEventDetails;
 
-    radioGroupContext.setValue(untrack(() => componentProps.value), details);
+    radioGroupContext.setValue(
+      untrack(() => componentProps.value),
+      details,
+    );
   }
 
   return (

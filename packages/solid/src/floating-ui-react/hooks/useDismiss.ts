@@ -61,9 +61,7 @@ function isTargetWithinSolidSubtree(
   }
 
   let node = target as
-    | (Node & { _$host?: Node | undefined; host?: Node | string | undefined })
-    | null
-    | undefined;
+    (Node & { _$host?: Node | undefined; host?: Node | string | undefined }) | null | undefined;
 
   while (node) {
     if (node === root) {
@@ -134,9 +132,7 @@ export interface UseDismissProps {
    * floating elements.
    */
   bubbles?:
-    | boolean
-    | { escapeKey?: boolean | undefined; outsidePress?: boolean | undefined }
-    | undefined;
+    boolean | { escapeKey?: boolean | undefined; outsidePress?: boolean | undefined } | undefined;
   /**
    * External FloatingTree to use when the one provided by context can't be used.
    */
@@ -729,11 +725,7 @@ export function useDismiss(
       }
 
       function handleTouchMove(event: TouchEvent) {
-        if (
-          getOutsidePressEvent() !== 'sloppy' ||
-          !touchState ||
-          isEventWithinOwnElements(event)
-        ) {
+        if (getOutsidePressEvent() !== 'sloppy' || !touchState || isEventWithinOwnElements(event)) {
           return;
         }
 
@@ -764,11 +756,7 @@ export function useDismiss(
       }
 
       function handleTouchEnd(event: TouchEvent) {
-        if (
-          getOutsidePressEvent() !== 'sloppy' ||
-          !touchState ||
-          isEventWithinOwnElements(event)
-        ) {
+        if (getOutsidePressEvent() !== 'sloppy' || !touchState || isEventWithinOwnElements(event)) {
           return;
         }
 

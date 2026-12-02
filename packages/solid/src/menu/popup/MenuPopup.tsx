@@ -82,9 +82,7 @@ export function MenuPopup(componentProps: MenuPopup.Props): JSX.Element {
 
   useHoverFloatingInteraction(floatingContext, {
     get enabled() {
-      return (
-        hoverEnabled() && !disabled() && !isContextMenu() && parent().type !== 'menubar'
-      );
+      return hoverEnabled() && !disabled() && !isContextMenu() && parent().type !== 'menubar';
     },
     get closeDelay() {
       return closeDelay();

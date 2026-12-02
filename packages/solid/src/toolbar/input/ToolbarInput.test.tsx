@@ -3,12 +3,7 @@ import { createSignal, flush } from 'solid-js';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
 import type { Orientation } from '../../internals/types';
-import {
-  ARROW_UP,
-  ARROW_DOWN,
-  ARROW_LEFT,
-  ARROW_RIGHT,
-} from '../../internals/composite/composite';
+import { ARROW_UP, ARROW_DOWN, ARROW_LEFT, ARROW_RIGHT } from '../../internals/composite/composite';
 import { Toolbar } from '..';
 
 async function flushMicrotasks() {

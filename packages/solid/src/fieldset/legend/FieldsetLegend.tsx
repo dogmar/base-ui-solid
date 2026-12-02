@@ -12,15 +12,7 @@ import { useRegisteredLabelId } from '../../utils/useRegisteredLabelId';
  * Documentation: [Base UI Fieldset](https://base-ui.com/react/components/fieldset)
  */
 export function FieldsetLegend(componentProps: FieldsetLegend.Props): JSX.Element {
-  const elementProps = omit(
-    componentProps,
-    'render',
-    'className',
-    'class',
-    'style',
-    'id',
-    'ref',
-  );
+  const elementProps = omit(componentProps, 'render', 'className', 'class', 'style', 'id', 'ref');
 
   const { disabled, setLegendId } = useFieldsetRootContext();
 

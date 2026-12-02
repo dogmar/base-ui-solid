@@ -132,20 +132,20 @@ export function TooltipPositioner(componentProps: TooltipPositioner.Props): JSX.
     <TooltipPositionerContext value={contextValue}>
       <IsolateChildren>
         {usePositioner(componentProps, state, {
-        get styles() {
-          return positioning.positionerStyles();
-        },
-        get transitionStatus() {
-          return transitionStatus();
-        },
-        props: elementProps,
-        refs: [store.useStateSetter('positionerElement')],
-        get hidden() {
-          return !mounted();
-        },
-        get inert() {
-          return !open() || trackCursorAxis() === 'both' || disableHoverablePopup();
-        },
+          get styles() {
+            return positioning.positionerStyles();
+          },
+          get transitionStatus() {
+            return transitionStatus();
+          },
+          props: elementProps,
+          refs: [store.useStateSetter('positionerElement')],
+          get hidden() {
+            return !mounted();
+          },
+          get inert() {
+            return !open() || trackCursorAxis() === 'both' || disableHoverablePopup();
+          },
         })}
       </IsolateChildren>
     </TooltipPositionerContext>

@@ -88,7 +88,9 @@ export function useControlled<T = unknown>({
   const setValueIfUncontrolled: ControlledSetter<T | undefined> = (next) => {
     if (!isControlled) {
       setValue((prev) =>
-        typeof next === 'function' ? (next as (previous: T | undefined) => T | undefined)(prev) : next,
+        typeof next === 'function'
+          ? (next as (previous: T | undefined) => T | undefined)(prev)
+          : next,
       );
     }
   };

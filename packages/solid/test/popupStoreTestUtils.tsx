@@ -85,16 +85,11 @@ export function TestForwardedTrigger(props: {
   payload?: unknown;
 }) {
   const elementRef = createRef<Element>();
-  const { registerTrigger } = useTriggerDataForwarding(
-    () => props.id,
-    elementRef,
-    props.store,
-    {
-      get payload() {
-        return props.payload;
-      },
+  const { registerTrigger } = useTriggerDataForwarding(() => props.id, elementRef, props.store, {
+    get payload() {
+      return props.payload;
     },
-  );
+  });
 
   createRenderEffect(
     () => props.element,

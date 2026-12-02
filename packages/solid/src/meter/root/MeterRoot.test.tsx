@@ -213,13 +213,16 @@ describe('<Meter.Root />', () => {
         ariaValueNow: '0',
         ariaValueText: formatPercent(0),
       },
-    ] as const)('normalizes aria attributes when $label', ({ props, ariaValueNow, ariaValueText }) => {
-      render(() => <Meter.Root {...props} />);
+    ] as const)(
+      'normalizes aria attributes when $label',
+      ({ props, ariaValueNow, ariaValueText }) => {
+        render(() => <Meter.Root {...props} />);
 
-      const meter = screen.getByRole('meter');
-      expect(meter).toHaveAttribute('aria-valuenow', ariaValueNow);
-      expect(meter).toHaveAttribute('aria-valuetext', ariaValueText);
-    });
+        const meter = screen.getByRole('meter');
+        expect(meter).toHaveAttribute('aria-valuenow', ariaValueNow);
+        expect(meter).toHaveAttribute('aria-valuetext', ariaValueText);
+      },
+    );
   });
 
   describe('prop: format', () => {

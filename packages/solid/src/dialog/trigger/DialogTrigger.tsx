@@ -25,9 +25,7 @@ export function DialogTrigger<Payload = unknown>(
   componentProps: DialogTrigger.Props<Payload>,
 ): JSX.Element {
   const dialogRootStore = useDialogRootContext(true);
-  const handleStore = usePopupHandleStore<DialogHandleStore<Payload>>(
-    () => componentProps.handle,
-  );
+  const handleStore = usePopupHandleStore<DialogHandleStore<Payload>>(() => componentProps.handle);
 
   if (untrack(() => componentProps.handle) === undefined && dialogRootStore === undefined) {
     throw new Error(

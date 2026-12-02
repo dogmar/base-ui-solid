@@ -16,7 +16,15 @@ import { IsolateChildren } from '../../solid-utils/isolateChildren';
  * Documentation: [Base UI Navigation Menu](https://base-ui.com/react/components/navigation-menu)
  */
 export function NavigationMenuItem(componentProps: NavigationMenuItem.Props): JSX.Element {
-  const elementProps = omit(componentProps, 'render', 'className', 'class', 'style', 'value', 'ref');
+  const elementProps = omit(
+    componentProps,
+    'render',
+    'className',
+    'class',
+    'style',
+    'value',
+    'ref',
+  );
 
   const fallbackValue = useBaseUiId();
   const value = () => componentProps.value ?? fallbackValue();

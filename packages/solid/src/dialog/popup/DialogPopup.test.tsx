@@ -180,7 +180,9 @@ describe.skipIf(!isJSDOM)('<Dialog.Popup />', () => {
           <Dialog.Trigger data-testid="trigger">Open</Dialog.Trigger>
           <Dialog.Portal>
             <Dialog.Popup
-              initialFocus={() => document.querySelector<HTMLElement>('[data-testid="second-input"]')}
+              initialFocus={() =>
+                document.querySelector<HTMLElement>('[data-testid="second-input"]')
+              }
             >
               <input data-testid="first-input" />
               <input data-testid="second-input" />

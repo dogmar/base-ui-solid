@@ -13,25 +13,13 @@ import { accordionStateAttributesMapping } from '../item/stateAttributesMapping'
  * Documentation: [Base UI Accordion](https://base-ui.com/react/components/accordion)
  */
 export function AccordionHeader(componentProps: AccordionHeader.Props): JSX.Element {
-  const elementProps = omit(
-    componentProps,
-    'render',
-    'className',
-    'class',
-    'style',
-    'ref',
-  );
+  const elementProps = omit(componentProps, 'render', 'className', 'class', 'style', 'ref');
 
   const { state } = useAccordionItemContext();
 
-
   return useRenderElement('h3', componentProps, {
     state,
-    props: [
-      {
-      },
-      elementProps,
-    ],
+    props: [{}, elementProps],
     stateAttributesMapping: accordionStateAttributesMapping,
   });
 }

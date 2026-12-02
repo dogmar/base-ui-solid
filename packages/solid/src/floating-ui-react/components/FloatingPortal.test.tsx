@@ -99,9 +99,8 @@ describe('FloatingPortal', () => {
     document.body.appendChild(customRoot);
 
     try {
-      const [container, setContainer] = createSignal<UseFloatingPortalNodeProps['container']>(
-        undefined,
-      );
+      const [container, setContainer] =
+        createSignal<UseFloatingPortalNodeProps['container']>(undefined);
 
       render(() => <App container={container()} />);
 

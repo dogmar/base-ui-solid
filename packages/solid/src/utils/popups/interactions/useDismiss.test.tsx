@@ -709,7 +709,10 @@ describe('useDismiss', () => {
 
           return (
             <>
-              <button ref={popover.refs.setReference} {...mergePropsN([popoverDismiss.reference])} />
+              <button
+                ref={popover.refs.setReference}
+                {...mergePropsN([popoverDismiss.reference])}
+              />
               <Show when={popoverOpen()}>
                 {(_) => {
                   onCleanup(() => popover.refs.setFloating(null));
@@ -1192,7 +1195,9 @@ describe('useDismiss', () => {
           onOpenChange: (o) => setOpen(o),
         });
         store = floating.context.rootStore;
-        const dismiss = useDismiss(floating.context.rootStore, { outsidePressEvent: 'intentional' });
+        const dismiss = useDismiss(floating.context.rootStore, {
+          outsidePressEvent: 'intentional',
+        });
 
         return (
           <>
@@ -1253,7 +1258,9 @@ describe('useDismiss', () => {
           onOpenChange: (o) => setOpen(o),
         });
         store = floating.context.rootStore;
-        const dismiss = useDismiss(floating.context.rootStore, { outsidePressEvent: 'intentional' });
+        const dismiss = useDismiss(floating.context.rootStore, {
+          outsidePressEvent: 'intentional',
+        });
 
         return (
           <>

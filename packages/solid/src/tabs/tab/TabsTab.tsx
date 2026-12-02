@@ -66,9 +66,7 @@ export function TabsTab(componentProps: TabsTab.Props): JSX.Element {
   // follows the rendered element when the `render` prop swaps the host element.
   const observeTabElement = (element: HTMLElement | null) => {
     unobserveTabElement?.();
-    unobserveTabElement = element
-      ? listContext.registerTabResizeObserverElement(element)
-      : null;
+    unobserveTabElement = element ? listContext.registerTabResizeObserverElement(element) : null;
   };
 
   // Mirrors the React `onKeyDownCapture` handler: a native capture listener so

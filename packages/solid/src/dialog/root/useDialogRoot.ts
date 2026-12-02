@@ -46,7 +46,8 @@ export function DialogInteractions(props: {
       // Ensure `aria-hidden` on outside elements is removed immediately
       // on outside press when trapping focus.
       return {
-        mouse: store.select('modal') === 'trap-focus' ? ('sloppy' as const) : ('intentional' as const),
+        mouse:
+          store.select('modal') === 'trap-focus' ? ('sloppy' as const) : ('intentional' as const),
         touch: 'sloppy' as const,
       };
     },

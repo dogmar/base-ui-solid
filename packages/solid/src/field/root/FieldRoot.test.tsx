@@ -96,12 +96,14 @@ describe('<Field.Root />', () => {
       expect(control).not.toHaveAttribute('aria-invalid');
     });
 
-    ([
-      ['empty string', ''],
-      ['null', null],
-      ['undefined', undefined],
-      ['empty array', [] as string[]],
-    ] as const).forEach(([label, result]) => {
+    (
+      [
+        ['empty string', ''],
+        ['null', null],
+        ['undefined', undefined],
+        ['empty array', [] as string[]],
+      ] as const
+    ).forEach(([label, result]) => {
       it(`treats ${label} result as valid`, () => {
         render(() => (
           <Field.Root data-testid="field" validationMode="onChange" validate={() => result as any}>

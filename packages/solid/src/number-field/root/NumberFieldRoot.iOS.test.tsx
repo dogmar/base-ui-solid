@@ -3,8 +3,9 @@ import { render, screen } from '@solidjs/testing-library';
 import { NumberField } from '../index';
 
 vi.mock('../../base-utils/platform', async () => {
-  const actual =
-    await vi.importActual<typeof import('../../base-utils/platform')>('../../base-utils/platform');
+  const actual = await vi.importActual<typeof import('../../base-utils/platform')>(
+    '../../base-utils/platform',
+  );
 
   return {
     ...actual,

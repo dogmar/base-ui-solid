@@ -401,7 +401,11 @@ describe('FloatingFocusManager', () => {
 
         return (
           <>
-            <input data-testid="reference" ref={refs.setReference} onClick={() => setOpen(!open())} />
+            <input
+              data-testid="reference"
+              ref={refs.setReference}
+              onClick={() => setOpen(!open())}
+            />
             <div data-testid="outside-wrapper">
               <div data-testid="aria-live" aria-live="polite" />
               <button data-testid="btn-1" />
@@ -449,7 +453,11 @@ describe('FloatingFocusManager', () => {
 
         return (
           <>
-            <input data-testid="reference" ref={refs.setReference} onClick={() => setOpen(!open())} />
+            <input
+              data-testid="reference"
+              ref={refs.setReference}
+              onClick={() => setOpen(!open())}
+            />
             <div data-testid="outside-wrapper">
               <button data-testid="outside-button" />
             </div>
@@ -495,7 +503,11 @@ describe('FloatingFocusManager', () => {
 
         return (
           <>
-            <input data-testid="reference" ref={refs.setReference} onClick={() => setOpen(!open())} />
+            <input
+              data-testid="reference"
+              ref={refs.setReference}
+              onClick={() => setOpen(!open())}
+            />
             <div data-testid="outside-wrapper">
               <div data-testid="aria-live" aria-live="polite" />
               <button data-testid="btn-1" />
@@ -589,7 +601,11 @@ describe('FloatingFocusManager', () => {
 
         return (
           <>
-            <button data-testid="reference" ref={refs.setReference} onClick={() => setOpen(!open())} />
+            <button
+              data-testid="reference"
+              ref={refs.setReference}
+              onClick={() => setOpen(!open())}
+            />
             <button data-testid="toggle" onClick={() => setDisabled(!disabled())} />
             <Show when={open()}>
               <FloatingFocusManager context={context} disabled={disabled()}>
@@ -713,7 +729,11 @@ describe('FloatingFocusManager', () => {
         return (
           <>
             <div data-testid="reference-wrapper">
-              <button data-testid="reference" ref={refs.setReference} onClick={() => setOpen(true)} />
+              <button
+                data-testid="reference"
+                ref={refs.setReference}
+                onClick={() => setOpen(true)}
+              />
               <span data-testid="reference-sibling-1" />
               <span data-testid="reference-sibling-2" />
             </div>

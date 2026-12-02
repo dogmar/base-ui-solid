@@ -285,39 +285,42 @@ describe.skipIf(!isJSDOM)('<NavigationMenu.Root />', () => {
       ['0', 0],
       ['empty string', ''],
       ['false', false],
-    ] as const)('treats a falsy item value (%s) as a valid open value', async (_label, itemValue) => {
-      const onValueChange = vi.fn();
-      render(() => (
-        <NavigationMenu.Root onValueChange={onValueChange}>
-          <NavigationMenu.List>
-            <NavigationMenu.Item value={itemValue}>
-              <NavigationMenu.Trigger data-testid="trigger-0">Zero</NavigationMenu.Trigger>
-              <NavigationMenu.Content data-testid="popup-0">
-                <NavigationMenu.Link href="#link-0">Zero link</NavigationMenu.Link>
-              </NavigationMenu.Content>
-            </NavigationMenu.Item>
-          </NavigationMenu.List>
-          <NavigationMenu.Portal>
-            <NavigationMenu.Positioner>
-              <NavigationMenu.Popup>
-                <NavigationMenu.Viewport />
-              </NavigationMenu.Popup>
-            </NavigationMenu.Positioner>
-          </NavigationMenu.Portal>
-        </NavigationMenu.Root>
-      ));
-      await settle();
+    ] as const)(
+      'treats a falsy item value (%s) as a valid open value',
+      async (_label, itemValue) => {
+        const onValueChange = vi.fn();
+        render(() => (
+          <NavigationMenu.Root onValueChange={onValueChange}>
+            <NavigationMenu.List>
+              <NavigationMenu.Item value={itemValue}>
+                <NavigationMenu.Trigger data-testid="trigger-0">Zero</NavigationMenu.Trigger>
+                <NavigationMenu.Content data-testid="popup-0">
+                  <NavigationMenu.Link href="#link-0">Zero link</NavigationMenu.Link>
+                </NavigationMenu.Content>
+              </NavigationMenu.Item>
+            </NavigationMenu.List>
+            <NavigationMenu.Portal>
+              <NavigationMenu.Positioner>
+                <NavigationMenu.Popup>
+                  <NavigationMenu.Viewport />
+                </NavigationMenu.Popup>
+              </NavigationMenu.Positioner>
+            </NavigationMenu.Portal>
+          </NavigationMenu.Root>
+        ));
+        await settle();
 
-      const trigger = screen.getByTestId('trigger-0');
+        const trigger = screen.getByTestId('trigger-0');
 
-      fireEvent.click(trigger);
-      await settle();
+        fireEvent.click(trigger);
+        await settle();
 
-      expect(onValueChange.mock.calls.length).toBe(1);
-      expect(onValueChange.mock.lastCall?.[0]).toBe(itemValue);
-      expect(trigger).toHaveAttribute('aria-expanded', 'true');
-      expect(screen.queryByTestId('popup-0')).not.toBe(null);
-    });
+        expect(onValueChange.mock.calls.length).toBe(1);
+        expect(onValueChange.mock.lastCall?.[0]).toBe(itemValue);
+        expect(trigger).toHaveAttribute('aria-expanded', 'true');
+        expect(screen.queryByTestId('popup-0')).not.toBe(null);
+      },
+    );
 
     it('should be controlled by value prop', async () => {
       const [value, setValue] = createSignal<string | null>('item-1');

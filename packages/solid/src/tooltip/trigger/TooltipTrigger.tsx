@@ -76,9 +76,7 @@ export function TooltipTrigger<Payload = unknown>(
   componentProps: TooltipTrigger.Props<Payload>,
 ): JSX.Element {
   const rootContext = useTooltipRootContext(true);
-  const handleStore = usePopupHandleStore<TooltipHandleStore<Payload>>(
-    () => componentProps.handle,
-  );
+  const handleStore = usePopupHandleStore<TooltipHandleStore<Payload>>(() => componentProps.handle);
 
   if (untrack(() => componentProps.handle) === undefined && rootContext === undefined) {
     throw new Error(

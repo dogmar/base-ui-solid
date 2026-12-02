@@ -59,11 +59,7 @@ export interface DialogPortalProps extends BaseUIComponentProps<'div', DialogPor
    * A parent element to render the portal element into.
    */
   container?:
-    | HTMLElement
-    | ShadowRoot
-    | RefObject<HTMLElement | ShadowRoot | null>
-    | null
-    | undefined;
+    HTMLElement | ShadowRoot | RefObject<HTMLElement | ShadowRoot | null> | null | undefined;
 }
 
 export namespace DialogPortal {

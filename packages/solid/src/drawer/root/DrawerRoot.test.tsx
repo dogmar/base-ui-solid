@@ -65,9 +65,7 @@ describe.skipIf(!isJSDOM)('<Drawer.Root />', () => {
 
   it('closes on Escape', async () => {
     const handleOpenChange = vi.fn();
-    render(() => (
-      <TestDrawer rootProps={{ defaultOpen: true, onOpenChange: handleOpenChange }} />
-    ));
+    render(() => <TestDrawer rootProps={{ defaultOpen: true, onOpenChange: handleOpenChange }} />);
     await settle();
 
     fireEvent.keyDown(document.body, { key: 'Escape' });

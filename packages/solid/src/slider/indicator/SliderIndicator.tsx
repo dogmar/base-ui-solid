@@ -67,7 +67,9 @@ export function SliderIndicator(componentProps: SliderIndicator.Props): JSX.Elem
       range(),
       inset(),
       inset() ? indicatorPosition()[0] : valueToPercent(values()[0], min(), max()),
-      inset() ? indicatorPosition()[1] : valueToPercent(values()[values().length - 1], min(), max()),
+      inset()
+        ? indicatorPosition()[1]
+        : valueToPercent(values()[values().length - 1], min(), max()),
       false,
     );
 

@@ -161,8 +161,7 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
   let swipeProgressCurrent = 0;
   let swipeThreshold = untrack(swipeThresholdDefault);
   let swipeThresholdFunction:
-    | ((details: { element: HTMLElement; direction: SwipeDirection }) => number)
-    | null = null;
+    ((details: { element: HTMLElement; direction: SwipeDirection }) => number) | null = null;
   let swipeStartTime: number | null = null;
   let lastDragSample: { x: number; y: number; time: number } | null = null;
   let lastDragVelocity = { x: 0, y: 0 };
@@ -1080,16 +1079,13 @@ export interface UseSwipeDismissOptions {
    * @default 40
    */
   swipeThreshold?:
-    | number
-    | ((details: { element: HTMLElement; direction: SwipeDirection }) => number)
-    | undefined;
+    number | ((details: { element: HTMLElement; direction: SwipeDirection }) => number) | undefined;
   /**
    * If provided, swiping will only begin once this returns true.
    * The predicate is evaluated on start and on subsequent move events while the pointer is down.
    */
   canStart?:
-    | ((position: { x: number; y: number }, details: UseSwipeDismissDetails) => boolean)
-    | undefined;
+    ((position: { x: number; y: number }, details: UseSwipeDismissDetails) => boolean) | undefined;
   /**
    * If true, swiping won't start when the gesture begins within a scrollable element.
    * This helps avoid conflicts between scrolling content and swipe-to-dismiss.

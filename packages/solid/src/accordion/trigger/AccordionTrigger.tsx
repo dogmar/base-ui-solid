@@ -27,7 +27,6 @@ export function AccordionTrigger(componentProps: AccordionTrigger.Props): JSX.El
     'ref',
   );
 
-
   const collapsibleContext = useCollapsibleRootContext();
 
   const disabled = () => componentProps.disabled || collapsibleContext.disabled();
@@ -49,8 +48,8 @@ export function AccordionTrigger(componentProps: AccordionTrigger.Props): JSX.El
   createEffect(
     () => registeredId(),
     (currentRegisteredId) => {
-      setTriggerId((currentId) =>
-        currentRegisteredId ?? (currentId === null ? undefined : currentId),
+      setTriggerId(
+        (currentId) => currentRegisteredId ?? (currentId === null ? undefined : currentId),
       );
       return () => {
         setTriggerId((currentId) => (currentId === currentRegisteredId ? null : currentId));

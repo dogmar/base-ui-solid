@@ -122,9 +122,7 @@ export function IsolatedFloatingPortalLite(
   );
 
   // Resolved once and cached, so the `Portal` insertion effect never re-creates it.
-  const isolatedPortalElement = untrack(() => (
-    <IsolateChildren>{portalElement}</IsolateChildren>
-  ));
+  const isolatedPortalElement = untrack(() => <IsolateChildren>{portalElement}</IsolateChildren>);
 
   return (
     <>
@@ -144,8 +142,10 @@ export function IsolatedFloatingPortalLite(
 
 export interface IsolatedFloatingPortalLiteState {}
 
-export interface IsolatedFloatingPortalLiteProps<TState>
-  extends BaseUIComponentProps<'div', TState> {
+export interface IsolatedFloatingPortalLiteProps<TState> extends BaseUIComponentProps<
+  'div',
+  TState
+> {
   container?: PortalContainer | undefined;
 }
 

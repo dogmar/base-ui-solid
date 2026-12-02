@@ -387,7 +387,7 @@ function deepEqual(a: any, b: any): boolean {
       if (length !== b.length) {
         return false;
       }
-      for (i = length; i-- !== 0; ) {
+      for (i = length; i-- !== 0;) {
         if (!deepEqual(a[i], b[i])) {
           return false;
         }
@@ -401,13 +401,13 @@ function deepEqual(a: any, b: any): boolean {
       return false;
     }
 
-    for (i = length; i-- !== 0; ) {
+    for (i = length; i-- !== 0;) {
       if (!{}.hasOwnProperty.call(b, keys[i])) {
         return false;
       }
     }
 
-    for (i = length; i-- !== 0; ) {
+    for (i = length; i-- !== 0;) {
       const key = keys[i];
       if (!deepEqual(a[key], b[key])) {
         return false;

@@ -160,9 +160,7 @@ export function usePopupPositioner<State extends PopupPositionerState>(
       return positioningOverrides()?.sticky ?? componentProps.sticky;
     },
     get disableAnchorTracking() {
-      return (
-        positioningOverrides()?.disableAnchorTracking ?? componentProps.disableAnchorTracking
-      );
+      return positioningOverrides()?.disableAnchorTracking ?? componentProps.disableAnchorTracking;
     },
     get keepMounted() {
       return options.keepMounted;

@@ -785,10 +785,7 @@ describe('<Switch.Root />', () => {
 
         render(() => (
           <Field.Root data-testid="root">
-            <Show
-              when={unchecked()}
-              fallback={<Switch.Root checked onCheckedChange={() => {}} />}
-            >
+            <Show when={unchecked()} fallback={<Switch.Root checked onCheckedChange={() => {}} />}>
               <Switch.Root checked={false} onCheckedChange={() => {}} />
             </Show>
           </Field.Root>

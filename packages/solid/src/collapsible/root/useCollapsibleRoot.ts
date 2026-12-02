@@ -103,10 +103,7 @@ export interface UseCollapsibleRootReturnValue {
   setOpen: (open: boolean) => void;
   setPanelIdState: (
     next:
-      | string
-      | null
-      | undefined
-      | ((prev: string | null | undefined) => string | null | undefined),
+      string | null | undefined | ((prev: string | null | undefined) => string | null | undefined),
   ) => void;
   transitionStatus: Accessor<TransitionStatus>;
 }

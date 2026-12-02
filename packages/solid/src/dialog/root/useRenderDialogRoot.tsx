@@ -24,8 +24,7 @@ export function useRenderDialogRoot<Payload>(
   const isDrawer = mode === 'drawer';
   const isAlertDialog = mode === 'alert-dialog';
   const modal = () => (isAlertDialog ? true : (props.modal ?? true));
-  const disablePointerDismissal = () =>
-    isAlertDialog || (props.disablePointerDismissal ?? false);
+  const disablePointerDismissal = () => isAlertDialog || (props.disablePointerDismissal ?? false);
   const role: 'dialog' | 'alertdialog' = isAlertDialog ? 'alertdialog' : 'dialog';
 
   const parentStore = useDialogRootContext(true);

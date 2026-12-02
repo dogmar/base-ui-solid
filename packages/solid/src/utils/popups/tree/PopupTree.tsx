@@ -82,9 +82,7 @@ export interface PopupTreeNodeProps {
  * @internal
  */
 export function PopupTreeNode(props: PopupTreeNodeProps): JSX.Element {
-  return (
-    <PopupTreeNodeContext value={() => props.id}>{props.children}</PopupTreeNodeContext>
-  );
+  return <PopupTreeNodeContext value={() => props.id}>{props.children}</PopupTreeNodeContext>;
 }
 
 export interface PopupTreeProps {

@@ -20,7 +20,9 @@ const rootStateAttributesMapping = {
  *
  * Documentation: [Base UI Accordion](https://base-ui.com/react/components/accordion)
  */
-export function AccordionRoot<Value = any>(componentProps: AccordionRoot.Props<Value>): JSX.Element {
+export function AccordionRoot<Value = any>(
+  componentProps: AccordionRoot.Props<Value>,
+): JSX.Element {
   const elementProps = omit(
     componentProps,
     'render',
@@ -128,11 +130,7 @@ export function AccordionRoot<Value = any>(componentProps: AccordionRoot.Props<V
         {(() => {
           return useRenderElement('div', componentProps, {
             state,
-            props: [
-              {
-              },
-              elementProps,
-            ],
+            props: [{}, elementProps],
             stateAttributesMapping: rootStateAttributesMapping,
           });
         })()}

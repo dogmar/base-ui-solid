@@ -1,4 +1,12 @@
-import { createEffect, createMemo, createRenderEffect, omit, onCleanup, untrack, Show } from 'solid-js';
+import {
+  createEffect,
+  createMemo,
+  createRenderEffect,
+  omit,
+  onCleanup,
+  untrack,
+  Show,
+} from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { FloatingNode } from '../../floating-ui-react';
 import { MenuPositionerContext } from './MenuPositionerContext';

@@ -31,8 +31,12 @@ both React and Solid 1.x. The rules below are the project-specific decisions.
 5. **Component `state` objects use getters** so reads are reactive at merge time:
    ```ts
    const state: Toggle.State = {
-     get disabled() { return disabled(); },
-     get pressed() { return pressed(); },
+     get disabled() {
+       return disabled();
+     },
+     get pressed() {
+       return pressed();
+     },
    };
    ```
    The object identity is stable; `useRenderElement` tracks the getter reads.
@@ -65,7 +69,7 @@ both React and Solid 1.x. The rules below are the project-specific decisions.
     There is no React #9023 workaround needed; delete comments referencing it and
     the corresponding `event.nativeEvent.defaultPrevented` checks become
     `event.defaultPrevented` where still meaningful.
-10a. **Focus events don't bubble like React's.** React's `onFocus`/`onBlur`
+    10a. **Focus events don't bubble like React's.** React's `onFocus`/`onBlur`
     use `focusin`/`focusout` semantics (they fire for focus changes on
     descendants). Solid's `onFocus`/`onBlur` attach the native non-bubbling
     events. When the React handler relies on catching descendant focus
@@ -89,7 +93,7 @@ both React and Solid 1.x. The rules below are the project-specific decisions.
 14. `React.useRef` for DOM elements → `createRef<T>()` from `solid-utils/refs`
     (keeps `.current` reads working) or a plain `let` variable.
     `useMergedRefs` → `useMergedRefs` from `solid-utils/refs` (not reactive, no hook rules).
-14a. **Never call `onCleanup` inside a ref callback** — Solid applies refs in an
+    14a. **Never call `onCleanup` inside a ref callback** — Solid applies refs in an
     unowned phase, so the cleanup silently never registers (unmount teardown is
     lost: stale registrations, leaked registry entries). Capture cleanup
     functions in component-scope variables and release them from a
@@ -111,14 +115,14 @@ both React and Solid 1.x. The rules below are the project-specific decisions.
     `mounted` and `transitionStatus` come back as accessors.
 
 20a. **Register/release effects need an idempotence guard.** The React pattern
-    "effect writes a registration signal its compute tracks, cleanup releases
-    it" oscillates in Solid 2.0 (`createRenderEffect` can re-run its apply
-    phase with an unchanged computed value). Guard with a last-synced check
-    and release in `onCleanup` instead of a per-apply cleanup — see
-    `utils/useRegisteredLabelId.ts`.
+"effect writes a registration signal its compute tracks, cleanup releases
+it" oscillates in Solid 2.0 (`createRenderEffect` can re-run its apply
+phase with an unchanged computed value). Guard with a last-synced check
+and release in `onCleanup` instead of a per-apply cleanup — see
+`utils/useRegisteredLabelId.ts`.
 20b. **In tests, cascaded updates (effect → signal write → effect) may need a
-    second `flush()`** or a `waitFor`: one `flush()` does not always drain
-    writes queued by the effects it runs.
+second `flush()`** or a `waitFor`: one `flush()` does not always drain
+writes queued by the effects it runs.
 
 ## Contexts
 
@@ -205,7 +209,7 @@ If a port needs another pure module from `packages/utils/src`, vendor it into
     directly in an element-less context provider (its focus-guard section
     livelocks the provider's children resolution — see MenuPortal for the
     safe pattern).
-32b. `createStableChildren` resolves children under the owner captured when
+    32b. `createStableChildren` resolves children under the owner captured when
     `useRenderElement` was CALLED, not where its result is placed. A component
     that provides a context its own children consume must therefore invoke
     `useRenderElement` lexically inside the provider JSX (rule 24's mechanism),
@@ -215,13 +219,13 @@ If a port needs another pure module from `packages/utils/src`, vendor it into
     `mergeProps(hookA.reference, hookB.reference)`) must go through
     `createMemo` for identity stability, or effects reading and writing the
     store oscillate.
-32a. **Read `props.children` at most once per code path.** The compiled
+    32a. **Read `props.children` at most once per code path.** The compiled
     children getter instantiates the subtree on every access; an extra read
     (e.g. type-checking the value and then re-reading) leaves a discarded
     copy whose effects stay alive and fight the rendered copy over store
     state. Capture it in a local (`const children = untrack(() => props.children)`)
     and use only that local.
-33a. Render dynamic lists of store-backed components with `<For keyed>`
+    33a. Render dynamic lists of store-backed components with `<For keyed>`
     (e.g. `<For each={manager.toasts} keyed={(t) => t.id}>`), never raw
     `array.map()` in JSX: mapping re-creates every item on any store write,
     and an item whose init effect writes back to the store then loops
@@ -233,6 +237,7 @@ If a port needs another pure module from `packages/utils/src`, vendor it into
 ## Exemplars
 
 Study these before porting anything:
+
 - `src/separator/Separator.tsx` — minimal component, render/class/style handling.
 - `src/toggle/Toggle.tsx` — interactive: `useControlled`, `useButton`, event
   details, state attributes, group context.

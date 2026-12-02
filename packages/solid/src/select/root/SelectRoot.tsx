@@ -1,11 +1,4 @@
-import {
-  createMemo,
-  createRenderEffect,
-  onCleanup,
-  untrack,
-  Show,
-  For,
-} from 'solid-js';
+import { createMemo, createRenderEffect, onCleanup, untrack, Show, For } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { isElementDisabled } from '../../base-utils/isElementDisabled';
 import { EMPTY_ARRAY, EMPTY_OBJECT } from '../../base-utils/empty';
@@ -96,7 +89,7 @@ export function SelectRoot<Value, Multiple extends boolean | undefined = false>(
   const [value, setValueUnwrapped] = useControlled<any>({
     controlled: () => props.value,
     default: untrack(() =>
-      multiple() ? ((props.defaultValue ?? null) ?? EMPTY_ARRAY) : (props.defaultValue ?? null),
+      multiple() ? (props.defaultValue ?? null ?? EMPTY_ARRAY) : (props.defaultValue ?? null),
     ),
     name: 'Select',
     state: 'value',
@@ -478,10 +471,17 @@ export function SelectRoot<Value, Multiple extends boolean | undefined = false>(
   );
 
   const popupProps = createMemo(() =>
-    mergeProps(FOCUSABLE_POPUP_PROPS, typeahead.floating, listNavigation.floating, dismiss.floating),
+    mergeProps(
+      FOCUSABLE_POPUP_PROPS,
+      typeahead.floating,
+      listNavigation.floating,
+      dismiss.floating,
+    ),
   );
 
-  const itemProps = createMemo(() => (listNavigation.item as HTMLProps | undefined) ?? EMPTY_OBJECT);
+  const itemProps = createMemo(
+    () => (listNavigation.item as HTMLProps | undefined) ?? EMPTY_OBJECT,
+  );
 
   store.useContextCallback('setValue', () => setValue);
   store.useContextCallback('setOpen', () => setOpen);
@@ -624,7 +624,9 @@ export function SelectRoot<Value, Multiple extends boolean | undefined = false>(
       </SelectRootPropsContext>
       <input
         {...hiddenInputExtraProps()}
-        id={generatedId() && hiddenInputName() == null ? `${generatedId()}-hidden-input` : undefined}
+        id={
+          generatedId() && hiddenInputName() == null ? `${generatedId()}-hidden-input` : undefined
+        }
         form={props.form}
         name={hiddenInputName()}
         autocomplete={props.autoComplete}

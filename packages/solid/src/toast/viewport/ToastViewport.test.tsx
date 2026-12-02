@@ -83,9 +83,7 @@ describe('<Toast.Viewport />', () => {
         await click(add);
         expect(iframeDocument.querySelector('[data-testid="root"]')).not.toBe(null);
 
-        expect(addWindowListener.mock.calls.filter(([type]) => type === 'keydown')).toHaveLength(
-          1,
-        );
+        expect(addWindowListener.mock.calls.filter(([type]) => type === 'keydown')).toHaveLength(1);
         expect(addWindowListener.mock.calls.filter(([type]) => type === 'blur')).toHaveLength(1);
         expect(addWindowListener.mock.calls.filter(([type]) => type === 'focus')).toHaveLength(1);
         expect(
@@ -103,9 +101,7 @@ describe('<Toast.Viewport />', () => {
         expect(removeWindowListener.mock.calls.filter(([type]) => type === 'keydown')).toHaveLength(
           1,
         );
-        expect(removeWindowListener.mock.calls.filter(([type]) => type === 'blur')).toHaveLength(
-          1,
-        );
+        expect(removeWindowListener.mock.calls.filter(([type]) => type === 'blur')).toHaveLength(1);
         expect(removeWindowListener.mock.calls.filter(([type]) => type === 'focus')).toHaveLength(
           1,
         );
@@ -115,9 +111,7 @@ describe('<Toast.Viewport />', () => {
 
         await click(add);
         expect(iframeDocument.querySelector('[data-testid="root"]')).not.toBe(null);
-        expect(addWindowListener.mock.calls.filter(([type]) => type === 'keydown')).toHaveLength(
-          2,
-        );
+        expect(addWindowListener.mock.calls.filter(([type]) => type === 'keydown')).toHaveLength(2);
         expect(addWindowListener.mock.calls.filter(([type]) => type === 'blur')).toHaveLength(2);
         expect(addWindowListener.mock.calls.filter(([type]) => type === 'focus')).toHaveLength(2);
         expect(
@@ -845,60 +839,62 @@ describe('<Toast.Viewport />', () => {
       expect(screen.queryByTestId('root')).toBe(null);
     });
 
-    it.skipIf(!isJSDOM)('keeps timers paused on mouseleave while the window is blurred', async () => {
-      const addEventListenerSpy = vi.spyOn(window, 'addEventListener');
+    it.skipIf(!isJSDOM)(
+      'keeps timers paused on mouseleave while the window is blurred',
+      async () => {
+        const addEventListenerSpy = vi.spyOn(window, 'addEventListener');
 
-      render(() => (
-        <Toast.Provider>
-          <Toast.Viewport data-testid="viewport">
-            <List />
-          </Toast.Viewport>
-          <Button />
-        </Toast.Provider>
-      ));
-      await settle();
+        render(() => (
+          <Toast.Provider>
+            <Toast.Viewport data-testid="viewport">
+              <List />
+            </Toast.Viewport>
+            <Button />
+          </Toast.Provider>
+        ));
+        await settle();
 
-      const button = screen.getByRole('button', { name: 'add' });
-      await click(button);
+        const button = screen.getByRole('button', { name: 'add' });
+        await click(button);
 
-      const viewport = screen.getByTestId('viewport');
+        const viewport = screen.getByTestId('viewport');
 
-      const blurListener = addEventListenerSpy.mock.calls.find(
-        (call) => call[0] === 'blur' && call[2] === true,
-      )?.[1] as EventListener | undefined;
-      addEventListenerSpy.mockRestore();
+        const blurListener = addEventListenerSpy.mock.calls.find(
+          (call) => call[0] === 'blur' && call[2] === true,
+        )?.[1] as EventListener | undefined;
+        addEventListenerSpy.mockRestore();
 
-      if (!blurListener) {
-        throw new Error('Expected window blur listener to be registered.');
-      }
+        if (!blurListener) {
+          throw new Error('Expected window blur listener to be registered.');
+        }
 
-      const blurEvent = new FocusEvent('blur');
-      Object.defineProperty(blurEvent, 'composedPath', { value: () => [window] });
+        const blurEvent = new FocusEvent('blur');
+        Object.defineProperty(blurEvent, 'composedPath', { value: () => [window] });
 
-      // Hovering pauses the timer.
-      fireEvent.mouseEnter(viewport);
-      await settle();
-      await tick(1000);
+        // Hovering pauses the timer.
+        fireEvent.mouseEnter(viewport);
+        await settle();
+        await tick(1000);
 
-      // The window loses focus while still hovering.
-      blurListener(blurEvent);
-      await settle();
+        // The window loses focus while still hovering.
+        blurListener(blurEvent);
+        await settle();
 
-      // Leaving with the pointer must not resume the timer while the window is
-      // blurred, otherwise the toast could expire off-screen.
-      fireEvent.mouseLeave(viewport);
-      await settle();
-      await tick(10000);
+        // Leaving with the pointer must not resume the timer while the window is
+        // blurred, otherwise the toast could expire off-screen.
+        fireEvent.mouseLeave(viewport);
+        await settle();
+        await tick(10000);
 
-      expect(screen.queryByTestId('root')).not.toBe(null);
-    });
+        expect(screen.queryByTestId('root')).not.toBe(null);
+      },
+    );
 
     it.skipIf(!isJSDOM)(
       'collapses a deferred mouseleave after a closing toast is removed while blurred',
       async () => {
         const addEventListenerSpy = vi.spyOn(window, 'addEventListener');
-        const animationsDisabled = (globalThis as Record<string, any>)
-          .BASE_UI_ANIMATIONS_DISABLED;
+        const animationsDisabled = (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED;
         (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = false;
 
         try {

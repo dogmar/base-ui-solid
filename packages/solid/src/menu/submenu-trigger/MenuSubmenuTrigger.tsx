@@ -221,8 +221,7 @@ export function MenuSubmenuTrigger(componentProps: MenuSubmenuTrigger.Props): JS
   // `openMethod` stays null there; Enter and Space do dispatch one and report `keyboard`.
   const openedByKeyboard = () =>
     lastOpenChangeReason() === REASONS.listNavigation || openMethod() === 'keyboard';
-  const shouldOmitExpanded = () =>
-    open() && openedByKeyboard() && platform.screenReader.voiceOver;
+  const shouldOmitExpanded = () => open() && openedByKeyboard() && platform.screenReader.voiceOver;
 
   const element = useRenderElement('div', componentProps, {
     state,

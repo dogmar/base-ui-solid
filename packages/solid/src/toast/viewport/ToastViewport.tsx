@@ -47,7 +47,9 @@ export function ToastViewport(componentProps: ToastViewport.Props): JSX.Element 
   const hasTransitioningToasts = createMemo(() =>
     toasts().some((toast) => toast.transitionStatus === 'ending'),
   );
-  const highPriorityToasts = createMemo(() => toasts().filter((toast) => toast.priority === 'high'));
+  const highPriorityToasts = createMemo(() =>
+    toasts().filter((toast) => toast.priority === 'high'),
+  );
 
   createEffect(
     () => isEmpty(),
@@ -118,9 +120,7 @@ export function ToastViewport(componentProps: ToastViewport.Props): JSX.Element 
     // focus, skipping toasts that are animating out or inert because they're limited.
     const firstFocusableToast =
       event.relatedTarget === store.state.viewport
-        ? store.state.toasts.find(
-            (toast) => toast.transitionStatus !== 'ending' && !toast.limited,
-          )
+        ? store.state.toasts.find((toast) => toast.transitionStatus !== 'ending' && !toast.limited)
         : undefined;
 
     if (firstFocusableToast) {

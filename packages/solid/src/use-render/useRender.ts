@@ -10,9 +10,10 @@ import type { RefInput } from '../solid-utils/refs';
  *
  * @public
  */
-export function useRender<State extends Record<string, unknown>, RenderedElementType extends Element>(
-  params: useRender.Parameters<State, RenderedElementType>,
-): useRender.ReturnValue {
+export function useRender<
+  State extends Record<string, unknown>,
+  RenderedElementType extends Element,
+>(params: useRender.Parameters<State, RenderedElementType>): useRender.ReturnValue {
   return useRenderElement(params.defaultTagName ?? 'div', params, params);
 }
 
@@ -94,10 +95,10 @@ export namespace useRender {
     RenderFunctionProps = HTMLProps,
   > = UseRenderComponentProps<ElementType, TState, RenderFunctionProps>;
 
-  export type Parameters<
+  export type Parameters<TState, RenderedElementType extends Element> = UseRenderParameters<
     TState,
-    RenderedElementType extends Element,
-  > = UseRenderParameters<TState, RenderedElementType>;
+    RenderedElementType
+  >;
 
   export type ReturnValue = UseRenderReturnValue;
 }

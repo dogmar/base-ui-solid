@@ -78,7 +78,6 @@ export function useTypeahead(store: PopupInteractionStore, props: UseTypeaheadPr
   const resetMs = () => props.resetMs ?? 750;
   const selectedIndex = () => props.selectedIndex ?? null;
 
-
   const open = store.useState('open');
 
   const timeout = useTimeout();

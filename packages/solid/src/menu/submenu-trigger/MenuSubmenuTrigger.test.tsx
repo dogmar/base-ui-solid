@@ -30,7 +30,10 @@ function NestedMenu(props: {
           <Menu.Popup data-testid="root-popup">
             <Menu.Item data-testid="item-1">1</Menu.Item>
             <Menu.SubmenuRoot {...(props.submenuRootProps ?? {})}>
-              <Menu.SubmenuTrigger data-testid="submenu-trigger" {...(props.submenuTriggerProps ?? {})}>
+              <Menu.SubmenuTrigger
+                data-testid="submenu-trigger"
+                {...(props.submenuTriggerProps ?? {})}
+              >
                 More
               </Menu.SubmenuTrigger>
               <Menu.Portal>

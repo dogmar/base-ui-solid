@@ -1098,10 +1098,7 @@ describe('<NumberField.Input />', () => {
     } as const;
     const formatted = new Intl.NumberFormat('tr-TR', format).format(0.0123);
 
-    const { input, onValueChange, onValueCommitted } = renderControlledNumberField(
-      format,
-      'tr-TR',
-    );
+    const { input, onValueChange, onValueCommitted } = renderControlledNumberField(format, 'tr-TR');
 
     changeInput(input, formatted);
     fireEvent.blur(input);

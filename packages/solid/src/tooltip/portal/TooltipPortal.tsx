@@ -49,7 +49,8 @@ export interface TooltipPortalProps extends BaseUIComponentProps<'div', TooltipP
   /**
    * A parent element to render the portal element into.
    */
-  container?: HTMLElement | ShadowRoot | RefObject<HTMLElement | ShadowRoot | null> | null | undefined;
+  container?:
+    HTMLElement | ShadowRoot | RefObject<HTMLElement | ShadowRoot | null> | null | undefined;
 }
 
 export namespace TooltipPortal {

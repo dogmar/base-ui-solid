@@ -516,7 +516,10 @@ describe.skipIf(!isJSDOM)('<Tooltip.Root />', () => {
 
         it('keeps the tooltip disabled when the root is disabled and the trigger opts back in', async () => {
           render(() => (
-            <TestTooltip rootProps={{ disabled: true }} triggerProps={{ disabled: false, delay: 0 }} />
+            <TestTooltip
+              rootProps={{ disabled: true }}
+              triggerProps={{ disabled: false, delay: 0 }}
+            />
           ));
           await settle();
 

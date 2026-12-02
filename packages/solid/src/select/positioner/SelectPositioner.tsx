@@ -81,7 +81,10 @@ export function SelectPositioner(componentProps: SelectPositioner.Props): JSX.El
   createRenderEffect(
     () => ({ mounted: mounted(), alignItemWithTrigger: alignItemWithTrigger() }),
     (current) => {
-      if (!current.mounted && untrack(controlledAlignItemWithTrigger) !== current.alignItemWithTrigger) {
+      if (
+        !current.mounted &&
+        untrack(controlledAlignItemWithTrigger) !== current.alignItemWithTrigger
+      ) {
         setControlledAlignItemWithTrigger(current.alignItemWithTrigger);
       }
     },
@@ -211,7 +214,8 @@ export function SelectPositioner(componentProps: SelectPositioner.Props): JSX.El
     if (prevSize !== 0 && store.state.multiple && Array.isArray(currentValue)) {
       const nextValue = currentValue.filter(
         (selectedItemValue) =>
-          findItemIndex(store.context.valuesRef.current, selectedItemValue, equalityComparer) !== -1,
+          findItemIndex(store.context.valuesRef.current, selectedItemValue, equalityComparer) !==
+          -1,
       );
       if (nextValue.length !== currentValue.length) {
         store.context.setValue(nextValue, eventDetails);

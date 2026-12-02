@@ -199,7 +199,10 @@ function FieldRootInner(componentProps: FieldRoot.Props): JSX.Element {
     },
   );
   onCleanup(() => {
-    applyRef(untrack(() => componentProps.actionsRef), null);
+    applyRef(
+      untrack(() => componentProps.actionsRef),
+      null,
+    );
   });
 
   const contextValue: FieldRootContext = {

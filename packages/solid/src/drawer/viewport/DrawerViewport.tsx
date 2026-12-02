@@ -1,4 +1,13 @@
-import { createEffect, createMemo, createRenderEffect, createSignal, flush, omit, onCleanup, untrack } from 'solid-js';
+import {
+  createEffect,
+  createMemo,
+  createRenderEffect,
+  createSignal,
+  flush,
+  omit,
+  onCleanup,
+  untrack,
+} from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { isElement } from '@floating-ui/utils/dom';
 import { addEventListener } from '../../base-utils/addEventListener';
@@ -517,8 +526,7 @@ export function DrawerViewport(props: DrawerViewport.Props): JSX.Element {
       const dragDirection = Math.sign(dragDelta);
       const releaseDirectionalVelocity =
         currentSwipeDirection === 'down' ? releaseVelocityY : -releaseVelocityY;
-      const fallbackDirectionalVelocity =
-        currentSwipeDirection === 'down' ? velocityY : -velocityY;
+      const fallbackDirectionalVelocity = currentSwipeDirection === 'down' ? velocityY : -velocityY;
       let resolvedDirectionalVelocity = releaseDirectionalVelocity;
       if (dragDirection !== 0 && Math.abs(dragDelta) >= MIN_SWIPE_THRESHOLD) {
         const velocityDirection = Math.sign(resolvedDirectionalVelocity);

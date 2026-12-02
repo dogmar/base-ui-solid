@@ -101,7 +101,8 @@ export function ToastPositioner(componentProps: ToastPositioner.Props): JSX.Elem
     },
     get collisionBoundary() {
       return (
-        componentProps.collisionBoundary ?? positionerProps().collisionBoundary ??
+        componentProps.collisionBoundary ??
+        positionerProps().collisionBoundary ??
         'clipping-ancestors'
       );
     },
@@ -122,7 +123,8 @@ export function ToastPositioner(componentProps: ToastPositioner.Props): JSX.Elem
     keepMounted: true,
     get collisionAvoidance() {
       return (
-        componentProps.collisionAvoidance ?? positionerProps().collisionAvoidance ??
+        componentProps.collisionAvoidance ??
+        positionerProps().collisionAvoidance ??
         POPUP_COLLISION_AVOIDANCE
       );
     },

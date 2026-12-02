@@ -98,14 +98,9 @@ export function MenuCheckboxItem(componentProps: MenuCheckboxItem.Props): JSX.El
   };
 
   function handleClick(event: MouseEvent) {
-    const details = createChangeEventDetails(
-      REASONS.itemPress,
-      event,
-      undefined,
-      {
-        preventUnmountOnClose: NOOP,
-      },
-    ) as MenuCheckboxItem.ChangeEventDetails;
+    const details = createChangeEventDetails(REASONS.itemPress, event, undefined, {
+      preventUnmountOnClose: NOOP,
+    }) as MenuCheckboxItem.ChangeEventDetails;
 
     untrack(() => componentProps.onCheckedChange)?.(!untrack(checked), details);
 

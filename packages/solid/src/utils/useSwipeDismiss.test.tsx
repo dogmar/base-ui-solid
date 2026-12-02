@@ -175,9 +175,7 @@ describe.skipIf(!isJSDOM)('useSwipeDismiss', () => {
 
     const lastCall = onProgress.mock.calls[onProgress.mock.calls.length - 1];
     expect(lastCall[0]).toBeCloseTo(0.5);
-    expect(lastCall[1]).toEqual(
-      expect.objectContaining({ deltaY: 100, direction: 'down' }),
-    );
+    expect(lastCall[1]).toEqual(expect.objectContaining({ deltaY: 100, direction: 'down' }));
   });
 
   it('applies the movement CSS variables to the element during the swipe', async () => {

@@ -67,9 +67,9 @@ export function RadioRoot<Value>(componentProps: RadioRoot.Props<Value>): JSX.El
   const disabled = () =>
     Boolean(
       fieldDisabled() ||
-        fieldItemContext.disabled() ||
-        groupContext?.disabled() ||
-        componentProps.disabled,
+      fieldItemContext.disabled() ||
+      groupContext?.disabled() ||
+      componentProps.disabled,
     );
   const readOnly = () => Boolean(groupContext?.readOnly() || componentProps.readOnly);
   const required = () => Boolean(groupContext?.required() || componentProps.required);
@@ -204,7 +204,10 @@ export function RadioRoot<Value>(componentProps: RadioRoot.Props<Value>): JSX.El
     element.checked = untrack(checked);
     element.disabled = untrack(disabled);
 
-    applyRef(untrack(() => componentProps.inputRef), element);
+    applyRef(
+      untrack(() => componentProps.inputRef),
+      element,
+    );
     inputRef.current = element;
 
     groupRegistrationCleanup = registerInputRef(element);
@@ -219,7 +222,10 @@ export function RadioRoot<Value>(componentProps: RadioRoot.Props<Value>): JSX.El
       groupRegistrationCleanup();
     }
     inputRef.current = null;
-    applyRef(untrack(() => componentProps.inputRef), null);
+    applyRef(
+      untrack(() => componentProps.inputRef),
+      null,
+    );
   });
 
   // React's `onChange` for radio inputs is driven by the click event
@@ -413,9 +419,7 @@ export interface RadioRootProps<Value = any>
    * A ref to access the hidden input element.
    */
   inputRef?:
-    | ((element: HTMLInputElement | null) => void)
-    | { current: HTMLInputElement | null }
-    | undefined;
+    ((element: HTMLInputElement | null) => void) | { current: HTMLInputElement | null } | undefined;
 }
 
 export namespace RadioRoot {

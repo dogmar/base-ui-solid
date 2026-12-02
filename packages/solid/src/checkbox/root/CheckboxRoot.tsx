@@ -99,9 +99,9 @@ export function CheckboxRoot(componentProps: CheckboxRoot.Props): JSX.Element {
   const disabled = () =>
     Boolean(
       rootDisabled() ||
-        fieldItemContext.disabled() ||
-        groupContext?.disabled() ||
-        componentProps.disabled,
+      fieldItemContext.disabled() ||
+      groupContext?.disabled() ||
+      componentProps.disabled,
     );
   const name = () => fieldName() ?? componentProps.name;
   const value = () => componentProps.value ?? name();
@@ -139,10 +139,7 @@ export function CheckboxRoot(componentProps: CheckboxRoot.Props): JSX.Element {
 
   const groupChecked = () => groupProps().checked ?? componentProps.checked;
   const groupIndeterminate = () => groupProps().indeterminate ?? indeterminateProp();
-  const groupOnChange = (
-    nextChecked: boolean,
-    eventDetails: CheckboxRoot.ChangeEventDetails,
-  ) => {
+  const groupOnChange = (nextChecked: boolean, eventDetails: CheckboxRoot.ChangeEventDetails) => {
     untrack(groupProps).onCheckedChange?.(nextChecked, eventDetails);
   };
 
@@ -296,7 +293,9 @@ export function CheckboxRoot(componentProps: CheckboxRoot.Props): JSX.Element {
   );
 
   const inputExtraProps = createMemo(() =>
-    mergeProps(getDescriptionProps, (props: any) => validation.getValidationProps(disabled(), props)),
+    mergeProps(getDescriptionProps, (props: any) =>
+      validation.getValidationProps(disabled(), props),
+    ),
   );
 
   createEffect(

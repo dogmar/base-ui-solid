@@ -108,7 +108,11 @@ describe('<Checkbox.Root />', () => {
       const handleParentClick = vi.fn();
       render(() => (
         <div onClick={handleParentClick}>
-          <Checkbox.Root nativeButton render={(props) => <button {...props} />} data-testid="checkbox" />
+          <Checkbox.Root
+            nativeButton
+            render={(props) => <button {...props} />}
+            data-testid="checkbox"
+          />
         </div>
       ));
 
@@ -213,9 +217,11 @@ describe('<Checkbox.Root />', () => {
     });
 
     it('does not update its state when onCheckedChange cancels the event', () => {
-      const handleChange = vi.fn((_checked: boolean, eventDetails: Checkbox.Root.ChangeEventDetails) => {
-        eventDetails.cancel();
-      });
+      const handleChange = vi.fn(
+        (_checked: boolean, eventDetails: Checkbox.Root.ChangeEventDetails) => {
+          eventDetails.cancel();
+        },
+      );
 
       render(() => <Checkbox.Root onCheckedChange={handleChange} />);
       const checkbox = screen.getByRole('checkbox');

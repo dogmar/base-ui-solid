@@ -712,7 +712,10 @@ describe('useDismiss', () => {
 
           return (
             <>
-              <button ref={popover.refs.setReference} {...mergePropsN([popoverDismiss.reference])} />
+              <button
+                ref={popover.refs.setReference}
+                {...mergePropsN([popoverDismiss.reference])}
+              />
               <Show when={popoverOpen()}>
                 {(_) => {
                   onCleanup(() => popover.refs.setFloating(null));

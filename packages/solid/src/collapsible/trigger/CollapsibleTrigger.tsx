@@ -34,7 +34,6 @@ export function CollapsibleTrigger(componentProps: CollapsibleTrigger.Props): JS
     'ref',
   );
 
-
   const disabled = () => Boolean(componentProps.disabled ?? context.disabled());
 
   const { getButtonProps, buttonRef } = useButton({

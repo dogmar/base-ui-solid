@@ -65,12 +65,8 @@ export function SelectPopup(componentProps: SelectPopup.Props): JSX.Element {
   const { multiple, readOnly, highlightItemOnHover } = useSelectRootPropsContext();
   const floatingRootContext = useSelectFloatingContext();
   const positioner = useSelectPositionerContext();
-  const {
-    align,
-    alignItemWithTriggerActive,
-    isPositioned,
-    setControlledAlignItemWithTrigger,
-  } = positioner;
+  const { align, alignItemWithTriggerActive, isPositioned, setControlledAlignItemWithTrigger } =
+    positioner;
   const side = positioner.side;
   const insideToolbar = useToolbarRootContext(true) != null;
   const direction = useDirection();
@@ -354,9 +350,7 @@ export function SelectPopup(componentProps: SelectPopup.Props): JSX.Element {
 
         let textRect: ClientRectObject | undefined;
         let alignedLeft =
-          current.direction === 'rtl'
-            ? triggerRect.right - positionerRect.width
-            : triggerRect.left;
+          current.direction === 'rtl' ? triggerRect.right - positionerRect.width : triggerRect.left;
         let offsetY = 0;
 
         if (textElement && valueElement) {

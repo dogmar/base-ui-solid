@@ -31,7 +31,7 @@ export function FieldValidity(props: FieldValidity.Props): JSX.Element {
     };
   });
 
-  return (<>{(() => props.children(fieldValidityState())) as unknown as JSX.Element}</>);
+  return <>{(() => props.children(fieldValidityState())) as unknown as JSX.Element}</>;
 }
 
 export interface FieldValidityState extends Omit<FieldValidityData, 'state'> {

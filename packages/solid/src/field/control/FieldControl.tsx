@@ -101,8 +101,7 @@ export function FieldControl(componentProps: FieldControl.Props): JSX.Element {
   const [valueUnwrapped] = useControlled({
     controlled: () => componentProps.value,
     default: untrack(() => componentProps.defaultValue) as
-      | FieldControl.Props['defaultValue']
-      | undefined,
+      FieldControl.Props['defaultValue'] | undefined,
     name: 'FieldControl',
     state: 'value',
   });
@@ -301,8 +300,7 @@ export interface FieldControlProps extends BaseUIComponentProps<'input', FieldCo
    * Callback fired when the `value` changes. Use when controlled.
    */
   onValueChange?:
-    | ((value: string, eventDetails: FieldControl.ChangeEventDetails) => void)
-    | undefined;
+    ((value: string, eventDetails: FieldControl.ChangeEventDetails) => void) | undefined;
   defaultValue?: string | number | string[] | undefined;
 }
 

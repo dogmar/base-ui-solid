@@ -43,8 +43,10 @@ export function InternalBackdrop(props: InternalBackdrop.Props): JSX.Element {
 
 export interface InternalBackdropState {}
 
-export interface InternalBackdropProps
-  extends Omit<JSX.HTMLAttributes<HTMLDivElement>, 'ref' | 'style'> {
+export interface InternalBackdropProps extends Omit<
+  JSX.HTMLAttributes<HTMLDivElement>,
+  'ref' | 'style'
+> {
   /**
    * The element to cut out of the backdrop.
    * This is useful for allowing certain elements to be interactive while the backdrop is present.

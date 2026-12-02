@@ -135,11 +135,14 @@ export function ToastRoot(componentProps: ToastRoot.Props): JSX.Element {
 
     element.style.height = previousHeight;
 
-    store.updateToastInternal(untrack(() => componentProps.toast.id), {
-      ref: rootRef,
-      height,
-      transitionStatus: undefined,
-    });
+    store.updateToastInternal(
+      untrack(() => componentProps.toast.id),
+      {
+        ref: rootRef,
+        height,
+        transitionStatus: undefined,
+      },
+    );
 
     if (flushSync) {
       flush();
@@ -194,8 +197,7 @@ export function ToastRoot(componentProps: ToastRoot.Props): JSX.Element {
         : -(Math.abs(delta) ** OPPOSITE_DIRECTION_DAMPING_FACTOR);
 
     const dampX =
-      (deltaX > 0 && !directions.includes('right')) ||
-      (deltaX < 0 && !directions.includes('left'));
+      (deltaX > 0 && !directions.includes('right')) || (deltaX < 0 && !directions.includes('left'));
     const dampY =
       (deltaY > 0 && !directions.includes('down')) || (deltaY < 0 && !directions.includes('up'));
 
@@ -438,7 +440,10 @@ export function ToastRoot(componentProps: ToastRoot.Props): JSX.Element {
       }
 
       function preventDefaultTouchStart(event: TouchEvent) {
-        if (activePointerId === null || !contains(element, getTarget(event) as HTMLElement | null)) {
+        if (
+          activePointerId === null ||
+          !contains(element, getTarget(event) as HTMLElement | null)
+        ) {
           return;
         }
 

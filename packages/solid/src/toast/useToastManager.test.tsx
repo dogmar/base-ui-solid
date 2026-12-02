@@ -538,9 +538,7 @@ describe.skipIf(!isJSDOM)('useToast', () => {
             <For each={manager.toasts} keyed={(t) => t.id}>
               {(t) => (
                 <Toast.Root toast={t()} data-testid="root">
-                  <Toast.Description data-testid="description">
-                    {t().description}
-                  </Toast.Description>
+                  <Toast.Description data-testid="description">{t().description}</Toast.Description>
                 </Toast.Root>
               )}
             </For>

@@ -10,7 +10,14 @@ import type { JSX } from '@solidjs/web';
 import { getSide, getAlignment, getSideAxis } from '@floating-ui/utils';
 import type { Rect } from '@floating-ui/utils';
 import { ownerDocument, ownerWindow } from '../base-utils/owner';
-import { autoUpdate, flip, limitShift, offset, shift as floatingShift, size } from '@floating-ui/dom';
+import {
+  autoUpdate,
+  flip,
+  limitShift,
+  offset,
+  shift as floatingShift,
+  size,
+} from '@floating-ui/dom';
 import type {
   Placement,
   VirtualElement,
@@ -184,7 +191,8 @@ export function useAnchorPositioning(
 
   const collisionAvoidanceSide = () => params.collisionAvoidance.side || 'flip';
   const collisionAvoidanceAlign = () => params.collisionAvoidance.align || 'flip';
-  const collisionAvoidanceFallbackAxisSide = () => params.collisionAvoidance.fallbackAxisSide || 'end';
+  const collisionAvoidanceFallbackAxisSide = () =>
+    params.collisionAvoidance.fallbackAxisSide || 'end';
   const shiftCrossAxis = () => params.shift?.crossAxis ?? false;
   const shiftRootBoundary = () => params.shift?.rootBoundary;
 
@@ -239,7 +247,8 @@ export function useAnchorPositioning(
 
   const arrowElementRef = createRef<Element>();
 
-  const shiftDisabled = () => collisionAvoidanceAlign() === 'none' && collisionAvoidanceSide() !== 'shift';
+  const shiftDisabled = () =>
+    collisionAvoidanceAlign() === 'none' && collisionAvoidanceSide() !== 'shift';
   const crossAxisShiftEnabled = () =>
     !shiftDisabled() && (sticky() || shiftCrossAxis() || collisionAvoidanceSide() === 'shift');
 
@@ -410,7 +419,8 @@ export function useAnchorPositioning(
         arrow((state) => ({
           // `transform-origin` calculations rely on an element existing. If the arrow hasn't been set,
           // we'll create a fake element.
-          element: arrowElementRef.current || ownerDocument(state.elements.floating).createElement('div'),
+          element:
+            arrowElementRef.current || ownerDocument(state.elements.floating).createElement('div'),
           // No padding for the fake arrow: it would displace aligned popups on narrow anchors.
           padding: arrowElementRef.current ? untrack(arrowPadding) : 0,
         })),

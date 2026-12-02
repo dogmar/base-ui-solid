@@ -1,4 +1,11 @@
-import { createEffect, createRenderEffect, createSignal, omit, untrack, type Accessor } from 'solid-js';
+import {
+  createEffect,
+  createRenderEffect,
+  createSignal,
+  omit,
+  untrack,
+  type Accessor,
+} from 'solid-js';
 import { Portal, type JSX } from '@solidjs/web';
 import { isNode } from '@floating-ui/utils/dom';
 import { addEventListener } from '../../../base-utils/addEventListener';
@@ -57,11 +64,7 @@ const attr = createAttribute('portal');
 export interface UseFloatingPortalNodeProps {
   ref?: RefInput<HTMLDivElement> | undefined;
   container?:
-    | HTMLElement
-    | ShadowRoot
-    | null
-    | RefObject<HTMLElement | ShadowRoot | null>
-    | undefined;
+    HTMLElement | ShadowRoot | null | RefObject<HTMLElement | ShadowRoot | null> | undefined;
   componentProps?: UseRenderElementComponentProps<any> | undefined;
   elementProps?: HTMLProps<HTMLDivElement> | undefined;
 }
@@ -367,10 +370,7 @@ export function FloatingPortal(componentProps: FloatingPortal.Props<any>): JSX.E
                   nextTabbable?.focus();
 
                   if (state?.closeOnFocusOut) {
-                    state?.onOpenChange(
-                      false,
-                      createChangeEventDetails(REASONS.focusOut, event),
-                    );
+                    state?.onOpenChange(false, createChangeEventDetails(REASONS.focusOut, event));
                   }
                 }
               }}

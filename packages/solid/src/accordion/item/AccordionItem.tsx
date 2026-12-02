@@ -48,10 +48,7 @@ export function AccordionItem(componentProps: AccordionItem.Props): JSX.Element 
 
   const isOpen = () => rootContext.value().indexOf(value()) !== -1;
 
-  const onOpenChange = (
-    nextOpen: boolean,
-    eventDetails: CollapsibleRoot.ChangeEventDetails,
-  ) => {
+  const onOpenChange = (nextOpen: boolean, eventDetails: CollapsibleRoot.ChangeEventDetails) => {
     componentProps.onOpenChange?.(nextOpen, eventDetails);
 
     if (eventDetails.isCanceled) {
@@ -133,11 +130,7 @@ export function AccordionItem(componentProps: AccordionItem.Props): JSX.Element 
           return useRenderElement('div', componentProps, {
             state,
             ref: listItemRef,
-            props: [
-              {
-              },
-              elementProps,
-            ],
+            props: [{}, elementProps],
             stateAttributesMapping: accordionStateAttributesMapping,
           });
         })()}

@@ -1013,9 +1013,7 @@ describe('<Tabs.Root />', () => {
         ['horizontal', 'ltr', 'ArrowLeft', 'ArrowRight'],
         ['horizontal', 'rtl', 'ArrowRight', 'ArrowLeft'],
         ['vertical', undefined, 'ArrowUp', 'ArrowDown'],
-      ] as Array<
-        [Tabs.Root.Props['orientation'], TextDirection | undefined, string, string]
-      >
+      ] as Array<[Tabs.Root.Props['orientation'], TextDirection | undefined, string, string]>
     ).forEach(([orientation, direction, previousItemKey, nextItemKey]) => {
       describe(`when focus is on a tab element in a ${orientation} ${direction ?? ''} tablist`, () => {
         function TestTabs(props: {

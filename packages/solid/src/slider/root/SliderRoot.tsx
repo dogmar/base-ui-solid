@@ -109,10 +109,7 @@ export function SliderRoot<Value extends number | readonly number[]>(
   ) => {
     (
       componentProps.onValueCommitted as
-        | ((
-            value: number | readonly number[],
-            eventDetails: SliderRoot.CommitEventDetails,
-          ) => void)
+        | ((value: number | readonly number[], eventDetails: SliderRoot.CommitEventDetails) => void)
         | undefined
     )?.(value, eventDetails);
   };
@@ -220,9 +217,7 @@ export function SliderRoot<Value extends number | readonly number[]>(
     validation.change(currentFieldValue);
 
     const initialValue = untrack(validityData).initialValue as
-      | number
-      | readonly number[]
-      | undefined;
+      number | readonly number[] | undefined;
     let isDirty: boolean;
     if (Array.isArray(currentFieldValue) && Array.isArray(initialValue)) {
       isDirty = !areArraysEqual(currentFieldValue, initialValue);
@@ -265,11 +260,7 @@ export function SliderRoot<Value extends number | readonly number[]>(
     return true;
   };
 
-  const handleInputChange = (
-    valueInput: number,
-    index: number,
-    event: KeyboardEvent | Event,
-  ) => {
+  const handleInputChange = (valueInput: number, index: number, event: KeyboardEvent | Event) => {
     const newValue = getSliderValue(
       valueInput,
       index,

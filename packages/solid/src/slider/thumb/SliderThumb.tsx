@@ -359,7 +359,7 @@ export function SliderThumb(componentProps: SliderThumb.Props): JSX.Element {
             index(),
           )
         : (componentProps['aria-valuetext'] ??
-          getDefaultAriaValueText(sliderValues(), index(), format(), locale()));
+            getDefaultAriaValueText(sliderValues(), index(), format(), locale()));
     },
     get disabled() {
       return disabled();
@@ -539,15 +539,11 @@ export function SliderThumb(componentProps: SliderThumb.Props): JSX.Element {
   };
 
   const mergedInputProps = createMemo(() =>
-    mergeProps(
-      internalInputProps,
-      (props) => validation.getValidationProps(disabled(), props),
-      {
-        onFocus: handleFocusProp,
-        onBlur: handleBlurProp,
-        onKeyDown: componentProps.onKeyDown,
-      },
-    ),
+    mergeProps(internalInputProps, (props) => validation.getValidationProps(disabled(), props), {
+      onFocus: handleFocusProp,
+      onBlur: handleBlurProp,
+      onKeyDown: componentProps.onKeyDown,
+    }),
   );
 
   const handleInputRef = (element: HTMLInputElement | null) => {
@@ -574,7 +570,10 @@ export function SliderThumb(componentProps: SliderThumb.Props): JSX.Element {
           return (
             <>
               {componentProps.children}
-              <input {...(mergedInputProps() as JSX.InputHTMLAttributes<HTMLInputElement>)} ref={handleInputRef} />
+              <input
+                {...(mergedInputProps() as JSX.InputHTMLAttributes<HTMLInputElement>)}
+                ref={handleInputRef}
+              />
               {/* The React version renders an inline pre-hydration positioning
                   script with the last thumb for `thumbAlignment="edge"`. SSR
                   prehydration does not apply to the Solid port. */}

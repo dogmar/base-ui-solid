@@ -63,9 +63,7 @@ export function useNumberFieldStepperButton(
 
   const isAtBoundary = () => {
     const value = state.value;
-    return (
-      value != null && (isIncrement ? value >= maxWithDefault() : value <= minWithDefault())
-    );
+    return value != null && (isIncrement ? value >= maxWithDefault() : value <= minWithDefault());
   };
   const disabled = () => Boolean(componentProps.disabled || state.disabled || isAtBoundary());
 

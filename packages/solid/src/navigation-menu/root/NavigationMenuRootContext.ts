@@ -47,8 +47,7 @@ export interface NavigationMenuRootContext<Value = any> {
   setViewportInert: (inert: boolean) => void;
 }
 
-export const NavigationMenuRootContext =
-  createOptionalContext<NavigationMenuRootContext<any>>();
+export const NavigationMenuRootContext = createOptionalContext<NavigationMenuRootContext<any>>();
 
 function useNavigationMenuRootContext<Value = any>(
   optional?: false,

@@ -9,10 +9,7 @@ import {
   useNavigationMenuTreeContext,
 } from '../root/NavigationMenuRootContext';
 import { useNavigationMenuItemContext } from '../item/NavigationMenuItemContext';
-import {
-  useTransitionStatus,
-  type TransitionStatus,
-} from '../../internals/useTransitionStatus';
+import { useTransitionStatus, type TransitionStatus } from '../../internals/useTransitionStatus';
 import { useOpenChangeComplete } from '../../internals/useOpenChangeComplete';
 import { transitionStatusMapping } from '../../internals/stateAttributesMapping';
 import type { StateAttributesMapping } from '../../internals/getStateAttributesProps';
@@ -132,9 +129,7 @@ export function NavigationMenuContent(componentProps: NavigationMenuContent.Prop
 
   const defaultProps: HTMLProps<HTMLDivElement> = {
     get style(): JSX.CSSProperties | undefined {
-      return !open() && mounted()
-        ? { position: 'absolute', top: '0', left: '0' }
-        : undefined;
+      return !open() && mounted() ? { position: 'absolute', top: '0', left: '0' } : undefined;
     },
     get inert() {
       return !open() && mounted() ? !focusInside() : undefined;
@@ -180,7 +175,10 @@ export function NavigationMenuContent(componentProps: NavigationMenuContent.Prop
           stateAttributesMapping={stateAttributesMapping}
         />
       </Show>
-      <Show when={portalContainer() && (mounted() || keepMounted()) ? portalContainer() : null} keyed>
+      <Show
+        when={portalContainer() && (mounted() || keepMounted()) ? portalContainer() : null}
+        keyed
+      >
         {(container) => (
           <Portal mount={container as HTMLElement}>
             <FloatingNode id={nodeId}>

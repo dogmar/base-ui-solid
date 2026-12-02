@@ -1,4 +1,12 @@
-import { createEffect, createMemo, createRenderEffect, createSignal, omit, untrack, Show } from 'solid-js';
+import {
+  createEffect,
+  createMemo,
+  createRenderEffect,
+  createSignal,
+  omit,
+  untrack,
+  Show,
+} from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { ownerDocument } from '../../base-utils/owner';
 import { EMPTY_OBJECT } from '../../base-utils/empty';

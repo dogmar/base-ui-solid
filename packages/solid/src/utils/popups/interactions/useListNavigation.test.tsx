@@ -1109,8 +1109,8 @@ describe('useListNavigation', () => {
           },
           onOpenChange: setSubOpen,
           get nodeId() {
-          return subNodeId();
-        },
+            return subNodeId();
+          },
         });
         const subNav = useListNavigation(subContext.rootStore, {
           listRef: subListRef,

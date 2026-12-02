@@ -329,10 +329,7 @@ describe('<Toast.Root />', () => {
         const manager = Toast.useToastManager();
 
         return (
-          <For
-            each={manager.toasts.map((t) => ({ ...t }))}
-            keyed={(toastItem) => toastItem.id}
-          >
+          <For each={manager.toasts.map((t) => ({ ...t }))} keyed={(toastItem) => toastItem.id}>
             {(toastItem) => (
               <Toast.Root toast={toastItem()} data-testid="toast-root">
                 <Toast.Title>{toastItem().title}</Toast.Title>
@@ -393,10 +390,7 @@ describe('<Toast.Root />', () => {
         const manager = Toast.useToastManager();
 
         return (
-          <For
-            each={manager.toasts.map((t) => ({ ...t }))}
-            keyed={(toastItem) => toastItem.id}
-          >
+          <For each={manager.toasts.map((t) => ({ ...t }))} keyed={(toastItem) => toastItem.id}>
             {(toastItem) => (
               <Toast.Root toast={toastItem()} data-testid={`toast-${toastItem().id}`}>
                 <Toast.Title>{toastItem().title}</Toast.Title>

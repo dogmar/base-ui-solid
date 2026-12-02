@@ -60,7 +60,10 @@ function Tooltip(props: Props): JSX.Element {
         {...mergePropsN([hoverReferenceProps])}
       />
       <Show when={open()}>
-        <div data-testid={`floating-${props.label}`} ref={(el: HTMLElement) => refs.setFloating(el)}>
+        <div
+          data-testid={`floating-${props.label}`}
+          ref={(el: HTMLElement) => refs.setFloating(el)}
+        >
           {props.label}
         </div>
       </Show>

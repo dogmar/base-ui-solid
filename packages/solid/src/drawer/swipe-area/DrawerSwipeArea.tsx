@@ -237,8 +237,7 @@ export function DrawerSwipeArea(componentProps: DrawerSwipeArea.Props): JSX.Elem
         ? closedOffset + Math.sqrt(clampedDisplacement - closedOffset)
         : clampedDisplacement;
     const remaining = closedOffset - dampedDisplacement;
-    const directionSign =
-      dismissDirection() === 'left' || dismissDirection() === 'up' ? -1 : 1;
+    const directionSign = dismissDirection() === 'left' || dismissDirection() === 'up' ? -1 : 1;
     const movement = remaining * directionSign;
     const isHorizontal = dismissDirection() === 'left' || dismissDirection() === 'right';
     const movementX = isHorizontal ? movement : 0;
@@ -262,10 +261,7 @@ export function DrawerSwipeArea(componentProps: DrawerSwipeArea.Props): JSX.Elem
       backdropElement.style.setProperty(DrawerBackdropCssVars.swipeProgress, `${backdropProgress}`);
       const currentFrontmostHeight = untrack(frontmostHeight);
       if (openProgress > 0 && currentFrontmostHeight > 0) {
-        backdropElement.style.setProperty(
-          DrawerPopupCssVars.height,
-          `${currentFrontmostHeight}px`,
-        );
+        backdropElement.style.setProperty(DrawerPopupCssVars.height, `${currentFrontmostHeight}px`);
       } else {
         backdropElement.style.removeProperty(DrawerPopupCssVars.height);
       }

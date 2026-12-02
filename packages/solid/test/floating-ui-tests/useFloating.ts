@@ -46,7 +46,8 @@ export function useFloating(
     },
   });
   // The ported Floating UI tests only pass stores created by `useFloatingRootStore`.
-  const store = (untrack(() => options.rootStore) as FloatingRootStore | undefined) || internalStore;
+  const store =
+    (untrack(() => options.rootStore) as FloatingRootStore | undefined) || internalStore;
   const anchorElement = store.useState('anchorElement');
 
   const [localDomReference, setLocalDomReference] = createSignal<

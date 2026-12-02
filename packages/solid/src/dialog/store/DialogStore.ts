@@ -55,7 +55,11 @@ const selectors = {
  */
 export type DialogHandleStore<Payload> = PopupTriggerDataStore<State<Payload>>;
 
-export class DialogStore<Payload> extends Store<Readonly<State<Payload>>, Context, typeof selectors> {
+export class DialogStore<Payload> extends Store<
+  Readonly<State<Payload>>,
+  Context,
+  typeof selectors
+> {
   constructor(
     initialState: Partial<State<Payload>> | undefined,
     floatingId: string | undefined,

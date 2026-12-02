@@ -1,11 +1,4 @@
-import {
-  createEffect,
-  createRenderEffect,
-  createSignal,
-  omit,
-  onCleanup,
-  untrack,
-} from 'solid-js';
+import { createEffect, createRenderEffect, createSignal, omit, onCleanup, untrack } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { isHTMLElement } from '@floating-ui/utils/dom';
 import { ownerDocument } from '../../base-utils/owner';
@@ -99,10 +92,9 @@ export function NavigationMenuRoot<Value = any>(
   const [viewportElement, setViewportElement] = createSignal<HTMLElement | null>(null, {
     ownedWrite: true,
   });
-  const [viewportTargetElement, setViewportTargetElement] = createSignal<HTMLElement | null>(
-    null,
-    { ownedWrite: true },
-  );
+  const [viewportTargetElement, setViewportTargetElement] = createSignal<HTMLElement | null>(null, {
+    ownedWrite: true,
+  });
   const [activationDirection, setActivationDirection] = createSignal<
     'left' | 'right' | 'up' | 'down' | null
   >(null, { ownedWrite: true });

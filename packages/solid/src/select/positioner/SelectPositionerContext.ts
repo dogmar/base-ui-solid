@@ -1,5 +1,8 @@
 import type { Accessor } from 'solid-js';
-import type { Side, UseAnchorPositioningReturnValue } from '../../internals/legacyUseAnchorPositioning';
+import type {
+  Side,
+  UseAnchorPositioningReturnValue,
+} from '../../internals/legacyUseAnchorPositioning';
 import { createOptionalContext, useOptionalContext } from '../../solid-utils/optionalContext';
 import type { RefObject } from '../../solid-utils/refs';
 

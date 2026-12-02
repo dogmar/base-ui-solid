@@ -1562,9 +1562,7 @@ describe('<NumberField />', () => {
     it('syncs the visible input value when using the mouse wheel after pasting', async () => {
       const onValueChange = vi.fn();
 
-      render(() => (
-        <NumberField defaultValue={10} allowWheelScrub onValueChange={onValueChange} />
-      ));
+      render(() => <NumberField defaultValue={10} allowWheelScrub onValueChange={onValueChange} />);
       await settle();
 
       const input = screen.getByRole('textbox') as HTMLInputElement;
