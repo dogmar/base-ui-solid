@@ -145,7 +145,9 @@ describe('useToastLabelPart', () => {
 
       it('renders content passed through a render function', async () => {
         await renderInRoot(() => (
-          <Part render={(props: JSX.HTMLAttributes<HTMLDivElement>) => <div {...props}>render fn</div>} />
+          <Part
+            render={(props: JSX.HTMLAttributes<HTMLDivElement>) => <div {...props}>render fn</div>}
+          />
         ));
 
         expect(screen.getByText('render fn')).toBeInTheDocument();

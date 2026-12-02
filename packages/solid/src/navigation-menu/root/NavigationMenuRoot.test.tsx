@@ -474,10 +474,7 @@ describe.skipIf(!isJSDOM)('<NavigationMenu.Root />', () => {
   });
 
   describe('prop: actionsRef', () => {
-    function preventUnmountOnClose(
-      value: unknown,
-      details: NavigationMenuRoot.ChangeEventDetails,
-    ) {
+    function preventUnmountOnClose(value: unknown, details: NavigationMenuRoot.ChangeEventDetails) {
       if (value == null) {
         details.preventUnmountOnClose();
       }
