@@ -30,6 +30,8 @@ import { getMaxScrollOffset, SCROLL_EDGE_TOLERANCE_PX } from '../../utils/scroll
 import { useCSPContext } from '../../internals/csp-context/CSPContext';
 import { useDirection } from '../../internals/direction-context/DirectionContext';
 import { mergeProps } from '../../merge-props';
+import { useSelectFilterImpl } from '../filter-root/SelectFilterContext';
+import { EMPTY_OBJECT } from '../../base-utils/empty';
 import { useAnimationFrame } from '../../solid-utils/timers';
 import { IsolateChildren } from '../../solid-utils/isolateChildren';
 import type { RefObject } from '../../solid-utils/refs';
@@ -38,6 +40,14 @@ import * as SelectPositionerCssVars from '../positioner/SelectPositionerCssVars'
 interface SelectPopupPlainProps extends SelectPopupProps {
   /** A filter root's own initial focus target; the plain default focuses the highlighted item. */
   initialFocus?: FloatingFocusManagerProps['initialFocus'] | undefined;
+  /**
+   * Props a filter root's popup adds under the consumer's.
+   * Solid port note: React merges these into the component props with `mergeProps`, which would
+   * snapshot reactive Solid props, so they are passed separately.
+   */
+  filterProps?: HTMLProps | undefined;
+  /** The role a filter root's popup forces over the consumer's. */
+  filterRole?: 'dialog' | undefined;
 }
 
 export function SelectPopupPlain(componentProps: SelectPopupPlainProps): JSX.Element {
@@ -49,6 +59,8 @@ export function SelectPopupPlain(componentProps: SelectPopupPlainProps): JSX.Ele
     'style',
     'finalFocus',
     'initialFocus',
+    'filterProps',
+    'filterRole',
     'ref',
   );
 
@@ -528,7 +540,10 @@ export function SelectPopupPlain(componentProps: SelectPopupPlainProps): JSX.Ele
           return getDisabledMountTransitionStyles(transitionStatus()).style;
         },
       },
+      (merged) => mergeProps(merged, componentProps.filterProps ?? EMPTY_OBJECT),
       elementProps,
+      (merged) =>
+        componentProps.filterRole ? { ...merged, role: componentProps.filterRole } : merged,
     ],
   });
 
@@ -559,9 +574,8 @@ export function SelectPopupPlain(componentProps: SelectPopupPlainProps): JSX.Ele
  * Documentation: [Base UI Select](https://base-ui.com/react/components/select)
  */
 export function SelectPopup(props: SelectPopup.Props): JSX.Element {
-  // Solid port note: the filterable select's injected `useSelectFilterImpl()?.Popup` is not
-  // ported yet (`Select.FilterProvider` is pending); a plain select always renders the plain popup.
-  return <SelectPopupPlain {...props} />;
+  const Popup = useSelectFilterImpl()?.Popup ?? SelectPopupPlain;
+  return <Popup {...props} />;
 }
 
 export interface SelectPopupProps extends BaseUIComponentProps<'div', SelectPopupState> {

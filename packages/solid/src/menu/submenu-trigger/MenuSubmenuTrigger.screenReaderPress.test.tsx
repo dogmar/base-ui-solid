@@ -77,8 +77,8 @@ async function waitForFrames(count = 2) {
 }
 
 // `isVirtualPointerEvent` returns `false` under jsdom, so the virtual press cannot be detected
-// there. The filtering-dependent upstream tests are left out: the Solid package has no Menu
-// filtering yet.
+// there. The two filtering-dependent upstream tests (filterable submenu opened by a screen reader
+// press) are left out: like this whole suite they only run in a real browser.
 describe.skipIf(isJSDOM)('<Menu.SubmenuTrigger /> with a screen reader press', () => {
   it('toggles the submenu on repeated screen reader activation with the default `openOnHover`', async () => {
     const user = userEvent.setup();

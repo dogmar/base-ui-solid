@@ -7,6 +7,7 @@ import { useRenderElement } from '../../internals/useRenderElement';
 import { styleDisableScrollbar } from '../../utils/styles';
 import { LIST_FUNCTIONAL_STYLES } from '../popup/utils';
 import { IsolateChildren } from '../../solid-utils/isolateChildren';
+import { useSelectFilterImpl } from '../filter-root/SelectFilterContext';
 
 export function SelectListPlain(componentProps: SelectList.Props): JSX.Element {
   const elementProps = omit(componentProps, 'render', 'className', 'class', 'style', 'ref');
@@ -63,9 +64,8 @@ export function SelectListPlain(componentProps: SelectList.Props): JSX.Element {
  * Documentation: [Base UI Select](https://base-ui.com/react/components/select)
  */
 export function SelectList(props: SelectList.Props): JSX.Element {
-  // Solid port note: the filterable select's injected `useSelectFilterImpl()?.List` is not ported
-  // yet (`Select.FilterProvider` is pending); a plain select always renders the plain list.
-  return <SelectListPlain {...props} />;
+  const List = useSelectFilterImpl()?.List ?? SelectListPlain;
+  return <List {...props} />;
 }
 
 export interface SelectListProps extends BaseUIComponentProps<'div', SelectListState> {}

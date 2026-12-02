@@ -165,12 +165,17 @@ export function SelectFilterList(componentProps: SelectListProps): JSX.Element {
     setListElement(element);
   };
 
+  const listId = () => {
+    const currentId = id();
+    return currentId === undefined ? undefined : `${currentId}-list`;
+  };
+
   return (
     <FilterDropdownList
       // The list's id is resolved with the rendered element's, which the input's
       // `aria-controls` follows.
-      id={id() === undefined ? undefined : `${id()}-list`}
-      {...(omit(componentProps, 'ref') as SelectListProps)}
+      id={listId()}
+      {...(omit(componentProps, 'ref') as FilterDropdownList.Props)}
       internalProps={internalProps}
       ref={ref}
     />

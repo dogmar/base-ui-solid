@@ -348,7 +348,7 @@ describe('<RadioGroup />', () => {
     it('lets a tabIndex prop override the disabled group tab index', async () => {
       render(() => (
         <RadioGroup disabled>
-          <Radio.Root value="a" tabIndex={0} data-testid="a" />
+          <Radio.Root value="a" tabindex={0} data-testid="a" />
         </RadioGroup>
       ));
       await flushMicrotasks();

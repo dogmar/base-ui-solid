@@ -380,6 +380,62 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
     });
   });
 
+  describe('item text', () => {
+    it('keeps component-rendered item text after the item is filtered out', async () => {
+      const user = userEvent.setup();
+      function Label(props: { text: string }) {
+        return <span>{props.text}</span>;
+      }
+      render(() => (
+        <FilterMenu rootProps={{ defaultOpen: true }}>
+          <Menu.Item>
+            <Label text="Rename" />
+          </Menu.Item>
+          <Menu.Item>Delete</Menu.Item>
+        </FilterMenu>
+      ));
+      await flushMicrotasks();
+      const input = screen.getByRole('searchbox', { name: 'Filter actions' });
+
+      await user.type(input, 'del');
+      await flushMicrotasks();
+      await waitFor(() => {
+        expect(screen.queryByRole('menuitem', { name: 'Rename' })).toBe(null);
+      });
+
+      fireEvent.input(input, { target: { value: 'ren' } });
+      await flushMicrotasks();
+      await waitFor(() => {
+        expect(screen.getByRole('menuitem', { name: 'Rename' })).toBeVisible();
+      });
+    });
+
+    it('re-filters a rendered item whose text changes', async () => {
+      const user = userEvent.setup();
+      const [label, setLabel] = createSignal('Archive');
+      render(() => (
+        <FilterMenu rootProps={{ defaultOpen: true }}>
+          <Menu.Item>{label()}</Menu.Item>
+          <Menu.Item>Delete</Menu.Item>
+        </FilterMenu>
+      ));
+      await flushMicrotasks();
+
+      await user.type(screen.getByRole('searchbox', { name: 'Filter actions' }), 'arch');
+      await flushMicrotasks();
+      await waitFor(() => {
+        expect(screen.queryByRole('menuitem', { name: 'Delete' })).toBe(null);
+      });
+      expect(screen.getByRole('menuitem', { name: 'Archive' })).toBeInTheDocument();
+
+      setLabel('Rename');
+      await flushMicrotasks();
+      await waitFor(() => {
+        expect(screen.queryAllByRole('menuitem')).toHaveLength(0);
+      });
+    });
+  });
+
   describe('prop: filter', () => {
     it('applies a custom filter to item text', async () => {
       const user = userEvent.setup();

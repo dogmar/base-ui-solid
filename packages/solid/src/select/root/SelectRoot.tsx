@@ -46,6 +46,7 @@ import { useControlled } from '../../solid-utils/useControlled';
 import { applyRef, createRef, type RefInput, type RefObject } from '../../solid-utils/refs';
 import { visuallyHiddenInput, visuallyHiddenInputPinned } from '../../solid-utils/visuallyHidden';
 import { IsolateChildren } from '../../solid-utils/isolateChildren';
+import { useSelectFilterProviderContext } from '../filter-provider/SelectFilterProviderContext';
 import type { HTMLProps } from '../../internals/types';
 
 /** Set by the filter root, which keeps real focus on its input inside the popup. */
@@ -752,10 +753,14 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
 export function SelectRoot<Value, Multiple extends boolean | undefined = false>(
   props: SelectRoot.Props<Value, Multiple>,
 ): JSX.Element {
-  // Solid port note: `Select.FilterProvider` and the filterable root implementation
-  // (`SelectFilterRoot`) are not ported yet. Once they are, this should read
-  // `SelectFilterProviderContext` and delegate to `filter.Root` like the React version.
-  return <SelectRootInternal {...props} />;
+  const filter = useSelectFilterProviderContext();
+  if (filter === undefined) {
+    return <SelectRootInternal {...props} />;
+  }
+
+  const FilterRoot = filter.Root;
+  // Kept apart from the root's props, where the query's `value` would clash.
+  return <FilterRoot {...props} filterOptions={filter.options} />;
 }
 
 type SelectInputValue<Value, Multiple extends boolean | undefined> = Multiple extends true

@@ -1,5 +1,6 @@
 interface ResolveRenderedAriaLabelProps {
-  'aria-label'?: string | undefined;
+  // Solid's JSX types allow non-string attribute values (`RemoveAttribute`).
+  'aria-label'?: unknown;
   render?: unknown;
 }
 
@@ -15,6 +16,7 @@ interface ResolveRenderedAriaLabelProps {
  *
  * @internal
  */
-export function resolveRenderedAriaLabel(props: ResolveRenderedAriaLabelProps) {
-  return props['aria-label'];
+export function resolveRenderedAriaLabel(props: ResolveRenderedAriaLabelProps): string | undefined {
+  const ariaLabel = props['aria-label'];
+  return typeof ariaLabel === 'string' ? ariaLabel : undefined;
 }

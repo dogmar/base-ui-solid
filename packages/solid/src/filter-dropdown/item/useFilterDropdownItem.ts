@@ -133,7 +133,7 @@ export function useFilterDropdownItem(
     const text = element.textContent ?? '';
     if (text !== registeredText) {
       registeredText = text;
-      reregister(text);
+
     }
   }
 

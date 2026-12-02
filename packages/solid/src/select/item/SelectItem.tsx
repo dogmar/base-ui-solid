@@ -16,12 +16,20 @@ import {
 import { isVirtualClick } from '../../utils/popups/event';
 import { dispatchClickWithModifiers } from '../../utils/dispatchClickWithModifiers';
 import { mergeProps } from '../../merge-props';
+import { useSelectFilterImpl } from '../filter-root/SelectFilterContext';
+import { EMPTY_OBJECT } from '../../base-utils/empty';
 import { createRef } from '../../solid-utils/refs';
 import { IsolateChildren } from '../../solid-utils/isolateChildren';
 
 interface SelectItemPlainProps extends SelectItemProps {
   /** Set by the filter, which points the input's `aria-activedescendant` at the option. */
   id?: string | undefined;
+  /**
+   * Props the filter adds under the consumer's (its id, tab order and focus-keeping press).
+   * Solid port note: React merges these into the component props with `mergeProps`, which would
+   * snapshot reactive Solid props, so they are passed separately.
+   */
+  filterProps?: HTMLProps | undefined;
 }
 
 export function SelectItemPlain(componentProps: SelectItemPlainProps): JSX.Element {
@@ -35,6 +43,7 @@ export function SelectItemPlain(componentProps: SelectItemPlainProps): JSX.Eleme
     'label',
     'disabled',
     'nativeButton',
+    'filterProps',
     'ref',
   );
 
@@ -293,6 +302,7 @@ export function SelectItemPlain(componentProps: SelectItemPlainProps): JSX.Eleme
           props: [
             (merged) => mergeProps(merged, itemRoot().props),
             defaultProps,
+            (merged) => mergeProps(merged, componentProps.filterProps ?? EMPTY_OBJECT),
             elementProps,
             getButtonProps,
           ],
@@ -309,9 +319,8 @@ export function SelectItemPlain(componentProps: SelectItemPlainProps): JSX.Eleme
  * Documentation: [Base UI Select](https://base-ui.com/react/components/select)
  */
 export function SelectItem(props: SelectItem.Props): JSX.Element {
-  // Solid port note: the filterable select's injected `useSelectFilterImpl()?.Item` is not
-  // ported yet (`Select.FilterProvider` is pending); a plain select always renders the plain item.
-  return <SelectItemPlain {...props} />;
+  const Item = useSelectFilterImpl()?.Item ?? SelectItemPlain;
+  return <Item {...props} />;
 }
 
 export interface SelectItemState {

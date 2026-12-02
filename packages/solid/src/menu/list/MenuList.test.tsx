@@ -13,8 +13,8 @@ async function flushMicrotasks() {
   flush();
 }
 
-// The filterable `Menu.List` tests live with the filtering feature, which is not ported to the
-// Solid package yet; only the plain-menu behavior is covered here.
+// The filterable `Menu.List` behavior is covered by `filter-root/MenuFilterRoot.test.tsx`; only the
+// plain-menu behavior is covered here.
 describe('<Menu.List /> in a plain menu', () => {
   beforeEach(() => {
     (globalThis as any).BASE_UI_ANIMATIONS_DISABLED = true;

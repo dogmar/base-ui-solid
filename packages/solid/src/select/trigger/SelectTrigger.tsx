@@ -24,6 +24,7 @@ import type { Side } from '../../internals/useAnchorPositioning';
 import { createRef } from '../../solid-utils/refs';
 import { useTimeout } from '../../solid-utils/timers';
 import { IsolateChildren } from '../../solid-utils/isolateChildren';
+import { useSelectFilterImpl, useUnfilteredTriggerProps } from '../filter-root/SelectFilterContext';
 import * as SelectTriggerDataAttributes from './SelectTriggerDataAttributes';
 
 const SELECTED_DELAY = 400;
@@ -142,8 +143,8 @@ export function SelectTrigger(componentProps: SelectTrigger.Props): JSX.Element 
     },
   );
 
-  // Solid port note: the filterable select's `useSelectFilterImpl()?.useTriggerProps` injection is
-  // not ported yet (`Select.FilterProvider` is pending); a plain select merges no extra props.
+  const useFilterTriggerProps = useSelectFilterImpl()?.useTriggerProps ?? useUnfilteredTriggerProps;
+  const filterTriggerProps = useFilterTriggerProps();
 
   const defaultProps: HTMLProps = {
     get id() {
@@ -276,6 +277,7 @@ export function SelectTrigger(componentProps: SelectTrigger.Props): JSX.Element 
     props: [
       (merged) => mergeProps(merged as HTMLProps, triggerProps()),
       defaultProps,
+      (merged) => mergeProps(merged as HTMLProps, filterTriggerProps),
       elementProps,
       getButtonProps,
       (merged) => validation.getValidationProps(disabled(), merged as HTMLProps),
