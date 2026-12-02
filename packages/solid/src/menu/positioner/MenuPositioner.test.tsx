@@ -1,7 +1,10 @@
-import { beforeEach, describe, expect, it } from 'vitest';
-import { flush } from 'solid-js';
-import { render, screen } from '@solidjs/testing-library';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createSignal, flush } from 'solid-js';
+import { render, screen, waitFor } from '@solidjs/testing-library';
+import userEvent from '@testing-library/user-event';
 import { Menu } from '..';
+import { REASONS } from '../../internals/reasons';
+import { createRef } from '../../solid-utils/refs';
 
 async function flushMicrotasks() {
   flush();
@@ -65,5 +68,85 @@ describe('<Menu.Positioner />', () => {
     const submenuPositioner = screen.getByTestId('submenu-positioner');
     expect(submenuPositioner).toHaveAttribute('data-side', 'inline-end');
     expect(submenuPositioner).toHaveAttribute('data-align', 'start');
+  });
+
+  it('closes an open submenu with a sibling reason when its controlled parent closes', async () => {
+    const onSubmenuOpenChange = vi.fn();
+    const [open, setOpen] = createSignal(true);
+
+    render(() => (
+      <Menu.Root open={open()}>
+        <Menu.Trigger>Open</Menu.Trigger>
+        <Menu.Portal keepMounted>
+          <Menu.Positioner>
+            <Menu.Popup>
+              <Menu.SubmenuRoot defaultOpen onOpenChange={onSubmenuOpenChange}>
+                <Menu.SubmenuTrigger>More</Menu.SubmenuTrigger>
+                <Menu.Portal>
+                  <Menu.Positioner>
+                    <Menu.Popup data-testid="submenu-popup" />
+                  </Menu.Positioner>
+                </Menu.Portal>
+              </Menu.SubmenuRoot>
+            </Menu.Popup>
+          </Menu.Positioner>
+        </Menu.Portal>
+      </Menu.Root>
+    ));
+    await flushMicrotasks();
+    expect(screen.queryByTestId('submenu-popup')).not.toBe(null);
+
+    setOpen(false);
+    await flushMicrotasks();
+
+    await waitFor(() => {
+      expect(onSubmenuOpenChange.mock.lastCall?.[0]).toBe(false);
+    });
+    expect(onSubmenuOpenChange.mock.lastCall?.[1].reason).toBe('sibling-open');
+  });
+
+  it('closes an open submenu with imperativeAction when the parent closes through actionsRef', async () => {
+    const actionsRef = createRef<Menu.Root.Actions>();
+    const onSubmenuOpenChange = vi.fn();
+    const user = userEvent.setup();
+    render(() => (
+      <Menu.Root actionsRef={actionsRef}>
+        <Menu.Trigger>Menu</Menu.Trigger>
+        <Menu.Portal>
+          <Menu.Positioner>
+            <Menu.Popup>
+              <Menu.SubmenuRoot onOpenChange={onSubmenuOpenChange}>
+                <Menu.SubmenuTrigger>More</Menu.SubmenuTrigger>
+                <Menu.Portal>
+                  <Menu.Positioner>
+                    <Menu.Popup data-testid="submenu-popup">
+                      <Menu.Item>Item</Menu.Item>
+                    </Menu.Popup>
+                  </Menu.Positioner>
+                </Menu.Portal>
+              </Menu.SubmenuRoot>
+            </Menu.Popup>
+          </Menu.Positioner>
+        </Menu.Portal>
+      </Menu.Root>
+    ));
+    await flushMicrotasks();
+
+    await user.click(screen.getByRole('button', { name: 'Menu' }));
+    await flushMicrotasks();
+    await user.click(await screen.findByRole('menuitem', { name: 'More' }));
+    await flushMicrotasks();
+    await screen.findByTestId('submenu-popup');
+    onSubmenuOpenChange.mockClear();
+
+    actionsRef.current!.close();
+    await flushMicrotasks();
+
+    await waitFor(() => {
+      expect(screen.queryByTestId('submenu-popup')).toBe(null);
+    });
+    expect(onSubmenuOpenChange).toHaveBeenCalledTimes(1);
+    expect(onSubmenuOpenChange.mock.calls[0][0]).toBe(false);
+    expect(onSubmenuOpenChange.mock.calls[0][1].reason).toBe(REASONS.imperativeAction);
   });
 });

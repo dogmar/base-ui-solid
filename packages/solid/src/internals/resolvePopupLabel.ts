@@ -22,8 +22,7 @@ export function resolvePopupLabel(
   const rawAriaLabel = props['aria-label'];
   const ariaLabel = typeof rawAriaLabel === 'string' ? rawAriaLabel : undefined;
   const rawAriaLabelledBy = props['aria-labelledby'];
-  let ariaLabelledBy =
-    typeof rawAriaLabelledBy === 'string' ? rawAriaLabelledBy : undefined;
+  let ariaLabelledBy = typeof rawAriaLabelledBy === 'string' ? rawAriaLabelledBy : undefined;
 
   if (rawAriaLabelledBy == null && !ariaLabel) {
     // Prefer the element's live id: a `render` element's own id wins over the registered one.

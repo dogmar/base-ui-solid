@@ -118,9 +118,7 @@ describe('<Menu.Root /> without a trigger', () => {
           <>
             <button
               type="button"
-              onClick={(event: MouseEvent) =>
-                setAnchor(event.currentTarget as HTMLButtonElement)
-              }
+              onClick={(event: MouseEvent) => setAnchor(event.currentTarget as HTMLButtonElement)}
             >
               Open
             </button>

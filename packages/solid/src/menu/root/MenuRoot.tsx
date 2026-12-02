@@ -1,5 +1,13 @@
 /* eslint-disable react/jsx-fragments */
-import { createEffect, createMemo, createRenderEffect, createSignal, onCleanup, untrack, Show } from 'solid-js';
+import {
+  createEffect,
+  createMemo,
+  createRenderEffect,
+  createSignal,
+  onCleanup,
+  untrack,
+  Show,
+} from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { EMPTY_ARRAY, EMPTY_OBJECT } from '../../base-utils/empty';
 import { PopupTreeContext } from '../../utils/popups/tree/PopupTree';
@@ -583,7 +591,8 @@ export function MenuRootInternal<Payload = unknown>(
           // The Menubar's CompositeRoot captures keyboard events via
           // event delegation. This works well when Menu.Root is nested inside Menubar,
           // but with detached triggers we need to manually forward the event to the CompositeRoot.
-          const relay = store.select('keyboardEventRelay');          if (relay && !event.cancelBubble) {
+          const relay = store.select('keyboardEventRelay');
+          if (relay && !event.cancelBubble) {
             relay(event);
           }
         },
