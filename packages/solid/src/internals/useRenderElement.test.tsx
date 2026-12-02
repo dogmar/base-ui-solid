@@ -4,6 +4,8 @@ import { Separator } from '../separator';
 import { Switch } from '../switch';
 import { Popover } from '../popover';
 import { Toolbar } from '../toolbar';
+import { useRender } from '../use-render';
+import { useRenderElement } from './useRenderElement';
 import type { HTMLProps } from './types';
 
 describe('useRenderElement children', () => {
@@ -267,5 +269,106 @@ describe('render prop tiers', () => {
     ));
 
     expect(screen.getByTestId('shell').firstElementChild).toBe(screen.getByRole('switch'));
+  });
+});
+
+describe('useRenderElement inputs', () => {
+  it('keeps `props` and `stateAttributesMapping` passed through getters live', () => {
+    const [label, setLabel] = createSignal('one');
+    const [renamed, setRenamed] = createSignal(false);
+    function Part() {
+      const state = { open: true };
+      return useRender({
+        state,
+        get props() {
+          return { 'aria-label': label() };
+        },
+        get stateAttributesMapping() {
+          return renamed() ? { open: () => ({ 'data-x': '' }) } : undefined;
+        },
+      });
+    }
+    const { container } = render(() => <Part />);
+    const element = container.firstElementChild as HTMLElement;
+    expect(element).toHaveAttribute('aria-label', 'one');
+    expect(element).toHaveAttribute('data-open', '');
+
+    setLabel('two');
+    setRenamed(true);
+    flush();
+
+    expect(element).toHaveAttribute('aria-label', 'two');
+    expect(element).toHaveAttribute('data-x', '');
+    expect(element).not.toHaveAttribute('data-open');
+  });
+
+  it('resolves `className(state)` once per state change', () => {
+    const className = vi.fn((state: Switch.Root.State) => (state.checked ? 'on' : 'off'));
+    const [checked, setChecked] = createSignal(false);
+    render(() => <Switch.Root checked={checked()} className={className} />);
+    expect(className).toHaveBeenCalledTimes(1);
+
+    setChecked(true);
+    flush();
+
+    expect(screen.getByRole('switch')).toHaveClass('on');
+    expect(className).toHaveBeenCalledTimes(2);
+  });
+
+  it('calls handlers from a function entry with the element as `this`', () => {
+    // A function entry's output is used unwrapped, so its handlers see the element as `this`,
+    // as they did when the merged object was spread directly.
+    let receiver: unknown;
+    function Part() {
+      return useRenderElement(
+        'button',
+        {},
+        {
+          props: [
+            () => ({
+              onClick(this: unknown) {
+                receiver = this;
+              },
+            }),
+          ],
+        },
+      );
+    }
+    const { container } = render(() => <Part />);
+    const button = container.firstElementChild as HTMLElement;
+    fireEvent.click(button);
+
+    expect(receiver).toBe(button);
+  });
+
+  it('does not run function entries while disabled', () => {
+    const entry = vi.fn((props: HTMLProps) => props);
+    function Part() {
+      return useRender({ enabled: false, props: { title: 't' } });
+    }
+    function EntryPart() {
+      return useRenderElement('div', {}, { enabled: false, props: [{ title: 't' }, entry] });
+    }
+    render(() => (
+      <>
+        <Part />
+        <EntryPart />
+      </>
+    ));
+
+    expect(entry).not.toHaveBeenCalled();
+  });
+});
+
+describe('invalid render values', () => {
+  it('throws a descriptive error for an element passed to `render`', () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      expect(() => render(() => <Separator render={(<hr />) as any} />)).toThrow(
+        'Base UI: The `render` prop was provided an invalid value.',
+      );
+    } finally {
+      errorSpy.mockRestore();
+    }
   });
 });

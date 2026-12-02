@@ -282,7 +282,7 @@ export function SelectTrigger(componentProps: SelectTrigger.Props): JSX.Element 
       getButtonProps,
       (merged) => validation.getValidationProps(disabled(), merged as HTMLProps),
       // ensure nested useButton does not overwrite the combobox role:
-      // <Toolbar.Button render={<Select.Trigger />} />
+      // <Toolbar.Button render={(props) => <Select.Trigger {...props} />} />
       { role: 'combobox' },
     ],
   });
