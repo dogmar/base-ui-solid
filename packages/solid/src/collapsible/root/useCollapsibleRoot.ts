@@ -3,7 +3,8 @@ import { useControlled } from '../../solid-utils/useControlled';
 import { useBaseUiId } from '../../internals/useBaseUiId';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
-import { useTransitionStatus, type TransitionStatus } from '../../internals/useTransitionStatus';
+import type { TransitionStatus } from '../../internals/useTransitionStatus';
+import { useTransitionStatus } from '../../internals/useTransitionStatus';
 import type { CollapsibleRoot } from './CollapsibleRoot';
 
 /**
@@ -103,10 +104,7 @@ export interface UseCollapsibleRootReturnValue {
   setOpen: (open: boolean) => void;
   setPanelIdState: (
     next:
-      | string
-      | null
-      | undefined
-      | ((prev: string | null | undefined) => string | null | undefined),
+      string | null | undefined | ((prev: string | null | undefined) => string | null | undefined),
   ) => void;
   transitionStatus: Accessor<TransitionStatus>;
 }

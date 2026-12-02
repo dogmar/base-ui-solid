@@ -120,29 +120,31 @@ export function useRenderElement<
   // of re-creating the subtree.
   return (
     <>
-      {createMemo(() => {
-        if (!enabled()) {
-          return null;
-        }
+      {
+        createMemo(() => {
+          if (!enabled()) {
+            return null;
+          }
 
-        const renderProp = componentProps.render;
+          const renderProp = componentProps.render;
 
-        if (renderProp) {
-          return evaluateRenderProp(renderProp, propsProxy, state, composedRef, stableChildren);
-        }
+          if (renderProp) {
+            return evaluateRenderProp(renderProp, propsProxy, state, composedRef, stableChildren);
+          }
 
-        if (typeof element === 'string') {
-          return (
-            <Dynamic component={element as IntrinsicTagName} {...spreadableProps()}>
-              {stableChildren?.()}
-            </Dynamic>
-          );
-        }
+          if (typeof element === 'string') {
+            return (
+              <Dynamic component={element as IntrinsicTagName} {...spreadableProps()}>
+                {stableChildren?.()}
+              </Dynamic>
+            );
+          }
 
-        // Unreachable, but the typings on `useRenderElement` need to be reworked
-        // to annotate it correctly.
-        throw new Error('Base UI: Render element or function are not defined.');
-      }) as unknown as JSX.Element}
+          // Unreachable, but the typings on `useRenderElement` need to be reworked
+          // to annotate it correctly.
+          throw new Error('Base UI: Render element or function are not defined.');
+        }) as unknown as JSX.Element
+      }
     </>
   );
 }
@@ -350,11 +352,7 @@ type ElementPropsInput<TagName> = (TagName extends keyof JSX.IntrinsicElements
   children?: JSX.Element | Accessor<JSX.Element> | undefined;
 } & Record<string, any>;
 
-export type UseRenderElementParameters<
-  State,
-  RenderedElementType extends Element,
-  TagName,
-> = {
+export type UseRenderElementParameters<State, RenderedElementType extends Element, TagName> = {
   /**
    * If `false` (or an accessor returning `false`), rendering is skipped and
    * `null` is produced. Reactive: pass an accessor to toggle at runtime.

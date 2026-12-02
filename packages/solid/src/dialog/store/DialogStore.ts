@@ -1,17 +1,19 @@
-import { type InteractionType } from '../../base-utils/useEnhancedClickHandler';
-import { type DialogRoot } from '../root/DialogRoot';
-import { NullStore } from '../../utils/NullStore';
-import { Store } from '../../solid-utils/store';
+import { NOOP } from '../../base-utils/empty';
+import type { InteractionType } from '../../base-utils/useEnhancedClickHandler';
+import type { DialogRoot } from '../root/DialogRoot';
+import { NullStore } from '../../utils/popups/NullStore';
 import { createRef, type RefObject } from '../../solid-utils/refs';
-import {
-  createInitialPopupStoreState,
+import type {
   PopupStoreContext,
-  popupStoreSelectors,
   PopupTriggerDataStore,
   PopupStoreState,
-  PopupTriggerMap,
-  createPopupOpenState,
-} from '../../utils/popups';
+} from '../../utils/popups/store';
+import {
+  BasePopupStore,
+  createInitialPopupStoreState,
+  createPopupStoreContext,
+  popupStoreSelectors,
+} from '../../utils/popups/store';
 
 export type State<Payload> = PopupStoreState<Payload> & {
   modal: boolean | 'trap-focus';
@@ -46,6 +48,8 @@ const selectors = {
   titleElementId: (state: State<unknown>) => state.titleElementId,
   viewportElement: (state: State<unknown>) => state.viewportElement,
   role: (state: State<unknown>) => state.role,
+  // Dialogs aren't anchored, so their popup acts as their positioner.
+  positionerElement: (state: PopupStoreState<unknown>) => state.popupElement,
 };
 
 /**
@@ -53,44 +57,23 @@ const selectors = {
  * `DialogStore` and the inert fallback store satisfy it, so a trigger can read from whichever
  * store the handle currently exposes.
  */
-export type DialogHandleStore<Payload> = PopupTriggerDataStore<State<Payload>>;
+export type DialogHandleStore<Payload> = PopupTriggerDataStore<State<Payload>> &
+  Pick<DialogStore<Payload>, 'setOpen'>;
 
-export class DialogStore<Payload> extends Store<Readonly<State<Payload>>, Context, typeof selectors> {
+export class DialogStore<Payload> extends BasePopupStore<
+  State<Payload>,
+  Context,
+  typeof selectors,
+  DialogRoot.ChangeEventDetails
+> {
   constructor(
     initialState: Partial<State<Payload>> | undefined,
-    floatingId: string | undefined,
-    nested: boolean,
+    defaultPopupId: string | undefined,
   ) {
-    const triggerElements = new PopupTriggerMap();
-    const state = createInitialState<Payload>(initialState, triggerElements, floatingId, nested);
+    const state = createInitialState<Payload>(initialState, defaultPopupId);
 
-    super(state, createInitialContext(triggerElements), selectors);
+    super(state, createInitialContext(), selectors);
   }
-
-  public setOpen = (
-    nextOpen: boolean,
-    eventDetails: Omit<DialogRoot.ChangeEventDetails, 'preventUnmountOnClose'>,
-  ) => {
-    (eventDetails as DialogRoot.ChangeEventDetails).preventUnmountOnClose = () => {
-      this.set('preventUnmountingOnClose', true);
-    };
-
-    if (!nextOpen && eventDetails.trigger == null && this.state.activeTriggerId != null) {
-      // When closing the dialog, pass the old trigger to the onOpenChange event
-      // so it's not reset too early (potentially causing focus issues in controlled scenarios).
-      eventDetails.trigger = this.state.activeTriggerElement ?? undefined;
-    }
-
-    this.context.onOpenChange?.(nextOpen, eventDetails as DialogRoot.ChangeEventDetails);
-
-    if (eventDetails.isCanceled) {
-      return;
-    }
-
-    this.state.floatingRootContext.dispatchOpenChange(nextOpen, eventDetails);
-
-    this.update(createPopupOpenState(this.state, nextOpen, eventDetails.trigger));
-  };
 }
 
 /**
@@ -99,23 +82,20 @@ export class DialogStore<Payload> extends Store<Readonly<State<Payload>>, Contex
  * detached triggers can register before migrating to the live root store.
  */
 export function createNullDialogStore<Payload>(): DialogHandleStore<Payload> {
-  const triggerElements = new PopupTriggerMap();
-
-  return new NullStore<Readonly<State<Payload>>, Context, typeof selectors>(
-    Object.freeze(createInitialState<Payload>(undefined, triggerElements)),
-    Object.freeze(createInitialContext(triggerElements)),
+  const store = new NullStore<Readonly<State<Payload>>, Context, typeof selectors>(
+    Object.freeze(createInitialState<Payload>(undefined)),
+    Object.freeze(createInitialContext()),
     selectors,
   );
+  return Object.assign(store, { setOpen: NOOP });
 }
 
 function createInitialState<Payload>(
   initialState: Partial<State<Payload>> | undefined,
-  triggerElements: PopupTriggerMap,
-  floatingId?: string | undefined,
-  nested = false,
+  defaultPopupId?: string | undefined,
 ): State<Payload> {
   const state: State<Payload> = {
-    ...createInitialPopupStoreState<Payload>(triggerElements, floatingId, nested),
+    ...createInitialPopupStoreState<Payload>(defaultPopupId),
     modal: true,
     disablePointerDismissal: false,
     viewportElement: null,
@@ -132,14 +112,11 @@ function createInitialState<Payload>(
   return state;
 }
 
-function createInitialContext(triggerElements: PopupTriggerMap): Context {
+function createInitialContext(): Context {
   return {
-    popupRef: createRef<HTMLElement>(),
+    ...createPopupStoreContext(),
     backdropRef: createRef<HTMLDivElement>(),
     internalBackdropRef: createRef<HTMLDivElement>(),
     outsidePressEnabledRef: { current: true },
-    triggerElements,
-    onOpenChange: undefined,
-    onOpenChangeComplete: undefined,
   };
 }

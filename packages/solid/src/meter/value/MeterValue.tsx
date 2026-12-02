@@ -1,9 +1,10 @@
-import { omit } from 'solid-js';
+import { createMemo, omit } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useMeterRootContext } from '../root/MeterRootContext';
 import type { MeterRootState } from '../root/MeterRoot';
 import { useRenderElement } from '../../internals/useRenderElement';
+import { formatRangeValue } from '../../utils/formatRangeValue';
 
 /**
  * A text element displaying the current value.
@@ -23,6 +24,16 @@ export function MeterValue(componentProps: MeterValue.Props): JSX.Element {
   );
 
   const context = useMeterRootContext();
+  // Upstream resolves the format locale here (`useFormatLocale`) for SSR hydration; the Solid
+  // port has no hydration pass, so the locale prop is used as-is.
+  const formattedValue = createMemo(() =>
+    formatRangeValue(
+      context.clampedValue(),
+      context.percentageValue(),
+      context.locale(),
+      context.format(),
+    ),
+  );
 
   return useRenderElement('span', componentProps, {
     props: [
@@ -33,8 +44,8 @@ export function MeterValue(componentProps: MeterValue.Props): JSX.Element {
         children: () => {
           const childrenProp = componentProps.children;
           return typeof childrenProp === 'function'
-            ? childrenProp(context.formattedValue(), context.value())
-            : context.formattedValue();
+            ? childrenProp(formattedValue(), context.value())
+            : formattedValue();
         },
       },
       elementProps,

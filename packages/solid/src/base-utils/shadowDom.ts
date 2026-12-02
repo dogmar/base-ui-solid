@@ -36,6 +36,39 @@ export function contains(parent?: Element | null, child?: Element | null) {
   return false;
 }
 
+/**
+ * Finds the closest matching element in the composed tree, crossing slots and shadow roots.
+ * `:scope` is not supported.
+ */
+export function closest<K extends keyof HTMLElementTagNameMap>(
+  node: Node | null | undefined,
+  selector: K,
+): HTMLElementTagNameMap[K] | null;
+export function closest<K extends keyof SVGElementTagNameMap>(
+  node: Node | null | undefined,
+  selector: K,
+): SVGElementTagNameMap[K] | null;
+export function closest<E extends Element = Element>(
+  node: Node | null | undefined,
+  selector: string,
+): E | null;
+export function closest(node: Node | null | undefined, selector: string): Element | null {
+  let current = node;
+
+  while (current) {
+    if (current.nodeType === 1 && (current as Element).matches(selector)) {
+      return current as Element;
+    }
+
+    current =
+      (current as Element).assignedSlot ??
+      current.parentNode ??
+      ((current as Node).nodeType === 11 ? (current as ShadowRoot).host : null);
+  }
+
+  return null;
+}
+
 export function getTarget(event: Event) {
   if ('composedPath' in event) {
     // The composed path is empty once the event is no longer being dispatched,

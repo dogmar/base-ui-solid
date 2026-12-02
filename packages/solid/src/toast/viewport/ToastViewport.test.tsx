@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flush } from 'solid-js';
 import { Portal } from '@solidjs/web';
-import { fireEvent, render, screen } from '@solidjs/testing-library';
+import { fireEvent, render, screen, within } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
 import { isJSDOM } from '#test-utils';
 import { Toast } from '..';
@@ -49,6 +49,9 @@ describe('<Toast.Viewport />', () => {
       const removeWindowListener = vi.spyOn(iframeWindow, 'removeEventListener');
       const addDocumentListener = vi.spyOn(iframeDocument, 'addEventListener');
       const removeDocumentListener = vi.spyOn(iframeDocument, 'removeEventListener');
+      const liveWindowListeners = (type: string) =>
+        addWindowListener.mock.calls.filter((call) => call[0] === type).length -
+        removeWindowListener.mock.calls.filter((call) => call[0] === type).length;
 
       function Controls() {
         const manager = Toast.useToastManager();
@@ -83,11 +86,9 @@ describe('<Toast.Viewport />', () => {
         await click(add);
         expect(iframeDocument.querySelector('[data-testid="root"]')).not.toBe(null);
 
-        expect(addWindowListener.mock.calls.filter(([type]) => type === 'keydown')).toHaveLength(
-          1,
-        );
-        expect(addWindowListener.mock.calls.filter(([type]) => type === 'blur')).toHaveLength(1);
-        expect(addWindowListener.mock.calls.filter(([type]) => type === 'focus')).toHaveLength(1);
+        expect(addWindowListener.mock.calls.filter(([type]) => type === 'keydown')).toHaveLength(1);
+        expect(liveWindowListeners('blur')).toBe(1);
+        expect(liveWindowListeners('focus')).toBe(1);
         expect(
           addDocumentListener.mock.calls.filter(([type]) => type === 'pointerdown'),
         ).toHaveLength(1);
@@ -103,23 +104,18 @@ describe('<Toast.Viewport />', () => {
         expect(removeWindowListener.mock.calls.filter(([type]) => type === 'keydown')).toHaveLength(
           1,
         );
-        expect(removeWindowListener.mock.calls.filter(([type]) => type === 'blur')).toHaveLength(
-          1,
-        );
-        expect(removeWindowListener.mock.calls.filter(([type]) => type === 'focus')).toHaveLength(
-          1,
-        );
+        // Window focus tracking stays attached while the viewport is empty.
+        expect(liveWindowListeners('blur')).toBe(1);
+        expect(liveWindowListeners('focus')).toBe(1);
         expect(
           removeDocumentListener.mock.calls.filter(([type]) => type === 'pointerdown'),
         ).toHaveLength(1);
 
         await click(add);
         expect(iframeDocument.querySelector('[data-testid="root"]')).not.toBe(null);
-        expect(addWindowListener.mock.calls.filter(([type]) => type === 'keydown')).toHaveLength(
-          2,
-        );
-        expect(addWindowListener.mock.calls.filter(([type]) => type === 'blur')).toHaveLength(2);
-        expect(addWindowListener.mock.calls.filter(([type]) => type === 'focus')).toHaveLength(2);
+        expect(addWindowListener.mock.calls.filter(([type]) => type === 'keydown')).toHaveLength(2);
+        expect(liveWindowListeners('blur')).toBe(1);
+        expect(liveWindowListeners('focus')).toBe(1);
         expect(
           addDocumentListener.mock.calls.filter(([type]) => type === 'pointerdown'),
         ).toHaveLength(2);
@@ -254,6 +250,404 @@ describe('<Toast.Viewport />', () => {
     expect(button).toHaveFocus();
   });
 
+  it('returns focus to previous element when F6 is pressed from inside the viewport', async () => {
+    const user = userEvent.setup();
+    render(() => (
+      <Toast.Provider>
+        <Toast.Viewport data-testid="viewport">
+          <List />
+        </Toast.Viewport>
+        <Button />
+      </Toast.Provider>
+    ));
+    await settle();
+
+    const button = screen.getByRole('button', { name: 'add' });
+
+    await user.click(button);
+    await settle();
+    await user.keyboard('{F6}');
+    await settle();
+    await user.tab();
+    await settle();
+    expect(screen.getByTestId('root')).toHaveFocus();
+
+    await user.keyboard('{F6}');
+    await settle();
+
+    expect(button).toHaveFocus();
+  });
+
+  it('keeps focus where the viewport moves it on F6 and returns it to the F6 origin', async () => {
+    const user = userEvent.setup();
+    const manager = Toast.createToastManager();
+    const otherManager = Toast.createToastManager();
+    render(() => (
+      <>
+        <button type="button">origin</button>
+        <button type="button">other</button>
+        <Toast.Provider toastManager={manager}>
+          <Toast.Viewport
+            onFocus={(event: FocusEvent) => {
+              const currentTarget = event.currentTarget as HTMLElement;
+              if (event.target === currentTarget) {
+                currentTarget.querySelector<HTMLElement>('[data-testid="root"]')?.focus();
+              }
+            }}
+          >
+            <List />
+          </Toast.Viewport>
+        </Toast.Provider>
+        <Toast.Provider toastManager={otherManager}>
+          <Toast.Viewport>
+            <List />
+          </Toast.Viewport>
+        </Toast.Provider>
+      </>
+    ));
+    await settle();
+
+    manager.add({ title: 'title' });
+    await settle();
+    // The other viewport's F6 listener is registered second, so it only acts if the first
+    // listener leaves the press unhandled.
+    otherManager.add({ title: 'other' });
+    await settle();
+
+    const origin = screen.getByRole('button', { name: 'origin' });
+    origin.focus();
+    await settle();
+
+    await user.keyboard('{F6}');
+    await settle();
+    expect(screen.getAllByTestId('root')[0]).toHaveFocus();
+
+    await user.tab({ shift: true });
+    await settle();
+
+    expect(origin).toHaveFocus();
+  });
+
+  it('returns focus to the F6 origin when focusing the viewport closes the last toast', async () => {
+    const user = userEvent.setup();
+    const manager = Toast.createToastManager();
+    const otherManager = Toast.createToastManager();
+    render(() => (
+      <>
+        <button type="button">origin</button>
+        <Toast.Provider toastManager={manager}>
+          <Toast.Viewport data-testid="viewport" onFocus={() => manager.close()}>
+            <List />
+          </Toast.Viewport>
+        </Toast.Provider>
+        <Toast.Provider toastManager={otherManager}>
+          <Toast.Viewport>
+            <List />
+          </Toast.Viewport>
+        </Toast.Provider>
+      </>
+    ));
+    await settle();
+
+    manager.add({ title: 'title' });
+    await settle();
+    // The other viewport's F6 listener is registered second, so it only acts if the first
+    // listener leaves the press unhandled.
+    otherManager.add({ title: 'other' });
+    await settle();
+
+    const origin = screen.getByRole('button', { name: 'origin' });
+    origin.focus();
+    await settle();
+
+    await user.keyboard('{F6}');
+    await settle();
+
+    expect(origin).toHaveFocus();
+  });
+
+  it('does not restore focus on an F6 press prevented by the consumer', async () => {
+    const user = userEvent.setup();
+    render(() => (
+      <Toast.Provider>
+        <Toast.Viewport
+          data-testid="viewport"
+          onKeyDown={(event: KeyboardEvent) => event.preventDefault()}
+        >
+          <List />
+        </Toast.Viewport>
+        <Button />
+      </Toast.Provider>
+    ));
+    await settle();
+
+    await user.click(screen.getByRole('button', { name: 'add' }));
+    await settle();
+    await user.keyboard('{F6}');
+    await settle();
+    const viewport = screen.getByTestId('viewport');
+    expect(viewport).toHaveFocus();
+
+    await user.keyboard('{F6}');
+    await settle();
+
+    expect(viewport).toHaveFocus();
+  });
+
+  it('leaves F6 to the browser when the viewport was entered without F6', async () => {
+    const user = userEvent.setup();
+    render(() => (
+      <Toast.Provider>
+        <Toast.Viewport data-testid="viewport">
+          <List />
+        </Toast.Viewport>
+        <Button />
+      </Toast.Provider>
+    ));
+    await settle();
+
+    await user.click(screen.getByRole('button', { name: 'add' }));
+    await settle();
+
+    const root = screen.getByTestId('root');
+    root.focus();
+    await settle();
+
+    expect(fireEvent.keyDown(root, { key: 'F6' })).toBe(true);
+    expect(root).toHaveFocus();
+  });
+
+  it('leaves F6 to the browser when the viewport was entered without F6 after an earlier F6 visit', async () => {
+    const user = userEvent.setup();
+    render(() => (
+      <Toast.Provider>
+        <Toast.Viewport data-testid="viewport">
+          <List />
+        </Toast.Viewport>
+        <Button />
+      </Toast.Provider>
+    ));
+    await settle();
+
+    const button = screen.getByRole('button', { name: 'add' });
+    await user.click(button);
+    await settle();
+
+    await user.keyboard('{F6}');
+    await settle();
+    expect(screen.getByTestId('viewport')).toHaveFocus();
+    await user.tab({ shift: true });
+    await settle();
+    expect(button).toHaveFocus();
+
+    const root = screen.getByTestId('root');
+    root.focus();
+    await settle();
+
+    expect(fireEvent.keyDown(root, { key: 'F6' })).toBe(true);
+    expect(root).toHaveFocus();
+  });
+
+  it('leaves F6 to the browser when the element focused before F6 was removed', async ({
+    onTestFinished,
+  }) => {
+    const user = userEvent.setup();
+    const manager = Toast.createToastManager();
+    render(() => (
+      <Toast.Provider toastManager={manager}>
+        <Toast.Viewport data-testid="viewport">
+          <List />
+        </Toast.Viewport>
+      </Toast.Provider>
+    ));
+    await settle();
+
+    manager.add({ title: 'title' });
+    await settle();
+
+    const origin = document.createElement('button');
+    document.body.appendChild(origin);
+    onTestFinished(() => origin.remove());
+    origin.focus();
+    await settle();
+
+    await user.keyboard('{F6}');
+    await settle();
+    expect(screen.getByTestId('viewport')).toHaveFocus();
+    origin.remove();
+
+    expect(fireEvent.keyDown(screen.getByTestId('viewport'), { key: 'F6' })).toBe(true);
+    expect(screen.getByTestId('viewport')).toHaveFocus();
+  });
+
+  it('ignores F6 while the viewport is empty', async () => {
+    render(() => (
+      <>
+        <button type="button">page</button>
+        <Toast.Provider>
+          <Toast.Viewport>
+            <List />
+          </Toast.Viewport>
+        </Toast.Provider>
+      </>
+    ));
+    await settle();
+
+    const button = screen.getByRole('button', { name: 'page' });
+    button.focus();
+    await settle();
+
+    expect(fireEvent.keyDown(button, { key: 'F6' })).toBe(true);
+    expect(button).toHaveFocus();
+  });
+
+  it.each([
+    { name: 'with an F6 origin', enterWithF6: true },
+    { name: 'without an F6 origin', enterWithF6: false },
+  ])('handles F6 in the focused viewport $name before other providers', async ({ enterWithF6 }) => {
+    const user = userEvent.setup();
+    const firstManager = Toast.createToastManager();
+    const secondManager = Toast.createToastManager();
+    render(() => (
+      <>
+        <button type="button">origin</button>
+        <Toast.Provider toastManager={firstManager}>
+          <Toast.Viewport data-testid="first-viewport">
+            <List />
+          </Toast.Viewport>
+        </Toast.Provider>
+        <Toast.Provider toastManager={secondManager}>
+          <Toast.Viewport data-testid="second-viewport">
+            <List />
+          </Toast.Viewport>
+        </Toast.Provider>
+      </>
+    ));
+    await settle();
+    const origin = screen.getByRole('button', { name: 'origin' });
+    firstManager.add({ title: 'first' });
+    await settle();
+    secondManager.add({ title: 'second' });
+    origin.focus();
+    await settle();
+    // The first viewport's global listener was registered first, so F6 enters it.
+    const firstViewport = screen.getByTestId('first-viewport');
+    if (enterWithF6) {
+      await user.keyboard('{F6}');
+    } else {
+      firstViewport.focus();
+    }
+    await settle();
+    expect(firstViewport).toHaveFocus();
+
+    expect(fireEvent.keyDown(firstViewport, { key: 'F6' })).toBe(!enterWithF6);
+    expect(enterWithF6 ? origin : firstViewport).toHaveFocus();
+  });
+
+  it('returns focus to the body on F6 when nothing had focus before entering', async () => {
+    const user = userEvent.setup();
+    const manager = Toast.createToastManager();
+    render(() => (
+      <Toast.Provider toastManager={manager}>
+        <Toast.Viewport data-testid="viewport">
+          <List />
+        </Toast.Viewport>
+      </Toast.Provider>
+    ));
+    await settle();
+
+    manager.add({ title: 'title' });
+    await settle();
+    expect(document.activeElement).toBe(document.body);
+
+    await user.keyboard('{F6}');
+    await settle();
+    await user.tab();
+    await settle();
+    expect(screen.getByTestId('root')).toHaveFocus();
+
+    await user.keyboard('{F6}');
+    await settle();
+
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it('leaves shift+Tab to the browser on a viewport focused without F6 after an earlier F6 visit', async () => {
+    const user = userEvent.setup();
+    render(() => (
+      <Toast.Provider>
+        <Toast.Viewport data-testid="viewport">
+          <List />
+        </Toast.Viewport>
+        <Button />
+      </Toast.Provider>
+    ));
+    await settle();
+
+    const button = screen.getByRole('button', { name: 'add' });
+    await user.click(button);
+    await settle();
+
+    await user.keyboard('{F6}');
+    await settle();
+    await user.tab({ shift: true });
+    await settle();
+    expect(button).toHaveFocus();
+
+    const viewport = screen.getByTestId('viewport');
+    viewport.focus();
+    await settle();
+
+    expect(fireEvent.keyDown(viewport, { key: 'Tab', shiftKey: true })).toBe(true);
+  });
+
+  it.each([
+    { name: 'F6', exit: (user: ReturnType<typeof userEvent.setup>) => user.keyboard('{F6}') },
+    {
+      name: 'shift+Tab',
+      exit: (user: ReturnType<typeof userEvent.setup>) => user.tab({ shift: true }),
+    },
+  ])('returns focus to the page on $name after F6 with two providers', async ({ exit }) => {
+    const user = userEvent.setup();
+    const firstManager = Toast.createToastManager();
+    const secondManager = Toast.createToastManager();
+    render(() => (
+      <>
+        <Toast.Provider toastManager={firstManager}>
+          <Toast.Viewport data-testid="first-viewport">
+            <List />
+          </Toast.Viewport>
+        </Toast.Provider>
+        <Toast.Provider toastManager={secondManager}>
+          <Toast.Viewport data-testid="second-viewport">
+            <List />
+          </Toast.Viewport>
+        </Toast.Provider>
+        <button type="button">page</button>
+      </>
+    ));
+    await settle();
+
+    firstManager.add({ title: 'first' });
+    secondManager.add({ title: 'second' });
+    await settle();
+
+    const button = screen.getByRole('button', { name: 'page' });
+    button.focus();
+    await settle();
+
+    await user.keyboard('{F6}');
+    await settle();
+    expect([screen.getByTestId('first-viewport'), screen.getByTestId('second-viewport')]).toContain(
+      document.activeElement,
+    );
+
+    await exit(user);
+    await settle();
+
+    expect(button).toHaveFocus();
+  });
+
   it('removes expanded on mouseleave when focus-visible not inside', async () => {
     render(() => (
       <Toast.Provider>
@@ -277,6 +671,40 @@ describe('<Toast.Viewport />', () => {
     expect(viewport).toHaveAttribute('data-expanded');
 
     fireEvent.mouseLeave(viewport);
+    await settle();
+    expect(viewport).not.toHaveAttribute('data-expanded');
+  });
+
+  it('collapses when the pointer moves away after the hovered toast was closed', async () => {
+    render(() => (
+      <Toast.Provider>
+        <Toast.Viewport data-testid="viewport">
+          <List />
+        </Toast.Viewport>
+        <Button />
+      </Toast.Provider>
+    ));
+    await settle();
+
+    const button = screen.getByRole('button', { name: 'add' });
+    await click(button);
+    await click(button);
+    const [hoveredRoot] = screen.getAllByTestId('root');
+    const viewport = screen.getByTestId('viewport');
+
+    // Native `mouseenter` does not bubble, so hovering a toast is simulated on the viewport.
+    fireEvent.mouseEnter(viewport);
+    await settle();
+    expect(viewport).toHaveAttribute('data-expanded');
+
+    fireEvent.click(within(hoveredRoot).getByRole('button', { name: 'close-press' }));
+    await settle();
+    await settle();
+    expect(screen.getAllByTestId('root')).toHaveLength(1);
+
+    // The closed toast was under the pointer, so no `mouseout` reaches the viewport. The next
+    // pointer movement only produces a `mouseover` on whatever is now under the pointer.
+    fireEvent.mouseOver(document.body);
     await settle();
     expect(viewport).not.toHaveAttribute('data-expanded');
   });
@@ -491,6 +919,13 @@ describe('<Toast.Viewport />', () => {
       vi.useRealTimers();
     });
 
+    function dispatchWindowEvent(type: 'blur' | 'focus') {
+      const event = new FocusEvent(type);
+      // jsdom reports an empty `composedPath()` for events dispatched on the window.
+      Object.defineProperty(event, 'composedPath', { value: () => [window] });
+      window.dispatchEvent(event);
+    }
+
     it('pauses timers when hovering', async () => {
       render(() => (
         <Toast.Provider>
@@ -567,6 +1002,137 @@ describe('<Toast.Viewport />', () => {
       expect(screen.queryByTestId('root')).not.toBe(null);
     });
 
+    it('runs timers when onFocus redirects focus outside the viewport', async () => {
+      const manager = Toast.createToastManager();
+      let origin: HTMLButtonElement | undefined;
+      render(() => (
+        <Toast.Provider toastManager={manager}>
+          <button
+            ref={(element: HTMLButtonElement) => {
+              origin = element;
+            }}
+            type="button"
+          >
+            origin
+          </button>
+          <Toast.Viewport data-testid="viewport" onFocus={() => origin?.focus()}>
+            <List />
+          </Toast.Viewport>
+        </Toast.Provider>
+      ));
+      await settle();
+
+      manager.add({ title: 'title' });
+      origin?.focus();
+      await settle();
+      expect(origin).toHaveFocus();
+      expect(screen.getByTestId('root')).toBeInTheDocument();
+
+      fireEvent.keyDown(screen.getByRole('button', { name: 'origin' }), { key: 'F6' });
+      await settle();
+
+      expect(origin).toHaveFocus();
+      expect(screen.getByTestId('viewport')).not.toHaveAttribute('data-expanded');
+      await tick(5001);
+      expect(screen.queryByTestId('root')).not.toBeInTheDocument();
+    });
+
+    it('runs new toast timers after onFocus closes the last toast', async () => {
+      const manager = Toast.createToastManager();
+      render(() => (
+        <Toast.Provider toastManager={manager}>
+          <button type="button">origin</button>
+          <Toast.Viewport data-testid="viewport" onFocus={() => manager.close()}>
+            <List />
+          </Toast.Viewport>
+        </Toast.Provider>
+      ));
+      await settle();
+
+      const origin = screen.getByRole('button', { name: 'origin' });
+      manager.add({ title: 'first' });
+      origin.focus();
+      await settle();
+      expect(origin).toHaveFocus();
+      expect(screen.getByTestId('root')).toBeInTheDocument();
+
+      fireEvent.keyDown(screen.getByRole('button', { name: 'origin' }), { key: 'F6' });
+      await tick(100);
+      expect(origin).toHaveFocus();
+      expect(screen.queryByTestId('root')).not.toBeInTheDocument();
+
+      manager.add({ title: 'second' });
+      await settle();
+      const viewport = screen.getByTestId('viewport');
+      expect(viewport).not.toHaveAttribute('data-expanded');
+      fireEvent.mouseEnter(viewport);
+      await settle();
+      expect(viewport).toHaveAttribute('data-expanded');
+      await tick(5001);
+      expect(screen.getByTestId('root')).toBeInTheDocument();
+
+      fireEvent.mouseLeave(viewport);
+      await settle();
+      await tick(5001);
+      expect(screen.queryByTestId('root')).not.toBeInTheDocument();
+    });
+
+    it.each(['hovering', 'focused'] as const)(
+      'keeps timers paused while still %s after the other interaction ends',
+      async (remainingInteraction) => {
+        render(() => (
+          <Toast.Provider>
+            <Toast.Viewport data-testid="viewport">
+              <List />
+            </Toast.Viewport>
+            <Button />
+          </Toast.Provider>
+        ));
+        await settle();
+
+        const addButton = screen.getByRole('button', { name: 'add' });
+        addButton.focus();
+        await click(addButton);
+        await tick(1000);
+
+        fireEvent.keyDown(addButton, { key: 'F6' });
+        await settle();
+
+        const action = screen.getByRole('button', { name: 'action' });
+        const viewport = screen.getByTestId('viewport');
+        action.focus();
+        await settle();
+        expect(action).toHaveFocus();
+        fireEvent.mouseEnter(viewport);
+        await settle();
+
+        if (remainingInteraction === 'hovering') {
+          addButton.focus();
+        } else {
+          fireEvent.mouseLeave(viewport);
+        }
+        await settle();
+        expect(remainingInteraction === 'hovering' ? addButton : action).toHaveFocus();
+
+        await tick(5001);
+        expect(screen.getByTestId('root')).toBeInTheDocument();
+
+        if (remainingInteraction === 'hovering') {
+          fireEvent.mouseLeave(viewport);
+        } else {
+          addButton.focus();
+        }
+        await settle();
+        expect(addButton).toHaveFocus();
+
+        await tick(3999);
+        expect(screen.getByTestId('root')).toBeInTheDocument();
+
+        await tick(2);
+        expect(screen.queryByTestId('root')).not.toBeInTheDocument();
+      },
+    );
+
     it('restores focus and resumes timers on shift+Tab out of the focused viewport', async () => {
       render(() => (
         <Toast.Provider>
@@ -598,43 +1164,6 @@ describe('<Toast.Viewport />', () => {
 
       await tick(5001);
       expect(screen.queryByTestId('root')).toBe(null);
-    });
-
-    it('keeps timers paused when shift+Tab returns focus inside the viewport', async () => {
-      render(() => (
-        <Toast.Provider>
-          <Toast.Viewport data-testid="viewport">
-            <List />
-          </Toast.Viewport>
-          <Button />
-        </Toast.Provider>
-      ));
-      await settle();
-
-      const button = screen.getByRole('button', { name: 'add' });
-
-      button.focus();
-      await click(button);
-
-      // Pressing F6 from a control inside the toast makes the restore target
-      // itself live inside the viewport.
-      const close = document.querySelector('[aria-label="close-press"]') as HTMLElement;
-      close.focus();
-      await settle();
-      fireEvent.keyDown(close, { key: 'F6' });
-      await settle();
-
-      const viewport = screen.getByTestId('viewport');
-      expect(viewport).toHaveFocus();
-
-      fireEvent.keyDown(viewport, { key: 'Tab', shiftKey: true });
-      await settle();
-
-      expect(close).toHaveFocus();
-
-      await tick(5001);
-      // Focus never left the viewport, so the toast must stay put.
-      expect(screen.queryByTestId('root')).not.toBe(null);
     });
 
     it('keeps the viewport focused when Tab is pressed without shift', async () => {
@@ -753,6 +1282,210 @@ describe('<Toast.Viewport />', () => {
       expect(screen.queryByTestId('root')).not.toBe(null);
     });
 
+    it('keeps a toast added while the window is blurred paused until the window regains focus', async () => {
+      const manager = Toast.createToastManager();
+
+      render(() => (
+        <Toast.Provider toastManager={manager}>
+          <Toast.Portal>
+            <Toast.Viewport>
+              <List />
+            </Toast.Viewport>
+          </Toast.Portal>
+        </Toast.Provider>
+      ));
+      await settle();
+
+      dispatchWindowEvent('blur');
+      await settle();
+      manager.add({ title: 'title' });
+      await settle();
+
+      await tick(5001);
+      expect(screen.getByTestId('root')).toBeInTheDocument();
+
+      dispatchWindowEvent('focus');
+      await settle();
+      await tick(5001);
+
+      expect(screen.queryByTestId('root')).toBe(null);
+    });
+
+    it('keeps timers paused when the window blurs again before its focus settles', async () => {
+      const manager = Toast.createToastManager();
+
+      render(() => (
+        <Toast.Provider toastManager={manager}>
+          <Toast.Portal>
+            <Toast.Viewport>
+              <List />
+            </Toast.Viewport>
+          </Toast.Portal>
+        </Toast.Provider>
+      ));
+      await settle();
+
+      manager.add({ title: 'title' });
+      await settle();
+      dispatchWindowEvent('blur');
+      await settle();
+      dispatchWindowEvent('focus');
+      dispatchWindowEvent('blur');
+      await settle();
+
+      await tick(5001);
+      expect(screen.getByTestId('root')).toBeInTheDocument();
+
+      dispatchWindowEvent('focus');
+      await settle();
+      await tick(5001);
+
+      expect(screen.queryByTestId('root')).toBe(null);
+    });
+
+    it('runs the timer of a toast added after the window regained focus while empty', async () => {
+      const manager = Toast.createToastManager();
+
+      render(() => (
+        <Toast.Provider toastManager={manager}>
+          <Toast.Portal>
+            <Toast.Viewport>
+              <List />
+            </Toast.Viewport>
+          </Toast.Portal>
+        </Toast.Provider>
+      ));
+      await settle();
+
+      manager.add({ id: 'manual', title: 'manual', timeout: 0 });
+      await settle();
+      dispatchWindowEvent('blur');
+      await settle();
+      manager.close('manual');
+      await settle();
+      await tick(100);
+      expect(screen.queryByTestId('root')).toBe(null);
+
+      dispatchWindowEvent('focus');
+      await tick(1);
+      manager.add({ title: 'title' });
+      await settle();
+      await tick(5001);
+
+      expect(screen.queryByTestId('root')).toBe(null);
+    });
+
+    it('runs the timer of a toast added by a window focus listener after the window blurred while empty', async ({
+      onTestFinished,
+    }) => {
+      const manager = Toast.createToastManager();
+
+      render(() => (
+        <Toast.Provider toastManager={manager}>
+          <Toast.Viewport>
+            <List />
+          </Toast.Viewport>
+        </Toast.Provider>
+      ));
+      await settle();
+
+      dispatchWindowEvent('blur');
+      await settle();
+      // Registered after the viewport's listener, so it runs before the deferred focus update.
+      const addToast = () => manager.add({ title: 'title' });
+      window.addEventListener('focus', addToast);
+      onTestFinished(() => window.removeEventListener('focus', addToast));
+
+      dispatchWindowEvent('focus');
+      await settle();
+      expect(screen.getByTestId('root')).toBeInTheDocument();
+
+      await tick(5001);
+
+      expect(screen.queryByTestId('root')).toBe(null);
+    });
+
+    it('keeps timers paused on F6 after the outer focus guard returned focus to the page', async () => {
+      const manager = Toast.createToastManager();
+      render(() => (
+        <Toast.Provider toastManager={manager}>
+          <button type="button">origin</button>
+          <Toast.Viewport data-testid="viewport">
+            <List />
+          </Toast.Viewport>
+        </Toast.Provider>
+      ));
+      await settle();
+      manager.add({ title: 'title' });
+      await settle();
+      const origin = screen.getByRole('button', { name: 'origin' });
+      const viewport = screen.getByTestId('viewport');
+
+      origin.focus();
+      await settle();
+      fireEvent.keyDown(origin, { key: 'F6' });
+      await settle();
+      expect(viewport).toHaveFocus();
+
+      // Leaving without the keyboard keeps the guards rendered, so tabbing forward from
+      // the page reaches the outer guard, which returns focus to the F6 origin.
+      origin.focus();
+      await settle();
+      const outerGuard = viewport.previousElementSibling as HTMLElement;
+      outerGuard.focus();
+      await settle();
+      expect(origin).toHaveFocus();
+
+      fireEvent.keyDown(origin, { key: 'F6' });
+      await settle();
+      expect(viewport).toHaveFocus();
+      expect(viewport).toHaveAttribute('data-expanded');
+
+      await tick(5001);
+
+      expect(screen.queryByTestId('root')).not.toBe(null);
+    });
+
+    it('resumes timers after tabbing past the last toast when the F6 origin was disabled', async () => {
+      const manager = Toast.createToastManager();
+      render(() => (
+        <Toast.Provider toastManager={manager}>
+          <button type="button">origin</button>
+          <button type="button">other</button>
+          <Toast.Viewport data-testid="viewport">
+            <List />
+          </Toast.Viewport>
+        </Toast.Provider>
+      ));
+      await settle();
+      manager.add({ title: 'title' });
+      await settle();
+      const origin = screen.getByRole<HTMLButtonElement>('button', { name: 'origin' });
+      const viewport = screen.getByTestId('viewport');
+
+      origin.focus();
+      await settle();
+      fireEvent.keyDown(origin, { key: 'F6' });
+      await settle();
+      expect(viewport).toHaveAttribute('data-expanded');
+
+      screen.getByTestId('root').focus();
+      await settle();
+      origin.disabled = true;
+      // Tabbing past the last toast lands on the trailing guard, which can't restore focus.
+      const trailingGuard = viewport.lastElementChild as HTMLElement;
+      trailingGuard.focus();
+      await settle();
+
+      screen.getByRole('button', { name: 'other' }).focus();
+      await settle();
+      expect(viewport).not.toHaveAttribute('data-expanded');
+
+      await tick(5001);
+
+      expect(screen.queryByTestId('root')).toBe(null);
+    });
+
     it.skipIf(!isJSDOM)('resumes timers when the viewport is blurred', async () => {
       render(() => (
         <Toast.Provider>
@@ -845,60 +1578,62 @@ describe('<Toast.Viewport />', () => {
       expect(screen.queryByTestId('root')).toBe(null);
     });
 
-    it.skipIf(!isJSDOM)('keeps timers paused on mouseleave while the window is blurred', async () => {
-      const addEventListenerSpy = vi.spyOn(window, 'addEventListener');
+    it.skipIf(!isJSDOM)(
+      'keeps timers paused on mouseleave while the window is blurred',
+      async () => {
+        const addEventListenerSpy = vi.spyOn(window, 'addEventListener');
 
-      render(() => (
-        <Toast.Provider>
-          <Toast.Viewport data-testid="viewport">
-            <List />
-          </Toast.Viewport>
-          <Button />
-        </Toast.Provider>
-      ));
-      await settle();
+        render(() => (
+          <Toast.Provider>
+            <Toast.Viewport data-testid="viewport">
+              <List />
+            </Toast.Viewport>
+            <Button />
+          </Toast.Provider>
+        ));
+        await settle();
 
-      const button = screen.getByRole('button', { name: 'add' });
-      await click(button);
+        const button = screen.getByRole('button', { name: 'add' });
+        await click(button);
 
-      const viewport = screen.getByTestId('viewport');
+        const viewport = screen.getByTestId('viewport');
 
-      const blurListener = addEventListenerSpy.mock.calls.find(
-        (call) => call[0] === 'blur' && call[2] === true,
-      )?.[1] as EventListener | undefined;
-      addEventListenerSpy.mockRestore();
+        const blurListener = addEventListenerSpy.mock.calls.find(
+          (call) => call[0] === 'blur' && call[2] === true,
+        )?.[1] as EventListener | undefined;
+        addEventListenerSpy.mockRestore();
 
-      if (!blurListener) {
-        throw new Error('Expected window blur listener to be registered.');
-      }
+        if (!blurListener) {
+          throw new Error('Expected window blur listener to be registered.');
+        }
 
-      const blurEvent = new FocusEvent('blur');
-      Object.defineProperty(blurEvent, 'composedPath', { value: () => [window] });
+        const blurEvent = new FocusEvent('blur');
+        Object.defineProperty(blurEvent, 'composedPath', { value: () => [window] });
 
-      // Hovering pauses the timer.
-      fireEvent.mouseEnter(viewport);
-      await settle();
-      await tick(1000);
+        // Hovering pauses the timer.
+        fireEvent.mouseEnter(viewport);
+        await settle();
+        await tick(1000);
 
-      // The window loses focus while still hovering.
-      blurListener(blurEvent);
-      await settle();
+        // The window loses focus while still hovering.
+        blurListener(blurEvent);
+        await settle();
 
-      // Leaving with the pointer must not resume the timer while the window is
-      // blurred, otherwise the toast could expire off-screen.
-      fireEvent.mouseLeave(viewport);
-      await settle();
-      await tick(10000);
+        // Leaving with the pointer must not resume the timer while the window is
+        // blurred, otherwise the toast could expire off-screen.
+        fireEvent.mouseLeave(viewport);
+        await settle();
+        await tick(10000);
 
-      expect(screen.queryByTestId('root')).not.toBe(null);
-    });
+        expect(screen.queryByTestId('root')).not.toBe(null);
+      },
+    );
 
     it.skipIf(!isJSDOM)(
       'collapses a deferred mouseleave after a closing toast is removed while blurred',
       async () => {
         const addEventListenerSpy = vi.spyOn(window, 'addEventListener');
-        const animationsDisabled = (globalThis as Record<string, any>)
-          .BASE_UI_ANIMATIONS_DISABLED;
+        const animationsDisabled = (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED;
         (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = false;
 
         try {

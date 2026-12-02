@@ -1,6 +1,6 @@
-import { isHTMLElement } from '@floating-ui/utils/dom';
+import { isHTMLElement, isShadowRoot } from '@floating-ui/utils/dom';
 import { ownerDocument } from '../../base-utils/owner';
-import { getTarget } from '../../base-utils/shadowDom';
+import { closest, getTarget } from '../../base-utils/shadowDom';
 import { useRegisteredLabelId } from '../../utils/useRegisteredLabelId';
 import type { HTMLProps } from '../types';
 import { useLabelableContext } from './LabelableContext';
@@ -33,9 +33,7 @@ export function useLabel(params: UseLabelParameters = {}): UseLabelReturnValue {
       return;
     }
 
-    const controlElement = ownerDocument(event.currentTarget as Element | null).getElementById(
-      controlId,
-    );
+    const controlElement = getControlById(event.currentTarget as Element, controlId);
     if (isHTMLElement(controlElement)) {
       focusElementWithVisible(controlElement);
     }
@@ -43,7 +41,7 @@ export function useLabel(params: UseLabelParameters = {}): UseLabelReturnValue {
 
   function handleInteraction(event: MouseEvent) {
     const target = getTarget(event) as HTMLElement | null;
-    if (target?.closest('button,input,select,textarea')) {
+    if (closest(target, 'button,input,select,textarea')) {
       return;
     }
 
@@ -114,6 +112,18 @@ export interface UseLabelParameters {
 }
 
 export type UseLabelReturnValue = HTMLProps;
+
+export function getControlById(label: Element, id: string) {
+  let root = label.getRootNode();
+  while (isShadowRoot(root)) {
+    const element = root.getElementById(id);
+    if (element) {
+      return element;
+    }
+    root = root.host.getRootNode();
+  }
+  return ownerDocument(label).getElementById(id);
+}
 
 export function focusElementWithVisible(element: HTMLElement) {
   element.focus({

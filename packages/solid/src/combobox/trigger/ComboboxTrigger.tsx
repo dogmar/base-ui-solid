@@ -4,26 +4,26 @@ import { ownerDocument } from '../../base-utils/owner';
 import { BaseUIComponentProps, HTMLProps, NativeButtonProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { useButton } from '../../internals/use-button';
-import {
-  useComboboxFloatingContext,
-  useComboboxInputValueContext,
-  useComboboxRootContext,
-} from '../root/ComboboxRootContext';
+import { useComboboxInputValueContext, useComboboxRootContext } from '../root/ComboboxRootContext';
 import { triggerStateAttributesMapping } from '../utils/stateAttributesMapping';
 import { useFieldRootContext } from '../../internals/field-root-context/FieldRootContext';
+import { useSetFieldFocused } from '../../internals/field-root-context/useSetFieldFocused';
 import { useLabelableContext } from '../../internals/labelable-provider/LabelableContext';
-import { stopEvent, contains, getTarget } from '../../floating-ui-react/utils';
+import { contains, getTarget } from '../../base-utils/shadowDom';
+import { stopEvent } from '../../utils/popups/event';
 import { isMouseWithinBounds } from '../../utils/getPseudoElementBounds';
 import type { FieldRootState } from '../../field/root/FieldRoot';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
-import { useClick, useTypeahead } from '../../floating-ui-react';
+import { useClick } from '../../utils/popups/interactions/useClick';
+import { useTypeahead } from '../../utils/popups/interactions/useTypeahead';
 import type { Side } from '../../internals/useAnchorPositioning';
 import { useLabelableId } from '../../internals/labelable-provider/useLabelableId';
 import { resolveAriaLabelledBy } from '../../utils/resolveAriaLabelledBy';
 import { getComboboxPopupId } from '../root/utils';
 import { useListEmpty, usePopupSide } from '../utils/parts';
 import { mergeProps } from '../../merge-props';
+import { createRef } from '../../solid-utils/refs';
 import { useTimeout } from '../../solid-utils/timers';
 import { IsolateChildren } from '../../solid-utils/isolateChildren';
 
@@ -50,7 +50,6 @@ export function ComboboxTrigger(componentProps: ComboboxTrigger.Props): JSX.Elem
     state: fieldState,
     disabled: fieldDisabled,
     setTouched,
-    setFocused,
     validationMode,
     validation,
   } = useFieldRootContext();
@@ -63,8 +62,8 @@ export function ComboboxTrigger(componentProps: ComboboxTrigger.Props): JSX.Elem
   const required = store.useState('required');
   const positionerElement = store.useState('positionerElement');
   const listElement = store.useState('listElement');
-  const storedPopupId = store.useState('popupId');
-  const triggerProps = store.useState('triggerProps');
+  const storedPopupId = store.useState('popupElementId');
+  const triggerProps = store.useState('triggerProps', true);
   const inputInsidePopup = store.useState('inputInsidePopup');
   const rootId = store.useState('id');
   const comboboxLabelId = store.useState('labelId');
@@ -74,7 +73,6 @@ export function ComboboxTrigger(componentProps: ComboboxTrigger.Props): JSX.Elem
   const selectedIndex = store.useState('selectedIndex');
   const hasSelectedValue = store.useState('hasSelectedValue');
 
-  const floatingRootContext = useComboboxFloatingContext();
   const inputValue = useComboboxInputValueContext();
 
   const focusTimeout = useTimeout();
@@ -107,13 +105,16 @@ export function ComboboxTrigger(componentProps: ComboboxTrigger.Props): JSX.Elem
     return undefined;
   };
 
+  const triggerRef = createRef<HTMLElement>();
+  const setFocused = useSetFieldFocused(disabled, triggerRef);
+
   const currentPointerTypeRef = { current: '' as PointerEvent['pointerType'] };
 
   function trackPointerType(event: PointerEvent) {
     currentPointerTypeRef.current = event.pointerType;
   }
 
-  const typeahead = useTypeahead(floatingRootContext, {
+  const typeahead = useTypeahead(store.interactions, {
     // Typeahead on a closed trigger commits a value rather than moving a highlight, so it stays
     // gated on `readOnly`.
     get enabled() {
@@ -134,11 +135,14 @@ export function ComboboxTrigger(componentProps: ComboboxTrigger.Props): JSX.Elem
     },
   });
 
-  const click = useClick(floatingRootContext, {
+  const click = useClick(store.interactions, {
     get enabled() {
       return !comboboxDisabled();
     },
     event: 'mousedown',
+    // A Combobox never opens on hover or focus, so a press always toggles it, even when a key
+    // press, such as typing or an arrow key, opened it.
+    stickIfOpen: false,
   });
 
   const { buttonRef, getButtonProps } = useButton({
@@ -250,7 +254,7 @@ export function ComboboxTrigger(componentProps: ComboboxTrigger.Props): JSX.Elem
       }
 
       if (!untrack(inputInsidePopup)) {
-        floatingRootContext.set('domReferenceElement', event.currentTarget as Element);
+        store.interactions.set('anchorElement', event.currentTarget as Element);
       }
 
       // Ensure items are registered for initial selection highlight.
@@ -292,7 +296,7 @@ export function ComboboxTrigger(componentProps: ComboboxTrigger.Props): JSX.Elem
           return;
         }
 
-        store.context.setOpen(false, createChangeEventDetails(REASONS.cancelOpen, mouseEvent));
+        store.setOpen(false, createChangeEventDetails(REASONS.cancelOpen, mouseEvent));
       }
 
       if (untrack(inputInsidePopup)) {
@@ -302,14 +306,14 @@ export function ComboboxTrigger(componentProps: ComboboxTrigger.Props): JSX.Elem
     onKeyDown(event: KeyboardEvent) {
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
         stopEvent(event);
-        store.context.setOpen(true, createChangeEventDetails(REASONS.listNavigation, event));
+        store.setOpen(true, createChangeEventDetails(REASONS.listNavigation, event));
         store.context.inputRef.current?.focus();
       }
     },
   };
 
   const element = useRenderElement('button', componentProps, {
-    ref: [buttonRef, setTriggerElement],
+    ref: [buttonRef, triggerRef, setTriggerElement],
     state,
     props: [
       (merged) =>

@@ -3,13 +3,13 @@ import type { JSX } from '@solidjs/web';
 import { error } from '../../base-utils/error';
 import type { InteractionType } from '../../base-utils/useEnhancedClickHandler';
 import { EMPTY_OBJECT } from '../../base-utils/empty';
-import { FloatingFocusManager } from '../../floating-ui-react';
+import { FloatingFocusManager } from '../../utils/popups/focus/FloatingFocusManager';
 import { useDialogRootContext } from '../../dialog/root/DialogRootContext';
 import { useRenderElement } from '../../internals/useRenderElement';
 import type { BaseUIComponentProps } from '../../internals/types';
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
 import type { StateAttributesMapping } from '../../internals/getStateAttributesProps';
-import { popupTransitionStateMapping } from '../../utils/popupStateMapping';
+import { popupTransitionStateMapping } from '../../utils/popups/popupStateMapping';
 import * as DrawerBackdropCssVars from '../backdrop/DrawerBackdropCssVars';
 import * as DrawerPopupCssVars from './DrawerPopupCssVars';
 import * as DrawerPopupDataAttributes from './DrawerPopupDataAttributes';
@@ -19,7 +19,7 @@ import { COMPOSITE_KEYS } from '../../internals/composite/composite';
 import { useDrawerRootContext, type DrawerSwipeDirection } from '../root/DrawerRootContext';
 import { getSnapPointSwipeMovement, useDrawerSnapPoints } from '../root/useDrawerSnapPoints';
 import { useDrawerViewportContext } from '../viewport/DrawerViewportContext';
-import { FOCUSABLE_POPUP_PROPS } from '../../utils/popups';
+import { FOCUSABLE_POPUP_PROPS } from '../../utils/popups/popupStoreUtils';
 import { mergeProps } from '../../merge-props';
 import { IsolateChildren } from '../../solid-utils/isolateChildren';
 import type { RefObject } from '../../solid-utils/refs';
@@ -122,6 +122,7 @@ export function DrawerPopup(componentProps: DrawerPopup.Props): JSX.Element {
     'ref',
     'finalFocus',
     'initialFocus',
+    'id',
   );
 
   const store = useDialogRootContext();
@@ -151,10 +152,9 @@ export function DrawerPopup(componentProps: DrawerPopup.Props): JSX.Element {
   const openMethod = store.useState('openMethod');
   const titleElementId = store.useState('titleElementId');
   const role = store.useState('role');
-  const floatingRootContext = store.state.floatingRootContext;
-  const floatingId = floatingRootContext.useState('floatingId');
+  const defaultPopupId = store.useState('defaultPopupId');
 
-  const popupId = () => (componentProps.id as string | undefined) ?? floatingId();
+  const popupId = () => (componentProps.id as string | undefined) ?? defaultPopupId();
 
   const swipe = useDrawerViewportContext();
   useDialogPortalContext();
@@ -220,8 +220,16 @@ export function DrawerPopup(componentProps: DrawerPopup.Props): JSX.Element {
     onPopupHeightChange(nextHeight);
   };
 
+  // The popup element attaches after this effect first runs, so it must be a tracked source:
+  // reading `popupRef.current` alone would leave the height unmeasured until `mounted` changes.
+  const popupElementState = store.useState('popupElement');
+
   createRenderEffect(
-    () => ({ mounted: mounted(), nestedDrawerOpen: nestedDrawerOpen() }),
+    () => ({
+      mounted: mounted(),
+      nestedDrawerOpen: nestedDrawerOpen(),
+      popupElement: popupElementState(),
+    }),
     (current) => {
       if (!current.mounted) {
         popupHeightCurrent = 0;
@@ -230,7 +238,7 @@ export function DrawerPopup(componentProps: DrawerPopup.Props): JSX.Element {
         return undefined;
       }
 
-      const popupElement = popupRef.current;
+      const popupElement = current.popupElement;
       if (!popupElement) {
         return undefined;
       }
@@ -252,14 +260,13 @@ export function DrawerPopup(componentProps: DrawerPopup.Props): JSX.Element {
   );
 
   createRenderEffect(
-    () => null,
-    () => {
-      const syncNestedSwipeProgress = () => {
-        const popupElement = popupRef.current;
-        if (!popupElement) {
-          return;
-        }
+    () => popupElementState(),
+    (popupElement) => {
+      if (!popupElement) {
+        return undefined;
+      }
 
+      const syncNestedSwipeProgress = () => {
         const progress = nestedSwipeProgressStore.getSnapshot();
         if (progress > 0) {
           popupElement.style.setProperty(DrawerBackdropCssVars.swipeProgress, `${progress}`);
@@ -270,13 +277,10 @@ export function DrawerPopup(componentProps: DrawerPopup.Props): JSX.Element {
 
       syncNestedSwipeProgress();
       const unsubscribe = nestedSwipeProgressStore.subscribe(syncNestedSwipeProgress);
-      const popupElement = popupRef.current;
 
       return () => {
         unsubscribe();
-        if (popupElement) {
-          popupElement.style.setProperty(DrawerBackdropCssVars.swipeProgress, '0');
-        }
+        popupElement.style.setProperty(DrawerBackdropCssVars.swipeProgress, '0');
       };
     },
   );
@@ -383,7 +387,9 @@ export function DrawerPopup(componentProps: DrawerPopup.Props): JSX.Element {
           : currentActiveSnapPointOffset;
     }
 
-    let dragStyles: JSX.CSSProperties = swipe ? swipe.getDragStyles() : (EMPTY_OBJECT as JSX.CSSProperties);
+    let dragStyles: JSX.CSSProperties = swipe
+      ? swipe.getDragStyles()
+      : (EMPTY_OBJECT as JSX.CSSProperties);
     if (shouldApplySnapPoints && currentSwipeDirection === 'down') {
       const baseOffset = currentActiveSnapPointOffset ?? 0;
       const movementValue = Number.parseFloat(
@@ -465,7 +471,7 @@ export function DrawerPopup(componentProps: DrawerPopup.Props): JSX.Element {
   return (
     <IsolateChildren>
       <FloatingFocusManager
-        context={floatingRootContext}
+        store={store}
         openInteractionType={openMethod()}
         disabled={!mounted()}
         closeOnFocusOut={!disablePointerDismissal()}

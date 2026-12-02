@@ -52,10 +52,9 @@ export function TabsRoot(componentProps: TabsRoot.Props): JSX.Element {
   );
 
   const tabPanelRefs: { current: Array<HTMLElement | null> } = { current: [] };
-  const [mountedTabPanels, setMountedTabPanels] = createSignal(
-    new Map<TabsTab.Value, string>(),
-    { ownedWrite: true },
-  );
+  const [mountedTabPanels, setMountedTabPanels] = createSignal(new Map<TabsTab.Value, string>(), {
+    ownedWrite: true,
+  });
 
   const [value, setValue] = useControlled<TabsTab.Value>({
     controlled: () => componentProps.value,
@@ -66,10 +65,9 @@ export function TabsRoot(componentProps: TabsRoot.Props): JSX.Element {
 
   const isControlled = untrack(() => componentProps.value) !== undefined;
 
-  const [tabMap, setTabMap] = createSignal(
-    new Map<Node, CompositeMetadata<TabsTab.Metadata>>(),
-    { ownedWrite: true },
-  );
+  const [tabMap, setTabMap] = createSignal(new Map<Node, CompositeMetadata<TabsTab.Metadata>>(), {
+    ownedWrite: true,
+  });
   let lastKnownTabElement: Node | undefined;
 
   // Used for activation direction detection via tab element positions.
@@ -141,10 +139,7 @@ export function TabsRoot(componentProps: TabsRoot.Props): JSX.Element {
     },
   );
 
-  const onValueChange = (
-    newValue: TabsTab.Value,
-    eventDetails: TabsRoot.ChangeEventDetails,
-  ) => {
+  const onValueChange = (newValue: TabsTab.Value, eventDetails: TabsRoot.ChangeEventDetails) => {
     const activationDirection = untrack(() =>
       computeActivationDirection(value(), newValue, orientation(), tabMap()),
     );

@@ -2,12 +2,20 @@
 import * as React from 'react';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { triggerOpenStateMapping } from '../../utils/collapsibleOpenStateMapping';
-import { BaseUIComponentProps, NativeButtonProps } from '../../internals/types';
+import type { BaseUIComponentProps, NativeButtonProps } from '../../internals/types';
 import { useButton } from '../../internals/use-button';
 import { useCollapsibleRootContext } from '../../collapsible/root/CollapsibleRootContext';
+import type { StateAttributesMapping } from '../../internals/getStateAttributesProps';
 import type { AccordionItemState } from '../item/AccordionItem';
 import { useAccordionItemContext } from '../item/AccordionItemContext';
+import { accordionStateAttributesMapping } from '../item/stateAttributesMapping';
 import { useRenderElement } from '../../internals/useRenderElement';
+import { resolveRenderedId } from '../../internals/resolveRenderedId';
+
+const stateAttributesMapping: StateAttributesMapping<AccordionItemState> = {
+  ...accordionStateAttributesMapping,
+  ...triggerOpenStateMapping,
+};
 
 /**
  * A button that opens and closes the corresponding panel.
@@ -36,16 +44,21 @@ export const AccordionTrigger = React.forwardRef(function AccordionTrigger(
 
   const { getButtonProps, buttonRef } = useButton({
     disabled,
-    focusableWhenDisabled: true,
     native: nativeButton,
   });
 
   const { defaultTriggerId, state, setTriggerId } = useAccordionItemContext();
-  const registeredId = idProp || undefined;
-  const id = registeredId ?? defaultTriggerId;
+  const id = resolveRenderedId({ id: idProp || undefined, render }, defaultTriggerId) || undefined;
+  // `null` tells the panel that the rendered element has no id.
+  const registeredId = id === defaultTriggerId ? undefined : (id ?? null);
 
   useIsoLayoutEffect(() => {
-    setTriggerId((currentId) => registeredId ?? (currentId === null ? undefined : currentId));
+    setTriggerId((currentId) => {
+      if (registeredId !== undefined) {
+        return registeredId;
+      }
+      return currentId === null ? undefined : currentId;
+    });
     return () => {
       setTriggerId((currentId) => (currentId === registeredId ? null : currentId));
     };
@@ -59,10 +72,10 @@ export const AccordionTrigger = React.forwardRef(function AccordionTrigger(
   };
 
   const element = useRenderElement('button', componentProps, {
-    state,
+    state: { ...state, disabled },
     ref: [forwardedRef, buttonRef],
     props: [props, elementProps, getButtonProps],
-    stateAttributesMapping: triggerOpenStateMapping,
+    stateAttributesMapping,
   });
 
   return element;

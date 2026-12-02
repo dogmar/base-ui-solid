@@ -480,4 +480,42 @@ describe('<Autocomplete.Root />', () => {
       expect(screen.queryByText('carrot')).toBeNull();
     });
   });
+
+  describe('Space key', () => {
+    it('fills the input with the highlighted item on Space while the input is empty', async () => {
+      const user = userEvent.setup();
+      const onValueChange = vi.fn();
+      render(() => (
+        <Autocomplete.Root items={['alpha', 'beta']} onValueChange={onValueChange}>
+          <Autocomplete.Input />
+          <Autocomplete.Portal>
+            <Autocomplete.Positioner>
+              <Autocomplete.Popup>
+                <Autocomplete.List>
+                  {(item: string) => <Autocomplete.Item value={item}>{item}</Autocomplete.Item>}
+                </Autocomplete.List>
+              </Autocomplete.Popup>
+            </Autocomplete.Positioner>
+          </Autocomplete.Portal>
+        </Autocomplete.Root>
+      ));
+      await flushMicrotasks();
+
+      const input = screen.getByRole<HTMLInputElement>('combobox');
+      await user.click(input);
+      await user.keyboard('{ArrowDown}');
+      const alpha = await screen.findByRole('option', { name: 'alpha' });
+      await user.keyboard('{ArrowDown}');
+      await waitFor(() => {
+        expect(alpha).toHaveAttribute('data-highlighted');
+      });
+      expect(input.value).toBe('');
+
+      await user.keyboard(' ');
+      await flushMicrotasks();
+
+      expect(input.value).toBe('alpha');
+      expect(onValueChange.mock.lastCall?.[0]).toBe('alpha');
+    });
+  });
 });

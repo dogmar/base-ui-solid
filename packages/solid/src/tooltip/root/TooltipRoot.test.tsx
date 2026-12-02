@@ -1,8 +1,9 @@
 /* eslint-disable react/jsx-fragments */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createSignal, flush } from 'solid-js';
+import { createRenderEffect, createSignal, flush, Show } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import { fireEvent, render, screen } from '@solidjs/testing-library';
+import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
+import userEvent from '@testing-library/user-event';
 import { isJSDOM } from '#test-utils';
 import { Tooltip } from '..';
 import type { TooltipRoot } from './TooltipRoot';
@@ -515,19 +516,24 @@ describe.skipIf(!isJSDOM)('<Tooltip.Root />', () => {
         });
 
         it('keeps the tooltip disabled when the root is disabled and the trigger opts back in', async () => {
+          const onOpenChange = vi.fn();
           render(() => (
-            <TestTooltip rootProps={{ disabled: true }} triggerProps={{ disabled: false, delay: 0 }} />
+            <TestTooltip
+              rootProps={{ disabled: true, onOpenChange }}
+              triggerProps={{ disabled: false, delay: 0 }}
+            />
           ));
           await settle();
 
           const trigger = screen.getByTestId('trigger');
 
-          expect(trigger).not.toHaveAttribute('data-trigger-disabled');
+          expect(trigger).toHaveAttribute('data-trigger-disabled');
 
           hoverTrigger(trigger);
           await settle();
 
           expect(screen.queryByText('Content')).toBe(null);
+          expect(onOpenChange).not.toHaveBeenCalled();
         });
       });
 
@@ -809,6 +815,389 @@ describe.skipIf(!isJSDOM)('<Tooltip.Root />', () => {
 
       // The current implementation does not wire aria-describedby on the trigger.
       expect(screen.getByTestId('trigger')).not.toHaveAttribute('aria-describedby');
+    });
+  });
+
+  describe('trigger unmount during the open delay', () => {
+    function ContainedApp(props: { showTrigger: () => boolean }) {
+      return (
+        <Tooltip.Root>
+          <Show when={props.showTrigger()}>
+            <Tooltip.Trigger>Toggle</Tooltip.Trigger>
+          </Show>
+          <Tooltip.Portal>
+            <Tooltip.Positioner>
+              <Tooltip.Popup>Content</Tooltip.Popup>
+            </Tooltip.Positioner>
+          </Tooltip.Portal>
+        </Tooltip.Root>
+      );
+    }
+
+    function DetachedApp(props: { showTrigger: () => boolean }) {
+      const handle = Tooltip.createHandle();
+      return (
+        <>
+          <Show when={props.showTrigger()}>
+            <Tooltip.Trigger handle={handle}>Toggle</Tooltip.Trigger>
+          </Show>
+          <Tooltip.Root handle={handle}>
+            <Tooltip.Portal>
+              <Tooltip.Positioner>
+                <Tooltip.Popup>Content</Tooltip.Popup>
+              </Tooltip.Positioner>
+            </Tooltip.Portal>
+          </Tooltip.Root>
+        </>
+      );
+    }
+
+    it.each([
+      { name: 'contained trigger', App: ContainedApp },
+      { name: 'detached trigger', App: DetachedApp },
+    ])('does not open once the hovered $name has unmounted', async ({ App }) => {
+      const [showTrigger, setShowTrigger] = createSignal(true);
+      render(() => <App showTrigger={showTrigger} />);
+      await settle();
+
+      const trigger = screen.getByRole('button', { name: 'Toggle' });
+      hoverTrigger(trigger);
+
+      await tick(1);
+
+      setShowTrigger(false);
+      await settle();
+
+      await tick(OPEN_DELAY);
+
+      expect(screen.queryByText('Content')).toBe(null);
+    });
+  });
+
+  it('does not open when a touch pointer hovers the trigger', async () => {
+    render(() => <ContainedTriggerTooltip />);
+    await settle();
+
+    const trigger = screen.getByTestId('trigger');
+
+    fireEvent.pointerDown(trigger, { pointerType: 'touch' });
+    fireEvent.mouseEnter(trigger);
+    fireEvent.mouseMove(trigger);
+
+    await tick(OPEN_DELAY);
+
+    expect(screen.queryByText('Content')).toBe(null);
+  });
+
+  it('does not call onOpenChange again when the trigger is re-hovered while open', async () => {
+    const handleChange = vi.fn();
+    const [open, setOpen] = createSignal(false);
+
+    render(() => (
+      <ContainedTriggerTooltip
+        rootProps={{
+          get open() {
+            return open();
+          },
+          onOpenChange: (nextOpen) => {
+            handleChange(open());
+            setOpen(nextOpen);
+          },
+        }}
+      />
+    ));
+    await settle();
+
+    expect(screen.queryByText('Content')).toBe(null);
+
+    const trigger = screen.getByTestId('trigger');
+
+    fireEvent.mouseEnter(trigger);
+    fireEvent.mouseMove(trigger);
+
+    await tick(OPEN_DELAY);
+
+    expect(screen.getByText('Content')).not.toBe(null);
+    expect(handleChange).toHaveBeenCalledTimes(1);
+
+    // Hovering the already-open trigger again doesn't request another open.
+    fireEvent.mouseEnter(trigger);
+    fireEvent.mouseMove(trigger);
+
+    await tick(OPEN_DELAY);
+
+    expect(screen.getByText('Content')).not.toBe(null);
+    expect(handleChange).toHaveBeenCalledTimes(1);
+    expect(handleChange).toHaveBeenNthCalledWith(1, false);
+  });
+
+  it('closes when the trigger is unhovered after opening by default', async () => {
+    render(() => <ContainedTriggerTooltip rootProps={{ defaultOpen: true }} />);
+    await settle();
+
+    expect(screen.getByText('Content')).not.toBe(null);
+
+    fireEvent.mouseLeave(screen.getByTestId('trigger'));
+    await settle();
+
+    expect(screen.queryByText('Content')).toBe(null);
+  });
+
+  it('reopens when re-enabled if the disabled close was canceled', async () => {
+    const [disabled, setDisabled] = createSignal(false);
+
+    render(() => (
+      <ContainedTriggerTooltip
+        rootProps={{
+          defaultOpen: true,
+          get disabled() {
+            return disabled();
+          },
+          onOpenChange: (open, details) => {
+            if (!open && details.reason === REASONS.disabled) {
+              details.cancel();
+            }
+          },
+        }}
+        triggerProps={{ delay: 0 }}
+      />
+    ));
+    await settle();
+    expect(screen.queryByText('Content')).not.toBe(null);
+
+    setDisabled(true);
+    await settle();
+    expect(screen.queryByText('Content')).toBe(null);
+
+    setDisabled(false);
+    await settle();
+    expect(screen.queryByText('Content')).not.toBe(null);
+  });
+
+  it('falls back to the event target when the composed path is empty', async () => {
+    render(() => (
+      <Tooltip.Root>
+        <Tooltip.Trigger data-testid="outer-trigger" render={<span />}>
+          Outer
+          <Tooltip.Root>
+            <Tooltip.Trigger data-testid="inner-trigger">Inner</Tooltip.Trigger>
+          </Tooltip.Root>
+        </Tooltip.Trigger>
+        <Tooltip.Portal>
+          <Tooltip.Positioner>
+            <Tooltip.Popup data-testid="outer-popup">Outer tooltip</Tooltip.Popup>
+          </Tooltip.Positioner>
+        </Tooltip.Portal>
+      </Tooltip.Root>
+    ));
+    await settle();
+
+    const outerTrigger = screen.getByTestId('outer-trigger');
+    const innerTrigger = screen.getByTestId('inner-trigger');
+
+    // Start the outer open delay so only nested trigger detection keeps it closed.
+    fireEvent.pointerDown(outerTrigger, { pointerType: 'mouse' });
+    fireEvent.pointerEnter(outerTrigger, { pointerType: 'mouse' });
+    fireEvent.mouseEnter(outerTrigger);
+    fireEvent.mouseMove(outerTrigger);
+
+    // `composedPath()` is empty once an event has finished dispatching.
+    const mouseOverEvent = new MouseEvent('mouseover', { bubbles: true, composed: true });
+    Object.defineProperty(mouseOverEvent, 'composedPath', { value: () => [] });
+    innerTrigger.dispatchEvent(mouseOverEvent);
+
+    await tick(OPEN_DELAY);
+
+    expect(screen.queryByTestId('outer-popup')).toBe(null);
+  });
+});
+
+describe.skipIf(!isJSDOM)('<Tooltip.Root /> with real timers', () => {
+  beforeEach(() => {
+    (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = true;
+  });
+
+  it('keeps the payload while a controlled reopen moves to another trigger', async () => {
+    const handle = Tooltip.createHandle<string>();
+    const payloads: Array<string | undefined> = [];
+    const [state, setState] = createSignal<{ open: boolean; triggerId: string | null }>({
+      open: true,
+      triggerId: 'first',
+    });
+
+    render(() => (
+      <>
+        <Tooltip.Trigger handle={handle} id="first" payload="First">
+          First
+        </Tooltip.Trigger>
+        <Tooltip.Trigger handle={handle} id="second" payload="Second">
+          Second
+        </Tooltip.Trigger>
+        <Tooltip.Root handle={handle} open={state().open} triggerId={state().triggerId}>
+          {(arg: { payload: string | undefined }) => {
+            createRenderEffect(
+              () => arg.payload,
+              (payload) => {
+                payloads.push(payload);
+              },
+            );
+            return (
+              <Tooltip.Portal>
+                <Tooltip.Positioner>
+                  <Tooltip.Popup>
+                    <span>{arg.payload}</span>
+                  </Tooltip.Popup>
+                </Tooltip.Positioner>
+              </Tooltip.Portal>
+            );
+          }}
+        </Tooltip.Root>
+      </>
+    ));
+    await settle();
+
+    setState({ open: false, triggerId: null });
+    await settle();
+
+    payloads.length = 0;
+    setState({ open: true, triggerId: 'second' });
+    await settle();
+
+    expect(payloads).not.toContain(undefined);
+    expect(payloads.at(-1)).toBe('Second');
+  });
+
+  it('marks the popup data-instant dismiss when Escape closes it', async () => {
+    render(() => (
+      <Tooltip.Root>
+        <Tooltip.Trigger delay={0}>Toggle</Tooltip.Trigger>
+        <Tooltip.Portal keepMounted>
+          <Tooltip.Positioner>
+            <Tooltip.Popup data-testid="popup">Content</Tooltip.Popup>
+          </Tooltip.Positioner>
+        </Tooltip.Portal>
+      </Tooltip.Root>
+    ));
+    await settle();
+    const trigger = screen.getByRole('button', { name: 'Toggle' });
+
+    trigger.focus();
+    await waitFor(() => {
+      expect(screen.getByTestId('popup')).toHaveAttribute('data-open');
+    });
+
+    fireEvent.keyDown(trigger, { key: 'Escape' });
+
+    await waitFor(() => {
+      expect(screen.getByTestId('popup')).not.toHaveAttribute('data-open');
+    });
+    expect(screen.getByTestId('popup')).toHaveAttribute('data-instant', 'dismiss');
+  });
+
+  it('closes a tooltip that is still open when another tooltip in the group opens', async () => {
+    const handleFirstOpenChange = vi.fn();
+    const user = userEvent.setup();
+    render(() => (
+      <Tooltip.Provider>
+        <Tooltip.Root onOpenChange={handleFirstOpenChange}>
+          <Tooltip.Trigger delay={0} closeDelay={10000}>
+            First
+          </Tooltip.Trigger>
+          <Tooltip.Portal>
+            <Tooltip.Positioner>
+              <Tooltip.Popup>First tooltip</Tooltip.Popup>
+            </Tooltip.Positioner>
+          </Tooltip.Portal>
+        </Tooltip.Root>
+        <Tooltip.Root>
+          <Tooltip.Trigger delay={0}>Second</Tooltip.Trigger>
+          <Tooltip.Portal>
+            <Tooltip.Positioner>
+              <Tooltip.Popup>Second tooltip</Tooltip.Popup>
+            </Tooltip.Positioner>
+          </Tooltip.Portal>
+        </Tooltip.Root>
+      </Tooltip.Provider>
+    ));
+    await settle();
+
+    await user.hover(screen.getByRole('button', { name: 'First' }));
+    await screen.findByText('First tooltip');
+    // The close delay keeps the first tooltip open after the pointer leaves.
+    await user.unhover(screen.getByRole('button', { name: 'First' }));
+    await settle();
+    expect(screen.queryByText('First tooltip')).not.toBe(null);
+
+    await user.hover(screen.getByRole('button', { name: 'Second' }));
+    await screen.findByText('Second tooltip');
+
+    await waitFor(() => {
+      expect(screen.queryByText('First tooltip')).toBe(null);
+    });
+    expect(handleFirstOpenChange).toHaveBeenLastCalledWith(
+      false,
+      expect.objectContaining({ reason: REASONS.none }),
+    );
+  });
+
+  describe('close requests', () => {
+    it('reports the active trigger for an Escape close', async () => {
+      const onOpenChange = vi.fn();
+      const user = userEvent.setup();
+      render(() => (
+        <Tooltip.Root defaultOpen onOpenChange={onOpenChange}>
+          <Tooltip.Trigger>Trigger</Tooltip.Trigger>
+          <Tooltip.Portal>
+            <Tooltip.Positioner>
+              <Tooltip.Popup>Content</Tooltip.Popup>
+            </Tooltip.Positioner>
+          </Tooltip.Portal>
+        </Tooltip.Root>
+      ));
+      await settle();
+      expect(screen.queryByText('Content')).not.toBe(null);
+
+      await user.keyboard('[Escape]');
+      await settle();
+
+      expect(onOpenChange).toHaveBeenCalledTimes(1);
+      expect(onOpenChange.mock.calls[0][1].reason).toBe(REASONS.escapeKey);
+      expect(onOpenChange.mock.calls[0][1].trigger).toBe(
+        screen.getByRole('button', { name: 'Trigger' }),
+      );
+    });
+  });
+
+  describe('hover changes', () => {
+    it('commits a hover open while the hover event is dispatched', async () => {
+      const popupPresentDuringEvent: boolean[] = [];
+      render(() => (
+        <Tooltip.Root>
+          <Tooltip.Trigger delay={0}>Trigger</Tooltip.Trigger>
+          <Tooltip.Portal>
+            <Tooltip.Positioner>
+              <Tooltip.Popup>Content</Tooltip.Popup>
+            </Tooltip.Positioner>
+          </Tooltip.Portal>
+        </Tooltip.Root>
+      ));
+      await settle();
+      const trigger = screen.getByRole('button', { name: 'Trigger' });
+
+      function recordPopup() {
+        popupPresentDuringEvent.push(screen.queryByText('Content') !== null);
+      }
+
+      // A listener added after the trigger's own runs once the tooltip has handled the event.
+      fireEvent.pointerEnter(trigger, { pointerType: 'mouse' });
+      trigger.addEventListener('mouseenter', recordPopup);
+      try {
+        fireEvent.mouseEnter(trigger);
+      } finally {
+        trigger.removeEventListener('mouseenter', recordPopup);
+      }
+
+      expect(popupPresentDuringEvent).toEqual([true]);
     });
   });
 });

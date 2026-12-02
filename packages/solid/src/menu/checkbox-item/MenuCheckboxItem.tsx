@@ -1,5 +1,6 @@
-import { omit, untrack } from 'solid-js';
+import { omit, Show, untrack } from 'solid-js';
 import type { JSX } from '@solidjs/web';
+import { useMenuFilterItem } from '../filter-root/MenuFilterContext';
 import { NOOP } from '../../base-utils/empty';
 import { MenuCheckboxItemContext } from './MenuCheckboxItemContext';
 import { REGULAR_ITEM, useMenuItem } from '../item/useMenuItem';
@@ -9,7 +10,6 @@ import { useRenderElement } from '../../internals/useRenderElement';
 import { useBaseUiId } from '../../internals/useBaseUiId';
 import type { BaseUIComponentProps, NonNativeButtonProps } from '../../internals/types';
 import { itemMapping } from '../utils/stateAttributesMapping';
-import { useMenuPositionerContext } from '../positioner/MenuPositionerContext';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
 import type { MenuRoot } from '../root/MenuRoot';
@@ -17,12 +17,9 @@ import { useControlled } from '../../solid-utils/useControlled';
 import { mergeProps } from '../../merge-props';
 
 /**
- * A menu item that toggles a setting on or off.
- * Renders a `<div>` element.
- *
- * Documentation: [Base UI Menu](https://base-ui.com/react/components/menu)
+ * @internal
  */
-export function MenuCheckboxItem(componentProps: MenuCheckboxItem.Props): JSX.Element {
+export function MenuCheckboxItemPlain(componentProps: MenuCheckboxItem.Props): JSX.Element {
   const elementProps = omit(
     componentProps,
     'render',
@@ -46,13 +43,13 @@ export function MenuCheckboxItem(componentProps: MenuCheckboxItem.Props): JSX.El
       return componentProps.label;
     },
   });
-  const menuPositionerContext = useMenuPositionerContext(true);
   const id = useBaseUiId(() => componentProps.id as string | undefined);
 
   const { store } = useMenuRootContext();
   const rootDisabled = store.useState('disabled');
   const disabled = () => (componentProps.disabled ?? false) || rootDisabled();
   const highlighted = store.useState('isActive', listItem.index);
+  const nodeId = store.useState('popupNodeId');
   const itemProps = store.useState('itemProps');
 
   const [checked, setChecked] = useControlled<boolean>({
@@ -80,7 +77,7 @@ export function MenuCheckboxItem(componentProps: MenuCheckboxItem.Props): JSX.El
       return componentProps.nativeButton ?? false;
     },
     get nodeId() {
-      return menuPositionerContext?.context.nodeId();
+      return nodeId();
     },
     itemMetadata: REGULAR_ITEM,
   });
@@ -98,14 +95,9 @@ export function MenuCheckboxItem(componentProps: MenuCheckboxItem.Props): JSX.El
   };
 
   function handleClick(event: MouseEvent) {
-    const details = createChangeEventDetails(
-      REASONS.itemPress,
-      event,
-      undefined,
-      {
-        preventUnmountOnClose: NOOP,
-      },
-    ) as MenuCheckboxItem.ChangeEventDetails;
+    const details = createChangeEventDetails(REASONS.itemPress, event, undefined, {
+      preventUnmountOnClose: NOOP,
+    }) as MenuCheckboxItem.ChangeEventDetails;
 
     untrack(() => componentProps.onCheckedChange)?.(!untrack(checked), details);
 
@@ -136,6 +128,50 @@ export function MenuCheckboxItem(componentProps: MenuCheckboxItem.Props): JSX.El
         ref: [itemRef, listItem.ref],
       })}
     </MenuCheckboxItemContext>
+  );
+}
+
+/**
+ * A menu item that toggles a setting on or off.
+ * Renders a `<div>` element.
+ *
+ * Documentation: [Base UI Menu](https://base-ui.com/react/components/menu)
+ */
+export function MenuCheckboxItem(componentProps: MenuCheckboxItem.Props): JSX.Element {
+  const filterItem = useMenuFilterItem(componentProps);
+
+  if (filterItem === null) {
+    return <MenuCheckboxItemPlain {...componentProps} />;
+  }
+
+  // Owned above the element so an uncontrolled item keeps its state while a filter hides it.
+  const [checked, setChecked] = useControlled<boolean>({
+    controlled: () => componentProps.checked,
+    default: untrack(() => componentProps.defaultChecked ?? false),
+    name: 'MenuCheckboxItem',
+    state: 'checked',
+  });
+
+  function handleCheckedChange(
+    nextChecked: boolean,
+    eventDetails: MenuCheckboxItem.ChangeEventDetails,
+  ) {
+    untrack(() => componentProps.onCheckedChange)?.(nextChecked, eventDetails);
+    if (!eventDetails.isCanceled) {
+      setChecked(nextChecked);
+    }
+  }
+
+  const plainProps = omit(componentProps, 'ref', 'checked', 'defaultChecked', 'onCheckedChange');
+  return (
+    <Show when={filterItem.visible()}>
+      <MenuCheckboxItemPlain
+        {...plainProps}
+        checked={checked()}
+        onCheckedChange={handleCheckedChange}
+        ref={filterItem.ref}
+      />
+    </Show>
   );
 }
 
@@ -184,7 +220,8 @@ export interface MenuCheckboxItemProps
    */
   disabled?: boolean | undefined;
   /**
-   * Overrides the text label to use when the item is matched during keyboard text navigation.
+   * Overrides the text used for keyboard text navigation and filtering.
+   * Falls back to the rendered text when not provided.
    */
   label?: string | undefined;
   /**

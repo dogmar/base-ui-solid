@@ -4,14 +4,15 @@ import { useDialogRootContext } from '../root/DialogRootContext';
 import { useButton } from '../../internals/use-button/useButton';
 import { useRenderElement } from '../../internals/useRenderElement';
 import type { BaseUIComponentProps, NativeButtonProps } from '../../internals/types';
-import { triggerOpenStateMapping } from '../../utils/popupStateMapping';
+import { triggerOpenStateMapping } from '../../utils/popups/popupStateMapping';
 import { CLICK_TRIGGER_IDENTIFIER } from '../../internals/constants';
 import { DialogHandle } from '../store/DialogHandle';
 import type { DialogHandleStore } from '../store/DialogStore';
-import { usePopupHandleStore, useTriggerDataForwarding } from '../../utils/popups';
+import { usePopupHandleStore } from '../../utils/popups/usePopupHandleStore';
+import { useTriggerDataForwarding } from '../../utils/popups/popupStoreUtils';
 import { useBaseUiId } from '../../internals/useBaseUiId';
-import { useClick } from '../../floating-ui-react';
-import { useOpenMethodTriggerProps } from '../../utils/useOpenInteractionType';
+import { useClick } from '../../utils/popups/interactions/useClick';
+import { useOpenMethodTriggerProps } from '../../utils/popups/interactions/useOpenInteractionType';
 import { mergeProps } from '../../merge-props';
 import { createRef } from '../../solid-utils/refs';
 
@@ -25,9 +26,7 @@ export function DialogTrigger<Payload = unknown>(
   componentProps: DialogTrigger.Props<Payload>,
 ): JSX.Element {
   const dialogRootStore = useDialogRootContext(true);
-  const handleStore = usePopupHandleStore<DialogHandleStore<Payload>>(
-    () => componentProps.handle,
-  );
+  const handleStore = usePopupHandleStore<DialogHandleStore<Payload>>(() => componentProps.handle);
 
   if (untrack(() => componentProps.handle) === undefined && dialogRootStore === undefined) {
     throw new Error(
@@ -77,7 +76,6 @@ function DialogTriggerImpl<Payload>(
   const disabled = () => componentProps.disabled ?? false;
 
   const thisTriggerId = useBaseUiId(() => componentProps.id as string | undefined);
-  const floatingContext = store.state.floatingRootContext;
   const isOpenedByThisTrigger = store.useState('isOpenedByTrigger', thisTriggerId);
   const popupId = store.useState('triggerPopupId', thisTriggerId);
 
@@ -103,7 +101,7 @@ function DialogTriggerImpl<Payload>(
     },
   });
 
-  const click = useClick(floatingContext);
+  const click = useClick(store);
   const interactionTypeProps = useOpenMethodTriggerProps(
     () => store.select('open'),
     (interactionType) => {

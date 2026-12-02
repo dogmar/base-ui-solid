@@ -183,7 +183,10 @@ describe('<Field.Error />', () => {
 
   it('removes the error and its aria-describedby link when the field becomes valid again', async () => {
     render(() => (
-      <Field.Root validationMode="onChange" validate={(value) => (value === 'bad' ? 'error' : null)}>
+      <Field.Root
+        validationMode="onChange"
+        validate={(value) => (value === 'bad' ? 'error' : null)}
+      >
         <Field.Control />
         <Field.Error data-testid="error" />
       </Field.Root>

@@ -306,9 +306,39 @@ describe('<Toast.Root />', () => {
 
       const toastElement = screen.getByTestId('toast-root');
 
-      simulateSwipe(toastElement, 300, 100, -5000, 100, document, 'pointercancel');
+      fireEvent.pointerDown(toastElement, {
+        clientX: 100,
+        clientY: 100,
+        button: 0,
+        bubbles: true,
+        pointerId: 1,
+      });
+      fireEvent.pointerMove(toastElement, {
+        clientX: 101,
+        clientY: 100,
+        bubbles: true,
+        pointerId: 1,
+      });
+      fireEvent.pointerMove(toastElement, {
+        clientX: 200,
+        clientY: 100,
+        bubbles: true,
+        pointerId: 1,
+      });
       await settle();
 
+      expect(toastElement).toHaveAttribute('data-swiping');
+      expect(toastElement).toHaveAttribute('data-swipe-direction', 'right');
+
+      fireEvent.pointerCancel(document, {
+        clientX: 200,
+        clientY: 100,
+        bubbles: true,
+        pointerId: 1,
+      });
+      await settle();
+
+      expect(screen.queryByTestId('toast-root')).not.toBe(null);
       expect(toastElement).not.toHaveAttribute('data-swiping');
       expect(toastElement).not.toHaveAttribute('data-swipe-direction');
       expect(toastElement.style.getPropertyValue('--toast-swipe-movement-x')).toBe('0px');
@@ -329,10 +359,7 @@ describe('<Toast.Root />', () => {
         const manager = Toast.useToastManager();
 
         return (
-          <For
-            each={manager.toasts.map((t) => ({ ...t }))}
-            keyed={(toastItem) => toastItem.id}
-          >
+          <For each={manager.toasts.map((t) => ({ ...t }))} keyed={(toastItem) => toastItem.id}>
             {(toastItem) => (
               <Toast.Root toast={toastItem()} data-testid="toast-root">
                 <Toast.Title>{toastItem().title}</Toast.Title>
@@ -393,10 +420,7 @@ describe('<Toast.Root />', () => {
         const manager = Toast.useToastManager();
 
         return (
-          <For
-            each={manager.toasts.map((t) => ({ ...t }))}
-            keyed={(toastItem) => toastItem.id}
-          >
+          <For each={manager.toasts.map((t) => ({ ...t }))} keyed={(toastItem) => toastItem.id}>
             {(toastItem) => (
               <Toast.Root toast={toastItem()} data-testid={`toast-${toastItem().id}`}>
                 <Toast.Title>{toastItem().title}</Toast.Title>

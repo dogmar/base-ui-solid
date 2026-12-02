@@ -1,29 +1,25 @@
 import { createRenderEffect, createSignal, omit, Show, untrack } from 'solid-js';
 import { Portal, type JSX } from '@solidjs/web';
 import { EMPTY_OBJECT } from '../../base-utils/empty';
-import { FloatingNode } from '../../floating-ui-react';
-import { contains, getTarget } from '../../floating-ui-react/utils';
+import { contains, getTarget } from '../../base-utils/shadowDom';
+import { PopupTreeNode } from '../../utils/popups/tree/PopupTree';
 import type { BaseUIComponentProps, HTMLProps } from '../../internals/types';
 import {
   useNavigationMenuRootContext,
   useNavigationMenuTreeContext,
 } from '../root/NavigationMenuRootContext';
 import { useNavigationMenuItemContext } from '../item/NavigationMenuItemContext';
-import {
-  useTransitionStatus,
-  type TransitionStatus,
-} from '../../internals/useTransitionStatus';
+import type { TransitionStatus } from '../../internals/useTransitionStatus';
+import { useTransitionStatus } from '../../internals/useTransitionStatus';
 import { useOpenChangeComplete } from '../../internals/useOpenChangeComplete';
-import { transitionStatusMapping } from '../../internals/stateAttributesMapping';
 import type { StateAttributesMapping } from '../../internals/getStateAttributesProps';
 import { CompositeRoot } from '../../internals/composite/root/CompositeRoot';
-import { popupStateMapping } from '../../utils/popupStateMapping';
+import { popupTransitionStateMapping } from '../../utils/popups/popupStateMapping';
 import { createRef, applyRef } from '../../solid-utils/refs';
 import * as NavigationMenuContentDataAttributes from './NavigationMenuContentDataAttributes';
 
 const stateAttributesMapping: StateAttributesMapping<NavigationMenuContentState> = {
-  ...popupStateMapping,
-  ...transitionStatusMapping,
+  ...popupTransitionStateMapping,
   activationDirection(value) {
     if (!value) {
       return null;
@@ -132,9 +128,7 @@ export function NavigationMenuContent(componentProps: NavigationMenuContent.Prop
 
   const defaultProps: HTMLProps<HTMLDivElement> = {
     get style(): JSX.CSSProperties | undefined {
-      return !open() && mounted()
-        ? { position: 'absolute', top: '0', left: '0' }
-        : undefined;
+      return !open() && mounted() ? { position: 'absolute', top: '0', left: '0' } : undefined;
     },
     get inert() {
       return !open() && mounted() ? !focusInside() : undefined;
@@ -180,10 +174,13 @@ export function NavigationMenuContent(componentProps: NavigationMenuContent.Prop
           stateAttributesMapping={stateAttributesMapping}
         />
       </Show>
-      <Show when={portalContainer() && (mounted() || keepMounted()) ? portalContainer() : null} keyed>
+      <Show
+        when={portalContainer() && (mounted() || keepMounted()) ? portalContainer() : null}
+        keyed
+      >
         {(container) => (
           <Portal mount={container as HTMLElement}>
-            <FloatingNode id={nodeId}>
+            <PopupTreeNode id={nodeId}>
               <CompositeRoot
                 render={componentProps.render}
                 className={componentProps.className}
@@ -206,7 +203,7 @@ export function NavigationMenuContent(componentProps: NavigationMenuContent.Prop
                 ]}
                 stateAttributesMapping={stateAttributesMapping}
               />
-            </FloatingNode>
+            </PopupTreeNode>
           </Portal>
         )}
       </Show>

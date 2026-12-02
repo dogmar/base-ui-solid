@@ -1,67 +1,70 @@
-import {
-  createMemo,
-  createRenderEffect,
-  onCleanup,
-  untrack,
-  Show,
-  For,
-} from 'solid-js';
+import { createMemo, createRenderEffect, untrack, Show, For } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { isElementDisabled } from '../../base-utils/isElementDisabled';
 import { EMPTY_ARRAY, EMPTY_OBJECT } from '../../base-utils/empty';
 import { type InteractionType } from '../../base-utils/useEnhancedClickHandler';
-import {
-  useClick,
-  useDismiss,
-  useFloatingRootContext,
-  useListNavigation,
-  useTypeahead,
-} from '../../floating-ui-react';
-import {
-  SelectFloatingContext,
-  SelectRootContext,
-  SelectRootPropsContext,
-  type SelectRootPropsContextValue,
-} from './SelectRootContext';
+import { useClick } from '../../utils/popups/interactions/useClick';
+import { useDismiss } from '../../utils/popups/interactions/useDismiss';
+import { useListNavigation } from '../../utils/popups/interactions/useListNavigation';
+import { useTypeahead } from '../../utils/popups/interactions/useTypeahead';
+import { SelectRootContext, SelectSelectionContext } from './SelectRootContext';
+import type { SelectSelectionContextValue } from './SelectRootContext';
 import { useFieldRootContext } from '../../internals/field-root-context/FieldRootContext';
 import { useRegisterFieldControl } from '../../internals/field-register-control/useRegisterFieldControl';
 import { useLabelableId } from '../../internals/labelable-provider/useLabelableId';
-import { useTransitionStatus } from '../../internals/useTransitionStatus';
-import { selectors, type SelectStoreContext, type State as StoreState } from '../store';
+import { SelectStore, selectors } from '../store';
 import {
-  type BaseUIChangeEventDetails,
   createChangeEventDetails,
+  createGenericEventDetails,
 } from '../../internals/createBaseUIEventDetails';
+import type {
+  BaseUIChangeEventDetails,
+  BaseUIHighlightEventDetails,
+} from '../../internals/createBaseUIEventDetails';
+import { getHighlightReason } from '../../utils/getHighlightReason';
 import { REASONS } from '../../internals/reasons';
-import { useOpenChangeComplete } from '../../internals/useOpenChangeComplete';
+import { FOCUSABLE_POPUP_PROPS } from '../../utils/popups/popupStoreUtils';
 import { useFormContext } from '../../internals/form-context/FormContext';
-import { type Group, stringifyAsLabel, stringifyAsValue } from '../../internals/resolveValueLabel';
+import { stringifyAsLabel, stringifyAsValue } from '../../internals/resolveValueLabel';
+import type { Group } from '../../internals/resolveValueLabel';
 import {
+  compareItemEquality,
   defaultItemEquality,
-  findItemIndex,
+  findSelectionIndex,
   isSelectedValueDirty,
 } from '../../internals/itemEquality';
 import { useValueChanged } from '../../internals/useValueChanged';
-import { useOpenInteractionType } from '../../utils/useOpenInteractionType';
+import { useOpenInteractionType } from '../../utils/popups/interactions/useOpenInteractionType';
 import { getMaxScrollOffset, normalizeScrollOffset } from '../../utils/scrollEdges';
-import { FOCUSABLE_POPUP_PROPS } from '../../utils/popups';
 import { mergeProps } from '../../merge-props';
 import { NOOP } from '../../internals/noop';
-import { Store } from '../../solid-utils/store';
+import { getHiddenInputType } from '../../internals/getHiddenInputType';
+import { useSingleAnchorPopupRoot } from '../../utils/popups/popupRoot';
+import { createInitialPopupStoreState, createPopupStoreContext } from '../../utils/popups/store';
+import { handleHiddenInputInvalid } from '../../internals/handleHiddenInputInvalid';
 import { useControlled } from '../../solid-utils/useControlled';
 import { applyRef, createRef, type RefInput, type RefObject } from '../../solid-utils/refs';
-import { visuallyHidden, visuallyHiddenInput } from '../../solid-utils/visuallyHidden';
+import { visuallyHiddenInput, visuallyHiddenInputPinned } from '../../solid-utils/visuallyHidden';
 import { IsolateChildren } from '../../solid-utils/isolateChildren';
+import { useSelectFilterProviderContext } from '../filter-provider/SelectFilterProviderContext';
 import type { HTMLProps } from '../../internals/types';
 
-/**
- * Groups all parts of the select.
- * Doesn't render its own HTML element.
- *
- * Documentation: [Base UI Select](https://base-ui.com/react/components/select)
- */
-export function SelectRoot<Value, Multiple extends boolean | undefined = false>(
-  props: SelectRoot.Props<Value, Multiple>,
+/** Set by the filter root, which keeps real focus on its input inside the popup. */
+interface SelectRootInternalProps<
+  Value,
+  Multiple extends boolean | undefined,
+> extends SelectRoot.Props<Value, Multiple> {
+  /**
+   * Whether the select is wrapped in `Select.FilterProvider`. Real focus stays on `Select.Input`
+   * while the list is navigated with `aria-activedescendant`.
+   */
+  filterable?: boolean | undefined;
+  allowEscape?: boolean | undefined;
+  resetOnPointerLeave?: boolean | undefined;
+}
+
+export function SelectRootInternal<Value, Multiple extends boolean | undefined = false>(
+  props: SelectRootInternalProps<Value, Multiple>,
 ): JSX.Element {
   const multiple = () => (props.multiple ?? false) as boolean;
   const readOnly = () => props.readOnly ?? false;
@@ -69,9 +72,10 @@ export function SelectRoot<Value, Multiple extends boolean | undefined = false>(
   const modal = () => props.modal ?? true;
   const highlightItemOnHover = () => props.highlightItemOnHover ?? true;
   const isItemEqualToValue = () => props.isItemEqualToValue ?? defaultItemEquality;
+  // Fixed for the store's lifetime.
+  const filterable = untrack(() => props.filterable) ?? false;
 
   const { clearErrors } = useFormContext();
-  const fieldContext = useFieldRootContext();
   const {
     setDirty,
     setTouched,
@@ -82,7 +86,8 @@ export function SelectRoot<Value, Multiple extends boolean | undefined = false>(
     disabled: fieldDisabled,
     validation,
     validationMode,
-  } = fieldContext;
+    setValidityData,
+  } = useFieldRootContext();
 
   const generatedId = useLabelableId({
     get id() {
@@ -96,17 +101,10 @@ export function SelectRoot<Value, Multiple extends boolean | undefined = false>(
   const [value, setValueUnwrapped] = useControlled<any>({
     controlled: () => props.value,
     default: untrack(() =>
-      multiple() ? ((props.defaultValue ?? null) ?? EMPTY_ARRAY) : (props.defaultValue ?? null),
+      multiple() ? (props.defaultValue ?? EMPTY_ARRAY) : (props.defaultValue ?? null),
     ),
     name: 'Select',
     state: 'value',
-  });
-
-  const [open, setOpenUnwrapped] = useControlled<boolean>({
-    controlled: () => props.open,
-    default: untrack(() => props.defaultOpen ?? false),
-    name: 'Select',
-    state: 'open',
   });
 
   const listRef = { current: [] as Array<HTMLElement | null> };
@@ -129,44 +127,92 @@ export function SelectRoot<Value, Multiple extends boolean | undefined = false>(
   const alignItemWithTriggerActiveRef = { current: false };
   const initialValueRef = { current: untrack(value) };
 
-  const { mounted, setMounted, transitionStatus } = useTransitionStatus(() => open());
-  const { openMethod, triggerProps: interactionTypeProps } = useOpenInteractionType(() => open());
+  // Calls `onOpenChange` for every open change that isn't ignored, then applies the select's own
+  // handling of an accepted change before the store commits it.
+  const handleOpenChange = (nextOpen: boolean, eventDetails: SelectRoot.OpenChangeEventDetails) => {
+    props.onOpenChange?.(nextOpen, eventDetails);
 
-  const store = untrack(
-    () =>
-      new Store<StoreState, SelectStoreContext, typeof selectors>(
-        {
+    if (eventDetails.isCanceled) {
+      return;
+    }
+
+    if (
+      !nextOpen &&
+      (eventDetails.reason === REASONS.focusOut || eventDetails.reason === REASONS.outsidePress)
+    ) {
+      setTouched(true);
+      setFocused(false);
+
+      if (untrack(validationMode) === 'onBlur') {
+        validation.commit(untrack(value));
+      }
+    }
+  };
+
+  const { store, open } = useSingleAnchorPopupRoot(
+    {
+      get open() {
+        return props.open;
+      },
+      get defaultOpen() {
+        return props.defaultOpen;
+      },
+      onOpenChange: handleOpenChange,
+      get onOpenChangeComplete() {
+        return props.onOpenChangeComplete;
+      },
+      get actionsRef() {
+        return props.actionsRef;
+      },
+    },
+    (initialState, defaultPopupId) =>
+      new SelectStore(
+        untrack(() => ({
+          ...createInitialPopupStoreState(defaultPopupId),
+          ...initialState,
           id: generatedId(),
           labelId: undefined,
           modal: modal(),
-          multiple: multiple(),
+          selectionMode: (multiple() ? 'multiple' : 'single') as 'multiple' | 'single',
+          disabled: disabled(),
+          readOnly: readOnly(),
+          required: required(),
+          highlightItemOnHover: highlightItemOnHover(),
           itemToStringLabel: props.itemToStringLabel,
           itemToStringValue: props.itemToStringValue,
           isItemEqualToValue: isItemEqualToValue(),
-          value: value(),
-          open: open(),
-          mounted: mounted(),
-          transitionStatus: transitionStatus(),
+          selectedValue: value(),
           items: props.items,
-          forceMount: false,
+          forceMounted: false,
           openMethod: null,
+          instantType: undefined,
           activeIndex: null,
           selectedIndex: null,
-          popupProps: EMPTY_OBJECT,
-          triggerProps: EMPTY_OBJECT,
+          itemRoot: {
+            props: EMPTY_OBJECT as HTMLProps,
+            multiple: multiple(),
+            disabled: disabled(),
+            readOnly: readOnly(),
+            isItemEqualToValue: isItemEqualToValue(),
+          },
           triggerElement: null,
-          positionerElement: null,
           listElement: null,
           popupSide: null,
           scrollUpArrowVisible: false,
           scrollDownArrowVisible: false,
           hasScrollArrows: false,
-        },
+          keyboardOpen: false,
+          navigateFromSelected: false,
+          inputProps: EMPTY_OBJECT as HTMLProps,
+          highlightedItem: undefined,
+        })),
         {
+          ...createPopupStoreContext(),
+          isItemEqualToValue: untrack(isItemEqualToValue),
           setValue: NOOP,
-          setOpen: NOOP,
+          onItemToggle: NOOP,
           handleScrollArrowVisibility: NOOP,
-          onOpenChangeComplete: NOOP,
+          syncHighlight: NOOP,
           listRef,
           popupRef,
           scrollHandlerRef,
@@ -180,15 +226,20 @@ export function SelectRoot<Value, Multiple extends boolean | undefined = false>(
           selectedItemTextRef,
           alignItemWithTriggerActiveRef,
           initialValueRef,
+          filterable,
         },
         selectors,
       ),
   );
 
+  const { openMethod, triggerProps: interactionTypeProps } = useOpenInteractionType(open);
+
   const activeIndex = store.useState('activeIndex');
   const selectedIndex = store.useState('selectedIndex');
+  const keyboardOpen = store.useState('keyboardOpen');
+  const navigateFromSelected = store.useState('navigateFromSelected');
   const triggerElement = store.useState('triggerElement');
-  const positionerElement = store.useState('positionerElement');
+  const mounted = store.useState('mounted');
 
   // Mirrors the React `usePreviousValue(openMethod)` pairing: keep the last non-null
   // interaction type while the popup is transitioning out, and drop it on unmount.
@@ -257,19 +308,12 @@ export function SelectRoot<Value, Multiple extends boolean | undefined = false>(
       isItemEqualToValue: isItemEqualToValue(),
     }),
     function syncSelectedIndex(current) {
-      let target: unknown = current.value;
-      let empty = false;
-
-      if (current.multiple) {
-        const currentValue = Array.isArray(current.value) ? current.value : [];
-        empty = currentValue.length === 0;
-        target = currentValue[currentValue.length - 1];
-      }
-
-      const index = empty
-        ? -1
-        : findItemIndex(valuesRef.current, target as Value, current.isItemEqualToValue);
-      const nextIndex = index === -1 ? null : index;
+      const nextIndex = findSelectionIndex(
+        valuesRef.current,
+        current.value,
+        current.isItemEqualToValue,
+        current.multiple,
+      );
 
       if (nextIndex === null) {
         selectedItemTextRef.current = null;
@@ -296,74 +340,11 @@ export function SelectRoot<Value, Multiple extends boolean | undefined = false>(
     validation.change(untrack(value));
   });
 
-  const setOpen = (nextOpen: boolean, eventDetails: SelectRoot.ChangeEventDetails) => {
-    props.onOpenChange?.(nextOpen, eventDetails);
-
-    if (eventDetails.isCanceled) {
-      return;
-    }
-
-    setOpenUnwrapped(nextOpen);
-
-    if (
-      !nextOpen &&
-      (eventDetails.reason === REASONS.focusOut || eventDetails.reason === REASONS.outsidePress)
-    ) {
-      setTouched(true);
-      setFocused(false);
-
-      if (untrack(validationMode) === 'onBlur') {
-        validation.commit(untrack(value));
-      }
-    }
-  };
-
-  const handleUnmount = () => {
-    setMounted(false);
-    store.update({
-      activeIndex: null,
-      openMethod: null,
-      scrollUpArrowVisible: false,
-      scrollDownArrowVisible: false,
-    });
-    props.onOpenChangeComplete?.(false);
-  };
-
-  useOpenChangeComplete({
-    get enabled() {
-      return !props.actionsRef;
-    },
-    get open() {
-      return open();
-    },
-    ref: popupRef,
-    onComplete() {
-      if (!untrack(open)) {
-        handleUnmount();
-      }
-    },
-  });
-
-  const actions: SelectRoot.Actions = { unmount: handleUnmount };
-
-  createRenderEffect(
-    () => props.actionsRef,
-    (actionsRef) => {
-      if (actionsRef) {
-        applyRef(actionsRef, actions);
-        return () => applyRef(actionsRef, null);
-      }
-      return undefined;
-    },
-  );
-  void onCleanup(() => {
-    const actionsRef = untrack(() => props.actionsRef);
-    if (actionsRef && actionsRef.current === actions) {
-      applyRef(actionsRef, null);
-    }
-  });
-
-  const setValue = (nextValue: any, eventDetails: SelectRoot.ChangeEventDetails) => {
+  const setValue = (
+    nextValue: any,
+    eventDetails: SelectRoot.ChangeEventDetails,
+    toggledItem?: { value: unknown },
+  ) => {
     props.onValueChange?.(nextValue, eventDetails);
 
     if (eventDetails.isCanceled) {
@@ -371,6 +352,9 @@ export function SelectRoot<Value, Multiple extends boolean | undefined = false>(
     }
 
     setValueUnwrapped(() => nextValue);
+    if (toggledItem) {
+      store.context.onItemToggle(toggledItem.value, eventDetails);
+    }
   };
 
   const handleScrollArrowVisibility = (scroller: HTMLElement) => {
@@ -383,34 +367,70 @@ export function SelectRoot<Value, Multiple extends boolean | undefined = false>(
     store.set('scrollDownArrowVisible', shouldShowDown);
   };
 
-  const floatingContext = useFloatingRootContext({
-    get open() {
-      return open();
-    },
-    onOpenChange: setOpen,
-    elements: {
-      get reference() {
-        return triggerElement();
-      },
-      get floating() {
-        return positionerElement();
-      },
-    },
-  });
-
   // `readOnly` locks the value, not the interaction: the popup can be opened and browsed so the
   // user can see the available options and which one is selected. Committing a value is blocked
   // separately in `SelectItem` and in the hidden input's autofill handler.
-  const click = useClick(floatingContext, {
+  const click = useClick(store, {
     get enabled() {
       return !disabled();
     },
     event: 'mousedown',
   });
 
-  const dismiss = useDismiss(floatingContext);
+  const dismiss = useDismiss(store);
 
-  const listNavigation = useListNavigation(floatingContext, {
+  // The navigation event behind the next highlight change, reported as its reason.
+  const highlightEventRef = { current: undefined as Event | undefined };
+  const reportedHighlightRef = {
+    current: { index: null as number | null, value: undefined as any },
+  };
+
+  // Runs when `activeIndex` commits and when the items settle: filtering can move another item
+  // into the highlighted index, so the value is compared too.
+  function syncHighlight() {
+    const index = store.state.activeIndex;
+    const item = index === null ? undefined : listRef.current[index];
+    // An item removed in this commit stays registered until the list flushes, and syncs again then.
+    if (item?.isConnected === false) {
+      return;
+    }
+    // A filterable select points its input's `aria-activedescendant` at the element.
+    if (filterable) {
+      store.set('highlightedItem', item ?? undefined);
+    }
+    const currentValue = index === null ? undefined : valuesRef.current[index];
+    const reported = reportedHighlightRef.current;
+    // A hole is an index whose item hasn't registered its value yet; it syncs once it does.
+    if (
+      (index !== null && currentValue === undefined) ||
+      (index === reported.index &&
+        compareItemEquality(currentValue, reported.value, untrack(isItemEqualToValue)))
+    ) {
+      return;
+    }
+    const event = highlightEventRef.current;
+    highlightEventRef.current = undefined;
+    reportedHighlightRef.current = { index, value: currentValue };
+    const onItemHighlighted = untrack(() => props.onItemHighlighted);
+    if (onItemHighlighted) {
+      onItemHighlighted(
+        currentValue,
+        createGenericEventDetails(getHighlightReason(event), event, { index: index ?? -1 }),
+      );
+    }
+  }
+
+  createRenderEffect(
+    () => activeIndex(),
+    () => {
+      store.context.syncHighlight();
+    },
+  );
+
+  const navigationSelectedIndex = () =>
+    filterable && !navigateFromSelected() ? null : selectedIndex();
+
+  const listNavigation = useListNavigation(store, {
     get enabled() {
       return !disabled();
     },
@@ -419,15 +439,32 @@ export function SelectRoot<Value, Multiple extends boolean | undefined = false>(
       return activeIndex();
     },
     get selectedIndex() {
-      return selectedIndex();
+      return navigationSelectedIndex();
     },
     disabledIndices: EMPTY_ARRAY as ReadonlyArray<number>,
-    onNavigate(nextActiveIndex) {
+    virtual: filterable,
+    // A filterable select keeps DOM focus on its input. Like an ordinary select, it opens on the
+    // selected option; without one, keyboard opens highlight the first option, or the last with
+    // ArrowUp. The input remains part of the arrow-key loop.
+    get focusItemOnOpen() {
+      return filterable ? keyboardOpen() || navigationSelectedIndex() !== null : undefined;
+    },
+    loopFocus: filterable,
+    get allowEscape() {
+      return props.allowEscape;
+    },
+    get resetOnPointerLeave() {
+      return props.resetOnPointerLeave;
+    },
+    onNavigate(nextActiveIndex, event) {
       // Retain the highlight while transitioning out.
       if (nextActiveIndex === null && !untrack(open)) {
         return;
       }
 
+      if (nextActiveIndex !== store.state.activeIndex) {
+        highlightEventRef.current = event;
+      }
       store.set('activeIndex', nextActiveIndex);
     },
     get focusItemOnHover() {
@@ -435,11 +472,12 @@ export function SelectRoot<Value, Multiple extends boolean | undefined = false>(
     },
   });
 
-  const typeahead = useTypeahead(floatingContext, {
+  const typeahead = useTypeahead(store, {
     // Typeahead on an open popup only moves the highlight, so it remains available while
-    // `readOnly`. The closed-trigger variant commits a value instead, so it doesn't.
+    // `readOnly`. The closed-trigger variant commits a value instead, so it doesn't. In an open
+    // filterable select the input owns typing, so typeahead would race the filter query.
     get enabled() {
-      return !disabled() && (open() || (!readOnly() && !multiple()));
+      return !disabled() && (open() ? !filterable : !readOnly() && !multiple());
     },
     listRef: labelsRef,
     get activeIndex() {
@@ -454,8 +492,11 @@ export function SelectRoot<Value, Multiple extends boolean | undefined = false>(
     // hidden, force-mounted items used for closed-trigger typeahead aren't dropped by the
     // `elementsRef`/visibility filter that `disabledIndices` deliberately sidesteps.
     disabledIndices: (index: number) => isElementDisabled(listRef.current[index]),
-    onMatch(index) {
+    onMatch(index, event) {
       if (untrack(open)) {
+        if (index !== store.state.activeIndex) {
+          highlightEventRef.current = event;
+        }
         store.set('activeIndex', index);
       } else {
         setValue(valuesRef.current[index], createChangeEventDetails(REASONS.none));
@@ -466,11 +507,34 @@ export function SelectRoot<Value, Multiple extends boolean | undefined = false>(
     },
   });
 
+  // In a filterable select the input holds real focus, so it takes the navigation's
+  // reference props (`aria-activedescendant` and the key handling) and the trigger keeps only
+  // the props that open the popup.
+  const openTriggerProps = createMemo(() => {
+    if (!filterable) {
+      return listNavigation.reference;
+    }
+    const trigger = listNavigation.trigger;
+    if (!trigger) {
+      return EMPTY_OBJECT as HTMLProps;
+    }
+    // Focusing the trigger while the popup is open must not seed the virtual highlight.
+    const { onFocus, ...rest } = trigger;
+    return rest;
+  });
+
+  const syncedInputProps = createMemo(() =>
+    filterable
+      ? ((listNavigation.reference ?? EMPTY_OBJECT) as HTMLProps)
+      : (EMPTY_OBJECT as HTMLProps),
+  );
+  store.useSyncedValue('inputProps', syncedInputProps);
+
   // `Select.Trigger` applies the id itself from the store, so it's deliberately not merged here.
   const mergedTriggerProps = createMemo(() =>
     mergeProps(
       typeahead.reference,
-      listNavigation.reference,
+      openTriggerProps(),
       dismiss.reference,
       click.reference,
       interactionTypeProps,
@@ -478,22 +542,39 @@ export function SelectRoot<Value, Multiple extends boolean | undefined = false>(
   );
 
   const popupProps = createMemo(() =>
-    mergeProps(FOCUSABLE_POPUP_PROPS, typeahead.floating, listNavigation.floating, dismiss.floating),
+    mergeProps(
+      FOCUSABLE_POPUP_PROPS,
+      // Keys typed in a filterable select's input bubble to the popup, including while it
+      // animates out, when typeahead is enabled for the closed trigger.
+      filterable ? (EMPTY_OBJECT as HTMLProps) : typeahead.floating,
+      listNavigation.floating,
+      dismiss.floating,
+    ),
   );
 
-  const itemProps = createMemo(() => (listNavigation.item as HTMLProps | undefined) ?? EMPTY_OBJECT);
+  const itemProps = createMemo(
+    () => (listNavigation.item as HTMLProps | undefined) ?? EMPTY_OBJECT,
+  );
+  const itemRoot = createMemo(() => ({
+    props: itemProps(),
+    multiple: multiple(),
+    disabled: disabled(),
+    readOnly: readOnly(),
+    isItemEqualToValue: isItemEqualToValue(),
+  }));
 
+  store.useContextCallback('isItemEqualToValue', isItemEqualToValue);
   store.useContextCallback('setValue', () => setValue);
-  store.useContextCallback('setOpen', () => setOpen);
   store.useContextCallback('handleScrollArrowVisibility', () => handleScrollArrowVisibility);
-  store.useContextCallback('onOpenChangeComplete', () => props.onOpenChangeComplete);
+  store.useContextCallback('syncHighlight', () => syncHighlight);
 
   // The prop bags must be in the store before the parts render. `useSyncedValues` writes in a
   // render effect, after all descendants have rendered.
   untrack(() => {
     store.update({
       popupProps: popupProps(),
-      triggerProps: mergedTriggerProps(),
+      activeTriggerProps: mergedTriggerProps(),
+      itemRoot: itemRoot(),
     });
   });
 
@@ -504,26 +585,32 @@ export function SelectRoot<Value, Multiple extends boolean | undefined = false>(
     get modal() {
       return modal();
     },
-    get multiple() {
-      return multiple();
+    get selectionMode() {
+      return (multiple() ? 'multiple' : 'single') as 'multiple' | 'single';
     },
-    get value() {
+    get disabled() {
+      return disabled();
+    },
+    get readOnly() {
+      return readOnly();
+    },
+    get required() {
+      return required();
+    },
+    get highlightItemOnHover() {
+      return highlightItemOnHover();
+    },
+    get selectedValue() {
       return value();
-    },
-    get open() {
-      return open();
-    },
-    get mounted() {
-      return mounted();
-    },
-    get transitionStatus() {
-      return transitionStatus();
     },
     get popupProps() {
       return popupProps();
     },
-    get triggerProps() {
+    get activeTriggerProps() {
       return mergedTriggerProps();
+    },
+    get itemRoot() {
+      return itemRoot();
     },
     get items() {
       return props.items;
@@ -542,21 +629,17 @@ export function SelectRoot<Value, Multiple extends boolean | undefined = false>(
     },
   });
 
-  const rootPropsContextValue: SelectRootPropsContextValue = {
-    disabled,
-    readOnly,
-    required,
-    multiple,
-    highlightItemOnHover,
-    itemProps,
-  };
-
   const inputRef = (el: HTMLInputElement | null) => {
     applyRef(props.inputRef, el);
     applyRef(validation.inputRef, el);
   };
 
   const hiddenInputName = () => (multiple() ? undefined : name());
+
+  const selection: SelectSelectionContextValue = {
+    value,
+    multiple,
+  };
 
   const hiddenInputExtraProps = createMemo(() =>
     validation.getValidationProps(disabled(), {
@@ -609,7 +692,7 @@ export function SelectRoot<Value, Multiple extends boolean | undefined = false>(
           }
         }
 
-        store.set('forceMount', true);
+        store.set('forceMounted', true);
         queueMicrotask(handleChange);
       },
     }),
@@ -617,23 +700,31 @@ export function SelectRoot<Value, Multiple extends boolean | undefined = false>(
 
   return (
     <SelectRootContext value={store}>
-      <SelectRootPropsContext value={rootPropsContextValue}>
-        <SelectFloatingContext value={floatingContext}>
-          <IsolateChildren>{props.children}</IsolateChildren>
-        </SelectFloatingContext>
-      </SelectRootPropsContext>
+      <SelectSelectionContext value={selection}>
+        <IsolateChildren>{props.children}</IsolateChildren>
+      </SelectSelectionContext>
       <input
         {...hiddenInputExtraProps()}
-        id={generatedId() && hiddenInputName() == null ? `${generatedId()}-hidden-input` : undefined}
+        id={
+          generatedId() && hiddenInputName() == null ? `${generatedId()}-hidden-input` : undefined
+        }
         form={props.form}
         name={hiddenInputName()}
+        type={getHiddenInputType(
+          setValidityData !== NOOP,
+          name(),
+          props.autoComplete,
+          required(),
+          props.inputRef,
+        )}
         autocomplete={props.autoComplete}
         value={serializedValue()}
         disabled={disabled()}
         required={required() && !(multiple() && hasSelectedValue())}
         readonly={readOnly()}
         ref={inputRef}
-        style={name() ? visuallyHiddenInput : visuallyHidden}
+        style={name() ? visuallyHiddenInput : visuallyHiddenInputPinned}
+        onInvalid={handleHiddenInputInvalid}
         tabindex={-1}
         aria-hidden="true"
       />
@@ -654,7 +745,30 @@ export function SelectRoot<Value, Multiple extends boolean | undefined = false>(
   );
 }
 
-type SelectValueType<Value, Multiple extends boolean | undefined> = Multiple extends true
+/**
+ * Groups all parts of the select.
+ * Doesn't render its own HTML element.
+ *
+ * Documentation: [Base UI Select](https://base-ui.com/react/components/select)
+ */
+export function SelectRoot<Value, Multiple extends boolean | undefined = false>(
+  props: SelectRoot.Props<Value, Multiple>,
+): JSX.Element {
+  const filter = useSelectFilterProviderContext();
+  if (filter === undefined) {
+    return <SelectRootInternal {...props} />;
+  }
+
+  const FilterRoot = filter.Root;
+  // Kept apart from the root's props, where the query's `value` would clash.
+  return <FilterRoot {...props} filterOptions={filter.options} />;
+}
+
+type SelectInputValue<Value, Multiple extends boolean | undefined> = Multiple extends true
+  ? readonly Value[]
+  : Value;
+
+type SelectOutputValue<Value, Multiple extends boolean | undefined> = Multiple extends true
   ? Value[]
   : Value;
 
@@ -709,6 +823,19 @@ export interface SelectRootProps<Value, Multiple extends boolean | undefined = f
    */
   highlightItemOnHover?: boolean | undefined;
   /**
+   * Callback fired when an item is highlighted or unhighlighted.
+   * Receives the highlighted item value (or `undefined` if no item is highlighted) and event details with a `reason` property describing why the highlight changed.
+   * The `reason` can be:
+   * - `'keyboard'`: the highlight changed due to keyboard navigation or typeahead.
+   * - `'pointer'`: the highlight changed due to pointer hovering. The event may be a `MouseEvent`
+   *   rather than a `PointerEvent`.
+   * - `'none'`: the highlight changed for another reason, such as filtering, the item list
+   *   changing, or the popup opening or closing.
+   */
+  onItemHighlighted?:
+    | ((itemValue: Value | undefined, eventDetails: SelectRoot.HighlightEventDetails) => void)
+    | undefined;
+  /**
    * Whether the select popup is initially open.
    *
    * To render a controlled select popup, use the `open` prop instead.
@@ -718,7 +845,8 @@ export interface SelectRootProps<Value, Multiple extends boolean | undefined = f
   /**
    * Event handler called when the select popup is opened or closed.
    */
-  onOpenChange?: ((open: boolean, eventDetails: SelectRootChangeEventDetails) => void) | undefined;
+  onOpenChange?:
+    ((open: boolean, eventDetails: SelectRootOpenChangeEventDetails) => void) | undefined;
   /**
    * Event handler called after any animations complete when the select popup is opened or closed.
    */
@@ -738,10 +866,12 @@ export interface SelectRootProps<Value, Multiple extends boolean | undefined = f
   modal?: boolean | undefined;
   /**
    * A ref to imperative actions.
-   * - `unmount`: Manually unmounts the select.
-   * Call this after any externally controlled closing animation finishes.
+   * - `unmount`: Ends the closing phase of the select after an externally controlled closing animation finishes.
+   * Call `preventUnmountOnClose()` in `onOpenChange` first, otherwise the select completes closing on its own.
+   * Whether it leaves the DOM is decided by `keepMounted` on the portal.
+   * - `close`: Closes the select imperatively when called.
    */
-  actionsRef?: RefObject<SelectRootActions | null> | undefined;
+  actionsRef?: RefObject<SelectRootActions> | undefined;
   /**
    * Data structure of the items rendered in the select popup.
    * When specified, `<Select.Value>` renders the label of the selected item instead of the raw value.
@@ -781,17 +911,17 @@ export interface SelectRootProps<Value, Multiple extends boolean | undefined = f
    *
    * To render a controlled select, use the `value` prop instead.
    */
-  defaultValue?: SelectValueType<Value, Multiple> | null | undefined;
+  defaultValue?: SelectInputValue<Value, Multiple> | null | undefined;
   /**
    * The value of the select. Use when controlled.
    */
-  value?: SelectValueType<Value, Multiple> | null | undefined;
+  value?: SelectInputValue<Value, Multiple> | null | undefined;
   /**
    * Event handler called when the value of the select changes.
    */
   onValueChange?:
     | ((
-        value: SelectValueType<Value, Multiple> | (Multiple extends true ? never : null),
+        value: SelectOutputValue<Value, Multiple> | (Multiple extends true ? never : null),
         eventDetails: SelectRootChangeEventDetails,
       ) => void)
     | undefined;
@@ -801,6 +931,7 @@ export interface SelectRootState {}
 
 export interface SelectRootActions {
   unmount: () => void;
+  close: () => void;
 }
 
 export type SelectRootChangeEventReason =
@@ -812,9 +943,29 @@ export type SelectRootChangeEventReason =
   | typeof REASONS.focusOut
   | typeof REASONS.listNavigation
   | typeof REASONS.cancelOpen
+  | typeof REASONS.imperativeAction
   | typeof REASONS.none;
 
+export type SelectRootOpenChangeEventDetails = SelectRootChangeEventDetails & {
+  /** Prevents the popup from unmounting until the `unmount` action is called. */
+  preventUnmountOnClose: () => void;
+};
+
 export type SelectRootChangeEventDetails = BaseUIChangeEventDetails<SelectRootChangeEventReason>;
+
+export type SelectRootHighlightEventReason =
+  typeof REASONS.keyboard | typeof REASONS.pointer | typeof REASONS.none;
+
+export type SelectRootHighlightEventDetails = BaseUIHighlightEventDetails<
+  SelectRootHighlightEventReason,
+  {
+    /**
+     * The index of the highlighted item among the rendered items, or `-1` when no item is
+     * highlighted. In a filterable select, only the items that match the query are rendered.
+     */
+    index: number;
+  }
+>;
 
 export namespace SelectRoot {
   export type Props<Value, Multiple extends boolean | undefined = false> = SelectRootProps<
@@ -825,4 +976,7 @@ export namespace SelectRoot {
   export type Actions = SelectRootActions;
   export type ChangeEventReason = SelectRootChangeEventReason;
   export type ChangeEventDetails = SelectRootChangeEventDetails;
+  export type OpenChangeEventDetails = SelectRootOpenChangeEventDetails;
+  export type HighlightEventReason = SelectRootHighlightEventReason;
+  export type HighlightEventDetails = SelectRootHighlightEventDetails;
 }

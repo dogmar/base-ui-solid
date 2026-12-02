@@ -117,8 +117,8 @@ describe('<Drawer.Popup />', () => {
 
     await waitFor(() => {
       expect(screen.getByTestId('popup')).toHaveFocus();
-      expect(screen.getByTestId('popup-input')).not.toHaveFocus();
     });
+    expect(screen.getByTestId('popup-input')).not.toHaveFocus();
   });
 
   it('leaves focus on the trigger when initial focus is disabled', async () => {
@@ -165,6 +165,47 @@ describe('<Drawer.Popup />', () => {
 
     fireEvent.keyDown(field, { key: 'a' });
     expect(handleKeyDown).toHaveBeenCalled();
+  });
+
+  describe('prop: id', () => {
+    it('sets a custom id that the trigger controls', async () => {
+      const { user } = await render(
+        <Drawer.Root>
+          <Drawer.Trigger>Open</Drawer.Trigger>
+          <Drawer.Portal>
+            <Drawer.Viewport>
+              <Drawer.Popup id="custom-popup" />
+            </Drawer.Viewport>
+          </Drawer.Portal>
+        </Drawer.Root>,
+      );
+
+      const trigger = screen.getByRole('button', { name: 'Open' });
+      await user.click(trigger);
+
+      expect(await screen.findByRole('dialog')).toHaveAttribute('id', 'custom-popup');
+      expect(trigger).toHaveAttribute('aria-controls', 'custom-popup');
+    });
+
+    it('keeps the generated id when undefined', async () => {
+      const { user } = await render(
+        <Drawer.Root>
+          <Drawer.Trigger>Open</Drawer.Trigger>
+          <Drawer.Portal>
+            <Drawer.Viewport>
+              <Drawer.Popup id={undefined} />
+            </Drawer.Viewport>
+          </Drawer.Portal>
+        </Drawer.Root>,
+      );
+
+      const trigger = screen.getByRole('button', { name: 'Open' });
+      await user.click(trigger);
+
+      const popup = await screen.findByRole('dialog');
+      expect(popup.id).not.toBe('');
+      expect(trigger).toHaveAttribute('aria-controls', popup.id);
+    });
   });
 
   it('applies a negative snap point offset to upward drawers', async () => {
@@ -332,11 +373,11 @@ describe('<Drawer.Popup />', () => {
       const childPopup = screen.getByTestId('child-popup');
 
       await waitFor(() => {
-        expect(childPopup.offsetHeight).toBeGreaterThan(childPopup.scrollHeight);
         expect(parentPopup.style.getPropertyValue('--drawer-frontmost-height')).toBe(
           `${childPopup.offsetHeight}px`,
         );
       });
+      expect(childPopup.offsetHeight).toBeGreaterThan(childPopup.scrollHeight);
     },
   );
 
@@ -444,6 +485,42 @@ describe('<Drawer.Popup />', () => {
     expect(parentPopup.style.getPropertyValue('--nested-drawers')).toBe('1');
     expect(parentPopup).toHaveAttribute('data-nested-drawer-open', '');
     expect(parentPopup.style.getPropertyValue('--drawer-frontmost-height')).toBe('100px');
+  });
+
+  it('keeps the parent nested state when a closed handle-backed nested drawer mounts', async () => {
+    const handle = Drawer.createHandle();
+
+    await render(
+      <Drawer.Root open modal={false}>
+        <Drawer.Portal>
+          <Drawer.Viewport>
+            <Drawer.Popup data-testid="parent-popup">
+              <Drawer.Root open modal={false}>
+                <Drawer.Portal>
+                  <Drawer.Viewport>
+                    <Drawer.Popup>Open child</Drawer.Popup>
+                  </Drawer.Viewport>
+                </Drawer.Portal>
+              </Drawer.Root>
+              {/* Must come after the open sibling so its layout effect runs last. */}
+              <Drawer.Root handle={handle} modal={false}>
+                <Drawer.Portal>
+                  <Drawer.Viewport>
+                    <Drawer.Popup>Closed child</Drawer.Popup>
+                  </Drawer.Viewport>
+                </Drawer.Portal>
+              </Drawer.Root>
+            </Drawer.Popup>
+          </Drawer.Viewport>
+        </Drawer.Portal>
+      </Drawer.Root>,
+    );
+
+    const parentPopup = screen.getByTestId('parent-popup');
+    await waitFor(() => {
+      expect(parentPopup).toHaveAttribute('data-nested-drawer-open');
+    });
+    expect(parentPopup.style.getPropertyValue('--nested-drawers')).toBe('1');
   });
 
   it('does not treat dialogs inside nested drawers as nested drawers', async () => {

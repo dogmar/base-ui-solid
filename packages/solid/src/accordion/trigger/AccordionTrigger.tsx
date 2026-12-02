@@ -4,9 +4,17 @@ import { triggerOpenStateMapping } from '../../utils/collapsibleOpenStateMapping
 import type { BaseUIComponentProps, NativeButtonProps } from '../../internals/types';
 import { useButton } from '../../internals/use-button';
 import { useCollapsibleRootContext } from '../../collapsible/root/CollapsibleRootContext';
+import type { StateAttributesMapping } from '../../internals/getStateAttributesProps';
 import type { AccordionItemState } from '../item/AccordionItem';
 import { useAccordionItemContext } from '../item/AccordionItemContext';
+import { accordionStateAttributesMapping } from '../item/stateAttributesMapping';
 import { useRenderElement } from '../../internals/useRenderElement';
+import { resolveRenderedId } from '../../internals/resolveRenderedId';
+
+const stateAttributesMapping: StateAttributesMapping<AccordionItemState> = {
+  ...accordionStateAttributesMapping,
+  ...triggerOpenStateMapping,
+};
 
 /**
  * A button that opens and closes the corresponding panel.
@@ -27,7 +35,6 @@ export function AccordionTrigger(componentProps: AccordionTrigger.Props): JSX.El
     'ref',
   );
 
-
   const collapsibleContext = useCollapsibleRootContext();
 
   const disabled = () => componentProps.disabled || collapsibleContext.disabled();
@@ -36,22 +43,32 @@ export function AccordionTrigger(componentProps: AccordionTrigger.Props): JSX.El
     get disabled() {
       return disabled();
     },
-    focusableWhenDisabled: true,
     get native() {
       return componentProps.nativeButton ?? true;
     },
   });
 
   const { defaultTriggerId, state, setTriggerId } = useAccordionItemContext();
-  const registeredId = () => componentProps.id || undefined;
-  const id = () => registeredId() ?? defaultTriggerId();
+  // The Solid `resolveRenderedId` ignores `render` (its element can't be introspected ahead of
+  // render, PORTING.md rule 26), so the prop isn't read here: a `render` getter would create a
+  // fresh element on every access.
+  const id = () =>
+    resolveRenderedId({ id: componentProps.id || undefined }, defaultTriggerId()) || undefined;
+  // `null` tells the panel that the rendered element has no id.
+  const registeredId = () => {
+    const resolved = id();
+    return resolved === defaultTriggerId() ? undefined : (resolved ?? null);
+  };
 
   createEffect(
     () => registeredId(),
     (currentRegisteredId) => {
-      setTriggerId((currentId) =>
-        currentRegisteredId ?? (currentId === null ? undefined : currentId),
-      );
+      setTriggerId((currentId) => {
+        if (currentRegisteredId !== undefined) {
+          return currentRegisteredId;
+        }
+        return currentId === null ? undefined : currentId;
+      });
       return () => {
         setTriggerId((currentId) => (currentId === currentRegisteredId ? null : currentId));
       };
@@ -73,11 +90,32 @@ export function AccordionTrigger(componentProps: AccordionTrigger.Props): JSX.El
     onClick: collapsibleContext.handleTrigger,
   };
 
+  const triggerState: AccordionTriggerState = {
+    get value() {
+      return state.value;
+    },
+    get orientation() {
+      return state.orientation;
+    },
+    get hidden() {
+      return state.hidden;
+    },
+    get index() {
+      return state.index;
+    },
+    get open() {
+      return state.open;
+    },
+    get disabled() {
+      return disabled();
+    },
+  };
+
   return useRenderElement('button', componentProps, {
-    state,
+    state: triggerState,
     ref: buttonRef,
     props: [props, elementProps, getButtonProps],
-    stateAttributesMapping: triggerOpenStateMapping,
+    stateAttributesMapping,
   });
 }
 

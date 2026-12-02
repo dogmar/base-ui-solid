@@ -78,8 +78,7 @@ export function useCheckboxGroupParent(
         (v) => !disabledStatesRef.current!.get(v) || uncontrolledState.includes(v),
       );
 
-      const allOnOrOff =
-        uncontrolledState.length === all.length || uncontrolledState.length === 0;
+      const allOnOrOff = uncontrolledState.length === all.length || uncontrolledState.length === 0;
 
       if (allOnOrOff) {
         if (currentValue.length === all.length) {

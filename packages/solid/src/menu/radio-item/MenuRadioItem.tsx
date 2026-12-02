@@ -1,5 +1,6 @@
-import { omit, untrack } from 'solid-js';
+import { omit, Show, untrack } from 'solid-js';
 import type { JSX } from '@solidjs/web';
+import { useMenuFilterItem } from '../filter-root/MenuFilterContext';
 import { NOOP } from '../../base-utils/empty';
 import { useMenuRootContext } from '../root/MenuRootContext';
 import { useRenderElement } from '../../internals/useRenderElement';
@@ -10,19 +11,15 @@ import { MenuRadioItemContext } from './MenuRadioItemContext';
 import { itemMapping } from '../utils/stateAttributesMapping';
 import { useCompositeListItem } from '../../internals/composite/list/useCompositeListItem';
 import { REGULAR_ITEM, useMenuItem } from '../item/useMenuItem';
-import { useMenuPositionerContext } from '../positioner/MenuPositionerContext';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
 import type { MenuRoot } from '../root/MenuRoot';
 import { mergeProps } from '../../merge-props';
 
 /**
- * A menu item that works like a radio button in a given group.
- * Renders a `<div>` element.
- *
- * Documentation: [Base UI Menu](https://base-ui.com/react/components/menu)
+ * @internal
  */
-export function MenuRadioItem(componentProps: MenuRadioItem.Props): JSX.Element {
+export function MenuRadioItemPlain(componentProps: MenuRadioItem.Props): JSX.Element {
   const elementProps = omit(
     componentProps,
     'render',
@@ -44,11 +41,11 @@ export function MenuRadioItem(componentProps: MenuRadioItem.Props): JSX.Element 
       return componentProps.label;
     },
   });
-  const menuPositionerContext = useMenuPositionerContext(true);
   const id = useBaseUiId(() => componentProps.id as string | undefined);
 
   const { store } = useMenuRootContext();
   const highlighted = store.useState('isActive', listItem.index);
+  const nodeId = store.useState('popupNodeId');
   const itemProps = store.useState('itemProps');
 
   const radioGroupContext = useMenuRadioGroupContext();
@@ -76,7 +73,7 @@ export function MenuRadioItem(componentProps: MenuRadioItem.Props): JSX.Element 
       return componentProps.nativeButton ?? false;
     },
     get nodeId() {
-      return menuPositionerContext?.context.nodeId();
+      return nodeId();
     },
     itemMetadata: REGULAR_ITEM,
   });
@@ -98,7 +95,10 @@ export function MenuRadioItem(componentProps: MenuRadioItem.Props): JSX.Element 
       preventUnmountOnClose: NOOP,
     }) as MenuRoot.ChangeEventDetails;
 
-    radioGroupContext.setValue(untrack(() => componentProps.value), details);
+    radioGroupContext.setValue(
+      untrack(() => componentProps.value),
+      details,
+    );
   }
 
   return (
@@ -121,6 +121,27 @@ export function MenuRadioItem(componentProps: MenuRadioItem.Props): JSX.Element 
         ref: [itemRef, listItem.ref],
       })}
     </MenuRadioItemContext>
+  );
+}
+
+/**
+ * A menu item that works like a radio button in a given group.
+ * Renders a `<div>` element.
+ *
+ * Documentation: [Base UI Menu](https://base-ui.com/react/components/menu)
+ */
+export function MenuRadioItem(componentProps: MenuRadioItem.Props): JSX.Element {
+  const filterItem = useMenuFilterItem(componentProps);
+
+  if (filterItem === null) {
+    return <MenuRadioItemPlain {...componentProps} />;
+  }
+
+  const plainProps = omit(componentProps, 'ref');
+  return (
+    <Show when={filterItem.visible()}>
+      <MenuRadioItemPlain {...plainProps} ref={filterItem.ref} />
+    </Show>
   );
 }
 
@@ -156,7 +177,8 @@ export interface MenuRadioItemProps
    */
   disabled?: boolean | undefined;
   /**
-   * Overrides the text label to use when the item is matched during keyboard text navigation.
+   * Overrides the text used for keyboard text navigation and filtering.
+   * Falls back to the rendered text when not provided.
    */
   label?: string | undefined;
   /**

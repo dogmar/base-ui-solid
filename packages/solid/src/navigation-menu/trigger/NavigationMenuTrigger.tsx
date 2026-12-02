@@ -12,27 +12,21 @@ import type { JSX } from '@solidjs/web';
 import { addEventListener } from '../../base-utils/addEventListener';
 import { ownerWindow } from '../../base-utils/owner';
 import { EMPTY_OBJECT } from '../../base-utils/empty';
+import { closest, contains } from '../../base-utils/shadowDom';
+import { safePolygon } from '../../utils/popups/interactions/safePolygon';
+import { useClick } from '../../utils/popups/interactions/useClick';
+import { useFloatingRootStore } from '../../utils/popups/floating-root/useFloatingRootStore';
+import { usePopupTree } from '../../utils/popups/tree/PopupTree';
+import { useHoverTriggerInteraction } from '../../utils/popups/interactions/useHoverTriggerInteraction';
+import { getHoverIntent } from '../../utils/popups/interactions/hoverIntent';
 import {
-  safePolygon,
-  useClick,
-  useFloatingRootContext,
-  useFloatingTree,
-  useHoverReferenceInteraction,
-} from '../../floating-ui-react';
-import {
-  applySafePolygonPointerEventsMutation,
-  clearSafePolygonPointerEventsMutation,
-  useHoverInteractionSharedState,
-} from '../../floating-ui-react/hooks/useHoverInteractionSharedState';
-import {
-  contains,
-  getTabbableAfterElement,
+  getTabbableNearElement,
   getNextTabbable,
   getPreviousTabbable,
   isOutsideEvent,
-  stopEvent,
-} from '../../floating-ui-react/utils';
-import type { HandleCloseContextBase } from '../../floating-ui-react/hooks/useHoverShared';
+} from '../../utils/popups/focus/tabbable';
+import { stopEvent } from '../../utils/popups/event';
+import type { HandleCloseContextBase } from '../../utils/popups/interactions/useHoverShared';
 import type { BaseUIComponentProps, NativeButtonProps, HTMLProps } from '../../internals/types';
 import { useNavigationMenuItemContext } from '../item/NavigationMenuItemContext';
 import {
@@ -42,8 +36,8 @@ import {
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
 import { ownerVisuallyHidden, PATIENT_CLICK_THRESHOLD } from '../../internals/constants';
-import { FocusGuard } from '../../utils/FocusGuard';
-import { pressableTriggerOpenStateMapping } from '../../utils/popupStateMapping';
+import { FocusGuard } from '../../utils/popups/focus/FocusGuard';
+import { pressableTriggerOpenStateMapping } from '../../utils/popups/popupStateMapping';
 import { TransitionStatusDataAttributes } from '../../internals/stateAttributesMapping';
 import { isOutsideMenuEvent } from '../utils/isOutsideMenuEvent';
 import { CompositeItem } from '../../internals/composite/item/CompositeItem';
@@ -93,7 +87,7 @@ export function NavigationMenuTrigger(componentProps: NavigationMenuTrigger.Prop
     open,
     positionerElement,
     setActivationDirection,
-    setFloatingRootContext,
+    setFloatingRootStore,
     popupElement,
     viewportElement,
     transitionStatus,
@@ -113,7 +107,7 @@ export function NavigationMenuTrigger(componentProps: NavigationMenuTrigger.Prop
   } = useNavigationMenuRootContext();
   const { value: itemValue } = useNavigationMenuItemContext();
   const nodeId = useNavigationMenuTreeContext();
-  const tree = useFloatingTree();
+  const tree = usePopupTree();
   const dismissProps = useNavigationMenuDismissContext();
   const direction = useDirection();
 
@@ -143,9 +137,9 @@ export function NavigationMenuTrigger(componentProps: NavigationMenuTrigger.Prop
   // handlers run before `useClick`'s) to preserve those semantics.
   let isActiveItemBeforeEvent = false;
   const interactionsEnabled = () => (positionerElement() != null || value() == null) && !disabled();
-  const hoverFloatingElement = () => positionerElement() || viewportElement();
+  const hoverPopupElement = () => positionerElement() || viewportElement();
   const hoverInteractionsEnabled = () =>
-    (hoverFloatingElement() != null || value() == null) && !disabled();
+    (hoverPopupElement() != null || value() == null) && !disabled();
 
   const runOnceAnimationsFinish = useAnimationsFinished({
     get current() {
@@ -378,7 +372,12 @@ export function NavigationMenuTrigger(componentProps: NavigationMenuTrigger.Prop
       positionerElement: positionerElement(),
     }),
     (current) => {
-      if (!current.open || !current.isActiveItem || !current.popupElement || !current.positionerElement) {
+      if (
+        !current.open ||
+        !current.isActiveItem ||
+        !current.popupElement ||
+        !current.positionerElement
+      ) {
         return undefined;
       }
 
@@ -465,7 +464,12 @@ export function NavigationMenuTrigger(componentProps: NavigationMenuTrigger.Prop
       transitionStatus: transitionStatus(),
     }),
     (current) => {
-      if (untrack(isActiveItem) && current.open && current.popupElement && current.positionerElement) {
+      if (
+        untrack(isActiveItem) &&
+        current.open &&
+        current.popupElement &&
+        current.positionerElement
+      ) {
         if (skipAutoSizeSyncRef.current) {
           skipAutoSizeSyncRef.current = false;
           return;
@@ -479,7 +483,7 @@ export function NavigationMenuTrigger(componentProps: NavigationMenuTrigger.Prop
 
   function handleOpenChange(
     nextOpen: boolean,
-    eventDetails: NavigationMenuRoot.ChangeEventDetails,
+    eventDetails: Omit<NavigationMenuRoot.ChangeEventDetails, 'preventUnmountOnClose'>,
   ) {
     const isHover = eventDetails.reason === REASONS.triggerHover;
 
@@ -521,39 +525,35 @@ export function NavigationMenuTrigger(componentProps: NavigationMenuTrigger.Prop
     }
   }
 
-  const context = useFloatingRootContext({
+  const floatingRootStore = useFloatingRootStore({
     get open() {
       return open();
     },
     onOpenChange: handleOpenChange,
     elements: {
-      get reference() {
+      get anchor() {
         return triggerElement();
       },
-      get floating() {
-        return hoverFloatingElement();
+      get positionerElement() {
+        return hoverPopupElement();
       },
     },
+    nodeId,
   });
 
-  const hoverInteractionState = useHoverInteractionSharedState(context);
+  const hoverIntent = getHoverIntent(floatingRootStore);
   const shouldBlockSafePolygonPointerEvents = () => pointerType() !== 'touch';
 
   createEffect(
     () => open(),
     (isOpen) => {
       if (!isOpen) {
-        context.context.dataRef.current.openEvent = undefined;
-        hoverInteractionState.pointerType = undefined;
-        hoverInteractionState.interactedInside = false;
-        hoverInteractionState.restTimeoutPending = false;
-        hoverInteractionState.openChangeTimeout.clear();
-        hoverInteractionState.restTimeout.clear();
+        floatingRootStore.context.openEvent = undefined;
+        hoverIntent.reset();
+        hoverIntent.cancelPendingOpen();
       }
 
-      return () => {
-        clearSafePolygonPointerEventsMutation(hoverInteractionState);
-      };
+      return hoverIntent.restoreOutsidePointerEvents;
     },
   );
 
@@ -562,15 +562,14 @@ export function NavigationMenuTrigger(componentProps: NavigationMenuTrigger.Prop
       !nested ||
       untrack(positionerElement) ||
       !triggerElementRef.current ||
-      !untrack(hoverFloatingElement)
+      !untrack(hoverPopupElement)
     ) {
       return null;
     }
 
     return getHandleCloseContext(
       triggerElementRef.current,
-      untrack(hoverFloatingElement) as HTMLElement,
-      nodeId,
+      untrack(hoverPopupElement) as HTMLElement,
     );
   };
 
@@ -579,10 +578,10 @@ export function NavigationMenuTrigger(componentProps: NavigationMenuTrigger.Prop
       return null;
     }
 
-    return triggerElementRef.current?.closest('ul') ?? null;
+    return closest(triggerElementRef.current, 'ul');
   }
 
-  const hoverProps = useHoverReferenceInteraction(context, {
+  const hoverProps = useHoverTriggerInteraction(floatingRootStore, {
     get enabled() {
       return hoverInteractionsEnabled();
     },
@@ -603,7 +602,7 @@ export function NavigationMenuTrigger(componentProps: NavigationMenuTrigger.Prop
     getHandleCloseContext: getInlineHandleCloseContext,
   });
 
-  const click = useClick(context, {
+  const click = useClick(floatingRootStore, {
     get enabled() {
       return interactionsEnabled();
     },
@@ -620,7 +619,7 @@ export function NavigationMenuTrigger(componentProps: NavigationMenuTrigger.Prop
     () => ({ isActiveItem: isActiveItem(), triggerElement: triggerElement() }),
     (current) => {
       if (current.isActiveItem) {
-        setFloatingRootContext(context);
+        setFloatingRootStore(floatingRootStore);
         prevTriggerElementRef.current = current.triggerElement;
       }
     },
@@ -642,10 +641,7 @@ export function NavigationMenuTrigger(componentProps: NavigationMenuTrigger.Prop
 
       if (currentOrientation === 'horizontal' && nextTriggerRect.left !== prevTriggerRect.left) {
         setActivationDirection(isMovingRight ? 'right' : 'left');
-      } else if (
-        currentOrientation === 'vertical' &&
-        nextTriggerRect.top !== prevTriggerRect.top
-      ) {
+      } else if (currentOrientation === 'vertical' && nextTriggerRect.top !== prevTriggerRect.top) {
         setActivationDirection(isMovingDown ? 'down' : 'up');
       }
     }
@@ -654,7 +650,7 @@ export function NavigationMenuTrigger(componentProps: NavigationMenuTrigger.Prop
     // `click` -> `hover` on new trigger -> `hover` back to old trigger doesn't unexpectedly
     // cause the popup to remain stuck open when leaving the old trigger.
     if (event.type !== 'click' && currentValue != null) {
-      context.context.dataRef.current.openEvent = undefined;
+      floatingRootStore.context.openEvent = undefined;
     }
 
     if (currentPointerType === 'touch' && event.type !== 'click') {
@@ -678,16 +674,16 @@ export function NavigationMenuTrigger(componentProps: NavigationMenuTrigger.Prop
       event.type === 'mouseenter' &&
       untrack(shouldBlockSafePolygonPointerEvents) &&
       (!nested || !untrack(positionerElement)) &&
-      untrack(hoverFloatingElement)
+      untrack(hoverPopupElement)
     ) {
-      const floatingEl = untrack(hoverFloatingElement) as HTMLElement;
+      const floatingEl = untrack(hoverPopupElement) as HTMLElement;
       const applyPointerEventsMutation = () => {
         const scopeElement = getScope() ?? currentTarget.ownerDocument.body;
 
-        applySafePolygonPointerEventsMutation(hoverInteractionState, {
+        hoverIntent.blockOutsidePointerEvents({
           scopeElement,
-          referenceElement: currentTarget,
-          floatingElement: floatingEl,
+          triggerElement: currentTarget,
+          positionerElement: floatingEl,
         });
       };
 
@@ -749,7 +745,7 @@ export function NavigationMenuTrigger(componentProps: NavigationMenuTrigger.Prop
   function handleTriggerPointerDown(event: PointerEvent) {
     isActiveItemBeforeEvent = untrack(isActiveItem);
     handleSetPointerType(event);
-    clearSafePolygonPointerEventsMutation(hoverInteractionState);
+    hoverIntent.restoreOutsidePointerEvents();
   }
 
   const defaultProps: HTMLProps = {
@@ -773,7 +769,7 @@ export function NavigationMenuTrigger(componentProps: NavigationMenuTrigger.Prop
     },
     onMouseLeave() {
       if (untrack(value) == null) {
-        clearSafePolygonPointerEventsMutation(hoverInteractionState);
+        hoverIntent.restoreOutsidePointerEvents();
       }
     },
     onKeyDown(event: KeyboardEvent) {
@@ -822,7 +818,7 @@ export function NavigationMenuTrigger(componentProps: NavigationMenuTrigger.Prop
     },
   });
 
-  const referenceElement = hoverFloatingElement;
+  const referenceElement = hoverPopupElement;
 
   return (
     <IsolateChildren>
@@ -880,7 +876,7 @@ export function NavigationMenuTrigger(componentProps: NavigationMenuTrigger.Prop
                 nextTabbable &&
                 contains(reference, nextTabbable)
               ) {
-                nextTabbable = getTabbableAfterElement(afterInsideRef.current);
+                nextTabbable = getTabbableNearElement(afterInsideRef.current, 1);
               }
 
               nextTabbable?.focus();
@@ -925,11 +921,11 @@ export namespace NavigationMenuTrigger {
 }
 
 function getPlacementFromElements(
-  domReferenceElement: Element,
-  floatingElement: HTMLElement,
+  anchorElement: Element,
+  positionerElement: HTMLElement,
 ): 'top' | 'bottom' | 'left' | 'right' {
-  const referenceRect = domReferenceElement.getBoundingClientRect();
-  const floatingRect = floatingElement.getBoundingClientRect();
+  const referenceRect = anchorElement.getBoundingClientRect();
+  const floatingRect = positionerElement.getBoundingClientRect();
   const referenceCenterX = referenceRect.left + referenceRect.width / 2;
   const referenceCenterY = referenceRect.top + referenceRect.height / 2;
   const floatingCenterX = floatingRect.left + floatingRect.width / 2;
@@ -945,16 +941,14 @@ function getPlacementFromElements(
 }
 
 function getHandleCloseContext(
-  domReferenceElement: Element,
-  floatingElement: HTMLElement,
-  nodeId: string | undefined,
+  anchorElement: Element,
+  positionerElement: HTMLElement,
 ): HandleCloseContextBase {
   return {
-    placement: () => getPlacementFromElements(domReferenceElement, floatingElement),
+    placement: () => getPlacementFromElements(anchorElement, positionerElement),
     elements: {
-      domReference: () => domReferenceElement,
-      floating: () => floatingElement,
+      domReference: () => anchorElement,
+      floating: () => positionerElement,
     },
-    nodeId: () => nodeId,
   };
 }

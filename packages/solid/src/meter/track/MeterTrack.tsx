@@ -1,7 +1,7 @@
 import { omit } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import type { MeterRootState } from '../root/MeterRoot';
-import { BaseUIComponentProps } from '../../internals/types';
+import type { BaseUIComponentProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
 
 /**

@@ -2,18 +2,18 @@ import { createMemo, omit, untrack, Show } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { usePreviewCardRootContext } from '../root/PreviewCardContext';
 import type { BaseUIComponentProps } from '../../internals/types';
-import { triggerOpenStateMapping } from '../../utils/popupStateMapping';
+import { triggerOpenStateMapping } from '../../utils/popups/popupStateMapping';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { useBaseUiId } from '../../internals/useBaseUiId';
-import { PreviewCardHandle } from '../store/PreviewCardHandle';
+import type { PreviewCardHandle } from '../store/PreviewCardHandle';
 import type { PreviewCardHandleStore } from '../store/PreviewCardStore';
-import {
-  getInlineRectTriggerProps,
-  usePopupHandleStore,
-  useTriggerDataForwarding,
-} from '../../utils/popups';
+import { getInlineRectTriggerProps } from '../../utils/popups/inlineRect';
+import { usePopupHandleStore } from '../../utils/popups/usePopupHandleStore';
+import { useTriggerDataForwarding } from '../../utils/popups/popupStoreUtils';
 import { CLOSE_DELAY, OPEN_DELAY } from '../utils/constants';
-import { safePolygon, useFocus, useHoverReferenceInteraction } from '../../floating-ui-react';
+import { safePolygon } from '../../utils/popups/interactions/safePolygon';
+import { useFocus } from '../../utils/popups/interactions/useFocus';
+import { useHoverTriggerInteraction } from '../../utils/popups/interactions/useHoverTriggerInteraction';
 import { mergeProps } from '../../merge-props';
 import { createRef } from '../../solid-utils/refs';
 import { IsolateChildren } from '../../solid-utils/isolateChildren';
@@ -80,7 +80,6 @@ function PreviewCardTriggerImpl<Payload>(
   const thisTriggerId = useBaseUiId(() => componentProps.id as string | undefined);
   const isTriggerActive = store.useState('isTriggerActive', thisTriggerId);
   const isOpenedByThisTrigger = store.useState('isOpenedByTrigger', thisTriggerId);
-  const floatingRootContext = store.state.floatingRootContext;
   const inlineRectCoordsRef = store.context.inlineRectCoordsRef;
 
   const triggerElementRef = createRef<Element>();
@@ -102,7 +101,7 @@ function PreviewCardTriggerImpl<Payload>(
     },
   );
 
-  const hoverProps = useHoverReferenceInteraction(floatingRootContext, {
+  const hoverProps = useHoverTriggerInteraction(store, {
     mouseOnly: true,
     move: false,
     handleClose: safePolygon(),
@@ -111,10 +110,9 @@ function PreviewCardTriggerImpl<Payload>(
     get isActiveTrigger() {
       return isTriggerActive();
     },
-    isClosing: () => store.select('transitionStatus') === 'ending',
   });
 
-  const focusProps = useFocus(floatingRootContext, {
+  const focusProps = useFocus(store, {
     delay: () => untrack(delayWithDefault),
   });
 

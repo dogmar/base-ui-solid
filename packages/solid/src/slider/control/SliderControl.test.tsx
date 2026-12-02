@@ -246,4 +246,92 @@ describe('<Slider.Control />', () => {
 
     unmount();
   });
+  it('preserves single-element array values on track press', async () => {
+    const onValueChange = vi.fn();
+    const onValueCommitted = vi.fn();
+
+    render(() => (
+      <Slider.Root
+        defaultValue={[25]}
+        onValueChange={onValueChange}
+        onValueCommitted={onValueCommitted}
+      >
+        <Slider.Control data-testid="control">
+          <Slider.Thumb />
+        </Slider.Control>
+      </Slider.Root>
+    ));
+    await settle();
+
+    const control = screen.getByTestId('control');
+    vi.spyOn(control, 'getBoundingClientRect').mockImplementation(getHorizontalSliderRect);
+    Object.defineProperties(control, {
+      setPointerCapture: { configurable: true, value: vi.fn() },
+      hasPointerCapture: { configurable: true, value: () => false },
+    });
+
+    fireEvent.pointerDown(control, { button: 0, buttons: 1, clientX: 50 });
+    fireEvent.pointerUp(document.body, { buttons: 0, clientX: 50 });
+    await settle();
+
+    expect(onValueChange.mock.calls[0][0]).toEqual([50]);
+    expect(onValueCommitted.mock.calls[0][0]).toEqual([50]);
+  });
+
+  describe('cancelled gestures', () => {
+    it.each([{ pointerType: 'mouse' }, { pointerType: 'pen' }])(
+      'commits and ends a $pointerType drag on pointercancel',
+      async ({ pointerType }) => {
+        const onValueChange = vi.fn();
+        const onValueCommitted = vi.fn();
+
+        render(() => (
+          <>
+            <Slider.Root
+              defaultValue={20}
+              onValueChange={onValueChange}
+              onValueCommitted={onValueCommitted}
+            >
+              <Slider.Control data-testid="control">
+                <Slider.Thumb />
+              </Slider.Control>
+            </Slider.Root>
+            <div data-testid="elsewhere" />
+          </>
+        ));
+        await settle();
+
+        const control = screen.getByTestId('control');
+        const elsewhere = screen.getByTestId('elsewhere');
+        vi.spyOn(control, 'getBoundingClientRect').mockImplementation(getHorizontalSliderRect);
+        Object.defineProperties(control, {
+          setPointerCapture: { configurable: true, value: vi.fn() },
+          hasPointerCapture: { configurable: true, value: () => false },
+          releasePointerCapture: { configurable: true, value: vi.fn() },
+        });
+        const pointer = { pointerId: 7, pointerType };
+
+        fireEvent.pointerDown(control, { ...pointer, button: 0, buttons: 1, clientX: 40 });
+        fireEvent.pointerMove(document.body, { ...pointer, buttons: 1, clientX: 70 });
+        await settle();
+        expect(control).toHaveAttribute('data-dragging', '');
+
+        fireEvent.pointerCancel(document.body, pointer);
+        await settle();
+
+        expect(onValueCommitted.mock.calls.length).toBe(1);
+        expect(onValueCommitted.mock.calls[0][0]).toBe(70);
+        expect(control).not.toHaveAttribute('data-dragging');
+
+        onValueChange.mockClear();
+        fireEvent.pointerDown(elsewhere, { ...pointer, button: 0, buttons: 1, clientX: 90 });
+        fireEvent.pointerMove(elsewhere, { ...pointer, buttons: 1, clientX: 90 });
+        fireEvent.pointerUp(elsewhere, { ...pointer, buttons: 0, clientX: 90 });
+        await settle();
+
+        expect(onValueChange).not.toHaveBeenCalled();
+        expect(onValueCommitted.mock.calls.length).toBe(1);
+      },
+    );
+  });
 });

@@ -9,7 +9,15 @@ import { useRenderElement } from '../internals/useRenderElement';
  * Documentation: [Base UI Separator](https://base-ui.com/react/components/separator)
  */
 export function Separator(componentProps: Separator.Props) {
-  const elementProps = omit(componentProps, 'className', 'class', 'render', 'orientation', 'style', 'ref');
+  const elementProps = omit(
+    componentProps,
+    'className',
+    'class',
+    'render',
+    'orientation',
+    'style',
+    'ref',
+  );
 
   const orientation = () => componentProps.orientation ?? 'horizontal';
 

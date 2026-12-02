@@ -3,53 +3,53 @@ import {
   createEffect,
   createRenderEffect,
   createSignal,
-  onCleanup,
   untrack,
   Show,
   For,
 } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { EMPTY_ARRAY, EMPTY_OBJECT } from '../../base-utils/empty';
+import { activeElement, closest, contains, getTarget } from '../../base-utils/shadowDom';
 import { isHTMLElement } from '@floating-ui/utils/dom';
-import {
-  getOverflowAncestors,
-  useDismiss,
-  useFloatingRootContext,
-  useListNavigation,
-  useClick,
-  type ElementProps,
-} from '../../floating-ui-react';
-import { gridNavigation } from '../../floating-ui-react/hooks/gridNavigation';
-import { contains, getTarget } from '../../floating-ui-react/utils';
+import { getOverflowAncestors } from '@floating-ui/dom';
+import type { ElementProps } from '../../utils/popups/types';
+import { useDismiss } from '../../utils/popups/interactions/useDismiss';
+import { useSingleAnchorPopupRoot } from '../../utils/popups/popupRoot';
+import { createInitialPopupStoreState, createPopupStoreContext } from '../../utils/popups/store';
+import { useListNavigation } from '../../utils/popups/interactions/useListNavigation';
+import { useClick } from '../../utils/popups/interactions/useClick';
+import { gridNavigation } from '../../utils/popups/interactions/gridNavigation';
 import {
   createChangeEventDetails,
   createGenericEventDetails,
-  type BaseUIChangeEventDetails,
-  type BaseUIGenericEventDetails,
+} from '../../internals/createBaseUIEventDetails';
+import type {
+  BaseUIChangeEventDetails,
+  BaseUIHighlightEventDetails,
 } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
+import { getHighlightReason } from '../../utils/getHighlightReason';
 import {
-  ComboboxFloatingContext,
   ComboboxDerivedItemsContext,
   ComboboxHasItemsContext,
   ComboboxRootContext,
   ComboboxInputValueContext,
 } from './ComboboxRootContext';
-import { selectors, type ComboboxStoreContext, type State as StoreState } from '../store';
-import { useOpenChangeComplete } from '../../internals/useOpenChangeComplete';
+import { ComboboxStore, selectors } from '../store';
+import type { ComboboxStoreContext, State as StoreState } from '../store';
+import { FOCUSABLE_POPUP_PROPS } from '../../utils/popups/popupStoreUtils';
 import { useFieldRootContext } from '../../internals/field-root-context/FieldRootContext';
 import { useRegisterFieldControl } from '../../internals/field-register-control/useRegisterFieldControl';
 import { useFormContext } from '../../internals/form-context/FormContext';
 import { useLabelableId } from '../../internals/labelable-provider/useLabelableId';
 import { createCollatorItemFilter, type FilterItemToString } from './utils';
 import { useCoreFilter } from './utils/useFilter';
-import { useTransitionStatus } from '../../internals/useTransitionStatus';
-import { useOpenInteractionType } from '../../utils/useOpenInteractionType';
+import { useOpenInteractionType } from '../../utils/popups/interactions/useOpenInteractionType';
 import { isScrollableY } from '../../utils/scrollable';
 import type { BaseUIEvent, HTMLProps } from '../../internals/types';
 import { useValueChanged } from '../../internals/useValueChanged';
 import { NOOP } from '../../internals/noop';
-import { FOCUSABLE_POPUP_PROPS } from '../../utils/popups';
+import { getHiddenInputType } from '../../internals/getHiddenInputType';
 import { mergeProps } from '../../merge-props';
 import {
   stringifyAsLabel,
@@ -61,6 +61,7 @@ import {
 import {
   compareItemEquality,
   defaultItemEquality,
+  findItemIndex,
   findSelectionIndex,
   isSelectedValueDirty,
   removeItem,
@@ -68,15 +69,15 @@ import {
 } from '../../internals/itemEquality';
 import { INITIAL_LAST_HIGHLIGHT, NO_ACTIVE_VALUE } from './utils/constants';
 import { useDirection } from '../../internals/direction-context/DirectionContext';
+import { handleHiddenInputInvalid } from '../../internals/handleHiddenInputInvalid';
 import {
   findCollectionItem,
   type ComboboxItemCollection,
   type ItemCollection,
 } from '../items/itemCollection';
-import { Store } from '../../solid-utils/store';
 import { useControlled } from '../../solid-utils/useControlled';
 import { applyRef, createRef, type RefInput, type RefObject } from '../../solid-utils/refs';
-import { visuallyHidden, visuallyHiddenInput } from '../../solid-utils/visuallyHidden';
+import { visuallyHiddenInput, visuallyHiddenInputPinned } from '../../solid-utils/visuallyHidden';
 import { IsolateChildren } from '../../solid-utils/isolateChildren';
 
 type InternalAriaComboboxProps<Value, Mode extends SelectionMode, Item = Value> = AriaComboboxProps<
@@ -131,6 +132,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     setFocused,
     validationMode,
     validation,
+    setValidityData,
   } = useFieldRootContext();
 
   const direction = useDirection();
@@ -249,10 +251,10 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
   const labelsRef = { current: [] as Array<string | null> };
   const popupRef = createRef<HTMLDivElement>();
   const inputRef = createRef<HTMLInputElement>();
+  const hiddenInputElementRef = createRef<HTMLInputElement>();
   const startDismissRef = createRef<HTMLSpanElement>();
   const endDismissRef = createRef<HTMLSpanElement>();
   const emptyRef = createRef<HTMLDivElement>();
-  const keyboardActiveRef = { current: true };
   const hadInputClearRef = { current: false };
   const chipsContainerRef = createRef<HTMLDivElement>();
   const clearRef = createRef<HTMLButtonElement>();
@@ -264,6 +266,9 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     current: null as null | {
       hasQuery: boolean;
       selection?: boolean | undefined;
+      // The value a selection-driven clear just added, so the restore can keep it
+      // highlighted instead of returning to the open anchor.
+      toggledValue?: any;
     },
   };
 
@@ -337,12 +342,118 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     state: 'inputValue',
   });
 
-  const [open, setOpenUnwrapped] = useControlled({
-    controlled: () => props.open,
-    default: untrack(() => props.defaultOpen ?? false),
-    name: 'Combobox',
-    state: 'open',
-  });
+  // Support composing the Dialog component around an inline combobox: its transitions wait for
+  // the dialog's animations. The Root hook runs before `resolvedPopupRef` below can be computed, so
+  // the transitions read the element through this ref, which is pointed at it after the store is
+  // created.
+  const animatedPopupRef = {
+    target: popupRef as RefObject<HTMLElement>,
+    get current() {
+      return this.target.current;
+    },
+    set current(_value: HTMLElement | null) {
+      // Derived ref; writes are ignored.
+    },
+  };
+
+  const { store, open, transitionStatus } = useSingleAnchorPopupRoot(
+    {
+      get open() {
+        return props.open;
+      },
+      get defaultOpen() {
+        return props.defaultOpen;
+      },
+      // `handleOpenChange` calls `props.onOpenChange` with the Root's own handling around it.
+      onOpenChange: (nextOpen: boolean, eventDetails: AriaCombobox.OpenChangeEventDetails) =>
+        // eslint-disable-next-line @typescript-eslint/no-use-before-define
+        handleOpenChange(nextOpen, eventDetails),
+      get onOpenChangeComplete() {
+        return props.onOpenChangeComplete;
+      },
+      get actionsRef() {
+        return props.actionsRef;
+      },
+    },
+    (initialState, defaultPopupId) =>
+      new ComboboxStore(
+        untrack(() => ({
+          ...createInitialPopupStoreState(defaultPopupId),
+          ...initialState,
+          id: id(),
+          labelId: undefined,
+          selectedValue: selectedValue(),
+          items: storeItems(),
+          selectionMode: selectionMode(),
+          name: name(),
+          form: props.form,
+          disabled: disabled(),
+          readOnly: readOnly(),
+          required: required(),
+          grid: grid(),
+          virtualized: virtualized(),
+          openOnInputClick: openOnInputClick(),
+          itemToStringLabel: itemToStringLabel(),
+          isItemEqualToValue: isItemEqualToValue(),
+          modal: modal(),
+          autoHighlight: autoHighlightMode(),
+          submitOnItemClick: submitOnItemClick(),
+          hasInputValue: hasInputValue(),
+          forceMounted: false,
+          inline: inlineProp,
+          activeIndex: null,
+          selectedIndex: null,
+          listProps: {} as HTMLProps,
+          inputProps: {} as HTMLProps,
+          itemRoot: {
+            props: EMPTY_OBJECT as HTMLProps,
+            id: id(),
+            selectionMode: selectionMode(),
+            disabled: disabled(),
+            readOnly: readOnly(),
+            isItemEqualToValue: isItemEqualToValue(),
+          },
+          listElement: null,
+          popupElementId: undefined,
+          triggerElement: null,
+          inputElement: null,
+          inputGroupElement: null,
+          popupSide: null,
+          openMethod: null,
+          inputInsidePopup: true,
+          // Avoid duplicate names in the server HTML. Popup inputs aren't rendered
+          // until after hydration, so the hidden input takes over then if needed.
+          inputOwnsFormValue: selectionMode() === 'none',
+          instantType: undefined,
+          adaptiveOrigin: undefined,
+        })),
+        {
+          ...createPopupStoreContext(),
+          // Placeholder callbacks replaced on first render
+          handleUnmount: NOOP,
+          setInputValue: NOOP,
+          setSelectedValue: NOOP,
+          setIndices: NOOP,
+          handleSelection: NOOP,
+          forceMount: NOOP,
+          requestSubmit: NOOP,
+          listRef,
+          labelsRef,
+          popupRef,
+          emptyRef,
+          inputRef,
+          startDismissRef,
+          endDismissRef,
+          chipsContainerRef,
+          clearRef,
+          valuesRef,
+          pointerDownItemRef,
+          selectionEventRef,
+        } as unknown as ComboboxStoreContext,
+        selectors,
+      ),
+    animatedPopupRef,
+  );
 
   const isGrouped = () => isGroupedItems(items());
   const query = createMemo(() => {
@@ -472,96 +583,22 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     // `Group<Item>`, which tsc rejects.
     const flat = flattenLeafItems<Item>(currentFilteredItems);
     const project = itemToValue();
-    return project ? flat.map((item) => project(item)) : (flat as any[]);
+    return project ? flat.map((item) => project!(item)) : (flat as any[]);
   });
 
-  const store = untrack(() => {
+  untrack(() => {
     // An inline list open on the first render never gets a closed pass of the closed-state
     // sync effect below, and `items`-prop lists don't self-register their index the way
     // individually rendered `<Combobox.Item>`s do, so the selected item was never highlighted.
     // Seeding the index here lets list navigation highlight and scroll to the selection on
-    // mount. Computed once by construction, so a selection or list that resolves after mount
-    // doesn't move an existing highlight or scroll the list away.
-    let initialSelectedIndex: number | null = null;
+    // mount. Computed once, so a selection or list that resolves after mount doesn't move an
+    // existing highlight or scroll the list away.
     if (inlineProp && open() && hasItems() && selectionMode() !== 'none') {
-      initialSelectedIndex = findSelectionIndex(
-        flatFilteredValues(),
-        selectedValue(),
-        isItemEqualToValue(),
-        multiple(),
+      store.set(
+        'selectedIndex',
+        findSelectionIndex(flatFilteredValues(), selectedValue(), isItemEqualToValue(), multiple()),
       );
     }
-
-    return new Store<StoreState, ComboboxStoreContext, typeof selectors>(
-      {
-        id: id(),
-        labelId: undefined,
-        selectedValue: selectedValue(),
-        open: open(),
-        items: storeItems(),
-        selectionMode: selectionMode(),
-        name: name(),
-        form: props.form,
-        disabled: disabled(),
-        readOnly: readOnly(),
-        required: required(),
-        grid: grid(),
-        virtualized: virtualized(),
-        openOnInputClick: openOnInputClick(),
-        itemToStringLabel: itemToStringLabel(),
-        isItemEqualToValue: isItemEqualToValue(),
-        modal: modal(),
-        autoHighlight: autoHighlightMode(),
-        submitOnItemClick: submitOnItemClick(),
-        hasInputValue: hasInputValue(),
-        mounted: false,
-        forceMounted: false,
-        transitionStatus: 'idle',
-        inline: inlineProp,
-        activeIndex: null,
-        selectedIndex: initialSelectedIndex,
-        popupProps: {},
-        listProps: {},
-        inputProps: {},
-        triggerProps: {},
-        itemProps: EMPTY_OBJECT,
-        positionerElement: null,
-        listElement: null,
-        popupId: undefined,
-        triggerElement: null,
-        inputElement: null,
-        inputGroupElement: null,
-        popupSide: null,
-        openMethod: null,
-        inputInsidePopup: true,
-        inputOwnsFormValue: selectionMode() === 'none',
-      },
-      {
-        // Placeholder callbacks replaced on first render
-        onOpenChangeComplete: NOOP,
-        setOpen: NOOP,
-        setInputValue: NOOP,
-        setSelectedValue: NOOP,
-        setIndices: NOOP,
-        handleSelection: NOOP,
-        forceMount: NOOP,
-        requestSubmit: NOOP,
-        listRef,
-        labelsRef,
-        popupRef,
-        emptyRef,
-        inputRef,
-        startDismissRef,
-        endDismissRef,
-        keyboardActiveRef,
-        chipsContainerRef,
-        clearRef,
-        valuesRef,
-        pointerDownItemRef,
-        selectionEventRef,
-      },
-      selectors,
-    );
   });
 
   const fieldRawValue = () => (selectionMode() === 'none' ? inputValue() : selectedValue());
@@ -592,8 +629,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
   const inputMatchesSelectedValue = () =>
     single() && !inputInsidePopup() && inputValue() === selectedLabelString();
 
-  const { mounted, setMounted, transitionStatus } = useTransitionStatus(() => open());
-  const { openMethod, triggerProps: interactionTypeProps } = useOpenInteractionType(() => open());
+  const { openMethod, triggerProps: interactionTypeProps } = useOpenInteractionType(open);
 
   const getStringifiedValueForForm = () => untrack(fieldStringValue);
 
@@ -630,7 +666,12 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
    * Emits `onItemHighlighted` for the item at `index`, or clears the highlight when `index` is `-1`
    * (a no-op if nothing was highlighted). Keeps `lastHighlightRef` in sync with what was emitted.
    */
-  const emitHighlight = (value: any, index: number, type: AriaCombobox.HighlightEventReason) => {
+  const emitHighlight = (
+    value: any,
+    index: number,
+    type: AriaCombobox.HighlightEventReason,
+    event?: Event,
+  ) => {
     if (index === -1) {
       if (lastHighlightRef.current === INITIAL_LAST_HIGHLIGHT) {
         return;
@@ -640,13 +681,14 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
       lastHighlightRef.current = { value, index };
     }
 
-    onItemHighlighted(value, createGenericEventDetails(type, undefined, { index }));
+    onItemHighlighted(value, createGenericEventDetails(type, event, { index }));
   };
 
   const setIndices = (options: {
     activeIndex?: number | null | undefined;
     selectedIndex?: number | null | undefined;
     type?: AriaCombobox.HighlightEventReason | undefined;
+    event?: Event | undefined;
   }) => {
     const update = {} as Pick<StoreState, 'activeIndex' | 'selectedIndex'>;
 
@@ -668,9 +710,9 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     const type: AriaCombobox.HighlightEventReason = options.type || REASONS.none;
 
     if (activeIndexOption === null) {
-      emitHighlight(undefined, -1, type);
+      emitHighlight(undefined, -1, type, options.event);
     } else {
-      emitHighlight(valuesRef.current[activeIndexOption], activeIndexOption, type);
+      emitHighlight(valuesRef.current[activeIndexOption], activeIndexOption, type, options.event);
     }
   };
 
@@ -779,11 +821,12 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     }
   };
 
-  const setOpen = (nextOpen: boolean, eventDetails: AriaCombobox.ChangeEventDetails) => {
-    if (untrack(open) === nextOpen) {
-      return;
-    }
-
+  // Calls `onOpenChange` for every open change that isn't ignored, with the combobox's own handling
+  // around it, before the store commits the change.
+  const handleOpenChange = (
+    nextOpen: boolean,
+    eventDetails: AriaCombobox.OpenChangeEventDetails,
+  ) => {
     // If the `Empty` component is not used, the positioner or popup should be hidden
     // with CSS. In this case, allow the Escape key to bubble to close a parent popup
     // if there are no items to show.
@@ -797,6 +840,15 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     }
 
     untrack(() => props.onOpenChange)?.(nextOpen, eventDetails);
+
+    // A typed request must not highlight a later open: discard it when its own open is
+    // rejected, or when any other open change goes through.
+    if (
+      pendingQueryHighlightRef.current?.hasQuery &&
+      (eventDetails.reason === REASONS.inputChange) === eventDetails.isCanceled
+    ) {
+      pendingQueryHighlightRef.current = null;
+    }
 
     if (eventDetails.isCanceled) {
       return;
@@ -841,8 +893,6 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
         }
       }
     }
-
-    setOpenUnwrapped(nextOpen);
 
     if (
       !nextOpen &&
@@ -893,10 +943,10 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     const eventDetails = createChangeEventDetails(REASONS.itemPress, overrideEvent);
 
     // Let the link handle the click.
-    const href = targetEl?.closest('a')?.getAttribute('href');
+    const href = closest(targetEl, 'a')?.getAttribute('href');
     if (href) {
       if (href.startsWith('#')) {
-        setOpen(false, eventDetails);
+        store.setOpen(false, eventDetails);
       }
       return;
     }
@@ -931,8 +981,14 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
             isItemPress: true,
           }),
         );
+        // A newly selected item stays highlighted through the clear; a deselection
+        // falls back to the standard selection anchor.
+        const pendingHighlight = pendingQueryHighlightRef.current;
+        if (pendingHighlight && !isCurrentlySelected) {
+          pendingHighlight.toggledValue = itemValue;
+        }
       } else {
-        setOpen(false, eventDetails);
+        store.setOpen(false, eventDetails);
       }
     } else {
       setSelectedValue(itemValue, eventDetails);
@@ -941,20 +997,19 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
         return;
       }
 
-      setOpen(false, eventDetails);
+      store.setOpen(false, eventDetails);
     }
   };
 
   const requestSubmit = () => {
-    const formElement = validation.inputRef.current?.form ?? store.state.inputElement?.form;
+    // Not `validation.inputRef`: outside a Field, every control shares it.
+    const formElement = hiddenInputElementRef.current?.form ?? store.state.inputElement?.form;
     if (formElement && typeof formElement.requestSubmit === 'function') {
       formElement.requestSubmit();
     }
   };
 
   const handleUnmount = () => {
-    setMounted(false);
-    untrack(() => props.onOpenChangeComplete)?.(false);
     setQueryChangedAfterOpen(false);
     setCloseQuery(null);
 
@@ -1003,7 +1058,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     get current() {
       const positioner = store.state.positionerElement;
       if (store.state.inline && positioner) {
-        return positioner.closest('[role="dialog"]') as HTMLElement | null;
+        return closest(positioner, '[role="dialog"]') as HTMLElement | null;
       }
       return popupRef.current;
     },
@@ -1012,39 +1067,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     },
   };
 
-  useOpenChangeComplete({
-    get enabled() {
-      return !props.actionsRef;
-    },
-    get open() {
-      return open();
-    },
-    ref: resolvedPopupRef,
-    onComplete() {
-      if (!untrack(open)) {
-        handleUnmount();
-      }
-    },
-  });
-
-  const actions: AriaCombobox.Actions = { unmount: handleUnmount };
-
-  createRenderEffect(
-    () => props.actionsRef,
-    (actionsRef) => {
-      if (actionsRef) {
-        applyRef(actionsRef, actions);
-        return () => applyRef(actionsRef, null);
-      }
-      return undefined;
-    },
-  );
-  void onCleanup(() => {
-    const actionsRef = untrack(() => props.actionsRef);
-    if (actionsRef && actionsRef.current === actions) {
-      applyRef(actionsRef, null);
-    }
-  });
+  animatedPopupRef.target = resolvedPopupRef;
 
   createRenderEffect(
     () => ({
@@ -1111,6 +1134,16 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
   );
 
   createRenderEffect(
+    () => open(),
+    (isOpen) => {
+      // Controlled closes can bypass `setOpen`, and their exit animation may be interrupted.
+      if (!isOpen && pendingQueryHighlightRef.current?.hasQuery) {
+        pendingQueryHighlightRef.current = null;
+      }
+    },
+  );
+
+  createRenderEffect(
     () => ({
       activeIndex: activeIndex(),
       autoHighlightMode: autoHighlightMode(),
@@ -1124,6 +1157,17 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
       inputValue: inputValue(),
     }),
     function syncHighlight(current) {
+      // A kept-mounted dialog hides its inline list on close. Discard query-clear restoration
+      // before it can overwrite the cleared highlight or report an item from the unfiltered list.
+      if (!current.open && current.inline && resolvedPopupRef.current) {
+        pendingQueryHighlightRef.current = null;
+        return;
+      }
+
+      const candidateItems =
+        current.hasItems || current.hasFilteredItemsProp
+          ? current.flatFilteredValues
+          : valuesRef.current;
       const pendingHighlight = pendingQueryHighlightRef.current;
       if (pendingHighlight) {
         // A directly rendered list remains visible when the popup state is closed, while a
@@ -1131,10 +1175,27 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
         const listIsNavigable =
           current.open || current.inline || store.state.positionerElement?.hidden === false;
         if (pendingHighlight.hasQuery) {
-          if (current.autoHighlightMode && listIsNavigable) {
+          const input = inputRef.current;
+          // Keep the request while results or a controlled popup opening are pending,
+          // but do not restore an inline highlight after focus has left the input.
+          if (
+            !current.autoHighlightMode ||
+            String(current.inputValue).trim() === '' ||
+            (current.inline &&
+              current.autoHighlightMode !== 'always' &&
+              (!input || activeElement(input.ownerDocument) !== input))
+          ) {
+            pendingQueryHighlightRef.current = null;
+          } else if (
+            listIsNavigable &&
+            // Individually rendered items register without re-running this effect, and their
+            // registry has holes mid-reindex, so resolve their request immediately.
+            (candidateItems[0] !== undefined ||
+              (!current.hasItems && !current.hasFilteredItemsProp))
+          ) {
             store.set('activeIndex', 0);
+            pendingQueryHighlightRef.current = null;
           }
-          pendingQueryHighlightRef.current = null;
         } else if (String(current.inputValue).trim() === '') {
           // Only handle the clear once it has committed (a controlled input may reject it),
           // so a restore cannot fire while a query is still active.
@@ -1155,7 +1216,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
             // commit, so the item registries are mid-update here. Defer past the reactive cascade.
             queueMicrotask(() => {
               if (
-                (!store.state.open && !store.state.inline) ||
+                (!store.select('open') && (!store.state.inline || resolvedPopupRef.current)) ||
                 (inputRef.current && inputRef.current.value.trim() !== '')
               ) {
                 return;
@@ -1167,31 +1228,39 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
               // re-running this effect on every change.
               const currentSelectedValue = store.state.selectedValue;
               const isMultiple = store.state.selectionMode === 'multiple';
-              const lastSelectedValue =
-                isMultiple && Array.isArray(currentSelectedValue)
-                  ? currentSelectedValue[currentSelectedValue.length - 1]
-                  : currentSelectedValue;
               const hasSelection =
-                store.state.selectionMode !== 'none' && lastSelectedValue != null;
+                isMultiple && Array.isArray(currentSelectedValue)
+                  ? currentSelectedValue.length > 0
+                  : store.state.selectionMode !== 'none' && currentSelectedValue != null;
 
-              if (hasSelection || clearedBySelection) {
+              if (hasSelection) {
                 const registry =
                   untrack(hasItems) || untrack(hasFilteredItemsProp)
                     ? untrack(flatFilteredValues)
                     : valuesRef.current;
-                // A selection that is no longer in the list drops the highlight rather than
-                // leaving it on whichever item now occupies that index.
+                // A selection-driven clear keeps the just-selected item highlighted;
+                // otherwise return to the open anchor. A selection that is no longer in
+                // the list drops the highlight rather than leaving it on whichever item
+                // now occupies that index.
+                // `findItemIndex` resolves to -1 when no value was toggled.
+                const toggledIndex = findItemIndex(
+                  registry,
+                  pendingHighlight.toggledValue,
+                  store.state.isItemEqualToValue,
+                );
                 store.set(
                   'activeIndex',
-                  hasSelection
-                    ? findSelectionIndex(
+                  toggledIndex !== -1
+                    ? toggledIndex
+                    : findSelectionIndex(
                         registry,
                         currentSelectedValue,
                         store.state.isItemEqualToValue,
                         isMultiple,
-                      )
-                    : null,
+                      ),
                 );
+              } else if (clearedBySelection) {
+                store.set('activeIndex', null);
               } else if (untrack(autoHighlightMode) === 'always') {
                 store.set('activeIndex', 0);
               }
@@ -1204,10 +1273,6 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
         return;
       }
 
-      const shouldUseFlatFilteredValues = current.hasItems || current.hasFilteredItemsProp;
-      const candidateItems = shouldUseFlatFilteredValues
-        ? current.flatFilteredValues
-        : valuesRef.current;
       const storeActiveIndex = store.state.activeIndex;
 
       if (storeActiveIndex == null) {
@@ -1363,24 +1428,8 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
   useValueChanged(items, syncInputAfterItemsOrLabelChange);
   useValueChanged(inputValue, handleInputValueChanged);
 
-  const floatingRootContext = useFloatingRootContext({
-    get open() {
-      return inline() ? true : open();
-    },
-    onOpenChange: setOpen,
-    elements: {
-      get reference() {
-        return inputInsidePopup() ? triggerElement() : inputElement();
-      },
-      get floating() {
-        return positionerElement();
-      },
-    },
-  });
-
   const ariaHasPopup = () => (grid() ? 'grid' : 'listbox');
-  // An inline list isn't gated on `open`: it renders for as long as it's in the tree, so the
-  // combobox is permanently expanded even while the internal open state is `false`.
+  // An inline list is permanently expanded (see `ComboboxStore.interactions`).
   const expanded = () => open() || inline();
   const ariaExpanded = () => (expanded() ? 'true' : 'false');
 
@@ -1421,7 +1470,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
   // `readOnly` locks the value, not the interaction: the popup opens and can be browsed.
   // Value changes stay blocked in `ComboboxItem`, `ComboboxInput`'s keydown, `ComboboxTrigger`'s
   // typeahead, the clear/remove parts, and the hidden input's autofill handler.
-  const click = useClick(floatingRootContext, {
+  const click = useClick(store.interactions, {
     get enabled() {
       return !disabled() && openOnInputClick();
     },
@@ -1435,7 +1484,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     reason: REASONS.inputPress,
   });
 
-  const dismiss = useDismiss(floatingRootContext, {
+  const dismiss = useDismiss(store.interactions, {
     get enabled() {
       return !disabled() && !inline();
     },
@@ -1461,7 +1510,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     },
   });
 
-  const listNavigation = useListNavigation(floatingRootContext, {
+  const listNavigation = useListNavigation(store.interactions, {
     get enabled() {
       return !disabled();
     },
@@ -1504,21 +1553,21 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
       return grid() ? gridNavigation : undefined;
     },
     onNavigate(nextActiveIndex, event) {
-      // Retain the highlight only while actually transitioning out or closed.
-      if ((!event && !untrack(open)) || untrack(transitionStatus) === 'ending') {
+      // Ignore automatic navigation while closed, including selected-index sync for inline lists.
+      // Inline lists remain navigable while `open` is false, so still allow resets (clearing the
+      // highlight when an unbound inline list unmounts, e.g. in a closed dialog).
+      if (
+        (!event && !untrack(open) && !(untrack(inline) && nextActiveIndex === null)) ||
+        untrack(transitionStatus) === 'ending'
+      ) {
         return;
       }
 
-      if (!event) {
-        setIndices({
-          activeIndex: nextActiveIndex,
-        });
-      } else {
-        setIndices({
-          activeIndex: nextActiveIndex,
-          type: keyboardActiveRef.current ? REASONS.keyboard : REASONS.pointer,
-        });
-      }
+      setIndices({
+        activeIndex: nextActiveIndex,
+        type: getHighlightReason(event),
+        event,
+      });
     },
   });
 
@@ -1549,25 +1598,29 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
 
   const listProps = createMemo(() => mergeProps(listNavigation.floating, role().floating));
 
-  const itemProps = createMemo<HTMLProps>(() => {
+  const itemRoot = createMemo<StoreState['itemRoot']>(() => {
     const listNavigationItemProps = listNavigation.item as HTMLProps | undefined;
-    if (!listNavigationItemProps) {
-      return EMPTY_OBJECT;
-    }
-
-    // Combobox keeps focus on the input; item focus would incorrectly sync
-    // list navigation state from DOM focus.
-    return { ...listNavigationItemProps, onFocus: undefined };
+    return {
+      // Combobox keeps focus on the input; item focus would incorrectly sync
+      // list navigation state from DOM focus.
+      props: listNavigationItemProps
+        ? { ...listNavigationItemProps, onFocus: undefined }
+        : (EMPTY_OBJECT as HTMLProps),
+      id: id(),
+      selectionMode: selectionMode(),
+      disabled: disabled(),
+      readOnly: readOnly(),
+      isItemEqualToValue: isItemEqualToValue(),
+    };
   });
 
-  store.useContextCallback('setOpen', () => setOpen);
+  store.useContextCallback('handleUnmount', () => handleUnmount);
   store.useContextCallback('setInputValue', () => setInputValue);
   store.useContextCallback('setSelectedValue', () => setSelectedValue);
   store.useContextCallback('setIndices', () => setIndices);
   store.useContextCallback('handleSelection', () => handleSelection);
   store.useContextCallback('forceMount', () => forceMount);
   store.useContextCallback('requestSubmit', () => requestSubmit);
-  store.useContextCallback('onOpenChangeComplete', () => props.onOpenChangeComplete);
 
   // The prop bags must be in the store before the parts render: they read them with `useState`
   // during render, and synced values commit only after all descendants have rendered.
@@ -1577,8 +1630,8 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
       popupProps: popupProps(),
       listProps: listProps(),
       inputProps: inputProps(),
-      triggerProps: interactionTypeProps,
-      itemProps: itemProps(),
+      activeTriggerProps: interactionTypeProps,
+      itemRoot: itemRoot(),
     });
   });
 
@@ -1588,15 +1641,6 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     },
     get selectedValue() {
       return selectedValue();
-    },
-    get open() {
-      return open();
-    },
-    get mounted() {
-      return mounted();
-    },
-    get transitionStatus() {
-      return transitionStatus();
     },
     get items() {
       return storeItems();
@@ -1611,9 +1655,9 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     get inputProps() {
       return inputProps();
     },
-    triggerProps: interactionTypeProps,
-    get itemProps() {
-      return itemProps();
+    activeTriggerProps: interactionTypeProps,
+    get itemRoot() {
+      return itemRoot();
     },
     get openMethod() {
       return openMethod();
@@ -1673,10 +1717,10 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
   const hiddenInputRef = (el: HTMLInputElement | null) => {
     applyRef(props.inputRef, el);
     applyRef(validation.inputRef, el);
+    hiddenInputElementRef.current = el;
   };
 
   const itemsContextValue: ComboboxDerivedItemsContext = {
-    query,
     hasItems,
     filteredItems: filteredItems as () => any[],
     flatFilteredValues,
@@ -1776,43 +1820,49 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
 
   return (
     <ComboboxRootContext value={store}>
-      <ComboboxFloatingContext value={floatingRootContext}>
-        <ComboboxHasItemsContext value={hasItems}>
-          <ComboboxDerivedItemsContext value={itemsContextValue}>
-            <ComboboxInputValueContext value={inputValue}>
-              <IsolateChildren>{props.children}</IsolateChildren>
-              <input
-                {...hiddenInputExtraProps()}
-                id={id() && hiddenInputName() == null ? `${id()}-hidden-input` : undefined}
-                form={props.form}
-                name={hiddenInputName()}
-                autocomplete={props.formAutoComplete}
-                disabled={disabled()}
-                required={required() && !hasMultipleSelection()}
-                readonly={readOnly()}
-                value={serializedValue()}
-                ref={hiddenInputRef}
-                style={hiddenInputName() ? visuallyHiddenInput : visuallyHidden}
-                tabindex={-1}
-                aria-hidden="true"
-              />
-              <Show when={multiple() && Array.isArray(selectedValue()) && name()}>
-                <For each={selectedValue() as any[]}>
-                  {(currentValue) => (
-                    <input
-                      type="hidden"
-                      form={props.form}
-                      name={name()}
-                      value={stringifyAsValue(currentValue, props.itemToStringValue)}
-                      disabled={disabled()}
-                    />
-                  )}
-                </For>
-              </Show>
-            </ComboboxInputValueContext>
-          </ComboboxDerivedItemsContext>
-        </ComboboxHasItemsContext>
-      </ComboboxFloatingContext>
+      <ComboboxHasItemsContext value={hasItems}>
+        <ComboboxDerivedItemsContext value={itemsContextValue}>
+          <ComboboxInputValueContext value={inputValue}>
+            <IsolateChildren>{props.children}</IsolateChildren>
+            <input
+              {...hiddenInputExtraProps()}
+              id={id() && hiddenInputName() == null ? `${id()}-hidden-input` : undefined}
+              form={props.form}
+              name={hiddenInputName()}
+              type={getHiddenInputType(
+                setValidityData !== NOOP,
+                name(),
+                props.formAutoComplete,
+                required(),
+                props.inputRef,
+              )}
+              autocomplete={props.formAutoComplete}
+              disabled={disabled()}
+              required={required() && !hasMultipleSelection()}
+              readonly={readOnly()}
+              value={serializedValue()}
+              ref={hiddenInputRef}
+              style={hiddenInputName() ? visuallyHiddenInput : visuallyHiddenInputPinned}
+              onInvalid={handleHiddenInputInvalid}
+              tabindex={-1}
+              aria-hidden="true"
+            />
+            <Show when={multiple() && Array.isArray(selectedValue()) && name()}>
+              <For each={selectedValue() as any[]}>
+                {(currentValue) => (
+                  <input
+                    type="hidden"
+                    form={props.form}
+                    name={name()}
+                    value={stringifyAsValue(currentValue, props.itemToStringValue)}
+                    disabled={disabled()}
+                  />
+                )}
+              </For>
+            </Show>
+          </ComboboxInputValueContext>
+        </ComboboxDerivedItemsContext>
+      </ComboboxHasItemsContext>
     </ComboboxRootContext>
   );
 }
@@ -1868,7 +1918,7 @@ interface ComboboxRootProps<ItemValue, Item = ItemValue> {
    * Event handler called when the popup is opened or closed.
    */
   onOpenChange?:
-    ((open: boolean, eventDetails: AriaCombobox.ChangeEventDetails) => void) | undefined;
+    ((open: boolean, eventDetails: AriaCombobox.OpenChangeEventDetails) => void) | undefined;
   /**
    * Event handler called after any animations complete when the popup is opened or closed.
    */
@@ -1921,17 +1971,21 @@ interface ComboboxRootProps<ItemValue, Item = ItemValue> {
   defaultInputValue?: JSX.InputHTMLAttributes<HTMLInputElement>['value'] | undefined;
   /**
    * A ref to imperative actions.
-   * - `unmount`: Manually unmounts the combobox.
-   * Call this after any externally controlled closing animation finishes.
+   * - `unmount`: Ends the closing phase of the combobox after an externally controlled closing animation finishes.
+   * Call `preventUnmountOnClose()` in `onOpenChange` first, otherwise the combobox completes closing on its own.
+   * Whether it leaves the DOM is decided by `keepMounted` on the portal.
+   * - `close`: Closes the combobox imperatively when called.
    */
-  actionsRef?: RefObject<AriaCombobox.Actions | null> | undefined;
+  actionsRef?: RefObject<AriaCombobox.Actions> | undefined;
   /**
    * Callback fired when an item is highlighted or unhighlighted.
    * Receives the highlighted item value (or `undefined` if no item is highlighted) and event details with a `reason` property describing why the highlight changed.
    * The `reason` can be:
    * - `'keyboard'`: the highlight changed due to keyboard navigation.
-   * - `'pointer'`: the highlight changed due to pointer hovering.
-   * - `'none'`: the highlight changed programmatically.
+   * - `'pointer'`: the highlight changed due to pointer hovering. The event may be a `MouseEvent`
+   *   rather than a `PointerEvent`.
+   * - `'none'`: the highlight changed for another reason, such as typing, `autoHighlight`, the
+   *   item list changing, or the popup opening or closing.
    */
   onItemHighlighted?:
     | ((itemValue: ItemValue | undefined, eventDetails: AriaCombobox.HighlightEventDetails) => void)
@@ -2096,11 +2150,12 @@ export namespace AriaCombobox {
 
   export interface Actions {
     unmount: () => void;
+    close: () => void;
   }
 
   export type HighlightEventReason =
     typeof REASONS.keyboard | typeof REASONS.pointer | typeof REASONS.none;
-  export type HighlightEventDetails = BaseUIGenericEventDetails<
+  export type HighlightEventDetails = BaseUIHighlightEventDetails<
     HighlightEventReason,
     { index: number }
   >;
@@ -2119,7 +2174,12 @@ export namespace AriaCombobox {
     | typeof REASONS.clearPress
     | typeof REASONS.chipRemovePress
     | typeof REASONS.cancelOpen
+    | typeof REASONS.imperativeAction
     | typeof REASONS.none;
+  export type OpenChangeEventDetails = ChangeEventDetails & {
+    /** Prevents the popup from unmounting until the `unmount` action is called. */
+    preventUnmountOnClose: () => void;
+  };
   export type ChangeEventDetails = BaseUIChangeEventDetails<ChangeEventReason> & {
     /**
      * When `reason` is `input-clear` in multiple mode, indicates whether an item press caused the

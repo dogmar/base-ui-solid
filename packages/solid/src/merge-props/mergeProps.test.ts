@@ -42,6 +42,34 @@ describe('mergeProps', () => {
     expect(calls).toEqual(['external:3', 'internal:3']);
   });
 
+  it.each([
+    { name: 'a boolean', eventArgument: true },
+    { name: 'a number', eventArgument: 13 },
+    { name: 'a string', eventArgument: 'newValue' },
+    { name: 'an object', eventArgument: { key: 'value' } },
+    { name: 'an array', eventArgument: ['value'] },
+    { name: 'a function', eventArgument: () => 'value' },
+  ])('handles non-standard event handlers called with $name', ({ eventArgument }) => {
+    const log: string[] = [];
+
+    const mergedProps: any = mergeProps(
+      {
+        onValueChange() {
+          log.push('1');
+        },
+      },
+      {
+        onValueChange() {
+          log.push('0');
+        },
+      },
+    );
+
+    mergedProps.onValueChange(eventArgument);
+
+    expect(log).toEqual(['0', '1']);
+  });
+
   it('merges class with their class first', () => {
     const merged = mergeProps({ class: 'ours' }, { class: 'theirs' });
     expect(merged.class).toEqual(['theirs', 'ours']);

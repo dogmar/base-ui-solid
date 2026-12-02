@@ -15,10 +15,8 @@ export function useMediaQuery(query: string, options: useMediaQuery.Options): Ac
 
   query = query.replace(/^@media( ?)/m, '');
 
-  const {
-    defaultMatches = false,
-    matchMedia = supportMatchMedia ? window.matchMedia : null,
-  } = options;
+  const { defaultMatches = false, matchMedia = supportMatchMedia ? window.matchMedia : null } =
+    options;
 
   if (matchMedia === null) {
     return () => defaultMatches;

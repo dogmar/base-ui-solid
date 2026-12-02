@@ -42,6 +42,88 @@ describe.skipIf(!isJSDOM)('<Drawer.Popup />', () => {
     }
   });
 
+  describe('prop: id', () => {
+    it('sets a custom id that the trigger controls', async () => {
+      render(() => (
+        <Drawer.Root>
+          <Drawer.Trigger>Open</Drawer.Trigger>
+          <Drawer.Portal>
+            <Drawer.Viewport>
+              <Drawer.Popup id="custom-popup" />
+            </Drawer.Viewport>
+          </Drawer.Portal>
+        </Drawer.Root>
+      ));
+      await settle();
+
+      const trigger = screen.getByRole('button', { name: 'Open' });
+      fireEvent.click(trigger);
+      await settle();
+
+      expect(screen.getByRole('dialog')).toHaveAttribute('id', 'custom-popup');
+      expect(trigger).toHaveAttribute('aria-controls', 'custom-popup');
+    });
+
+    it('keeps the generated id when undefined', async () => {
+      render(() => (
+        <Drawer.Root>
+          <Drawer.Trigger>Open</Drawer.Trigger>
+          <Drawer.Portal>
+            <Drawer.Viewport>
+              <Drawer.Popup id={undefined} />
+            </Drawer.Viewport>
+          </Drawer.Portal>
+        </Drawer.Root>
+      ));
+      await settle();
+
+      const trigger = screen.getByRole('button', { name: 'Open' });
+      fireEvent.click(trigger);
+      await settle();
+
+      const popup = screen.getByRole('dialog');
+      expect(popup.id).not.toBe('');
+      expect(trigger).toHaveAttribute('aria-controls', popup.id);
+    });
+  });
+
+  it('keeps the parent nested state when a closed handle-backed nested drawer mounts', async () => {
+    const handle = Drawer.createHandle();
+
+    render(() => (
+      <Drawer.Root open modal={false}>
+        <Drawer.Portal>
+          <Drawer.Viewport>
+            <Drawer.Popup data-testid="parent-popup">
+              <Drawer.Root open modal={false}>
+                <Drawer.Portal>
+                  <Drawer.Viewport>
+                    <Drawer.Popup>Open child</Drawer.Popup>
+                  </Drawer.Viewport>
+                </Drawer.Portal>
+              </Drawer.Root>
+              {/* Must come after the open sibling so its registration effect runs last. */}
+              <Drawer.Root handle={handle} modal={false}>
+                <Drawer.Portal>
+                  <Drawer.Viewport>
+                    <Drawer.Popup>Closed child</Drawer.Popup>
+                  </Drawer.Viewport>
+                </Drawer.Portal>
+              </Drawer.Root>
+            </Drawer.Popup>
+          </Drawer.Viewport>
+        </Drawer.Portal>
+      </Drawer.Root>
+    ));
+    await settle();
+
+    const parentPopup = screen.getByTestId('parent-popup');
+    await waitFor(() => {
+      expect(parentPopup).toHaveAttribute('data-nested-drawer-open');
+    });
+    expect(parentPopup.style.getPropertyValue('--nested-drawers')).toBe('1');
+  });
+
   it('defaults initial focus to the popup element', async () => {
     render(() => (
       <Drawer.Root>

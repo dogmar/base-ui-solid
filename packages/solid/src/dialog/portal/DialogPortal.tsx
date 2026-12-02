@@ -1,10 +1,10 @@
 import { omit, Show } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import { FloatingPortal } from '../../floating-ui-react';
-import { type BaseUIComponentProps } from '../../internals/types';
+import { IsolatedFloatingPortalLite } from '../../utils/popups/portal/IsolatedFloatingPortalLite';
+import type { BaseUIComponentProps } from '../../internals/types';
 import { useDialogRootContext } from '../root/DialogRootContext';
 import { DialogPortalContext } from './DialogPortalContext';
-import { InternalBackdrop } from '../../utils/InternalBackdrop';
+import { InternalBackdrop } from '../../utils/popups/InternalBackdrop';
 import type { RefObject } from '../../solid-utils/refs';
 
 /**
@@ -25,25 +25,23 @@ export function DialogPortal(props: DialogPortal.Props): JSX.Element {
   const keepMounted = () => props.keepMounted ?? false;
   const shouldRender = () => mounted() || keepMounted();
 
-  // The portal stays mounted and the open/close gate lives inside its
-  // children (see the note in `TooltipPortal`). Deviation from React: the
-  // (empty) portal element remains in the DOM while the dialog is closed,
-  // instead of being removed with the whole portal. The `keepMounted` context
-  // provider sits inside the portal rather than around it: an element-less
-  // provider directly wrapping `FloatingPortal` gets deep-resolved in a single
-  // isolating memo by the Root's children isolation, which re-creates the
-  // portal element on its own insertion signals and loops.
+  // Deviations from React, dictated by the Solid port of the floating-ui
+  // layer: the committed `FloatingPortal` livelocks when it sits under an
+  // element-less provider (see the notes in `IsolatedFloatingPortalLite`), so
+  // the hardened portal is used instead. The portal element also stays in the
+  // DOM while the dialog is closed, with the open/close gate living inside its
+  // children (see the note in `TooltipPortal`).
   return (
-    <FloatingPortal {...portalProps}>
-      <DialogPortalContext value={keepMounted}>
+    <DialogPortalContext value={keepMounted}>
+      <IsolatedFloatingPortalLite {...portalProps}>
         <Show when={shouldRender()}>
           <Show when={mounted() && modal() === true}>
             <InternalBackdrop ref={store.context.internalBackdropRef} inert={!open()} />
           </Show>
           {props.children}
         </Show>
-      </DialogPortalContext>
-    </FloatingPortal>
+      </IsolatedFloatingPortalLite>
+    </DialogPortalContext>
   );
 }
 
@@ -59,11 +57,7 @@ export interface DialogPortalProps extends BaseUIComponentProps<'div', DialogPor
    * A parent element to render the portal element into.
    */
   container?:
-    | HTMLElement
-    | ShadowRoot
-    | RefObject<HTMLElement | ShadowRoot | null>
-    | null
-    | undefined;
+    HTMLElement | ShadowRoot | RefObject<HTMLElement | ShadowRoot | null> | null | undefined;
 }
 
 export namespace DialogPortal {

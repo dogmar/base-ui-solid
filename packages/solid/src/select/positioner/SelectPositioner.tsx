@@ -1,6 +1,6 @@
 import { createMemo, createRenderEffect, createSignal, omit, untrack, Show } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import { useSelectFloatingContext, useSelectRootContext } from '../root/SelectRootContext';
+import { useSelectRootContext, useSelectSelectionContext } from '../root/SelectRootContext';
 import { CompositeList } from '../../internals/composite/list/CompositeList';
 import type { BaseUIComponentProps } from '../../internals/types';
 import {
@@ -10,14 +10,14 @@ import {
   type UseAnchorPositioningSharedParameters,
 } from '../../internals/useAnchorPositioning';
 import { SelectPositionerContext } from './SelectPositionerContext';
-import { InternalBackdrop } from '../../utils/InternalBackdrop';
+import { InternalBackdrop } from '../../utils/popups/InternalBackdrop';
 import { DROPDOWN_COLLISION_AVOIDANCE } from '../../internals/constants';
 import { clearStyles } from '../popup/utils';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
 import { findItemIndex } from '../../internals/itemEquality';
-import { usePositioner } from '../../utils/usePositioner';
-import { useAnchoredPopupScrollLock } from '../../utils/useAnchoredPopupScrollLock';
+import { usePositioner } from '../../utils/popups/positioning/usePositioner';
+import { useAnchoredPopupScrollLock } from '../../utils/popups/useAnchoredPopupScrollLock';
 import { createRef } from '../../solid-utils/refs';
 import { IsolateChildren } from '../../solid-utils/isolateChildren';
 
@@ -52,19 +52,20 @@ export function SelectPositioner(componentProps: SelectPositioner.Props): JSX.El
     'ref',
   );
 
-  const alignItemWithTrigger = () => componentProps.alignItemWithTrigger ?? true;
-
   const store = useSelectRootContext();
-  const floatingRootContext = useSelectFloatingContext();
+  const selection = useSelectSelectionContext();
+
+  // A filterable popup holds an input above the list, so it never overlaps the trigger.
+  const { filterable } = store.context;
+  const alignItemWithTrigger = () => !filterable && (componentProps.alignItemWithTrigger ?? true);
 
   const open = store.useState('open');
   const mounted = store.useState('mounted');
   const modal = store.useState('modal');
-  const value = store.useState('value');
   const openMethod = store.useState('openMethod');
+  const instantType = store.useState('instantType');
   const positionerElement = store.useState('positionerElement');
   const triggerElement = store.useState('triggerElement');
-  const isItemEqualToValue = store.useState('isItemEqualToValue');
   const transitionStatus = store.useState('transitionStatus');
 
   const scrollUpArrowRef = createRef<HTMLDivElement>();
@@ -81,7 +82,10 @@ export function SelectPositioner(componentProps: SelectPositioner.Props): JSX.El
   createRenderEffect(
     () => ({ mounted: mounted(), alignItemWithTrigger: alignItemWithTrigger() }),
     (current) => {
-      if (!current.mounted && untrack(controlledAlignItemWithTrigger) !== current.alignItemWithTrigger) {
+      if (
+        !current.mounted &&
+        untrack(controlledAlignItemWithTrigger) !== current.alignItemWithTrigger
+      ) {
         setControlledAlignItemWithTrigger(current.alignItemWithTrigger);
       }
     },
@@ -102,7 +106,7 @@ export function SelectPositioner(componentProps: SelectPositioner.Props): JSX.El
     get anchor() {
       return componentProps.anchor;
     },
-    floatingRootContext,
+    interactionStore: store,
     get positionMethod() {
       return componentProps.positionMethod;
     },
@@ -125,7 +129,7 @@ export function SelectPositioner(componentProps: SelectPositioner.Props): JSX.El
       return componentProps.arrowPadding;
     },
     get collisionBoundary() {
-      return componentProps.collisionBoundary ?? 'clipping-ancestors';
+      return componentProps.collisionBoundary;
     },
     get collisionPadding() {
       return componentProps.collisionPadding;
@@ -161,6 +165,9 @@ export function SelectPositioner(componentProps: SelectPositioner.Props): JSX.El
     get anchorHidden() {
       return positioning.anchorHidden();
     },
+    get instant() {
+      return instantType();
+    },
   };
 
   createRenderEffect(
@@ -182,11 +189,18 @@ export function SelectPositioner(componentProps: SelectPositioner.Props): JSX.El
     const prevSize = prevMapSizeRef.current;
     prevMapSizeRef.current = map.size;
 
-    const eventDetails = createChangeEventDetails(REASONS.none);
-    const currentValue = untrack(value);
-    const equalityComparer = untrack(isItemEqualToValue);
+    // Filtering unmounts options without removing them from the select: the value stays, and
+    // `Select.Value` resolves its label from `items` rather than from a mounted option.
+    if (filterable) {
+      return;
+    }
 
-    if (prevSize !== 0 && !store.state.multiple && currentValue !== null) {
+    const currentValue = untrack(selection.value);
+    const multiple = untrack(selection.multiple);
+    const equalityComparer = store.context.isItemEqualToValue;
+    const eventDetails = createChangeEventDetails(REASONS.none);
+
+    if (prevSize !== 0 && !multiple && currentValue != null) {
       const selectedValueIndex = findItemIndex(
         store.context.valuesRef.current,
         currentValue,
@@ -208,10 +222,11 @@ export function SelectPositioner(componentProps: SelectPositioner.Props): JSX.El
       }
     }
 
-    if (prevSize !== 0 && store.state.multiple && Array.isArray(currentValue)) {
+    if (prevSize !== 0 && multiple && Array.isArray(currentValue)) {
       const nextValue = currentValue.filter(
         (selectedItemValue) =>
-          findItemIndex(store.context.valuesRef.current, selectedItemValue, equalityComparer) !== -1,
+          findItemIndex(store.context.valuesRef.current, selectedItemValue, equalityComparer) !==
+          -1,
       );
       if (nextValue.length !== currentValue.length) {
         store.context.setValue(nextValue, eventDetails);
@@ -294,12 +309,17 @@ export interface SelectPositionerState {
    * Whether the anchor element is hidden.
    */
   anchorHidden: boolean;
+  /**
+   * Whether CSS transitions should be disabled.
+   */
+  instant: 'click' | 'dismiss' | undefined;
 }
 
 export interface SelectPositionerProps
   extends UseAnchorPositioningSharedParameters, BaseUIComponentProps<'div', SelectPositionerState> {
   /**
    * Whether the positioner overlaps the trigger so the selected item's text is aligned with the trigger's value text. This only applies to mouse input and is automatically disabled if there is not enough space.
+   * Ignored in a filterable select.
    * @default true
    */
   alignItemWithTrigger?: boolean | undefined;

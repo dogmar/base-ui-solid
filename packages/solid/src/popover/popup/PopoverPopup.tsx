@@ -1,22 +1,26 @@
 import { omit, untrack } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { isHTMLElement } from '@floating-ui/utils/dom';
-import { InteractionType } from '../../base-utils/useEnhancedClickHandler';
-import { FloatingFocusManager, useHoverFloatingInteraction } from '../../floating-ui-react';
+import type { InteractionType } from '../../base-utils/useEnhancedClickHandler';
+import { FloatingFocusManager } from '../../utils/popups/focus/FloatingFocusManager';
+import { useHoverPopupInteraction } from '../../utils/popups/interactions/useHoverPopupInteraction';
 import { usePopoverRootContext } from '../root/PopoverRootContext';
 import { usePopoverPositionerContext } from '../positioner/PopoverPositionerContext';
 import type { Side, Align } from '../../internals/useAnchorPositioning';
 import type { BaseUIComponentProps } from '../../internals/types';
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
-import { popupTransitionStateMapping } from '../../utils/popupStateMapping';
+import { popupTransitionStateMapping } from '../../utils/popups/popupStateMapping';
 import { useOpenChangeComplete } from '../../internals/useOpenChangeComplete';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { REASONS } from '../../internals/reasons';
 import { COMPOSITE_KEYS } from '../../internals/composite/composite';
 import { useToolbarRootContext } from '../../toolbar/root/ToolbarRootContext';
 import { getDisabledMountTransitionStyles } from '../../internals/getDisabledMountTransitionStyles';
-import { ClosePartContext, useClosePartCount } from '../../utils/closePart';
-import { FOCUSABLE_POPUP_PROPS, createDefaultInitialFocus } from '../../utils/popups';
+import { ClosePartContext, useClosePartCount } from '../utils/closePart';
+import {
+  FOCUSABLE_POPUP_PROPS,
+  createDefaultInitialFocus,
+} from '../../utils/popups/popupStoreUtils';
 import { mergeProps } from '../../merge-props';
 import { IsolateChildren } from '../../solid-utils/isolateChildren';
 import type { RefObject } from '../../solid-utils/refs';
@@ -37,6 +41,7 @@ export function PopoverPopup(componentProps: PopoverPopup.Props): JSX.Element {
     'ref',
     'initialFocus',
     'finalFocus',
+    'id',
   );
 
   const store = usePopoverRootContext();
@@ -56,8 +61,7 @@ export function PopoverPopup(componentProps: PopoverPopup.Props): JSX.Element {
   const mounted = store.useState('mounted');
   const openReason = store.useState('openChangeReason');
   const activeTriggerElement = store.useState('activeTriggerElement');
-  const floatingContext = store.state.floatingRootContext;
-  const floatingId = floatingContext.useState('floatingId');
+  const defaultPopupId = store.useState('defaultPopupId');
   const disabled = store.useState('disabled');
   const openOnHover = store.useState('openOnHover');
   const closeDelay = store.useState('closeDelay');
@@ -74,7 +78,7 @@ export function PopoverPopup(componentProps: PopoverPopup.Props): JSX.Element {
     },
   });
 
-  useHoverFloatingInteraction(floatingContext, {
+  useHoverPopupInteraction(store, {
     get enabled() {
       return openOnHover() && !disabled();
     },
@@ -110,49 +114,55 @@ export function PopoverPopup(componentProps: PopoverPopup.Props): JSX.Element {
     },
   };
 
-  const element = useRenderElement('div', componentProps, {
-    state,
-    ref: [store.context.popupRef, setPopupElement],
-    props: [
-      (merged) => mergeProps(merged, popupProps()),
-      {
-        get id() {
-          return floatingId();
+  // Solid port note (PORTING.md rule 32b): the element's children resolve under the owner active
+  // when `useRenderElement` is called, so it is invoked lexically inside the `ClosePartContext`
+  // provider below; otherwise `Popover.Close` parts can't register and modal focus management
+  // never turns on.
+  const renderElement = () =>
+    useRenderElement('div', componentProps, {
+      state,
+      ref: [store.context.popupRef, setPopupElement],
+      props: [
+        (merged) => mergeProps(merged, popupProps()),
+        {
+          get id() {
+            return (componentProps.id as string | undefined) ?? defaultPopupId();
+          },
+          role: 'dialog' as const,
+          ...FOCUSABLE_POPUP_PROPS,
+          get 'aria-labelledby'() {
+            return titleId();
+          },
+          get 'aria-describedby'() {
+            return descriptionId();
+          },
+          onKeyDown(event: KeyboardEvent) {
+            if (insideToolbar && COMPOSITE_KEYS.has(event.key)) {
+              event.stopPropagation();
+            }
+          },
         },
-        role: 'dialog' as const,
-        ...FOCUSABLE_POPUP_PROPS,
-        get 'aria-labelledby'() {
-          return titleId();
+        {
+          get style() {
+            return getDisabledMountTransitionStyles(transitionStatus()).style;
+          },
         },
-        get 'aria-describedby'() {
-          return descriptionId();
-        },
-        onKeyDown(event: KeyboardEvent) {
-          if (insideToolbar && COMPOSITE_KEYS.has(event.key)) {
-            event.stopPropagation();
-          }
-        },
-      },
-      {
-        get style() {
-          return getDisabledMountTransitionStyles(transitionStatus()).style;
-        },
-      },
-      elementProps,
-    ],
-    stateAttributesMapping: popupTransitionStateMapping,
-  });
+        elementProps,
+      ],
+      stateAttributesMapping: popupTransitionStateMapping,
+    });
 
   return (
     <IsolateChildren>
       <FloatingFocusManager
-        context={floatingContext}
+        store={store}
         openInteractionType={openMethod()}
         modal={focusManagerModal()}
         disabled={!mounted() || openReason() === REASONS.triggerHover}
         initialFocus={resolvedInitialFocus()}
         returnFocus={componentProps.finalFocus}
         restoreFocus="popup"
+        getInsideElements={() => [store.context.beforeTriggerFocusGuardRef.current]}
         previousFocusableElement={
           isHTMLElement(activeTriggerElement())
             ? (activeTriggerElement() as HTMLElement)
@@ -161,7 +171,7 @@ export function PopoverPopup(componentProps: PopoverPopup.Props): JSX.Element {
         nextFocusableElement={store.context.triggerFocusTargetRef}
         beforeContentFocusGuardRef={store.context.beforeContentFocusGuardRef}
       >
-        <ClosePartContext value={closePartContext}>{element}</ClosePartContext>
+        <ClosePartContext value={closePartContext}>{renderElement()}</ClosePartContext>
       </FloatingFocusManager>
     </IsolateChildren>
   );

@@ -9,6 +9,7 @@ import {
 } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { useBaseUiId } from '../../internals/useBaseUiId';
+import { resolveRenderedId } from '../../internals/resolveRenderedId';
 import { useToastRootContext } from '../root/ToastRootContext';
 import { isRenderableNode } from './isRenderableNode';
 
@@ -53,7 +54,9 @@ export function useToastLabelPart(
     return renderOwnChildren.length > 0 ? (renderOwnChildren as unknown as JSX.Element) : value;
   }) as unknown as JSX.Element;
 
-  const id = useBaseUiId(() => componentProps.id as string | undefined);
+  const defaultId = useBaseUiId(() => componentProps.id as string | undefined);
+  const id = () =>
+    resolveRenderedId({ id: componentProps.id as string | undefined }, defaultId()) || undefined;
 
   return {
     id,
@@ -105,7 +108,8 @@ export function useToastLabelElement(
   createRenderEffect(
     () => ({ shouldRender: shouldRender(), id: id() }),
     (current) => {
-      if (!current.shouldRender) {
+      // An id-less part releases only its own id, in the cleanup of its previous id.
+      if (!current.shouldRender || current.id === undefined) {
         return undefined;
       }
 

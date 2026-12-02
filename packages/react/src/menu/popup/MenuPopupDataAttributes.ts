@@ -1,4 +1,4 @@
-import { CommonPopupDataAttributes } from '../../utils/popupStateMapping';
+import { CommonPopupDataAttributes } from '../../utils/popups/popupStateMapping';
 
 /**
  * Present when the menu is open.
@@ -9,6 +9,10 @@ export const open = CommonPopupDataAttributes.open;
  */
 export const closed = CommonPopupDataAttributes.closed;
 /**
+ * Present when the menu is a submenu.
+ */
+export const nested = 'data-nested';
+/**
  * Present when the menu begins animating in.
  */
 export const startingStyle = CommonPopupDataAttributes.startingStyle;
@@ -17,7 +21,7 @@ export const startingStyle = CommonPopupDataAttributes.startingStyle;
  */
 export const endingStyle = CommonPopupDataAttributes.endingStyle;
 /**
- * Indicates which side the popup is positioned relative to the trigger.
+ * Indicates which side the popup is positioned relative to the anchor.
  * @type {'top' | 'bottom' | 'left' | 'right' | 'inline-end' | 'inline-start'}
  */
 export const side = CommonPopupDataAttributes.side;

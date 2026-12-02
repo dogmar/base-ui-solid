@@ -2,8 +2,8 @@ import { omit, Show } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { useTooltipRootContext } from '../root/TooltipRootContext';
 import { TooltipPortalContext } from './TooltipPortalContext';
-import { IsolatedFloatingPortalLite } from '../../utils/IsolatedFloatingPortalLite';
-import { type BaseUIComponentProps } from '../../internals/types';
+import { IsolatedFloatingPortalLite } from '../../utils/popups/portal/IsolatedFloatingPortalLite';
+import type { BaseUIComponentProps } from '../../internals/types';
 import type { RefObject } from '../../solid-utils/refs';
 
 /**
@@ -49,7 +49,8 @@ export interface TooltipPortalProps extends BaseUIComponentProps<'div', TooltipP
   /**
    * A parent element to render the portal element into.
    */
-  container?: HTMLElement | ShadowRoot | RefObject<HTMLElement | ShadowRoot | null> | null | undefined;
+  container?:
+    HTMLElement | ShadowRoot | RefObject<HTMLElement | ShadowRoot | null> | null | undefined;
 }
 
 export namespace TooltipPortal {

@@ -30,7 +30,6 @@ export function CollapsiblePanel(componentProps: CollapsiblePanel.Props): JSX.El
     'ref',
   );
 
-
   /* istanbul ignore else -- `process.env.NODE_ENV` is a build-time constant under test */
   if (process.env.NODE_ENV !== 'production') {
     createEffect(
@@ -58,8 +57,8 @@ export function CollapsiblePanel(componentProps: CollapsiblePanel.Props): JSX.El
   createEffect(
     () => registeredId(),
     (currentRegisteredId) => {
-      context.setPanelIdState((currentId) =>
-        currentRegisteredId ?? (currentId === null ? undefined : currentId),
+      context.setPanelIdState(
+        (currentId) => currentRegisteredId ?? (currentId === null ? undefined : currentId),
       );
       return () => {
         context.setPanelIdState((currentId) =>

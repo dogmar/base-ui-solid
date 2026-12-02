@@ -6,8 +6,8 @@ import type { BaseUIComponentProps, Orientation } from '../../internals/types';
 import { CompositeList } from '../../internals/composite/list/CompositeList';
 import { AccordionRootContext } from './AccordionRootContext';
 import { useRenderElement } from '../../internals/useRenderElement';
-import { type BaseUIChangeEventDetails } from '../../internals/createBaseUIEventDetails';
-import { REASONS } from '../../internals/reasons';
+import type { BaseUIChangeEventDetails } from '../../internals/createBaseUIEventDetails';
+import type { REASONS } from '../../internals/reasons';
 import { useControlled } from '../../solid-utils/useControlled';
 
 const rootStateAttributesMapping = {
@@ -20,7 +20,9 @@ const rootStateAttributesMapping = {
  *
  * Documentation: [Base UI Accordion](https://base-ui.com/react/components/accordion)
  */
-export function AccordionRoot<Value = any>(componentProps: AccordionRoot.Props<Value>): JSX.Element {
+export function AccordionRoot<Value = any>(
+  componentProps: AccordionRoot.Props<Value>,
+): JSX.Element {
   const elementProps = omit(
     componentProps,
     'render',
@@ -76,29 +78,21 @@ export function AccordionRoot<Value = any>(componentProps: AccordionRoot.Props<V
   ) => {
     const currentValue = untrack(value);
 
+    let nextValue: AccordionRoot.Value<Value>;
     if (!multiple()) {
-      const nextValue = currentValue[0] === newValue ? [] : [newValue];
-      componentProps.onValueChange?.(nextValue, details);
-      if (details.isCanceled) {
-        return;
-      }
-      setValue(nextValue);
+      nextValue = currentValue[0] === newValue ? [] : [newValue];
     } else if (nextOpen) {
-      const nextOpenValues = currentValue.slice();
-      nextOpenValues.push(newValue);
-      componentProps.onValueChange?.(nextOpenValues, details);
-      if (details.isCanceled) {
-        return;
-      }
-      setValue(nextOpenValues);
+      // Not `concat`: an item value can itself be an array, which `concat` would flatten.
+      nextValue = [...currentValue, newValue];
     } else {
-      const nextOpenValues = currentValue.filter((v) => v !== newValue);
-      componentProps.onValueChange?.(nextOpenValues, details);
-      if (details.isCanceled) {
-        return;
-      }
-      setValue(nextOpenValues);
+      nextValue = currentValue.filter((v) => v !== newValue);
     }
+
+    componentProps.onValueChange?.(nextValue, details);
+    if (details.isCanceled) {
+      return;
+    }
+    setValue(nextValue);
   };
 
   const state: AccordionRoot.State<Value> = {
@@ -128,11 +122,7 @@ export function AccordionRoot<Value = any>(componentProps: AccordionRoot.Props<V
         {(() => {
           return useRenderElement('div', componentProps, {
             state,
-            props: [
-              {
-              },
-              elementProps,
-            ],
+            props: [{}, elementProps],
             stateAttributesMapping: rootStateAttributesMapping,
           });
         })()}
@@ -146,6 +136,7 @@ export type AccordionValue<Value = any> = Value[];
 export interface AccordionRootState<Value = any> {
   /**
    * The current value.
+   * Treat it as read-only: it may be a shared frozen array when no value is set.
    */
   value: AccordionValue<Value>;
   /**

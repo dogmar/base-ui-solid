@@ -1,5 +1,5 @@
 import { createOptionalContext, useOptionalContext } from '../../solid-utils/optionalContext';
-import { DialogStore } from '../store/DialogStore';
+import type { DialogStore } from '../store/DialogStore';
 
 export const DialogRootContext = createOptionalContext<DialogStore<unknown>>();
 

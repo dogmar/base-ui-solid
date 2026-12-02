@@ -2,7 +2,7 @@ import { createEffect, createSignal, omit } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { addEventListener } from '../../base-utils/addEventListener';
 import type { BaseUIComponentProps, HTMLProps } from '../../internals/types';
-import { contains, getTarget } from '../../floating-ui-react/utils';
+import { contains, getTarget } from '../../base-utils/shadowDom';
 import { useScrollAreaRootContext } from '../root/ScrollAreaRootContext';
 import { ScrollAreaScrollbarContext } from './ScrollAreaScrollbarContext';
 import { useRenderElement } from '../../internals/useRenderElement';

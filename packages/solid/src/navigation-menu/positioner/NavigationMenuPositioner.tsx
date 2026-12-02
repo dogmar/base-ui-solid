@@ -1,4 +1,13 @@
-import { createEffect, createSignal, flush, omit, untrack } from 'solid-js';
+import {
+  createEffect,
+  createMemo,
+  createRenderEffect,
+  createSignal,
+  flush,
+  omit,
+  untrack,
+} from 'solid-js';
+import type { Accessor } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { addEventListener } from '../../base-utils/addEventListener';
 import { mergeCleanups } from '../../base-utils/mergeCleanups';
@@ -7,26 +16,28 @@ import {
   disableFocusInside,
   enableFocusInside,
   isOutsideEvent,
-} from '../../floating-ui-react/utils';
+} from '../../utils/popups/focus/tabbable';
 import type { BaseUIComponentProps } from '../../internals/types';
 import {
   useNavigationMenuRootContext,
   useNavigationMenuTreeContext,
 } from '../root/NavigationMenuRootContext';
 import { useNavigationMenuPortalContext } from '../portal/NavigationMenuPortalContext';
-import {
-  type Align,
-  type Side,
-  type UseAnchorPositioningSharedParameters,
+import type {
+  Align,
+  Side,
+  UseAnchorPositioningSharedParameters,
 } from '../../internals/useAnchorPositioning';
-import {
-  useFloatingRootContextState,
-  useNavigationMenuAnchorPositioning,
-} from '../utils/useNavigationMenuAnchorPositioning';
+import { useAnchorPositioning } from '../../internals/useAnchorPositioning';
+import { useFloatingRootStore } from '../../utils/popups/floating-root/useFloatingRootStore';
+import type {
+  FloatingRootState,
+  FloatingRootStore,
+} from '../../utils/popups/floating-root/FloatingRootStore';
 import { NavigationMenuPositionerContext } from './NavigationMenuPositionerContext';
 import { DROPDOWN_COLLISION_AVOIDANCE, POPUP_COLLISION_AVOIDANCE } from '../../internals/constants';
-import { adaptiveOrigin } from '../../utils/adaptiveOriginMiddleware';
-import { usePositioner } from '../../utils/usePositioner';
+import { adaptiveOrigin } from '../../utils/popups/positioning/adaptiveOriginMiddleware';
+import { usePositioner } from '../../utils/popups/positioning/usePositioner';
 import { useTimeout } from '../../solid-utils/timers';
 import { IsolateChildren } from '../../solid-utils/isolateChildren';
 
@@ -65,7 +76,7 @@ export function NavigationMenuPositioner(
     mounted,
     positionerElement,
     setPositionerElement,
-    floatingRootContext,
+    floatingRootStore,
     nested,
     transitionStatus,
   } = useNavigationMenuRootContext();
@@ -109,14 +120,45 @@ export function NavigationMenuPositioner(
     },
   );
 
-  const domReference = useFloatingRootContextState(floatingRootContext, 'domReferenceElement');
+  // The active trigger supplies the root store after the positioner has already rendered.
+  //
+  // Solid port note: React positions with `floatingRootStore || fallbackRootStore`, re-running
+  // `useAnchorPositioning` with whichever store is current. Solid reads the interaction store once,
+  // so the fallback store is the one positioning always runs against: while a trigger's store is
+  // active, its open state and elements are mirrored into the fallback store, and the resulting
+  // positioning data is mirrored back into the active store (its hover interactions, such as the
+  // safe polygon, read placement and elements from there).
+  const activeOpen = useActiveRootStoreState(floatingRootStore, 'open');
+  const activeAnchorElement = useActiveRootStoreState(floatingRootStore, 'anchorElement');
+  const activePositionerElement = useActiveRootStoreState(floatingRootStore, 'positionerElement');
 
-  const positioning = useNavigationMenuAnchorPositioning({
+  const fallbackRootStore = useFloatingRootStore({
+    get open() {
+      if (floatingRootStore()) {
+        return activeOpen() ?? false;
+      }
+      return keepMounted() ? mounted() : undefined;
+    },
+    elements: {
+      get anchor() {
+        return floatingRootStore() ? (activeAnchorElement() ?? null) : null;
+      },
+      get positionerElement() {
+        return floatingRootStore() ? (activePositionerElement() ?? null) : null;
+      },
+    },
+    nodeId,
+  });
+  const interactionStore = fallbackRootStore;
+
+  const domReference = interactionStore.useState('anchorElement');
+
+  const positioning = useAnchorPositioning({
     get anchor() {
       return componentProps.anchor ?? domReference();
     },
     get positionMethod() {
-      return componentProps.positionMethod ?? 'absolute';
+      return componentProps.positionMethod;
     },
     get mounted() {
       return mounted();
@@ -125,33 +167,33 @@ export function NavigationMenuPositioner(
       return componentProps.side ?? 'bottom';
     },
     get sideOffset() {
-      return componentProps.sideOffset ?? 0;
+      return componentProps.sideOffset;
     },
     get align() {
       return componentProps.align ?? 'center';
     },
     get alignOffset() {
-      return componentProps.alignOffset ?? 0;
+      return componentProps.alignOffset;
     },
     get arrowPadding() {
-      return componentProps.arrowPadding ?? 5;
+      return componentProps.arrowPadding;
     },
     get collisionBoundary() {
-      return componentProps.collisionBoundary ?? 'clipping-ancestors';
+      return componentProps.collisionBoundary;
     },
     get collisionPadding() {
-      return componentProps.collisionPadding ?? 5;
+      return componentProps.collisionPadding;
     },
     get sticky() {
-      return componentProps.sticky ?? false;
+      return componentProps.sticky;
     },
     get disableAnchorTracking() {
-      return componentProps.disableAnchorTracking ?? false;
+      return componentProps.disableAnchorTracking;
     },
     get keepMounted() {
       return keepMounted();
     },
-    floatingRootContext,
+    interactionStore,
     get collisionAvoidance() {
       return (
         componentProps.collisionAvoidance ??
@@ -159,11 +201,19 @@ export function NavigationMenuPositioner(
       );
     },
     shift: { rootBoundary: 'layoutViewport' },
-    nodeId,
     // Allows the menu to remain anchored without wobbling while its size
     // and position transition simultaneously when side=top or side=left.
     adaptiveOrigin,
   });
+
+  createRenderEffect(
+    () => floatingRootStore(),
+    (store) => {
+      if (store) {
+        store.context.positioning = positioning.context;
+      }
+    },
+  );
 
   const state: NavigationMenuPositionerState = {
     get open() {
@@ -272,4 +322,23 @@ export interface NavigationMenuPositionerProps
 export namespace NavigationMenuPositioner {
   export type State = NavigationMenuPositionerState;
   export type Props = NavigationMenuPositionerProps;
+}
+
+type ActiveRootStoreStateKey = 'open' | 'anchorElement' | 'positionerElement';
+
+/**
+ * Reads one key of the active trigger's root store, whose identity changes when the active
+ * trigger changes. The inner subscription is re-created per store.
+ */
+function useActiveRootStoreState<Key extends ActiveRootStoreStateKey>(
+  store: Accessor<FloatingRootStore | undefined>,
+  key: Key,
+): Accessor<FloatingRootState[Key] | undefined> {
+  const reader = createMemo(() => {
+    const current = store();
+    // `useState` creates a memo owned by this memo's computation, so it is disposed and
+    // re-created whenever the active store changes.
+    return current ? current.useState(key) : undefined;
+  });
+  return () => reader()?.() as FloatingRootState[Key] | undefined;
 }

@@ -2,7 +2,7 @@ import { omit, untrack } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { BaseUIComponentProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
-import { useInitialLiveRegionTextMutation } from '../utils/useInitialLiveRegionTextMutation';
+import { useInitialLiveRegionTextMutation } from '../../internals/useInitialLiveRegionTextMutation';
 
 /**
  * Displays a status message whose content changes are announced politely to screen readers.

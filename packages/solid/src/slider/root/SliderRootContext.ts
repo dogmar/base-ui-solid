@@ -24,13 +24,13 @@ export interface SliderRootContext {
    * Options to format the value.
    */
   format: Accessor<Intl.NumberFormatOptions | undefined>;
-  handleInputChange: (
-    valueInput: number,
-    index: number,
-    event: KeyboardEvent | Event,
-  ) => void;
+  handleInputChange: (valueInput: number, index: number, event: KeyboardEvent | Event) => void;
   indicatorPosition: Accessor<(number | undefined)[]>;
   inset: Accessor<boolean>;
+  /**
+   * Whether the slider value is an array, including single-thumb arrays.
+   */
+  isArrayValue: Accessor<boolean>;
   labelId: Accessor<string | undefined>;
   rootLabelId: Accessor<string | undefined>;
   /**
@@ -79,9 +79,7 @@ export interface SliderRootContext {
   setActive: (index: number) => void;
   setDragging: (value: boolean | ((prev: boolean) => boolean)) => void;
   setIndicatorPosition: (
-    value:
-      | (number | undefined)[]
-      | ((prev: (number | undefined)[]) => (number | undefined)[]),
+    value: (number | undefined)[] | ((prev: (number | undefined)[]) => (number | undefined)[]),
   ) => void;
   setLabelId: (
     value: string | undefined | ((prev: string | undefined) => string | undefined),

@@ -1,6 +1,7 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSignal, flush } from 'solid-js';
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
+import userEvent from '@testing-library/user-event';
 import { isJSDOM } from '#test-utils';
 import { Tooltip } from '..';
 import type { TooltipRoot } from '../root/TooltipRoot';
@@ -108,6 +109,109 @@ describe.skipIf(!isJSDOM)('<Tooltip.Trigger />', () => {
     // reassociation can re-create the rendered element.
     await waitFor(() => {
       expect(screen.getByTestId('trigger')).toHaveAttribute('data-popup-open');
+    });
+  });
+
+  describe('once the tooltip has unmounted', () => {
+    beforeEach(() => {
+      (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = true;
+    });
+
+    it('stays closed when focus returns to the trigger after leaving the window', async () => {
+      const user = userEvent.setup();
+      render(() => (
+        <Tooltip.Root>
+          <Tooltip.Trigger>Trigger</Tooltip.Trigger>
+          <Tooltip.Portal>
+            <Tooltip.Positioner>
+              <Tooltip.Popup data-testid="popup">Content</Tooltip.Popup>
+            </Tooltip.Positioner>
+          </Tooltip.Portal>
+        </Tooltip.Root>
+      ));
+      await settle();
+      const trigger = screen.getByRole('button', { name: 'Trigger' });
+
+      await user.keyboard('[Tab]');
+      expect(trigger).toHaveFocus();
+      await waitFor(() => {
+        expect(screen.queryByTestId('popup')).not.toBe(null);
+      });
+
+      await user.keyboard('[Escape]');
+      await waitFor(() => {
+        expect(screen.queryByTestId('popup')).toBe(null);
+      });
+
+      // Leaving the window blurs the trigger, then the window, while the trigger stays the
+      // active element; coming back focuses the window, then the trigger.
+      // The focus hook listens with `focusin`/`focusout` semantics (PORTING.md rule 10a).
+      fireEvent.blur(trigger);
+      fireEvent.focusOut(trigger);
+      fireEvent.blur(window);
+      fireEvent.focus(window);
+      fireEvent.focus(trigger);
+      fireEvent.focusIn(trigger);
+      await new Promise((resolve) => {
+        setTimeout(resolve, 50);
+      });
+      await settle();
+
+      expect(screen.queryByTestId('popup')).toBe(null);
+    });
+
+    it('does not request an open when its previously active trigger is hovered while the tooltip is open without a trigger', async () => {
+      const onOpenChange = vi.fn();
+      const [open, setOpen] = createSignal(false);
+      const user = userEvent.setup();
+
+      render(() => (
+        <>
+          <button type="button" onClick={() => setOpen(true)}>
+            Open externally
+          </button>
+          <Tooltip.Root
+            open={open()}
+            onOpenChange={(nextOpen, eventDetails) => {
+              onOpenChange(nextOpen, eventDetails);
+              setOpen(nextOpen);
+            }}
+          >
+            <Tooltip.Trigger delay={50}>Trigger</Tooltip.Trigger>
+            <Tooltip.Trigger delay={50}>Other trigger</Tooltip.Trigger>
+            <Tooltip.Portal>
+              <Tooltip.Positioner>
+                <Tooltip.Popup data-testid="popup">Content</Tooltip.Popup>
+              </Tooltip.Positioner>
+            </Tooltip.Portal>
+          </Tooltip.Root>
+        </>
+      ));
+      await settle();
+      const trigger = screen.getByRole('button', { name: 'Trigger' });
+
+      trigger.focus();
+      await waitFor(() => {
+        expect(screen.queryByTestId('popup')).not.toBe(null);
+      });
+      trigger.blur();
+      await waitFor(() => {
+        expect(screen.queryByTestId('popup')).toBe(null);
+      });
+
+      await user.click(screen.getByRole('button', { name: 'Open externally' }));
+      await waitFor(() => {
+        expect(screen.queryByTestId('popup')).not.toBe(null);
+      });
+      onOpenChange.mockClear();
+
+      await user.hover(trigger);
+      await new Promise((resolve) => {
+        setTimeout(resolve, 100);
+      });
+      await settle();
+
+      expect(onOpenChange).not.toHaveBeenCalled();
     });
   });
 });

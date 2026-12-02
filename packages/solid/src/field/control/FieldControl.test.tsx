@@ -1,4 +1,4 @@
-import { createSignal, flush } from 'solid-js';
+import { createSignal, flush, Show } from 'solid-js';
 import { render, screen, fireEvent } from '@solidjs/testing-library';
 import { Field } from '../index';
 
@@ -120,6 +120,151 @@ describe('<Field.Control />', () => {
     ));
 
     expect(screen.getByRole('textbox')).toHaveValue('hello');
+  });
+
+  it('forwards a changing defaultValue', () => {
+    const [defaultValue, setDefaultValue] = createSignal('');
+    render(() => (
+      <Field.Root data-testid="root">
+        <Field.Control defaultValue={defaultValue()} />
+      </Field.Root>
+    ));
+    flush();
+
+    const root = screen.getByTestId('root');
+    expect(root).not.toHaveAttribute('data-filled');
+
+    setDefaultValue('value');
+    flush();
+
+    expect(screen.getByRole('textbox')).toHaveValue('value');
+    expect(root).toHaveAttribute('data-filled', '');
+  });
+
+  it('keeps filled state from the edited value when defaultValue changes', () => {
+    const [defaultValue, setDefaultValue] = createSignal('');
+    render(() => (
+      <Field.Root data-testid="root">
+        <Field.Control defaultValue={defaultValue()} />
+      </Field.Root>
+    ));
+    flush();
+
+    const root = screen.getByTestId('root');
+    const input = screen.getByRole('textbox');
+    fireEvent.input(input, { target: { value: 'typed' } });
+    flush();
+    expect(root).toHaveAttribute('data-filled', '');
+
+    setDefaultValue('next');
+    flush();
+    setDefaultValue('');
+    flush();
+
+    expect(input).toHaveValue('typed');
+    expect(root).toHaveAttribute('data-filled', '');
+  });
+
+  describe('[data-focused]', () => {
+    function setup() {
+      const [firstMounted, setFirstMounted] = createSignal(true);
+      const [firstDisabled, setFirstDisabled] = createSignal(false);
+      render(() => (
+        <>
+          <Field.Root data-testid="root">
+            <Field.Label data-testid="label">Name</Field.Label>
+            <Show when={firstMounted()}>
+              <Field.Control data-testid="first" disabled={firstDisabled()} />
+            </Show>
+          </Field.Root>
+          <button type="button" data-testid="outside" />
+        </>
+      ));
+      flush();
+      return {
+        setFirstMounted(value: boolean) {
+          setFirstMounted(value);
+          flush();
+        },
+        setFirstDisabled(value: boolean) {
+          setFirstDisabled(value);
+          flush();
+        },
+      };
+    }
+
+    it('is removed when the focused control becomes disabled', () => {
+      const { setFirstDisabled } = setup();
+
+      const control = screen.getByTestId('first');
+      control.focus();
+      flush();
+
+      expect(screen.getByTestId('root')).toHaveAttribute('data-focused', '');
+      expect(control).toHaveAttribute('data-focused', '');
+
+      setFirstDisabled(true);
+
+      expect(screen.getByTestId('root')).not.toHaveAttribute('data-focused');
+      expect(control).not.toHaveAttribute('data-focused');
+      expect(screen.getByTestId('label')).not.toHaveAttribute('data-focused');
+    });
+
+    it('is removed when the field root becomes disabled', () => {
+      const [disabled, setDisabled] = createSignal(false);
+      render(() => (
+        <Field.Root data-testid="root" disabled={disabled()}>
+          <Field.Control data-testid="control" />
+        </Field.Root>
+      ));
+      flush();
+
+      screen.getByTestId('control').focus();
+      flush();
+      expect(screen.getByTestId('root')).toHaveAttribute('data-focused', '');
+
+      setDisabled(true);
+      flush();
+
+      expect(screen.getByTestId('root')).not.toHaveAttribute('data-focused');
+    });
+
+    it('can be re-acquired after the control is re-enabled', () => {
+      const { setFirstDisabled } = setup();
+
+      const control = screen.getByTestId('first');
+      control.focus();
+      flush();
+      expect(screen.getByTestId('root')).toHaveAttribute('data-focused', '');
+
+      setFirstDisabled(true);
+      expect(screen.getByTestId('root')).not.toHaveAttribute('data-focused');
+
+      // Browsers move focus off a disabled control; jsdom leaves it as the active element.
+      screen.getByTestId('outside').focus();
+      flush();
+
+      setFirstDisabled(false);
+      expect(screen.getByTestId('root')).not.toHaveAttribute('data-focused');
+
+      control.focus();
+      flush();
+      expect(screen.getByTestId('root')).toHaveAttribute('data-focused', '');
+    });
+
+    it('is removed when the focused control unmounts', () => {
+      const { setFirstMounted } = setup();
+
+      screen.getByTestId('first').focus();
+      flush();
+
+      expect(screen.getByTestId('root')).toHaveAttribute('data-focused', '');
+
+      setFirstMounted(false);
+
+      expect(screen.getByTestId('root')).not.toHaveAttribute('data-focused');
+      expect(screen.getByTestId('label')).not.toHaveAttribute('data-focused');
+    });
   });
 
   it('calls onValueChange with the input value and event details', () => {

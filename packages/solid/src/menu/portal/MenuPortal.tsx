@@ -4,7 +4,7 @@ import { type BaseUIComponentProps } from '../../internals/types';
 import { ownerVisuallyHidden } from '../../internals/constants';
 import { useMenuRootContext } from '../root/MenuRootContext';
 import { MenuPortalContext } from './MenuPortalContext';
-import { IsolatedFloatingPortalLite } from '../../utils/IsolatedFloatingPortalLite';
+import { IsolatedFloatingPortalLite } from '../../utils/popups/portal/IsolatedFloatingPortalLite';
 import { applyRef, type RefObject } from '../../solid-utils/refs';
 
 /**

@@ -17,7 +17,7 @@ import {
 import type { Orientation } from '../../internals/types';
 import { Slider } from '../index';
 import type { SliderRoot } from './SliderRoot';
-import { getHorizontalSliderRect } from '../utils/test-utils';
+import { createTouches, getHorizontalSliderRect } from '../utils/test-utils';
 
 // The React suite also covers pointer dragging, touch interactions, and
 // thumb-position layout in Chromium-only tests (`it.skipIf(isJSDOM)`); jsdom
@@ -68,11 +68,35 @@ function TestRangeSlider(props: SliderRoot.Props) {
 }
 
 describe('<Slider.Root />', () => {
+  const pointerCaptureMethods = [
+    'setPointerCapture',
+    'hasPointerCapture',
+    'releasePointerCapture',
+  ] as const;
+  const pointerCaptureDescriptors = pointerCaptureMethods.map((method) =>
+    Object.getOwnPropertyDescriptor(Element.prototype, method),
+  );
+
   beforeAll(() => {
-    // jsdom implements PointerEvent but not the pointer capture methods on
-    // Element, so the slider's capture calls would throw without this.
-    // Mirrors the React suite's setup.
-    (window as any).PointerEvent = window.MouseEvent;
+    // Synthetic pointer events have no active pointer to capture. Preserve PointerEvent so
+    // gesture tests still exercise their pointerType and pointerId.
+    pointerCaptureMethods.forEach((method) => {
+      Object.defineProperty(Element.prototype, method, {
+        configurable: true,
+        value: vi.fn(() => false),
+      });
+    });
+  });
+
+  afterAll(() => {
+    pointerCaptureMethods.forEach((method, index) => {
+      const descriptor = pointerCaptureDescriptors[index];
+      if (descriptor) {
+        Object.defineProperty(Element.prototype, method, descriptor);
+      } else {
+        Reflect.deleteProperty(Element.prototype, method);
+      }
+    });
   });
 
   it('warns when max is not greater than min', async () => {
@@ -384,6 +408,210 @@ describe('<Slider.Root />', () => {
   });
 
   describe('prop: onValueCommitted', () => {
+    describe('touch gestures', () => {
+      it.each([{ pointerType: 'touch' }, { pointerType: 'pen' }])(
+        'commits a $pointerType track tap',
+        async ({ pointerType }) => {
+          const handleValueCommitted = vi.fn();
+          const [value, setValue] = createSignal(0);
+
+          render(() => (
+            <Slider.Root
+              value={value()}
+              onValueChange={(next) => setValue(next as number)}
+              onValueCommitted={handleValueCommitted}
+            >
+              <Slider.Control data-testid="control">
+                <Slider.Thumb />
+              </Slider.Control>
+            </Slider.Root>
+          ));
+          await settle();
+
+          const sliderControl = screen.getByTestId('control');
+          vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(
+            getHorizontalSliderRect,
+          );
+
+          const touches = createTouches([{ identifier: 1, clientX: 50, clientY: 0 }]);
+
+          // Browsers fire pointer events before the compatibility touch events, including for
+          // Apple Pencil.
+          fireEvent.pointerDown(sliderControl, {
+            pointerType,
+            pointerId: 1,
+            buttons: 1,
+            clientX: 50,
+          });
+          fireEvent.touchStart(sliderControl, touches);
+          fireEvent.pointerUp(sliderControl, { pointerType, pointerId: 1, clientX: 50 });
+          fireEvent.touchEnd(document.body, touches);
+          await settle();
+
+          expect(handleValueCommitted.mock.calls.length).toBe(1);
+          expect(handleValueCommitted.mock.calls[0][0]).toBe(50);
+        },
+      );
+
+      it('keeps tracking a touch drag with touch listeners after the browser cancels the pointer', async () => {
+        const handleValueCommitted = vi.fn();
+
+        render(() => (
+          <Slider.Root defaultValue={0} onValueCommitted={handleValueCommitted}>
+            <Slider.Control data-testid="control">
+              <Slider.Thumb />
+            </Slider.Control>
+          </Slider.Root>
+        ));
+        await settle();
+
+        const sliderControl = screen.getByTestId('control');
+        vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(
+          getHorizontalSliderRect,
+        );
+
+        fireEvent.pointerDown(sliderControl, {
+          pointerType: 'touch',
+          pointerId: 1,
+          buttons: 1,
+          clientX: 50,
+        });
+        fireEvent.touchStart(
+          sliderControl,
+          createTouches([{ identifier: 1, clientX: 50, clientY: 0 }]),
+        );
+        // Without `touch-action: none`, the browser cancels the pointer once it starts panning.
+        fireEvent.pointerCancel(sliderControl, { pointerType: 'touch', pointerId: 1 });
+        fireEvent.touchMove(
+          document.body,
+          createTouches([{ identifier: 1, clientX: 70, clientY: 0 }]),
+        );
+        fireEvent.touchEnd(
+          document.body,
+          createTouches([{ identifier: 1, clientX: 70, clientY: 0 }]),
+        );
+        await settle();
+
+        expect(handleValueCommitted.mock.calls.length).toBe(1);
+        expect(handleValueCommitted.mock.calls[0][0]).toBe(70);
+      });
+
+      it.each([{ pointerType: 'mouse' }, { pointerType: 'pen' }, { pointerType: 'touch' }])(
+        'handles a touch press normally after a cancelled $pointerType gesture',
+        async ({ pointerType }) => {
+          const handleValueChange = vi.fn();
+          const handleValueCommitted = vi.fn();
+          let preventPointerDown = false;
+
+          render(() => (
+            <Slider.Root
+              defaultValue={0}
+              onValueChange={handleValueChange}
+              onValueCommitted={handleValueCommitted}
+            >
+              <Slider.Control
+                data-testid="control"
+                onPointerDown={(event) => {
+                  if (preventPointerDown) {
+                    event.preventDefault();
+                  }
+                }}
+              >
+                <Slider.Thumb />
+              </Slider.Control>
+            </Slider.Root>
+          ));
+          await settle();
+
+          const sliderControl = screen.getByTestId('control');
+          vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(
+            getHorizontalSliderRect,
+          );
+
+          fireEvent.pointerDown(sliderControl, {
+            pointerType,
+            pointerId: 1,
+            buttons: 1,
+            clientX: 50,
+          });
+          if (pointerType === 'touch') {
+            fireEvent.touchStart(
+              sliderControl,
+              createTouches([{ identifier: 1, clientX: 50, clientY: 0 }]),
+            );
+          }
+          expect(handleValueChange.mock.calls.at(-1)?.[0]).toBe(50);
+          fireEvent.pointerCancel(sliderControl, { pointerType, pointerId: 1 });
+          if (pointerType === 'touch') {
+            fireEvent.touchCancel(document.body);
+          }
+          await settle();
+
+          handleValueCommitted.mockClear();
+
+          // Harness only: a prevented pointerdown still resets the flag but leaves the press to
+          // the touch handler.
+          preventPointerDown = true;
+          fireEvent.pointerDown(sliderControl, {
+            pointerType: 'touch',
+            pointerId: 2,
+            buttons: 1,
+            clientX: 30,
+          });
+          const touches = createTouches([{ identifier: 2, clientX: 30, clientY: 0 }]);
+          fireEvent.touchStart(sliderControl, touches);
+          expect(handleValueChange.mock.calls.at(-1)?.[0]).toBe(30);
+
+          fireEvent.pointerUp(sliderControl, { pointerType: 'touch', pointerId: 2, clientX: 30 });
+          fireEvent.touchEnd(document.body, touches);
+          await settle();
+          expect(handleValueCommitted.mock.calls.length).toBe(1);
+          expect(handleValueCommitted.mock.calls[0][0]).toBe(30);
+        },
+      );
+
+      it.each([{ pointerType: 'touch' }, { pointerType: 'pen' }])(
+        'does not change the value on a $pointerType tap on the thumb',
+        async ({ pointerType }) => {
+          const handleValueChange = vi.fn();
+
+          render(() => (
+            <Slider.Root defaultValue={100} step={3} onValueChange={handleValueChange}>
+              <Slider.Control data-testid="control">
+                <Slider.Thumb data-testid="thumb" />
+              </Slider.Control>
+            </Slider.Root>
+          ));
+          await settle();
+
+          const sliderControl = screen.getByTestId('control');
+          const thumb = screen.getByTestId('thumb');
+
+          vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(
+            getHorizontalSliderRect,
+          );
+          vi.spyOn(thumb, 'getBoundingClientRect').mockImplementation(
+            () => new DOMRect(95, 0, 10, 10),
+          );
+
+          const touches = createTouches([{ identifier: 1, clientX: 100, clientY: 0 }]);
+
+          fireEvent.pointerDown(thumb, {
+            pointerType,
+            pointerId: 1,
+            buttons: 1,
+            clientX: 100,
+          });
+          fireEvent.touchStart(thumb, touches);
+          fireEvent.pointerUp(thumb, { pointerType, pointerId: 1, clientX: 100 });
+          fireEvent.touchEnd(document.body, touches);
+          await settle();
+
+          expect(handleValueChange.mock.calls.length).toBe(0);
+        },
+      );
+    });
+
     it('single value', async () => {
       const handleValueCommitted = vi.fn((newValue: number, eventDetails: any) => ({
         newValue,
@@ -1630,6 +1858,103 @@ describe('<Slider.Root />', () => {
       expect(root).not.toHaveAttribute('data-focused');
     });
 
+    describe('[data-focused] without a blur event', () => {
+      function setup(initial: { rangeValue?: boolean } = {}) {
+        const [firstMounted, setFirstMounted] = createSignal(true);
+        const [firstDisabled, setFirstDisabled] = createSignal(false);
+        render(() => (
+          <Field.Root data-testid="root">
+            <Slider.Root defaultValue={initial.rangeValue ? [20, 40] : 20}>
+              <Slider.Control>
+                <Show when={firstMounted()}>
+                  <Slider.Thumb index={0} disabled={firstDisabled()} />
+                </Show>
+                <Show when={initial.rangeValue}>
+                  <Slider.Thumb index={1} />
+                </Show>
+              </Slider.Control>
+            </Slider.Root>
+          </Field.Root>
+        ));
+        return {
+          async setFirstMounted(value: boolean) {
+            setFirstMounted(value);
+            await settle();
+          },
+          async setFirstDisabled(value: boolean) {
+            setFirstDisabled(value);
+            await settle();
+          },
+        };
+      }
+
+      it('is removed when the focused thumb becomes disabled', async () => {
+        const { setFirstDisabled } = setup();
+        await settle();
+
+        screen.getByRole('slider').focus();
+        await settle();
+
+        expect(screen.getByTestId('root')).toHaveAttribute('data-focused', '');
+
+        await setFirstDisabled(true);
+
+        expect(screen.getByTestId('root')).not.toHaveAttribute('data-focused');
+      });
+
+      it('is removed when the focused thumb unmounts', async () => {
+        const { setFirstMounted } = setup();
+        await settle();
+
+        screen.getByRole('slider').focus();
+        await settle();
+
+        expect(screen.getByTestId('root')).toHaveAttribute('data-focused', '');
+
+        await setFirstMounted(false);
+
+        expect(screen.getByTestId('root')).not.toHaveAttribute('data-focused');
+      });
+
+      // A thumb's `blur` deliberately does nothing when focus moves to a sibling thumb, so a thumb
+      // that once held focus must not assume it still owns the field's focused state.
+      it('is kept when focus moved to a sibling before the first thumb is disabled', async () => {
+        const { setFirstDisabled } = setup({ rangeValue: true });
+        await settle();
+
+        const [first, second] = screen.getAllByRole('slider');
+
+        first.focus();
+        await settle();
+        second.focus();
+        await settle();
+
+        expect(screen.getByTestId('root')).toHaveAttribute('data-focused', '');
+
+        await setFirstDisabled(true);
+
+        expect(screen.getByTestId('root')).toHaveAttribute('data-focused', '');
+      });
+
+      it('is kept when a sibling thumb is disabled or unmounted', async () => {
+        const { setFirstDisabled, setFirstMounted } = setup({ rangeValue: true });
+        await settle();
+
+        screen.getAllByRole('slider')[1].focus();
+        await settle();
+
+        expect(screen.getByTestId('root')).toHaveAttribute('data-focused', '');
+
+        await setFirstDisabled(true);
+
+        expect(screen.getByTestId('root')).toHaveAttribute('data-focused', '');
+
+        await setFirstMounted(false);
+
+        expect(screen.getByTestId('root')).toHaveAttribute('data-focused', '');
+      });
+    });
+
     describe('prop: validate', () => {
       it('validationMode=onSubmit', async () => {
         render(() => (
@@ -1736,6 +2061,26 @@ describe('<Slider.Root />', () => {
         fireEvent.blur(input);
         await settle();
         expect(input).toHaveAttribute('aria-invalid', 'true');
+      });
+
+      it('validationMode=onBlur preserves single-element array values', async () => {
+        const validate = vi.fn<(value: unknown) => null>(() => null);
+
+        render(() => (
+          <Field.Root validationMode="onBlur" validate={validate}>
+            <Slider.Root defaultValue={[25]}>
+              <Slider.Control>
+                <Slider.Thumb />
+              </Slider.Control>
+            </Slider.Root>
+          </Field.Root>
+        ));
+        await settle();
+
+        fireEvent.blur(screen.getByRole('slider'));
+        await settle();
+
+        expect(validate.mock.calls[0][0]).toEqual([25]);
       });
 
       it('validationMode=onChange', async () => {

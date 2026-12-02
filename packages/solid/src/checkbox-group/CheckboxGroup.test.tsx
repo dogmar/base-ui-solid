@@ -1164,9 +1164,7 @@ describe('<CheckboxGroup />', () => {
       render(() => (
         <Field.Root name="apple">
           <CheckboxGroup defaultValue={[]} aria-describedby="external-description">
-            <Field.Description data-testid="group-description">
-              Group description
-            </Field.Description>
+            <Field.Description data-testid="group-description">Group description</Field.Description>
             <Field.Item>
               <Field.Label>
                 <Checkbox.Root value="fuji-apple" aria-describedby="checkbox-description" />

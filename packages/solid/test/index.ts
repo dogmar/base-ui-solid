@@ -4,3 +4,11 @@
  */
 
 export const isJSDOM = typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent);
+
+export {
+  enterWithMouse,
+  firePointer,
+  moveMouse,
+  pressWithScreenReader,
+  pressWithTouch,
+} from './pointer';

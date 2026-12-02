@@ -1,6 +1,6 @@
 import { createRenderEffect, omit } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import { type FieldRootState } from '../root/FieldRoot';
+import type { FieldRootState } from '../root/FieldRoot';
 import { useFieldRootContext } from '../../internals/field-root-context/FieldRootContext';
 import { useLabelableContext } from '../../internals/labelable-provider/LabelableContext';
 import { fieldValidityMapping } from '../../internals/field-constants/constants';
@@ -16,15 +16,7 @@ import { useFieldItemContext } from '../item/FieldItemContext';
  * Documentation: [Base UI Field](https://base-ui.com/react/components/field)
  */
 export function FieldDescription(componentProps: FieldDescription.Props): JSX.Element {
-  const elementProps = omit(
-    componentProps,
-    'render',
-    'id',
-    'className',
-    'class',
-    'style',
-    'ref',
-  );
+  const elementProps = omit(componentProps, 'render', 'id', 'className', 'class', 'style', 'ref');
 
   const id = useBaseUiId(() =>
     typeof componentProps.id === 'string' ? componentProps.id : undefined,

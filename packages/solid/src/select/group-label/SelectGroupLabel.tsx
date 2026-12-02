@@ -1,7 +1,7 @@
-import { createRenderEffect, omit, onCleanup, untrack } from 'solid-js';
+import { omit } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import type { BaseUIComponentProps } from '../../internals/types';
-import { useBaseUiId } from '../../internals/useBaseUiId';
+import { useRegisteredLabelId } from '../../utils/useRegisteredLabelId';
 import { useSelectGroupContext } from '../group/SelectGroupContext';
 import { useRenderElement } from '../../internals/useRenderElement';
 
@@ -16,21 +16,7 @@ export function SelectGroupLabel(componentProps: SelectGroupLabel.Props): JSX.El
 
   const { setLabelId } = useSelectGroupContext();
 
-  const id = useBaseUiId(() => componentProps.id as string | undefined);
-
-  createRenderEffect(
-    () => id(),
-    (currentId) => {
-      setLabelId(currentId);
-      return () => {
-        setLabelId((prev) => (prev === currentId ? undefined : prev));
-      };
-    },
-  );
-  onCleanup(() => {
-    const currentId = untrack(id);
-    setLabelId((prev) => (prev === currentId ? undefined : prev));
-  });
+  const id = useRegisteredLabelId(() => componentProps.id as string | undefined, setLabelId);
 
   const element = useRenderElement('div', componentProps, {
     props: [

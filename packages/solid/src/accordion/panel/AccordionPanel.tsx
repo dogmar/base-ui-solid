@@ -33,12 +33,10 @@ export function AccordionPanel(componentProps: AccordionPanel.Props): JSX.Elemen
     'ref',
   );
 
-
   const rootContext = useAccordionRootContext();
   const collapsibleContext = useCollapsibleRootContext();
 
-  const hiddenUntilFound = () =>
-    componentProps.hiddenUntilFound ?? rootContext.hiddenUntilFound();
+  const hiddenUntilFound = () => componentProps.hiddenUntilFound ?? rootContext.hiddenUntilFound();
   const keepMounted = () => componentProps.keepMounted ?? rootContext.keepMounted();
   const registeredId = () => componentProps.id || undefined;
   const id = () => (componentProps.id || undefined) ?? collapsibleContext.defaultPanelId();
@@ -63,8 +61,8 @@ export function AccordionPanel(componentProps: AccordionPanel.Props): JSX.Elemen
   createEffect(
     () => registeredId(),
     (currentRegisteredId) => {
-      collapsibleContext.setPanelIdState((currentId) =>
-        currentRegisteredId ?? (currentId === null ? undefined : currentId),
+      collapsibleContext.setPanelIdState(
+        (currentId) => currentRegisteredId ?? (currentId === null ? undefined : currentId),
       );
       return () => {
         collapsibleContext.setPanelIdState((currentId) =>

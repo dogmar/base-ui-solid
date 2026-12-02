@@ -1,8 +1,9 @@
 /* eslint-disable react/jsx-fragments */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createSignal, flush } from 'solid-js';
+import { createRenderEffect, createSignal, flush } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import { fireEvent, render, screen } from '@solidjs/testing-library';
+import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
+import userEvent from '@testing-library/user-event';
 import { isJSDOM } from '#test-utils';
 import { PreviewCard } from '..';
 import type { PreviewCardRoot } from './PreviewCardRoot';
@@ -520,6 +521,251 @@ describe.skipIf(!isJSDOM)('<PreviewCard.Root />', () => {
       await tick(0);
 
       expect(screen.getByTestId('popup').textContent).toBe('hello');
+    });
+  });
+});
+
+describe.skipIf(!isJSDOM)('<PreviewCard.Root /> with real timers', () => {
+  beforeEach(() => {
+    (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = true;
+  });
+
+  it('keeps the payload while a controlled reopen moves to another trigger', async () => {
+    const handle = PreviewCard.createHandle<string>();
+    const payloads: Array<string | undefined> = [];
+    const [state, setState] = createSignal<{ open: boolean; triggerId: string | null }>({
+      open: true,
+      triggerId: 'first',
+    });
+
+    render(() => (
+      <>
+        <PreviewCard.Trigger handle={handle} id="first" href="#" payload="First">
+          First
+        </PreviewCard.Trigger>
+        <PreviewCard.Trigger handle={handle} id="second" href="#" payload="Second">
+          Second
+        </PreviewCard.Trigger>
+        <PreviewCard.Root handle={handle} open={state().open} triggerId={state().triggerId}>
+          {(arg: { payload: string | undefined }) => {
+            createRenderEffect(
+              () => arg.payload,
+              (payload) => {
+                payloads.push(payload);
+              },
+            );
+            return (
+              <PreviewCard.Portal>
+                <PreviewCard.Positioner>
+                  <PreviewCard.Popup>
+                    <span>{arg.payload}</span>
+                  </PreviewCard.Popup>
+                </PreviewCard.Positioner>
+              </PreviewCard.Portal>
+            );
+          }}
+        </PreviewCard.Root>
+      </>
+    ));
+    await settle();
+
+    setState({ open: false, triggerId: null });
+    await settle();
+
+    payloads.length = 0;
+    setState({ open: true, triggerId: 'second' });
+    await settle();
+
+    expect(payloads).not.toContain(undefined);
+    expect(payloads.at(-1)).toBe('Second');
+  });
+
+  describe('data-instant', () => {
+    async function setupKeepMountedCard() {
+      render(() => (
+        <PreviewCard.Root>
+          <PreviewCard.Trigger href="#" delay={0}>
+            Link
+          </PreviewCard.Trigger>
+          <PreviewCard.Portal keepMounted>
+            <PreviewCard.Positioner>
+              <PreviewCard.Popup data-testid="popup">Content</PreviewCard.Popup>
+            </PreviewCard.Positioner>
+          </PreviewCard.Portal>
+        </PreviewCard.Root>
+      ));
+      await settle();
+      return screen.getByRole('link', { name: 'Link' });
+    }
+
+    it('is focus when the card opens from trigger focus', async () => {
+      const trigger = await setupKeepMountedCard();
+      expect(screen.getByTestId('popup')).not.toHaveAttribute('data-instant');
+
+      trigger.focus();
+
+      await waitFor(() => {
+        expect(screen.getByTestId('popup')).toHaveAttribute('data-open');
+      });
+      expect(screen.getByTestId('popup')).toHaveAttribute('data-instant', 'focus');
+    });
+
+    it('is dismiss when Escape closes the card', async () => {
+      const trigger = await setupKeepMountedCard();
+      trigger.focus();
+      await waitFor(() => {
+        expect(screen.getByTestId('popup')).toHaveAttribute('data-open');
+      });
+
+      fireEvent.keyDown(trigger, { key: 'Escape' });
+
+      await waitFor(() => {
+        expect(screen.getByTestId('popup')).not.toHaveAttribute('data-open');
+      });
+      expect(screen.getByTestId('popup')).toHaveAttribute('data-instant', 'dismiss');
+    });
+  });
+
+  describe('close requests', () => {
+    it('reports the active trigger for an Escape close', async () => {
+      const onOpenChange = vi.fn();
+      const user = userEvent.setup();
+      render(() => (
+        <PreviewCard.Root defaultOpen onOpenChange={onOpenChange}>
+          <PreviewCard.Trigger href="#">Trigger</PreviewCard.Trigger>
+          <PreviewCard.Portal>
+            <PreviewCard.Positioner>
+              <PreviewCard.Popup>Content</PreviewCard.Popup>
+            </PreviewCard.Positioner>
+          </PreviewCard.Portal>
+        </PreviewCard.Root>
+      ));
+      await settle();
+      expect(screen.queryByText('Content')).not.toBe(null);
+
+      await user.keyboard('[Escape]');
+      await settle();
+
+      expect(onOpenChange).toHaveBeenCalledTimes(1);
+      expect(onOpenChange.mock.calls[0][1].reason).toBe(REASONS.escapeKey);
+      expect(onOpenChange.mock.calls[0][1].trigger).toBe(screen.getByText('Trigger'));
+    });
+  });
+
+  describe('popup tree membership', () => {
+    function hoverInto(trigger: HTMLElement, positioner: HTMLElement) {
+      fireEvent.mouseLeave(trigger, { relatedTarget: positioner });
+      fireEvent.mouseEnter(positioner);
+    }
+
+    it('closes a nested preview card and its parent when the pointer leaves both', async () => {
+      render(() => (
+        <PreviewCard.Root>
+          <PreviewCard.Trigger href="#" delay={0} closeDelay={0}>
+            Outer
+          </PreviewCard.Trigger>
+          <PreviewCard.Portal>
+            <PreviewCard.Positioner data-testid="outer-positioner">
+              <PreviewCard.Popup data-testid="outer">
+                <PreviewCard.Root>
+                  <PreviewCard.Trigger href="#" delay={0} closeDelay={0}>
+                    Inner
+                  </PreviewCard.Trigger>
+                  <PreviewCard.Portal>
+                    <PreviewCard.Positioner data-testid="inner-positioner">
+                      <PreviewCard.Popup data-testid="inner">Inner content</PreviewCard.Popup>
+                    </PreviewCard.Positioner>
+                  </PreviewCard.Portal>
+                </PreviewCard.Root>
+              </PreviewCard.Popup>
+            </PreviewCard.Positioner>
+          </PreviewCard.Portal>
+        </PreviewCard.Root>
+      ));
+      await settle();
+
+      const outerTrigger = screen.getByText('Outer');
+      fireEvent.mouseEnter(outerTrigger);
+      fireEvent.mouseMove(outerTrigger);
+      await waitFor(() => {
+        expect(screen.queryByTestId('outer')).not.toBe(null);
+      });
+      const outerPositioner = screen.getByTestId('outer-positioner');
+      hoverInto(outerTrigger, outerPositioner);
+
+      const innerTrigger = screen.getByText('Inner');
+      fireEvent.mouseEnter(innerTrigger);
+      fireEvent.mouseMove(innerTrigger);
+      await waitFor(() => {
+        expect(screen.queryByTestId('inner')).not.toBe(null);
+      });
+      const innerPositioner = screen.getByTestId('inner-positioner');
+      fireEvent.mouseLeave(innerTrigger, { relatedTarget: innerPositioner });
+      fireEvent.mouseLeave(outerPositioner, { relatedTarget: innerPositioner });
+      fireEvent.mouseEnter(innerPositioner);
+      await settle();
+
+      // Moving into the nested card keeps its parent open. The positioners hide their popups
+      // until their first position resolves.
+      await waitFor(() => {
+        expect(screen.getByTestId('outer')).toBeVisible();
+      });
+      await waitFor(() => {
+        expect(screen.getByTestId('inner')).toBeVisible();
+      });
+
+      fireEvent.mouseLeave(innerPositioner, { relatedTarget: document.body });
+
+      await waitFor(() => {
+        expect(screen.queryByTestId('inner')).toBe(null);
+      });
+      await waitFor(() => {
+        expect(screen.queryByTestId('outer')).toBe(null);
+      });
+    });
+
+    it('closes on leave while a kept-mounted preview card nested in it is closed', async () => {
+      render(() => (
+        <PreviewCard.Root>
+          <PreviewCard.Trigger href="#" delay={0} closeDelay={0}>
+            Outer
+          </PreviewCard.Trigger>
+          <PreviewCard.Portal>
+            <PreviewCard.Positioner data-testid="outer-positioner">
+              <PreviewCard.Popup data-testid="outer">
+                <PreviewCard.Root>
+                  <PreviewCard.Trigger href="#" delay={0} closeDelay={0}>
+                    Inner
+                  </PreviewCard.Trigger>
+                  <PreviewCard.Portal keepMounted>
+                    <PreviewCard.Positioner>
+                      <PreviewCard.Popup data-testid="inner">Inner content</PreviewCard.Popup>
+                    </PreviewCard.Positioner>
+                  </PreviewCard.Portal>
+                </PreviewCard.Root>
+              </PreviewCard.Popup>
+            </PreviewCard.Positioner>
+          </PreviewCard.Portal>
+        </PreviewCard.Root>
+      ));
+      await settle();
+
+      const outerTrigger = screen.getByText('Outer');
+      fireEvent.mouseEnter(outerTrigger);
+      fireEvent.mouseMove(outerTrigger);
+      await waitFor(() => {
+        expect(screen.queryByTestId('outer')).not.toBe(null);
+      });
+      const outerPositioner = screen.getByTestId('outer-positioner');
+      hoverInto(outerTrigger, outerPositioner);
+      // The nested card stays mounted while closed.
+      expect(screen.getByTestId('inner')).not.toBeVisible();
+
+      fireEvent.mouseLeave(outerPositioner, { relatedTarget: document.body });
+
+      await waitFor(() => {
+        expect(screen.queryByTestId('outer')).toBe(null);
+      });
     });
   });
 });

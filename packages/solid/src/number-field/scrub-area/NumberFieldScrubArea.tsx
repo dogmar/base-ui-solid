@@ -63,10 +63,12 @@ export function NumberFieldScrubArea(componentProps: NumberFieldScrubArea.Props)
   const isScrubbingRef = { current: false };
   const didMoveRef = { current: false };
   const pointerDownTargetRef = { current: null as EventTarget | null };
+  const nativeClickReceivedRef = { current: false };
   const scrubAreaCursorRef = createRef<HTMLSpanElement>();
   const virtualCursorCoords = { current: { x: 0, y: 0 } };
 
   const exitPointerLockTimeout = useTimeout();
+  const syntheticClickTimeout = useTimeout();
 
   const [isTouchInput, setIsTouchInput] = createSignal(false, { ownedWrite: true });
   const [isPointerLockDenied, setIsPointerLockDenied] = createSignal(false, { ownedWrite: true });
@@ -175,17 +177,26 @@ export function NumberFieldScrubArea(componentProps: NumberFieldScrubArea.Props)
               createGenericEventDetails(REASONS.scrub, event),
             );
 
-            // Manually dispatch a click event if no movement happened, since
-            // preventDefault on pointerdown prevents the browser click event.
+            // Dispatch a click if no movement happened. While the pointer is locked, the
+            // browser targets its click at the lock element instead of the scrub area.
+            // Without a lock (WebKit, or a denied request) the native click still arrives,
+            // and it is dispatched after pointerup in the same task, so wait one task and
+            // only synthesize the click if the native one didn't reach the scrub area.
             const pointerDownTarget = pointerDownTargetRef.current;
             const input = inputRef.current;
             if (!didMoveRef.current && pointerDownTarget != null && input) {
-              pointerDownTarget.dispatchEvent(
-                new (ownerWindow(input).MouseEvent)('click', {
-                  bubbles: true,
-                  cancelable: true,
-                }),
-              );
+              const MouseEventConstructor = ownerWindow(input).MouseEvent;
+              syntheticClickTimeout.start(0, () => {
+                if (nativeClickReceivedRef.current) {
+                  return;
+                }
+                pointerDownTarget.dispatchEvent(
+                  new MouseEventConstructor('click', {
+                    bubbles: true,
+                    cancelable: true,
+                  }),
+                );
+              });
             }
 
             didMoveRef.current = false;
@@ -264,6 +275,26 @@ export function NumberFieldScrubArea(componentProps: NumberFieldScrubArea.Props)
     }
   });
 
+  // Mirrors the React `onClickCapture` handler: a native capture listener, so the flag is set
+  // even when a descendant stops the click's propagation.
+  createEffect(
+    () => undefined,
+    () => {
+      const element = scrubAreaRef.current;
+      if (!element) {
+        return undefined;
+      }
+      return addEventListener(
+        element,
+        'click',
+        () => {
+          nativeClickReceivedRef.current = true;
+        },
+        true,
+      );
+    },
+  );
+
   // Prevent scrolling using touch input when scrubbing.
   createEffect(
     () => ({ disabled: state.disabled, readOnly: state.readOnly }),
@@ -303,6 +334,8 @@ export function NumberFieldScrubArea(componentProps: NumberFieldScrubArea.Props)
 
       isScrubbingRef.current = true;
       didMoveRef.current = false;
+      nativeClickReceivedRef.current = false;
+      syntheticClickTimeout.clear();
       pointerDownTargetRef.current = getTarget(event);
       onScrubbingChange(true, event);
 

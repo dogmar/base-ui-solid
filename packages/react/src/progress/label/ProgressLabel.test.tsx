@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { expect, vi } from 'vitest';
+import { expect, vi, describe, it } from 'vitest';
 import { Progress } from '@base-ui/react/progress';
 import { fireEvent, screen } from '@mui/internal-test-utils';
 import { createRenderer, describeConformance } from '#test-utils';
@@ -56,5 +56,29 @@ describe('<Progress.Label />', () => {
     } finally {
       errorSpy.mockRestore();
     }
+  });
+
+  describe('prop: render', () => {
+    it('labels the progressbar with the id of the render element', async () => {
+      await render(
+        <Progress.Root value={30}>
+          <Progress.Label render={<span id="custom" />}>Upload</Progress.Label>
+        </Progress.Root>,
+      );
+
+      expect(screen.getByText('Upload')).toHaveAttribute('id', 'custom');
+      expect(screen.getByRole('progressbar')).toHaveAttribute('aria-labelledby', 'custom');
+    });
+
+    it('does not reference a missing id when the render element removes it', async () => {
+      await render(
+        <Progress.Root value={30}>
+          <Progress.Label render={<span id={undefined} />}>Upload</Progress.Label>
+        </Progress.Root>,
+      );
+
+      expect(screen.getByText('Upload')).not.toHaveAttribute('id');
+      expect(screen.getByRole('progressbar')).not.toHaveAttribute('aria-labelledby');
+    });
   });
 });

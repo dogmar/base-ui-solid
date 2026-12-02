@@ -13,6 +13,36 @@ async function settle() {
 }
 
 describe.skipIf(!isJSDOM)('<Tooltip.Positioner />', () => {
+  describe('prop: side', () => {
+    it('defaults to the top side', async () => {
+      render(() => (
+        <Tooltip.Root open>
+          <Tooltip.Trigger>Trigger</Tooltip.Trigger>
+          <Tooltip.Portal>
+            <Tooltip.Positioner data-testid="positioner" />
+          </Tooltip.Portal>
+        </Tooltip.Root>
+      ));
+      await settle();
+
+      expect(screen.getByTestId('positioner')).toHaveAttribute('data-side', 'top');
+    });
+
+    it('uses the side prop over the default', async () => {
+      render(() => (
+        <Tooltip.Root open>
+          <Tooltip.Trigger>Trigger</Tooltip.Trigger>
+          <Tooltip.Portal>
+            <Tooltip.Positioner data-testid="positioner" side="bottom" />
+          </Tooltip.Portal>
+        </Tooltip.Root>
+      ));
+      await settle();
+
+      expect(screen.getByTestId('positioner')).toHaveAttribute('data-side', 'bottom');
+    });
+  });
+
   it('throws a descriptive error when rendered outside <Tooltip.Root>', () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 

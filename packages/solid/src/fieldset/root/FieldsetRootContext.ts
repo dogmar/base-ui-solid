@@ -3,7 +3,9 @@ import { createOptionalContext, useOptionalContext } from '../../solid-utils/opt
 
 export interface FieldsetRootContext {
   legendId: Accessor<string | undefined>;
-  setLegendId: (value: string | undefined | ((prev: string | undefined) => string | undefined)) => void;
+  setLegendId: (
+    value: string | undefined | ((prev: string | undefined) => string | undefined),
+  ) => void;
   disabled: Accessor<boolean>;
 }
 

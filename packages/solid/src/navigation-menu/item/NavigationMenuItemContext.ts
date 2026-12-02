@@ -5,8 +5,7 @@ export interface NavigationMenuItemContextValue {
   value: Accessor<any>;
 }
 
-export const NavigationMenuItemContext =
-  createOptionalContext<NavigationMenuItemContextValue>();
+export const NavigationMenuItemContext = createOptionalContext<NavigationMenuItemContextValue>();
 
 export function useNavigationMenuItemContext() {
   const value = useOptionalContext(NavigationMenuItemContext);

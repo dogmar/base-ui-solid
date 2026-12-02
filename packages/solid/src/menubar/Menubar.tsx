@@ -1,17 +1,18 @@
 import { createSignal, omit, onCleanup } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import {
-  FloatingNode,
-  FloatingTree,
-  useFloatingNodeId,
-  useFloatingTree,
-} from '../floating-ui-react';
+  PopupTree,
+  PopupTreeNode,
+  usePopupNodeId,
+  usePopupTree,
+} from '../utils/popups/tree/PopupTree';
 import { type MenuRoot } from '../menu/root/MenuRoot';
 import type { BaseUIComponentProps } from '../internals/types';
 import { MenubarContext, useMenubarContext } from './MenubarContext';
 import { CompositeRoot } from '../internals/composite/root/CompositeRoot';
 import { useBaseUiId } from '../internals/useBaseUiId';
-import type { MenuOpenEventDetails } from '../menu/utils/types';
+import { getMenuTreeEvents } from '../menu/utils/menuTreeEvents';
+import type { MenuNodeOpenChangeDetails } from '../menu/utils/menuTreeEvents';
 import type { StateAttributesMapping } from '../internals/getStateAttributesProps';
 import * as MenubarDataAttributes from './MenubarDataAttributes';
 import { REASONS } from '../internals/reasons';
@@ -97,7 +98,7 @@ export function Menubar(props: Menubar.Props): JSX.Element {
 
   return (
     <MenubarContext value={context}>
-      <FloatingTree>
+      <PopupTree>
         <MenubarContent>
           <CompositeRoot<{}, MenubarState>
             render={props.render}
@@ -131,18 +132,18 @@ export function Menubar(props: Menubar.Props): JSX.Element {
             {props.children}
           </CompositeRoot>
         </MenubarContent>
-      </FloatingTree>
+      </PopupTree>
     </MenubarContext>
   );
 }
 
 function MenubarContent(props: { children?: JSX.Element | undefined }): JSX.Element {
-  const nodeId = useFloatingNodeId();
-  const { events: menuEvents } = useFloatingTree()!;
+  const nodeId = usePopupNodeId();
+  const menuEvents = getMenuTreeEvents(usePopupTree()!);
   const rootContext = useMenubarContext();
 
-  function onSubmenuOpenChange(details: MenuOpenEventDetails) {
-    if (!details.nodeId || details.parentNodeId !== nodeId) {
+  function onSubmenuOpenChange(details: MenuNodeOpenChangeDetails) {
+    if (!details.nodeId || details.parentNodeId !== nodeId()) {
       return;
     }
 
@@ -160,12 +161,12 @@ function MenubarContent(props: { children?: JSX.Element | undefined }): JSX.Elem
 
   // Registered during setup (rather than in an effect) so open changes emitted while the
   // menubar's subtree mounts are not dropped; mirrors the `setOpen` wiring in `MenuRoot`.
-  menuEvents.on('menuopenchange', onSubmenuOpenChange);
+  menuEvents.on('nodeOpenChange', onSubmenuOpenChange);
   void onCleanup(() => {
-    menuEvents.off('menuopenchange', onSubmenuOpenChange);
+    menuEvents.off('nodeOpenChange', onSubmenuOpenChange);
   });
 
-  return <FloatingNode id={nodeId}>{props.children}</FloatingNode>;
+  return <PopupTreeNode id={nodeId()}>{props.children}</PopupTreeNode>;
 }
 
 export interface MenubarState {

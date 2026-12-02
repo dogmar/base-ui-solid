@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flush } from 'solid-js';
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
+import userEvent from '@testing-library/user-event';
 import { ContextMenu } from '..';
 import { REASONS } from '../../internals/reasons';
 
@@ -270,4 +271,40 @@ describe('<ContextMenu.Root />', () => {
       expect(onOpenChange.mock.calls.length).toBe(0);
     });
   });
+
+  it.each([{ shift: true }, { shift: false }])(
+    'returns focus to the focused surface when closing with Tab (shift=$shift)',
+    async ({ shift }) => {
+      const user = userEvent.setup();
+      render(() => (
+        <ContextMenu.Root>
+          <ContextMenu.Trigger render={<button type="button" />}>Surface</ContextMenu.Trigger>
+          <ContextMenu.Portal>
+            <ContextMenu.Positioner>
+              <ContextMenu.Popup>
+                <ContextMenu.Item>Item</ContextMenu.Item>
+              </ContextMenu.Popup>
+            </ContextMenu.Positioner>
+          </ContextMenu.Portal>
+        </ContextMenu.Root>
+      ));
+      await flushMicrotasks();
+
+      const surface = screen.getByRole('button', { name: 'Surface' });
+      await user.tab();
+      expect(surface).toHaveFocus();
+      fireEvent.contextMenu(surface, { clientX: 20, clientY: 20, button: 2 });
+      await flushMicrotasks();
+      await waitFor(() => {
+        expect(screen.getByRole('menu')).toHaveFocus();
+      });
+
+      await user.tab({ shift });
+      await flushMicrotasks();
+      await waitFor(() => {
+        expect(screen.queryByRole('menu')).toBe(null);
+      });
+      expect(surface).toHaveFocus();
+    },
+  );
 });

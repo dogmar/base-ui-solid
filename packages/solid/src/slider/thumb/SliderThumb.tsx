@@ -1,8 +1,8 @@
 import {
-  createEffect,
   createMemo,
   createRenderEffect,
   createSignal,
+  flush,
   omit,
   onCleanup,
   untrack,
@@ -13,7 +13,8 @@ import { clamp } from '../../base-utils/clamp';
 import { formatNumber } from '../../base-utils/formatNumber';
 import { visuallyHidden } from '../../solid-utils/visuallyHidden';
 import { applyRef, createRef, type RefInput } from '../../solid-utils/refs';
-import { BaseUIComponentProps } from '../../internals/types';
+import { contains } from '../../base-utils/shadowDom';
+import type { BaseUIComponentProps } from '../../internals/types';
 import { mergeProps } from '../../merge-props';
 import { useBaseUiId } from '../../internals/useBaseUiId';
 import { useRenderElement } from '../../internals/useRenderElement';
@@ -32,8 +33,8 @@ import {
 import { useCompositeListItem } from '../../internals/composite/list/useCompositeListItem';
 import { useDirection } from '../../internals/direction-context/DirectionContext';
 import { useFieldRootContext } from '../../internals/field-root-context/FieldRootContext';
-import { contains } from '../../floating-ui-react/utils/element';
-import { matchesFocusVisible } from '../../floating-ui-react/utils/element';
+import { useSetFieldFocused } from '../../internals/field-root-context/useSetFieldFocused';
+import { matchesFocusVisible } from '../../utils/popups/element';
 import { useLabelableId } from '../../internals/labelable-provider/useLabelableId';
 import { getMidpoint } from '../utils/getMidpoint';
 import { getSliderValue } from '../utils/getSliderValue';
@@ -126,6 +127,7 @@ export function SliderThumb(componentProps: SliderThumb.Props): JSX.Element {
     format,
     handleInputChange,
     inset,
+    isArrayValue,
     labelId,
     largeStep,
     locale,
@@ -152,10 +154,11 @@ export function SliderThumb(componentProps: SliderThumb.Props): JSX.Element {
   const vertical = () => orientation() === 'vertical';
   const rtl = () => direction() === 'rtl';
 
-  const { setTouched, setFocused, validationMode } = useFieldRootContext();
+  const { setTouched, validationMode } = useFieldRootContext();
 
   const thumbRef = createRef<HTMLElement>();
   const inputRef = createRef<HTMLInputElement>();
+  const setFocused = useSetFieldFocused(disabled, inputRef);
   let restoringFocusVisible = false;
 
   // Attached to the `input` (not the thumb wrapper) so `event.currentTarget` is the
@@ -203,7 +206,10 @@ export function SliderThumb(componentProps: SliderThumb.Props): JSX.Element {
       ? lastUsedThumbIndex()
       : -1;
 
-  const getInsetPosition = () => {
+  // The last position and indicator edge applied, including updates that haven't rendered yet.
+  let appliedInset: [number | undefined, number] = [undefined, -1];
+
+  const getInsetPosition = (sync?: boolean) => {
     const control = controlRef.current;
     const thumb = thumbRef.current;
     if (!control || !thumb) {
@@ -214,36 +220,60 @@ export function SliderThumb(componentProps: SliderThumb.Props): JSX.Element {
     const controlRect = control.getBoundingClientRect();
 
     const side = untrack(vertical) ? 'height' : 'width';
+
+    // A hidden control measures 0, so keep the last position until it can be measured again.
+    if (!controlRect[side]) {
+      return;
+    }
+
     // the total travel distance adjusted to account for the thumb size
     const controlSize = controlRect[side] - thumbRect[side];
     // px distance from the starting edge (inline-start or bottom) to the thumb center
     const thumbOffsetFromControlEdge =
       thumbRect[side] / 2 + (controlSize * untrack(thumbValuePercent)) / 100;
     const nextPositionPercent = (thumbOffsetFromControlEdge / controlRect[side]) * 100;
+    // `min === max` has no valid position, which hides the thumb.
     const nextInsetPosition = Number.isFinite(nextPositionPercent)
       ? nextPositionPercent
       : undefined;
 
+    // The indicator edge this thumb drives: 0 = start, 1 = end, -1 = none.
+    let indicatorEdge = -1;
+    if (untrack(index) === 0) {
+      indicatorEdge = 0;
+    } else if (untrack(last)) {
+      indicatorEdge = 1;
+    }
+
+    const [appliedPosition, appliedEdge] = appliedInset;
+    if (nextInsetPosition === appliedPosition && indicatorEdge === appliedEdge) {
+      return;
+    }
+
+    appliedInset = [nextInsetPosition, indicatorEdge];
+
     setPositionPercent(nextInsetPosition);
 
-    if (untrack(index) === 0) {
+    if (indicatorEdge === 0) {
       setIndicatorPosition((prevPosition) => [nextInsetPosition, prevPosition[1]]);
-    } else if (untrack(last)) {
+    } else if (indicatorEdge === 1) {
       setIndicatorPosition((prevPosition) => [prevPosition[0], nextInsetPosition]);
+    }
+
+    // Mirrors React's `flushSync`: apply the position before the next paint.
+    if (sync) {
+      flush();
     }
   };
 
   createRenderEffect(
-    () => inset(),
-    (isInset) => {
-      if (isInset) {
-        queueMicrotask(getInsetPosition);
-      }
-    },
-  );
-
-  createRenderEffect(
-    () => ({ inset: inset(), thumbValuePercent: thumbValuePercent() }),
+    // `index` and `last` decide which indicator edge this thumb drives.
+    () => ({
+      inset: inset(),
+      thumbValuePercent: thumbValuePercent(),
+      index: index(),
+      last: last(),
+    }),
     (current) => {
       if (current.inset) {
         getInsetPosition();
@@ -251,32 +281,41 @@ export function SliderThumb(componentProps: SliderThumb.Props): JSX.Element {
     },
   );
 
-  createEffect(
+  createRenderEffect(
     () => inset(),
     (isInset) => {
       if (!isInset) {
         return undefined;
       }
 
-      const control = controlRef.current;
-      const thumb = thumbRef.current;
+      let resizeObserver: ResizeObserver | undefined;
+      let cancelled = false;
 
-      if (!control || !thumb) {
-        return undefined;
-      }
+      // The control's ref attaches after this descendant's render effect runs.
+      queueMicrotask(() => {
+        const control = controlRef.current;
+        const thumb = thumbRef.current;
 
-      const ResizeObserverCtor = ownerWindow(control).ResizeObserver;
-      if (typeof ResizeObserverCtor !== 'function') {
-        return undefined;
-      }
+        if (cancelled || !control || !thumb) {
+          return;
+        }
 
-      const resizeObserver = new ResizeObserverCtor(getInsetPosition);
+        const ResizeObserverCtor = ownerWindow(control).ResizeObserver;
+        if (typeof ResizeObserverCtor === 'function') {
+          // Observer callbacks run before paint; flush so a resize never paints a stale position.
+          resizeObserver = new ResizeObserverCtor(() => getInsetPosition(true));
+          resizeObserver.observe(control);
+          resizeObserver.observe(thumb);
+        }
 
-      resizeObserver.observe(control);
-      resizeObserver.observe(thumb);
+        // Still before the first paint, so flush to avoid a frame with the thumb hidden.
+        // The observer exists first, so an unmount during this flush disconnects it.
+        getInsetPosition(true);
+      });
 
       return () => {
-        resizeObserver.disconnect();
+        cancelled = true;
+        resizeObserver?.disconnect();
       };
     },
   );
@@ -359,7 +398,7 @@ export function SliderThumb(componentProps: SliderThumb.Props): JSX.Element {
             index(),
           )
         : (componentProps['aria-valuetext'] ??
-          getDefaultAriaValueText(sliderValues(), index(), format(), locale()));
+            getDefaultAriaValueText(sliderValues(), index(), format(), locale()));
     },
     get disabled() {
       return disabled();
@@ -424,7 +463,7 @@ export function SliderThumb(componentProps: SliderThumb.Props): JSX.Element {
             untrack(index),
             untrack(min),
             untrack(max),
-            untrack(range),
+            untrack(isArrayValue),
             untrack(sliderValues),
           ),
         );
@@ -539,15 +578,11 @@ export function SliderThumb(componentProps: SliderThumb.Props): JSX.Element {
   };
 
   const mergedInputProps = createMemo(() =>
-    mergeProps(
-      internalInputProps,
-      (props) => validation.getValidationProps(disabled(), props),
-      {
-        onFocus: handleFocusProp,
-        onBlur: handleBlurProp,
-        onKeyDown: componentProps.onKeyDown,
-      },
-    ),
+    mergeProps(internalInputProps, (props) => validation.getValidationProps(disabled(), props), {
+      onFocus: handleFocusProp,
+      onBlur: handleBlurProp,
+      onKeyDown: componentProps.onKeyDown,
+    }),
   );
 
   const handleInputRef = (element: HTMLInputElement | null) => {
@@ -562,8 +597,18 @@ export function SliderThumb(componentProps: SliderThumb.Props): JSX.Element {
     handleInputRef(null);
   });
 
+  // The thumb's own `disabled` prop is reflected in its state, not only the slider's.
+  const thumbState = Object.defineProperties({} as SliderRootState, {
+    ...Object.getOwnPropertyDescriptors(state),
+    disabled: {
+      enumerable: true,
+      configurable: true,
+      get: () => disabled(),
+    },
+  });
+
   return useRenderElement('div', componentProps, {
-    state,
+    state: thumbState,
     ref: [componentProps.ref, listItemRef, thumbRef],
     props: [
       {
@@ -574,7 +619,10 @@ export function SliderThumb(componentProps: SliderThumb.Props): JSX.Element {
           return (
             <>
               {componentProps.children}
-              <input {...(mergedInputProps() as JSX.InputHTMLAttributes<HTMLInputElement>)} ref={handleInputRef} />
+              <input
+                {...(mergedInputProps() as JSX.InputHTMLAttributes<HTMLInputElement>)}
+                ref={handleInputRef}
+              />
               {/* The React version renders an inline pre-hydration positioning
                   script with the last thumb for `thumbAlignment="edge"`. SSR
                   prehydration does not apply to the Solid port. */}

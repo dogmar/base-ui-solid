@@ -209,8 +209,25 @@ describe('<Tabs.Root />', () => {
         // eslint-disable-next-line no-await-in-loop
         await settle();
 
+        expect(tabElements[index]).toHaveAttribute('aria-selected', 'true');
         expect(tabPanelElements[index]).not.toHaveAttribute('hidden');
       }
+    });
+
+    it('should support a function as the default value', async () => {
+      const functionValue = () => 1;
+      render(() => (
+        <Tabs.Root defaultValue={functionValue}>
+          <Tabs.List>
+            <Tabs.Tab value={0} />
+            <Tabs.Tab value={functionValue} />
+          </Tabs.List>
+        </Tabs.Root>
+      ));
+      await settle();
+
+      const tabElements = screen.getAllByRole('tab');
+      expect(tabElements[1]).toHaveAttribute('aria-selected', 'true');
     });
   });
 
@@ -1013,9 +1030,7 @@ describe('<Tabs.Root />', () => {
         ['horizontal', 'ltr', 'ArrowLeft', 'ArrowRight'],
         ['horizontal', 'rtl', 'ArrowRight', 'ArrowLeft'],
         ['vertical', undefined, 'ArrowUp', 'ArrowDown'],
-      ] as Array<
-        [Tabs.Root.Props['orientation'], TextDirection | undefined, string, string]
-      >
+      ] as Array<[Tabs.Root.Props['orientation'], TextDirection | undefined, string, string]>
     ).forEach(([orientation, direction, previousItemKey, nextItemKey]) => {
       describe(`when focus is on a tab element in a ${orientation} ${direction ?? ''} tablist`, () => {
         function TestTabs(props: {

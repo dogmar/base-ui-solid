@@ -1,4 +1,3 @@
-
 type TimeoutId = number;
 
 const EMPTY = 0 as TimeoutId;
@@ -36,4 +35,3 @@ export class Timeout {
     return this.clear;
   };
 }
-

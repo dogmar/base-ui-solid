@@ -31,8 +31,12 @@ both React and Solid 1.x. The rules below are the project-specific decisions.
 5. **Component `state` objects use getters** so reads are reactive at merge time:
    ```ts
    const state: Toggle.State = {
-     get disabled() { return disabled(); },
-     get pressed() { return pressed(); },
+     get disabled() {
+       return disabled();
+     },
+     get pressed() {
+       return pressed();
+     },
    };
    ```
    The object identity is stable; `useRenderElement` tracks the getter reads.
@@ -65,7 +69,7 @@ both React and Solid 1.x. The rules below are the project-specific decisions.
     There is no React #9023 workaround needed; delete comments referencing it and
     the corresponding `event.nativeEvent.defaultPrevented` checks become
     `event.defaultPrevented` where still meaningful.
-10a. **Focus events don't bubble like React's.** React's `onFocus`/`onBlur`
+    10a. **Focus events don't bubble like React's.** React's `onFocus`/`onBlur`
     use `focusin`/`focusout` semantics (they fire for focus changes on
     descendants). Solid's `onFocus`/`onBlur` attach the native non-bubbling
     events. When the React handler relies on catching descendant focus
@@ -89,12 +93,12 @@ both React and Solid 1.x. The rules below are the project-specific decisions.
 14. `React.useRef` for DOM elements → `createRef<T>()` from `solid-utils/refs`
     (keeps `.current` reads working) or a plain `let` variable.
     `useMergedRefs` → `useMergedRefs` from `solid-utils/refs` (not reactive, no hook rules).
-14a. **Never call `onCleanup` inside a ref callback** — Solid applies refs in an
+    14a. **Never call `onCleanup` inside a ref callback** — Solid applies refs in an
     unowned phase, so the cleanup silently never registers (unmount teardown is
     lost: stale registrations, leaked registry entries). Capture cleanup
     functions in component-scope variables and release them from a
     component-body `onCleanup` instead.
-14b. **Never create a memo or effect inside a ref callback, even indirectly.**
+    14b. **Never create a memo or effect inside a ref callback, even indirectly.**
     Solid 2.0 throws `PRIMITIVE_IN_EFFECT_CALLBACK` (and halts reactivity) when
     one is created there. A prop passed a conditional expression
     (`foo={cond() ? a : b}`) compiles to a getter that may create a memo when
@@ -118,24 +122,24 @@ both React and Solid 1.x. The rules below are the project-specific decisions.
     `mounted` and `transitionStatus` come back as accessors.
 
 20a. **Register/release effects need an idempotence guard.** The React pattern
-    "effect writes a registration signal its compute tracks, cleanup releases
-    it" oscillates in Solid 2.0 (`createRenderEffect` can re-run its apply
-    phase with an unchanged computed value). Guard with a last-synced check
-    and release in `onCleanup` instead of a per-apply cleanup — see
-    `utils/useRegisteredLabelId.ts`.
+"effect writes a registration signal its compute tracks, cleanup releases
+it" oscillates in Solid 2.0 (`createRenderEffect` can re-run its apply
+phase with an unchanged computed value). Guard with a last-synced check
+and release in `onCleanup` instead of a per-apply cleanup — see
+`utils/useRegisteredLabelId.ts`.
 20b. **In tests, cascaded updates (effect → signal write → effect) may need a
-    second `flush()`** or a `waitFor`: one `flush()` does not always drain
-    writes queued by the effects it runs.
+second `flush()`** or a `waitFor`: one `flush()` does not always drain
+writes queued by the effects it runs.
 20c. **A subtree mounts before any effect callback in the same flush.** When
-    a signal write mounts children (a `<Show>` turning true, a portal
-    opening), they are created during the flush's compute phase, before
-    `createEffect`/`createRenderEffect` apply functions run. State an effect
-    would write in response arrives after the children have done their
-    setup-time reads. When children read that state once at setup, write it
-    synchronously with the change that mounts them instead: a
-    `store.subscribe` listener runs inside the write (see
-    `useTriggerDataForwarding`, which forwards a trigger's payload, parent and
-    floating node ids that way).
+a signal write mounts children (a `<Show>` turning true, a portal
+opening), they are created during the flush's compute phase, before
+`createEffect`/`createRenderEffect` apply functions run. State an effect
+would write in response arrives after the children have done their
+setup-time reads. When children read that state once at setup, write it
+synchronously with the change that mounts them instead: a
+`store.subscribe` listener runs inside the write (see
+`useTriggerDataForwarding`, which forwards a trigger's payload, parent and
+floating node ids that way).
 
 ## Contexts
 
@@ -168,7 +172,7 @@ both React and Solid 1.x. The rules below are the project-specific decisions.
 27. `BaseUIComponentProps<'div', State>` exists with the same name/shape in
     `internals/types.ts` (Solid JSX based). `HTMLProps`, `NativeButtonProps`,
     `NonNativeButtonProps`, `Orientation` etc. are all there.
-27a. **Prop objects carry Base UI handlers in, plain JSX attributes out.**
+    27a. **Prop objects carry Base UI handlers in, plain JSX attributes out.**
     `mergeProps` adds `preventBaseUIHandler` before handlers run, so the props
     `useRenderElement` takes may hold handlers typed
     `(event: BaseUIEvent<E>) => void`; the merged result (`HTMLProps`) is what
@@ -236,7 +240,7 @@ If a port needs another pure module from `packages/utils/src`, vendor it into
     directly in an element-less context provider (its focus-guard section
     livelocks the provider's children resolution — see MenuPortal for the
     safe pattern).
-32b. `createStableChildren` resolves children under the owner captured when
+    32b. `createStableChildren` resolves children under the owner captured when
     `useRenderElement` was CALLED, not where its result is placed. It reads
     the children expression in its own memo, so a children expression that
     reads a signal at its top level (`{arg.payload ?? 'none'}`) stays reactive,
@@ -249,13 +253,13 @@ If a port needs another pure module from `packages/utils/src`, vendor it into
     `mergeProps(hookA.reference, hookB.reference)`) must go through
     `createMemo` for identity stability, or effects reading and writing the
     store oscillate.
-32a. **Read `props.children` at most once per code path.** The compiled
+    32a. **Read `props.children` at most once per code path.** The compiled
     children getter instantiates the subtree on every access; an extra read
     (e.g. type-checking the value and then re-reading) leaves a discarded
     copy whose effects stay alive and fight the rendered copy over store
     state. Capture it in a local (`const children = untrack(() => props.children)`)
     and use only that local.
-33a. Render dynamic lists of store-backed components with `<For keyed>`
+    33a. Render dynamic lists of store-backed components with `<For keyed>`
     (e.g. `<For each={manager.toasts} keyed={(t) => t.id}>`), never raw
     `array.map()` in JSX: mapping re-creates every item on any store write,
     and an item whose init effect writes back to the store then loops
@@ -263,11 +267,147 @@ If a port needs another pure module from `packages/utils/src`, vendor it into
 34. Debugging an un-interruptible vitest hang: it's a synchronous reactive
     loop. Monkeypatch `document.createElement` with a counter+throw in a
     scratch test to find the churning effect's stack.
+35. A cached JSX element (e.g. a portal node resolved once and moved between
+    containers) runs its `ref` only on first realization. Never write `null`
+    into a signal that only that ref can restore (React can, because remounting
+    re-runs the ref): on a container change, keep the stale element signal and
+    let the same element be re-inserted. See `useFloatingPortalNode`.
 
 ## Exemplars
 
 Study these before porting anything:
+
 - `src/separator/Separator.tsx` — minimal component, render/class/style handling.
 - `src/toggle/Toggle.tsx` — interactive: `useControlled`, `useButton`, event
   details, state attributes, group context.
 - `src/internals/useRenderElement.tsx`, `src/merge-props/mergeProps.ts` — the engine.
+
+## New-popup-system ports (v1.9 re-port wave)
+
+36. **Solid's `Store` is invariant in `State`.** Private function-typed properties
+    (`writeTrackedState`, `listeners`) force strict contravariance, unlike React's
+    method-declared `ReactStore`, which is bivariant. A shared constraint meant to
+    accept every popup store (e.g. `PopupRootStore` in `utils/popups/popupRoot.tsx`)
+    must therefore use `Store<any, …>` in the state slot — a
+    `Store<Readonly<PopupStoreState<unknown>>, …>` bound is unsatisfiable by any
+    store with a richer state shape, and the failed bound silently collapses the
+    call site's generic inference to the constraint itself. Precision comes back
+    through per-call-site `StoreT` inference.
+37. **`actionsRef` props drop React's `| null`.** React spells the prop
+    `React.RefObject<Actions | null>` because its ref type demands it; the Solid
+    `RefObject<T>` already types `current` as `T | null`, and the new popup infra
+    (`PopupRootProps`) takes `RefObject<Actions>`. Writing `RefObject<Actions | null>`
+    makes the Root's props fail the `usePopupRoot` constraint (invariant generic),
+    with the same silent inference collapse as rule 36.
+38. **Store-backed selector overrides must type their parameter at the base state.**
+    A component store that overrides a shared selector (e.g. Dialog's
+    `positionerElement: (state) => state.popupElement`) must declare the parameter as
+    `PopupStoreState<unknown>`, not the component's richer `State<…>`: the selectors
+    object is compared property-wise (strict contravariance), so a richer parameter
+    makes the whole store fail `typeof popupStoreSelectors`-bound helpers such as
+    `usePopupInteractionProps`.
+39. **`Store`'s private generic-typed fields are deliberately type-erased** (`selectors`,
+    `writeTrackedState`, `listeners` hold `any`-based types). Private properties still take part
+    in structural assignability between two instantiations of the same class, so generic
+    parameters in contravariant/invariant private positions would make every concrete store
+    (`MenuStore` etc.) unassignable to base-shaped store types. With the erasure in place, a
+    store's selector overrides may keep the component's rich state parameter
+    (`(state: State<unknown>) => …`), matching the React source — rule 38's base-state
+    workaround is no longer required for selectors (the public API stays strictly typed).
+40. **`usePopupPositioner` returns `renderElement()`, not the element.** The element's children
+    resolve under the owner active when the element is created (rule 32b), so a Positioner that
+    provides a context its subtree consumes (arrow, popup) must call `renderElement()` lexically
+    inside its provider JSX, exactly once. The React version returns the element directly.
+41. **Interaction-hook handlers must re-check `enabled()` lazily when the event can arrive from
+    deferred work.** Flipping `enabled` off removes the handlers from the DOM only on a later
+    flush, while React re-renders without them before any queued focus moves run. A handler that
+    opens or closes a popup (e.g. `useFocus`'s focus-in) therefore no-ops when `enabled()` is
+    false at event time, or a return-focus after an outside press re-opens a menubar menu whose
+    `hasSubmenuOpen` already flipped.
+42. **DOM connectivity checks that React makes in a passive-effect cleanup belong in the deferred
+    callback in Solid.** React's `useEffect` cleanup runs after the unmounting DOM is detached;
+    Solid's cleanup runs before. `FloatingFocusManager` resolves its return-focus element inside
+    its `queueMicrotask` for this reason — resolving it in the cleanup would prefer a
+    still-connected item of the closing popup over the trigger, and the deferred `focus()` would
+    then no-op on a disconnected node.
+43. **Events emitted on close must carry values captured while the popup was open.** A close and
+    its unmount can land in the same flush, so a live `store.select(...)` read at effect time can
+    pass through mounted-gated selectors that have already collapsed (e.g. `popupParentNodeId`
+    resolving the trigger's parent only while `mounted`). React never sees this because its emit
+    effect captures render-phase values from the commit where `mounted` was still true. See the
+    `nodeOpenChange` emit in `MenuPositioner`, which remembers the open session's parent node id.
+44. **Never pass a user-supplied value as `createSignal`'s initial value unwrapped.** Solid 2.0
+    treats a function initial value as a compute function (a writable memo) and stores its
+    _result_, so a function-typed default (e.g. `<Tabs.Root defaultValue={fn}>`) is called instead
+    of stored. React's `useState` has the same trap and upstream guards it with
+    `setValue(() => value)`; in Solid the initial value needs the guard too. `useControlled`
+    wraps a function default in a constant compute (`() => defaultProp`); do the same in any
+    hand-rolled signal seeded from arbitrary user data, and keep committing such values through
+    the updater form.
+45. **Don't toggle nodes on both sides of a lone child in one update.** When one insertion point
+    renders `[a, child, b]` and `a` and `b` change in the same flush (e.g. two conditional focus
+    guards around the children), Solid's array reconciliation `replaceChild`s the lone `child`
+    out and re-inserts it. The node keeps its identity, but a focused descendant silently loses
+    focus (no `focusout`) — React's keyed reconciliation never moves it. Keep identity-stable
+    anchors (e.g. empty text nodes created once) around such children, as `ToastViewport` does,
+    or render the toggling nodes at separate insertion points.
+46. **Ported tests must fire the events the Solid handlers listen to.** `fireEvent.focus`/`fireEvent.blur`
+    dispatch only `focus`/`blur`, which React's `onFocus`/`onBlur` also hear (it listens to
+    `focusin`/`focusout`). The Solid interaction hooks follow rule 10a and attach `onFocusIn`/
+    `onFocusOut`, so a React test ported verbatim never reaches them and a "stays closed" assertion
+    passes vacuously. Fire `fireEvent.focusIn`/`fireEvent.focusOut` alongside (or use
+    `element.focus()`/`user` events, which dispatch both), and break the behavior to confirm the test
+    can fail.
+47. **Signal writes are invisible to synchronous reads until the next flush.** An event handler
+    that writes a signal and expects a later handler in the same task to read the new value (e.g.
+    `compositionstart` buffering text that the following `input` handler checks) reads the stale
+    value: React's `useState` closure has the same lag but re-renders between events, Solid 2.0
+    does not. Mirror such handler-to-handler state in a plain `let` and keep the signal only for
+    rendering (see `composing` in `OTPFieldInput`).
+48. **React's conditional prop spread (`...(cond && { tabIndex: -1 })`) is not a getter returning
+    `undefined`.** `mergeProps` copies an own key whose value is `undefined`, so a
+    `get tabindex() { return cond() ? -1 : undefined }` on an early props object silently erases a
+    value an earlier object (e.g. `CompositeItem`'s roving `tabindex`) set. Use a props-getter
+    entry that only assigns the key when the condition holds (see the disabled-group `tabindex` in
+    `RadioRoot`). Likewise, never `{ ...state, disabled }` a getter-based state object: spreading
+    evaluates the getters once; override through `Object.getOwnPropertyDescriptors` instead
+    (see `SliderThumb`).
+49. **A context "reset" provider must provide `null`, never `undefined`.** Solid 2.0's
+    `useContext` throws `ContextNotFoundError` when the resolved value is `undefined`, even under
+    a real provider, so React's `<Ctx.Provider value={null}>` resets (which shadow an enclosing
+    provider, e.g. `MenuFilterProviderContext` below the root that consumed it, or
+    `FilterDropdownGroupContext` inside a nested list) become `createOptionalContext<T | null>()`
+    with `value={null}`, and the reader maps `null` back with `?? undefined`.
+50. **Host props that React merges into a child's component props go through a separate internal
+    prop.** React wrappers do `mergeProps(hostProps, props)` and render the plain part with the
+    result; in Solid that snapshot evaluates the consumer's getters (and `children`) once. Give the
+    plain part an internal prop (`filterProps`, `hostProps`, `internalProps`) and merge it inside
+    its `useRenderElement` props list with a props-getter entry
+    (`(merged) => mergeProps(merged, componentProps.filterProps ?? EMPTY_OBJECT)`) at the position
+    React's merge implies (just before `elementProps`, so consumer handlers still run first). A
+    value React forces over the consumer's (e.g. `role="dialog"`) goes in a getter entry after
+    `elementProps`.
+51. **A render effect can't wait for a ref by reading `.current`.** `createRenderEffect` runs
+    during render, before `useRenderElement` attaches the element's ref. An effect with a source
+    that doesn't track the element (`() => null`, or unrelated state) that reads `someRef.current`
+    and returns early when it is `null` runs once, finds nothing, and never runs again: a
+    `ResizeObserver` is never created, a store is never subscribed. Make the element a tracked
+    source instead: read the store's element state (`store.useState('popupElement')`) or keep it in
+    a signal set by the ref (`ref: [elementRef, setElement]`), and take the element from the
+    effect's source value. `createEffect` runs after mount, so reading a ref there is fine; so is
+    deferring the read to a microtask as `SliderThumb` does.
+52. **Under Solid 2.0.4, setup can't read a store memo, and a ref can't see its parent.** Two
+    behaviors the 2.0.0 RC didn't have:
+    - Reading a memo whose source has a pending write marks the computation that read it to
+      re-derive when the write lands, even through `untrack`. During component setup that
+      computation is the component itself (dev builds and tests wrap every component in a memo),
+      so the whole component is rebuilt, and the old instance's `onCleanup` runs after the new one
+      set up. A root that writes its store during setup and then does
+      `untrack(store.useState('parent'))` gets rebuilt this way; a context menu then lost its
+      `actionsRef` and never opened. For a one-time setup read, use the store's synchronous
+      `store.state.key` (or `store.select(...)`), never `untrack(memo)`.
+    - A ref attaches when its element is created, before it is inserted into its parent. A memo
+      that finds one registered element by searching another's DOM (`positioner.querySelector`)
+      runs while the two are still detached and never re-runs: an initially open menu focused its
+      positioner instead of its popup. Pass the registered element instead of finding it in the
+      DOM (see `getFloatingFocusElement(positioner, popupElement)`).

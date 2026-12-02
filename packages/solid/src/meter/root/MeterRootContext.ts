@@ -2,7 +2,12 @@ import type { Accessor } from 'solid-js';
 import { createOptionalContext, useOptionalContext } from '../../solid-utils/optionalContext';
 
 export type MeterRootContext = {
-  formattedValue: Accessor<string>;
+  /**
+   * The value clamped to the range.
+   */
+  clampedValue: Accessor<number>;
+  format: Accessor<Intl.NumberFormatOptions | undefined>;
+  locale: Accessor<Intl.LocalesArgument | undefined>;
   /**
    * The value normalized to a `0`–`100` percentage of the range, clamped to those bounds.
    */

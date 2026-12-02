@@ -134,6 +134,46 @@ describe('<Switch.Root />', () => {
     });
   });
 
+  describe('aria-label', () => {
+    it('prefers `aria-label` over an associated label', () => {
+      render(() => (
+        <>
+          <label>
+            <Switch.Root aria-label="Wi-Fi" />
+            Wi-Fi
+          </label>
+          <Field.Root>
+            <Field.Label>
+              <Switch.Root aria-label="Bluetooth" />
+              Bluetooth
+            </Field.Label>
+          </Field.Root>
+        </>
+      ));
+      flush();
+
+      const [nativeLabelled, fieldLabelled] = screen.getAllByRole('switch');
+      expect(nativeLabelled).not.toHaveAttribute('aria-labelledby');
+      expect(nativeLabelled).toHaveAccessibleName('Wi-Fi');
+      expect(fieldLabelled).not.toHaveAttribute('aria-labelledby');
+      expect(fieldLabelled).toHaveAccessibleName('Bluetooth');
+    });
+  });
+
+  describe('hidden input', () => {
+    it('grows to a 1px box when reported invalid', () => {
+      const { container } = render(() => <Switch.Root required />);
+      const input = container.querySelector<HTMLInputElement>('input[aria-hidden]')!;
+      input.setCustomValidity('Invalid');
+      expect(input.style.width).not.toBe('1px');
+
+      input.reportValidity();
+
+      expect(input.style.width).toBe('1px');
+      expect(input.style.height).toBe('1px');
+    });
+  });
+
   describe('prop: onCheckedChange', () => {
     it('should call onCheckedChange when clicked', () => {
       const handleChange = vi.fn();
@@ -785,10 +825,7 @@ describe('<Switch.Root />', () => {
 
         render(() => (
           <Field.Root data-testid="root">
-            <Show
-              when={unchecked()}
-              fallback={<Switch.Root checked onCheckedChange={() => {}} />}
-            >
+            <Show when={unchecked()} fallback={<Switch.Root checked onCheckedChange={() => {}} />}>
               <Switch.Root checked={false} onCheckedChange={() => {}} />
             </Show>
           </Field.Root>
@@ -860,6 +897,51 @@ describe('<Switch.Root />', () => {
       flush();
 
       expect(button).not.toHaveAttribute('data-focused');
+    });
+
+    describe('[data-focused] without a blur event', () => {
+      it('is removed when the focused switch becomes disabled', () => {
+        const [disabled, setDisabled] = createSignal(false);
+        render(() => (
+          <Field.Root data-testid="root">
+            <Switch.Root data-testid="first" disabled={disabled()} />
+          </Field.Root>
+        ));
+
+        const button = screen.getByTestId('first');
+        button.focus();
+        flush();
+
+        expect(screen.getByTestId('root')).toHaveAttribute('data-focused', '');
+        expect(button).toHaveAttribute('data-focused', '');
+
+        setDisabled(true);
+        flush();
+
+        expect(screen.getByTestId('root')).not.toHaveAttribute('data-focused');
+        expect(button).not.toHaveAttribute('data-focused');
+      });
+
+      it('is removed when the focused switch unmounts', () => {
+        const [mounted, setMounted] = createSignal(true);
+        render(() => (
+          <Field.Root data-testid="root">
+            <Show when={mounted()}>
+              <Switch.Root data-testid="first" />
+            </Show>
+          </Field.Root>
+        ));
+
+        screen.getByTestId('first').focus();
+        flush();
+
+        expect(screen.getByTestId('root')).toHaveAttribute('data-focused', '');
+
+        setMounted(false);
+        flush();
+
+        expect(screen.getByTestId('root')).not.toHaveAttribute('data-focused');
+      });
     });
 
     it('prop: validationMode=onChange', () => {

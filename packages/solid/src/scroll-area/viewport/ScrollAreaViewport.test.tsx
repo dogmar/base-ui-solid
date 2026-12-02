@@ -1,9 +1,31 @@
 import { Show, createSignal, flush } from 'solid-js';
-import { fireEvent, render, screen } from '@solidjs/testing-library';
+import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
 import { ScrollArea } from '..';
 import { SCROLL_TIMEOUT } from '../constants';
 
+class ResizeObserverStub {
+  observe() {}
+
+  unobserve() {}
+
+  disconnect() {}
+}
+
 describe('<ScrollArea.Viewport />', () => {
+  it('does not use a presentational role on the focusable viewport', () => {
+    render(() => (
+      <ScrollArea.Root>
+        <ScrollArea.Viewport tabindex={0} data-testid="viewport" />
+      </ScrollArea.Root>
+    ));
+    flush();
+
+    const viewport = screen.getByTestId('viewport');
+
+    expect(viewport).not.toHaveAttribute('role', 'presentation');
+    expect(viewport).toHaveAttribute('tabindex', '0');
+  });
+
   it('handles a user scroll callback unmounting the viewport', () => {
     const [mounted, setMounted] = createSignal(true);
 
@@ -189,6 +211,100 @@ describe('<ScrollArea.Viewport />', () => {
   it('throws a descriptive error when rendered outside <ScrollArea.Root>', () => {
     expect(() => render(() => <ScrollArea.Viewport />)).toThrow(
       'Base UI: ScrollAreaRootContext is missing. ScrollArea parts must be placed within <ScrollArea.Root>.',
+    );
+  });
+
+  describe('subtree animations', () => {
+    // jsdom has no `ResizeObserver`, which gates the animation-settled recompute.
+    beforeEach(() => {
+      vi.stubGlobal('ResizeObserver', ResizeObserverStub);
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    });
+
+    it('does not throw after mount without the Web Animations API', () => {
+      vi.useFakeTimers();
+
+      render(() => (
+        <ScrollArea.Root>
+          <ScrollArea.Viewport
+            ref={(node: HTMLDivElement | null) => {
+              if (node) {
+                Object.defineProperties(node, {
+                  getAnimations: { configurable: true, value: undefined },
+                });
+              }
+            }}
+          />
+        </ScrollArea.Root>
+      ));
+      flush();
+
+      expect(() => vi.runAllTimers()).not.toThrow();
+    });
+
+    it.each([
+      { name: 'no infinite animation', infiniteTiming: undefined },
+      { name: 'infinite iterations', infiniteTiming: { iterations: Infinity } },
+      { name: 'infinite duration', infiniteTiming: { duration: Infinity, iterations: 1 } },
+    ])(
+      'recomputes overflow after a subtree animation finishes with $name',
+      async ({ infiniteTiming }) => {
+        let scrollWidth = 100;
+        let resolveAnimation: () => void = () => {};
+        const finished = new Promise<void>((resolve) => {
+          resolveAnimation = resolve;
+        });
+        const getAnimations = vi.fn(
+          () =>
+            [
+              { finished },
+              ...(infiniteTiming
+                ? [
+                    {
+                      finished: new Promise<void>(() => {}),
+                      effect: { getTiming: () => infiniteTiming },
+                    },
+                  ]
+                : []),
+            ] as unknown as Animation[],
+        );
+
+        render(() => (
+          <ScrollArea.Root data-testid="root">
+            <ScrollArea.Viewport
+              ref={(node: HTMLDivElement | null) => {
+                if (node) {
+                  Object.defineProperties(node, {
+                    clientHeight: { configurable: true, value: 100 },
+                    clientWidth: { configurable: true, value: 100 },
+                    scrollHeight: { configurable: true, value: 100 },
+                    scrollWidth: { configurable: true, get: () => scrollWidth },
+                    getAnimations: { configurable: true, value: getAnimations },
+                  });
+                }
+              }}
+            />
+            <ScrollArea.Scrollbar orientation="horizontal" keepMounted>
+              <ScrollArea.Thumb />
+            </ScrollArea.Scrollbar>
+          </ScrollArea.Root>
+        ));
+        flush();
+
+        const root = screen.getByTestId('root');
+        await waitFor(() => expect(getAnimations).toHaveBeenCalled());
+        expect(root).not.toHaveAttribute('data-has-overflow-x');
+
+        scrollWidth = 1000;
+        resolveAnimation();
+        await finished;
+
+        await waitFor(() => expect(root).toHaveAttribute('data-has-overflow-x'));
+      },
     );
   });
 });

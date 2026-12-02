@@ -1,4 +1,4 @@
-import { expect, vi } from 'vitest';
+import { expect, vi, describe, beforeEach, afterEach, it } from 'vitest';
 import * as React from 'react';
 import { Avatar } from '@base-ui/react/avatar';
 import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils';
@@ -946,16 +946,13 @@ describe('<Avatar.Image />', () => {
         );
       }
 
-      const { user } = await render(<Test />);
+      await render(<Test />);
       expect(screen.getByTestId('image')).not.toBe(null);
 
-      await user.click(screen.getByText('Hide image'));
+      // `user.click` can yield a frame, which is long enough for the 1ms animation to finish.
+      fireEvent.click(screen.getByText('Hide image'));
 
-      await waitFor(() => {
-        const image = screen.queryByTestId('image');
-        expect(image).not.toBe(null);
-        expect(image).toHaveAttribute('data-ending-style');
-      });
+      expect(screen.getByTestId('image')).toHaveAttribute('data-ending-style');
 
       await waitFor(() => {
         expect(screen.queryByTestId('image')).toBe(null);

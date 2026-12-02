@@ -11,7 +11,11 @@ import { useRenderElement } from '../../internals/useRenderElement';
 import { ComboboxItemContext } from './ComboboxItemContext';
 import { useButton } from '../../internals/use-button';
 import { useComboboxRowContext } from '../row/ComboboxRowContext';
-import { compareItemEquality, findItemIndex } from '../../internals/itemEquality';
+import {
+  compareItemEquality,
+  findItemIndex,
+  resolveSelectedIndex,
+} from '../../internals/itemEquality';
 import { mergeProps } from '../../merge-props';
 import { createRef } from '../../solid-utils/refs';
 import { IsolateChildren } from '../../solid-utils/isolateChildren';
@@ -52,10 +56,11 @@ export function ComboboxItem(componentProps: ComboboxItem.Props): JSX.Element {
   const hasItems = useComboboxHasItemsContext();
   const derivedItems = useComboboxDerivedItemsContext();
 
-  const selectionMode = store.useState('selectionMode');
-  const rootDisabled = store.useState('disabled');
-  const readOnly = store.useState('readOnly');
-  const isItemEqualToValue = store.useState('isItemEqualToValue');
+  const itemRoot = store.useState('itemRoot');
+  const selectionMode = () => itemRoot().selectionMode;
+  const rootDisabled = () => itemRoot().disabled;
+  const readOnly = () => itemRoot().readOnly;
+  const isItemEqualToValue = () => itemRoot().isItemEqualToValue;
   const virtualized = store.useState('virtualized');
 
   const disabled = () => rootDisabled() || (componentProps.disabled ?? false);
@@ -80,10 +85,10 @@ export function ComboboxItem(componentProps: ComboboxItem.Props): JSX.Element {
   const index = () => componentProps.index ?? indexFromFilter() ?? listItem.index();
   const hasRegistered = () => index() !== -1;
 
-  const rootId = store.useState('id');
+  const rootId = () => itemRoot().id;
   const highlighted = store.useState('isActive', index);
   const matchesSelectedValue = store.useState('isSelected', itemValue);
-  const itemProps = store.useState('itemProps');
+  const itemProps = () => itemRoot().props;
 
   const itemRef = createRef<HTMLDivElement>();
 
@@ -149,13 +154,21 @@ export function ComboboxItem(componentProps: ComboboxItem.Props): JSX.Element {
       // force-mount) so the index tracks the item's composite position, keeping features
       // like closed-trigger typeahead in sync when the rendered order changes.
       const selectedValue = store.state.selectedValue;
-      const lastSelectedValue = Array.isArray(selectedValue)
-        ? selectedValue[selectedValue.length - 1]
-        : selectedValue;
 
-      if (compareItemEquality(current.itemValue, lastSelectedValue, current.isItemEqualToValue)) {
-        store.set('selectedIndex', current.index);
+      let nextIndex = store.state.selectedIndex;
+      if (store.state.selectionMode === 'multiple' && Array.isArray(selectedValue)) {
+        nextIndex = resolveSelectedIndex(
+          current.index,
+          current.itemValue,
+          store.context.valuesRef.current,
+          selectedValue,
+          current.isItemEqualToValue,
+          nextIndex,
+        );
+      } else if (compareItemEquality(current.itemValue, selectedValue, current.isItemEqualToValue)) {
+        nextIndex = current.index;
       }
+      store.set('selectedIndex', nextIndex);
     },
   );
 

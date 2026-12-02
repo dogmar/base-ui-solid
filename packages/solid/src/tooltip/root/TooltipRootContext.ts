@@ -1,5 +1,5 @@
 import { createOptionalContext, useOptionalContext } from '../../solid-utils/optionalContext';
-import { TooltipStore } from '../store/TooltipStore';
+import type { TooltipStore } from '../store/TooltipStore';
 
 export type TooltipRootContext<Payload = unknown> = TooltipStore<Payload>;
 

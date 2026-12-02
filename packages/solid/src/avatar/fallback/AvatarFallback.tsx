@@ -1,7 +1,7 @@
 import { createEffect, createSignal, omit, untrack } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { useTimeout } from '../../solid-utils/timers';
-import { BaseUIComponentProps } from '../../internals/types';
+import type { BaseUIComponentProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { useAvatarRootContext } from '../root/AvatarRootContext';
 import type { AvatarRootState } from '../root/AvatarRoot';
@@ -14,14 +14,25 @@ import { avatarStateAttributesMapping } from '../root/stateAttributesMapping';
  * Documentation: [Base UI Avatar](https://base-ui.com/react/components/avatar)
  */
 export function AvatarFallback(componentProps: AvatarFallback.Props): JSX.Element {
-  const elementProps = omit(componentProps, 'className', 'class', 'render', 'delay', 'style', 'ref');
+  const elementProps = omit(
+    componentProps,
+    'className',
+    'class',
+    'render',
+    'delay',
+    'style',
+    'ref',
+  );
 
   const delay = () => componentProps.delay ?? 0;
 
   const { imageLoadingStatus } = useAvatarRootContext();
-  const [delayPassed, setDelayPassed] = createSignal(untrack(() => delay() === 0), {
-    ownedWrite: true,
-  });
+  const [delayPassed, setDelayPassed] = createSignal(
+    untrack(() => delay() === 0),
+    {
+      ownedWrite: true,
+    },
+  );
   const timeout = useTimeout();
 
   createEffect(

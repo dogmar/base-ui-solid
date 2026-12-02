@@ -30,7 +30,7 @@ export function SelectValue(componentProps: SelectValue.Props): JSX.Element {
 
   const store = useSelectRootContext();
 
-  const value = store.useState('value');
+  const value = store.useState('selectedValue');
   const items = store.useState('items');
   const itemToStringLabel = store.useState('itemToStringLabel');
   const hasSelectedValue = store.useState('hasSelectedValue');
@@ -97,6 +97,8 @@ export interface SelectValueProps extends Omit<
 > {
   /**
    * Accepts a function that returns a node to format the selected value.
+   * Treat the value as read-only: in `multiple` mode it may be a shared frozen array
+   * when nothing is selected.
    * @example
    * ```tsx
    * <Select.Value>

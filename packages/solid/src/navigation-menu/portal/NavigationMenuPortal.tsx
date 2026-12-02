@@ -3,7 +3,7 @@ import type { JSX } from '@solidjs/web';
 import { type BaseUIComponentProps } from '../../internals/types';
 import { useNavigationMenuRootContext } from '../root/NavigationMenuRootContext';
 import { NavigationMenuPortalContext } from './NavigationMenuPortalContext';
-import { IsolatedFloatingPortalLite } from '../../utils/IsolatedFloatingPortalLite';
+import { IsolatedFloatingPortalLite } from '../../utils/popups/portal/IsolatedFloatingPortalLite';
 import type { RefObject } from '../../solid-utils/refs';
 
 /**
@@ -48,8 +48,7 @@ export interface NavigationMenuPortalProps extends BaseUIComponentProps<
   /**
    * A parent element to render the portal element into.
    */
-  container?:
-    HTMLElement | ShadowRoot | RefObject<HTMLElement | ShadowRoot> | null | undefined;
+  container?: HTMLElement | ShadowRoot | RefObject<HTMLElement | ShadowRoot> | null | undefined;
 }
 
 export namespace NavigationMenuPortal {

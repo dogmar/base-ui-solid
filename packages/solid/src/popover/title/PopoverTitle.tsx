@@ -3,7 +3,8 @@ import type { JSX } from '@solidjs/web';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { usePopoverRootContext } from '../root/PopoverRootContext';
 import { useRenderElement } from '../../internals/useRenderElement';
-import { useBaseUiId } from '../../internals/useBaseUiId';
+import { useRegisteredLabelId } from '../../utils/useRegisteredLabelId';
+import { useStoreIdSetter } from '../../utils/useStoreIdSetter';
 
 /**
  * A heading that labels the popover.
@@ -16,9 +17,8 @@ export function PopoverTitle(componentProps: PopoverTitle.Props): JSX.Element {
 
   const store = usePopoverRootContext();
 
-  const id = useBaseUiId(() => componentProps.id as string | undefined);
-
-  store.useSyncedValueWithCleanup('titleElementId', id);
+  const setTitleId = useStoreIdSetter(store, 'titleElementId');
+  const id = useRegisteredLabelId(() => componentProps.id as string | undefined, setTitleId);
 
   return useRenderElement('h2', componentProps, {
     props: [

@@ -1,5 +1,5 @@
 import { createSignal, flush, Show } from 'solid-js';
-import { render, screen, fireEvent } from '@solidjs/testing-library';
+import { render, screen, fireEvent, within } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
 import { Field } from '../index';
 
@@ -129,6 +129,99 @@ describe('<Field.Label />', () => {
     const event = new MouseEvent('mousedown', { bubbles: true, cancelable: true, detail: 2 });
     label.dispatchEvent(event);
     expect(event.defaultPrevented).toBe(true);
+  });
+
+  describe('prop: id', () => {
+    it('updates the label id and the control reference when it changes', () => {
+      const [id, setId] = createSignal('first');
+      render(() => (
+        <Field.Root>
+          <Field.Control />
+          <Field.Label id={id()}>Label</Field.Label>
+        </Field.Root>
+      ));
+      flush();
+
+      expect(screen.getByRole('textbox')).toHaveAttribute('aria-labelledby', 'first');
+
+      setId('second');
+      flush();
+
+      expect(screen.getByText('Label')).toHaveAttribute('id', 'second');
+      expect(screen.getByRole('textbox')).toHaveAttribute('aria-labelledby', 'second');
+    });
+  });
+
+  describe('shadow DOM', () => {
+    it('preserves native label activation inside a shadow root', async () => {
+      const user = userEvent.setup();
+      const host = document.createElement('div');
+      const shadowRoot = host.attachShadow({ mode: 'open' });
+      const container = document.createElement('div');
+      shadowRoot.appendChild(container);
+      document.body.appendChild(host);
+
+      try {
+        const { unmount } = render(
+          () => (
+            <Field.Root>
+              <Field.Label>Name</Field.Label>
+              <Field.Control />
+            </Field.Root>
+          ),
+          { container },
+        );
+        flush();
+
+        try {
+          const control = container.querySelector('input')!;
+
+          await user.click(container.querySelector('label')!);
+
+          expect(shadowRoot.activeElement).toBe(control);
+        } finally {
+          unmount();
+        }
+      } finally {
+        host.remove();
+      }
+    });
+
+    it('focuses a control in its shadow root from a non-native label', async () => {
+      const user = userEvent.setup();
+      const host = document.createElement('div');
+      const shadowRoot = host.attachShadow({ mode: 'open' });
+      const container = document.createElement('div');
+      shadowRoot.appendChild(container);
+      document.body.appendChild(host);
+
+      try {
+        const { unmount } = render(
+          () => (
+            <Field.Root>
+              <Field.Label nativeLabel={false} render={<div />}>
+                Name
+              </Field.Label>
+              <Field.Control />
+            </Field.Root>
+          ),
+          { container },
+        );
+        flush();
+
+        try {
+          const control = container.querySelector('input')!;
+
+          await user.click(within(container).getByText('Name'));
+
+          expect(shadowRoot.activeElement).toBe(control);
+        } finally {
+          unmount();
+        }
+      } finally {
+        host.remove();
+      }
+    });
   });
 
   describe('dev warnings', () => {

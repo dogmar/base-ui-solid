@@ -1,20 +1,19 @@
-import { createRenderEffect, omit, Show } from 'solid-js';
+import { createRenderEffect, Show } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import { useComboboxFloatingContext, useComboboxRootContext } from '../root/ComboboxRootContext';
+import { useComboboxRootContext } from '../root/ComboboxRootContext';
 import { ComboboxPositionerContext } from './ComboboxPositionerContext';
 import { useListEmpty } from '../utils/parts';
-import {
-  type Side,
-  type Align,
-  useAnchorPositioning,
-  type UseAnchorPositioningSharedParameters,
+import type {
+  Side,
+  Align,
+  UseAnchorPositioningSharedParameters,
 } from '../../internals/useAnchorPositioning';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useComboboxPortalContext } from '../portal/ComboboxPortalContext';
 import { DROPDOWN_COLLISION_AVOIDANCE } from '../../internals/constants';
-import { InternalBackdrop } from '../../utils/InternalBackdrop';
-import { usePositioner } from '../../utils/usePositioner';
-import { useAnchoredPopupScrollLock } from '../../utils/useAnchoredPopupScrollLock';
+import { InternalBackdrop } from '../../utils/popups/InternalBackdrop';
+import { usePopupPositioner } from '../../utils/popups/popupPositioner';
+import { useAnchoredPopupScrollLock } from '../../utils/popups/useAnchoredPopupScrollLock';
 import { IsolateChildren } from '../../solid-utils/isolateChildren';
 
 /**
@@ -24,95 +23,42 @@ import { IsolateChildren } from '../../solid-utils/isolateChildren';
  * Documentation: [Base UI Combobox](https://base-ui.com/react/components/combobox)
  */
 export function ComboboxPositioner(componentProps: ComboboxPositioner.Props): JSX.Element {
-  const elementProps = omit(
-    componentProps,
-    'render',
-    'className',
-    'class',
-    'anchor',
-    // `useAnchorPositioning` applies the same defaults to the undefined values; the names
-    // remain omitted to exclude the props from `elementProps`.
-    'positionMethod',
-    'side',
-    'align',
-    'sideOffset',
-    'alignOffset',
-    'collisionBoundary',
-    'collisionPadding',
-    'arrowPadding',
-    'sticky',
-    'disableAnchorTracking',
-    'collisionAvoidance',
-    'style',
-    'ref',
-  );
-
   const store = useComboboxRootContext();
-  const floatingRootContext = useComboboxFloatingContext();
   const keepMounted = useComboboxPortalContext();
 
   const modal = store.useState('modal');
-  const open = store.useState('open');
-  const mounted = store.useState('mounted');
   const openMethod = store.useState('openMethod');
   const positionerElement = store.useState('positionerElement');
   const triggerElement = store.useState('triggerElement');
   const inputElement = store.useState('inputElement');
   const inputGroupElement = store.useState('inputGroupElement');
   const inputInsidePopup = store.useState('inputInsidePopup');
-  const transitionStatus = store.useState('transitionStatus');
 
   const empty = useListEmpty();
-  const resolvedAnchor = () =>
-    componentProps.anchor ??
-    (inputInsidePopup() ? triggerElement() : (inputGroupElement() ?? inputElement()));
 
-  const positioning = useAnchorPositioning({
-    get anchor() {
-      return resolvedAnchor();
-    },
-    floatingRootContext,
-    get positionMethod() {
-      return componentProps.positionMethod;
-    },
-    get mounted() {
-      return mounted();
-    },
-    get side() {
-      return componentProps.side;
-    },
-    get sideOffset() {
-      return componentProps.sideOffset;
-    },
-    get align() {
-      return componentProps.align;
-    },
-    get alignOffset() {
-      return componentProps.alignOffset;
-    },
-    get arrowPadding() {
-      return componentProps.arrowPadding;
-    },
-    get collisionBoundary() {
-      return componentProps.collisionBoundary ?? 'clipping-ancestors';
-    },
-    get collisionPadding() {
-      return componentProps.collisionPadding;
-    },
-    get sticky() {
-      return componentProps.sticky;
-    },
-    get disableAnchorTracking() {
-      return componentProps.disableAnchorTracking ?? false;
-    },
-    get keepMounted() {
-      return keepMounted();
-    },
-    get collisionAvoidance() {
-      return componentProps.collisionAvoidance ?? DROPDOWN_COLLISION_AVOIDANCE;
-    },
-    lazyFlip: true,
-  });
+  const { renderElement, positioning, open, mounted } =
+    usePopupPositioner<ComboboxPositionerState>(store, componentProps, {
+      get keepMounted() {
+        return keepMounted();
+      },
+      positioning: {
+        get anchor() {
+          return (
+            componentProps.anchor ??
+            (inputInsidePopup() ? triggerElement() : (inputGroupElement() ?? inputElement()))
+          );
+        },
+        get collisionAvoidance() {
+          return componentProps.collisionAvoidance ?? DROPDOWN_COLLISION_AVOIDANCE;
+        },
+        lazyFlip: true,
+      },
+      state: {
+        get empty() {
+          return empty();
+        },
+      },
+    });
 
   useAnchoredPopupScrollLock(
     () => open() && modal(),
@@ -121,24 +67,6 @@ export function ComboboxPositioner(componentProps: ComboboxPositioner.Props): JS
     triggerElement,
   );
 
-  const state: ComboboxPositionerState = {
-    get open() {
-      return open();
-    },
-    get side() {
-      return positioning.side();
-    },
-    get align() {
-      return positioning.align();
-    },
-    get anchorHidden() {
-      return positioning.anchorHidden();
-    },
-    get empty() {
-      return empty();
-    },
-  };
-
   createRenderEffect(
     () => positioning.side(),
     (side) => {
@@ -146,12 +74,8 @@ export function ComboboxPositioner(componentProps: ComboboxPositioner.Props): JS
     },
   );
 
-  const setPositionerElement = store.useStateSetter('positionerElement');
-
-  const contextValue: ComboboxPositionerContext = positioning;
-
   return (
-    <ComboboxPositionerContext value={contextValue}>
+    <ComboboxPositionerContext value={positioning}>
       <IsolateChildren>
         <Show when={mounted() && modal()}>
           <InternalBackdrop
@@ -159,22 +83,7 @@ export function ComboboxPositioner(componentProps: ComboboxPositioner.Props): JS
             cutout={inputGroupElement() ?? inputElement() ?? triggerElement()}
           />
         </Show>
-        {usePositioner(componentProps, state, {
-          get styles() {
-            return positioning.positionerStyles();
-          },
-          get transitionStatus() {
-            return transitionStatus();
-          },
-          props: elementProps,
-          refs: [setPositionerElement],
-          get hidden() {
-            return !mounted();
-          },
-          get inert() {
-            return !open();
-          },
-        })}
+        {renderElement()}
       </IsolateChildren>
     </ComboboxPositionerContext>
   );
@@ -201,6 +110,10 @@ export interface ComboboxPositionerState {
    * Whether there are no items to display.
    */
   empty: boolean;
+  /**
+   * Whether CSS transitions should be disabled.
+   */
+  instant: 'click' | 'dismiss' | undefined;
 }
 
 export interface ComboboxPositionerProps

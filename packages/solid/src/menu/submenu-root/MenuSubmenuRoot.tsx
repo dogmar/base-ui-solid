@@ -1,9 +1,16 @@
 import type { JSX } from '@solidjs/web';
-import { MenuRoot } from '../root/MenuRoot';
+import { MenuRootInternal } from '../root/MenuRoot';
+import type { MenuRoot } from '../root/MenuRoot';
 import { useMenuRootContext } from '../root/MenuRootContext';
 import { MenuSubmenuRootContext } from './MenuSubmenuRootContext';
+import {
+  MenuFilterProviderContext,
+  useMenuFilterProviderContext,
+} from '../filter-provider/MenuFilterProviderContext';
 
 export { useMenuSubmenuRootContext } from './MenuSubmenuRootContext';
+
+const EMPTY_SUBMENU_ROOT_CONTEXT = {};
 
 /**
  * Groups all parts of a submenu.
@@ -12,13 +19,23 @@ export { useMenuSubmenuRootContext } from './MenuSubmenuRootContext';
  * Documentation: [Base UI Menu](https://base-ui.com/react/components/menu)
  */
 export function MenuSubmenuRoot(props: MenuSubmenuRoot.Props): JSX.Element {
-  const parentMenu = useMenuRootContext().store;
+  // Throws when the submenu isn't inside a menu.
+  useMenuRootContext();
+  const filterProvider = useMenuFilterProviderContext();
 
-  const contextValue: MenuSubmenuRootContext = { parentMenu };
+  if (filterProvider !== undefined) {
+    const FilterSubmenuRoot = filterProvider.SubmenuRoot;
+
+    return (
+      <MenuFilterProviderContext value={null}>
+        <FilterSubmenuRoot {...filterProvider.options} {...props} />
+      </MenuFilterProviderContext>
+    );
+  }
 
   return (
-    <MenuSubmenuRootContext value={contextValue}>
-      <MenuRoot {...props} />
+    <MenuSubmenuRootContext value={EMPTY_SUBMENU_ROOT_CONTEXT}>
+      <MenuRootInternal {...props} isSubmenu />
     </MenuSubmenuRootContext>
   );
 }

@@ -2,6 +2,7 @@ import { createEffect, omit } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { ownerDocument } from '../../base-utils/owner';
 import { useBaseUiId } from '../../internals/useBaseUiId';
+import { resolveRenderedId } from '../../internals/resolveRenderedId';
 import { useRenderElement } from '../../internals/useRenderElement';
 import type { BaseUIComponentProps, NativeButtonProps } from '../../internals/types';
 import { useButton } from '../../internals/use-button/useButton';
@@ -14,7 +15,7 @@ import { tabsStateAttributesMapping } from '../root/stateAttributesMapping';
 import { useTabsListContext } from '../list/TabsListContext';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
-import { activeElement, contains } from '../../floating-ui-react/utils';
+import { activeElement, contains } from '../../base-utils/shadowDom';
 
 /**
  * An individual interactive tab button that toggles the corresponding panel.
@@ -43,7 +44,11 @@ export function TabsTab(componentProps: TabsTab.Props): JSX.Element {
   const disabled = () => componentProps.disabled ?? false;
   const nativeButton = () => componentProps.nativeButton ?? true;
 
-  const id = useBaseUiId(() => componentProps.id as string | undefined);
+  const defaultId = useBaseUiId(() => componentProps.id as string | undefined);
+  // Only the `id` prop participates: the Solid `resolveRenderedId` can't introspect a `render`
+  // element ahead of render (PORTING.md rule 26), so `render` isn't read here.
+  const id = () =>
+    resolveRenderedId({ id: componentProps.id as string | undefined }, defaultId()) || undefined;
 
   const {
     compositeProps,
@@ -66,9 +71,7 @@ export function TabsTab(componentProps: TabsTab.Props): JSX.Element {
   // follows the rendered element when the `render` prop swaps the host element.
   const observeTabElement = (element: HTMLElement | null) => {
     unobserveTabElement?.();
-    unobserveTabElement = element
-      ? listContext.registerTabResizeObserverElement(element)
-      : null;
+    unobserveTabElement = element ? listContext.registerTabResizeObserverElement(element) : null;
   };
 
   // Mirrors the React `onKeyDownCapture` handler: a native capture listener so

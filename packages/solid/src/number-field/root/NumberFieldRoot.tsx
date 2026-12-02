@@ -9,14 +9,15 @@ import {
 } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { addEventListener } from '../../base-utils/addEventListener';
-import { visuallyHidden, visuallyHiddenInput } from '../../solid-utils/visuallyHidden';
+import { visuallyHiddenInput, visuallyHiddenInputPinned } from '../../solid-utils/visuallyHidden';
 import { ownerDocument } from '../../base-utils/owner';
 import { platform } from '../../base-utils/platform';
 import { formatNumber } from '../../base-utils/formatNumber';
 import { activeElement } from '../../base-utils/shadowDom';
 import { useControlled } from '../../solid-utils/useControlled';
 import { applyRef, createRef, type RefInput } from '../../solid-utils/refs';
-import { NumberFieldRootContext, type InputMode } from './NumberFieldRootContext';
+import type { InputMode } from './NumberFieldRootContext';
+import { NumberFieldRootContext } from './NumberFieldRootContext';
 import { useFieldRootContext } from '../../internals/field-root-context/FieldRootContext';
 import { useFormContext } from '../../internals/form-context/FormContext';
 import type { FieldRootState } from '../../field/root/FieldRoot';
@@ -25,7 +26,8 @@ import type { BaseUIComponentProps } from '../../internals/types';
 import { stateAttributesMapping } from '../utils/stateAttributesMapping';
 import { useRenderElement } from '../../internals/useRenderElement';
 import {
-  getFormatParts,
+  getAllFormatParts,
+  getLocaleDigits,
   getNumberLocaleDetails,
   PERMILLE,
   PERCENTAGES,
@@ -43,11 +45,14 @@ import type {
 import {
   createChangeEventDetails,
   createGenericEventDetails,
-  type BaseUIChangeEventDetails,
-  type BaseUIGenericEventDetails,
-  type ReasonToEvent,
+} from '../../internals/createBaseUIEventDetails';
+import type {
+  BaseUIChangeEventDetails,
+  BaseUIGenericEventDetails,
+  ReasonToEvent,
 } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
+import { handleHiddenInputInvalid } from '../../internals/handleHiddenInputInvalid';
 
 /**
  * Groups all parts of the number field and manages its state.
@@ -189,7 +194,7 @@ export function NumberFieldRoot(componentProps: NumberFieldRoot.Props): JSX.Elem
   const [inputMode, setInputMode] = createSignal<InputMode>('numeric', { ownedWrite: true });
 
   const getAllowedNonNumericKeys = () => {
-    const parts = getFormatParts(locale(), format());
+    const parts = getAllFormatParts(locale(), format());
 
     const keys = new Set<string>(BASE_NON_NUMERIC_SYMBOLS);
     const addAll = (chars: readonly string[]) => chars.forEach((char) => keys.add(char));
@@ -221,6 +226,8 @@ export function NumberFieldRoot(componentProps: NumberFieldRoot.Props): JSX.Elem
         keys.add(' ');
       }
     });
+    // Digits follow the locale's numbering system, such as `১২` in bn-BD
+    addAll(getLocaleDigits(locale(), format()));
 
     const formatStyle = format()?.style;
     const allowPercentSymbols =
@@ -238,9 +245,14 @@ export function NumberFieldRoot(componentProps: NumberFieldRoot.Props): JSX.Elem
 
     // Allow plus sign in all cases; minus sign when negatives are valid, or when out-of-range
     // entry is allowed so native underflow validation can be triggered from the keyboard.
+    // Exponent notations already allow it above for negative exponents (`2E-2`).
     addAll(PLUS_SIGNS_WITH_ASCII);
     if (minWithDefault() < 0 || allowOutOfRange()) {
       addAll(MINUS_SIGNS_WITH_ASCII);
+      // Accounting formats show negatives in parentheses, such as `($1.00)`
+      if (format()?.currencySign === 'accounting') {
+        addAll(['(', ')']);
+      }
     }
 
     return keys;
@@ -382,17 +394,17 @@ export function NumberFieldRoot(componentProps: NumberFieldRoot.Props): JSX.Elem
   );
 
   // Programmatic focus leaves the caret at the start (Chrome/Firefox) or selects the whole value
-  // (Safari). Place the caret at the end instead. The selection must be set after `focus()`
-  // returns, not in the focus handler: WebKit applies its own selection after dispatching the
-  // focus event. Keyboard and pointer focus keep the browser's native selection behavior.
+  // (Safari). Store the caret at the end before focusing: every engine restores the stored
+  // selection on `focus()`, and a selection the consumer sets in `onFocus` still wins. Keyboard
+  // and pointer focus keep the browser's native selection behavior.
   const focusInput = () => {
     const input = inputRef.current;
     if (!input) {
       return;
     }
-    input.focus();
     const length = input.value.length;
     input.setSelectionRange(length, length);
+    input.focus();
   };
 
   // Solid attaches `onWheel` through delegation without listener options, so calling
@@ -498,6 +510,7 @@ export function NumberFieldRoot(componentProps: NumberFieldRoot.Props): JSX.Elem
     minWithDefault,
     maxWithDefault,
     id,
+    form: () => componentProps.form,
     setValue,
     incrementValue,
     getStepAmount,
@@ -567,7 +580,8 @@ export function NumberFieldRoot(componentProps: NumberFieldRoot.Props): JSX.Elem
         required={required()}
         aria-hidden="true"
         tabindex={-1}
-        style={name() ? visuallyHiddenInput : visuallyHidden}
+        style={name() ? visuallyHiddenInput : visuallyHiddenInputPinned}
+        onInvalid={handleHiddenInputInvalid}
       />
     </NumberFieldRootContext>
   );

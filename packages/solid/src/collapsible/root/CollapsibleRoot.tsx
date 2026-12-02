@@ -6,7 +6,7 @@ import { useCollapsibleRoot } from './useCollapsibleRoot';
 import { CollapsibleRootContext } from './CollapsibleRootContext';
 import { collapsibleStateAttributesMapping } from './stateAttributesMapping';
 import type { BaseUIChangeEventDetails } from '../../internals/createBaseUIEventDetails';
-import { REASONS } from '../../internals/reasons';
+import type { REASONS } from '../../internals/reasons';
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
 
 /**
@@ -29,10 +29,7 @@ export function CollapsibleRoot(componentProps: CollapsibleRoot.Props): JSX.Elem
     'ref',
   );
 
-  const onOpenChange = (
-    open: boolean,
-    eventDetails: CollapsibleRoot.ChangeEventDetails,
-  ) => {
+  const onOpenChange = (open: boolean, eventDetails: CollapsibleRoot.ChangeEventDetails) => {
     componentProps.onOpenChange?.(open, eventDetails);
   };
 

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { flush } from 'solid-js';
-import { fireEvent, render, screen } from '@solidjs/testing-library';
+import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
+import userEvent from '@testing-library/user-event';
 import { isJSDOM } from '#test-utils';
 import { Popover } from '..';
 
@@ -134,5 +135,37 @@ describe.skipIf(!isJSDOM)('<Popover.Trigger />', () => {
 
     // Two trigger-adjacent guards are added while open (non-modal focus management).
     expect(countGuards()).toBeGreaterThan(guardsBefore);
+  });
+
+  it('keeps focus on the trigger when its focus guards appear', async () => {
+    (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = true;
+    const user = userEvent.setup();
+    render(() => (
+      <Popover.Root>
+        <Popover.Trigger>Trigger</Popover.Trigger>
+        <Popover.Portal>
+          <Popover.Positioner>
+            <Popover.Popup initialFocus={false} data-testid="popup">
+              Content
+            </Popover.Popup>
+          </Popover.Positioner>
+        </Popover.Portal>
+      </Popover.Root>
+    ));
+    await settle();
+
+    const trigger = screen.getByRole('button', { name: 'Trigger' });
+    trigger.focus();
+    expect(trigger).toHaveFocus();
+    expect(document.querySelector('[data-base-ui-focus-guard]')).toBe(null);
+
+    await user.keyboard('[Enter]');
+    await waitFor(() => {
+      expect(screen.queryByTestId('popup')).not.toBe(null);
+    });
+    await settle();
+
+    expect(trigger.previousElementSibling).toHaveAttribute('data-base-ui-focus-guard');
+    expect(trigger).toHaveFocus();
   });
 });

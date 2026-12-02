@@ -2,20 +2,20 @@ import { createSignal, omit } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { isElement } from '@floating-ui/utils/dom';
 import { EMPTY_OBJECT } from '../../base-utils/empty';
-import {
-  useAnchorPositioning,
-  type Side,
-  type Align,
-  type UseAnchorPositioningSharedParameters,
+import { useAnchorPositioning } from '../../internals/useAnchorPositioning';
+import type {
+  Side,
+  Align,
+  UseAnchorPositioningSharedParameters,
 } from '../../internals/useAnchorPositioning';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { POPUP_COLLISION_AVOIDANCE } from '../../internals/constants';
 import { ToastPositionerContext } from './ToastPositionerContext';
-import { useFloatingRootContext } from '../../floating-ui-react';
+import { useFloatingRootStore } from '../../utils/popups/floating-root/useFloatingRootStore';
 import { NOOP } from '../../internals/noop';
 import type { ToastObject } from '../useToastManager';
 import { useToastProviderContext } from '../provider/ToastProviderContext';
-import { usePositioner } from '../../utils/usePositioner';
+import { usePositioner } from '../../utils/popups/positioning/usePositioner';
 import { IsolateChildren } from '../../solid-utils/isolateChildren';
 import * as ToastRootCssVars from '../root/ToastRootCssVars';
 
@@ -67,14 +67,16 @@ export function ToastPositioner(componentProps: ToastPositioner.Props): JSX.Elem
     return isElement(anchorProp) ? anchorProp : null;
   };
 
-  const floatingRootContext = useFloatingRootContext({
+  const floatingRootStore = useFloatingRootStore({
     open: true,
     onOpenChange: NOOP,
-    get elements() {
-      return {
-        floating: positionerElement(),
-        reference: anchor(),
-      };
+    elements: {
+      get positionerElement() {
+        return positionerElement();
+      },
+      get anchor() {
+        return anchor();
+      },
     },
   });
 
@@ -83,46 +85,42 @@ export function ToastPositioner(componentProps: ToastPositioner.Props): JSX.Elem
       return anchor();
     },
     get positionMethod() {
-      return componentProps.positionMethod ?? positionerProps().positionMethod ?? 'absolute';
+      return componentProps.positionMethod ?? positionerProps().positionMethod;
     },
-    floatingRootContext,
+    interactionStore: floatingRootStore,
     mounted: true,
     get side() {
       return componentProps.side ?? positionerProps().side ?? 'top';
     },
     get sideOffset() {
-      return componentProps.sideOffset ?? positionerProps().sideOffset ?? 0;
+      return componentProps.sideOffset ?? positionerProps().sideOffset;
     },
     get align() {
       return componentProps.align ?? positionerProps().align ?? 'center';
     },
     get alignOffset() {
-      return componentProps.alignOffset ?? positionerProps().alignOffset ?? 0;
+      return componentProps.alignOffset ?? positionerProps().alignOffset;
     },
     get collisionBoundary() {
-      return (
-        componentProps.collisionBoundary ?? positionerProps().collisionBoundary ??
-        'clipping-ancestors'
-      );
+      return componentProps.collisionBoundary ?? positionerProps().collisionBoundary;
     },
     get collisionPadding() {
-      return componentProps.collisionPadding ?? positionerProps().collisionPadding ?? 5;
+      return componentProps.collisionPadding ?? positionerProps().collisionPadding;
     },
     get sticky() {
-      return componentProps.sticky ?? positionerProps().sticky ?? false;
+      return componentProps.sticky ?? positionerProps().sticky;
     },
     get arrowPadding() {
-      return componentProps.arrowPadding ?? positionerProps().arrowPadding ?? 5;
+      return componentProps.arrowPadding ?? positionerProps().arrowPadding;
     },
     get disableAnchorTracking() {
-      return (
-        componentProps.disableAnchorTracking ?? positionerProps().disableAnchorTracking ?? false
-      );
+      return componentProps.disableAnchorTracking ?? positionerProps().disableAnchorTracking;
     },
     keepMounted: true,
     get collisionAvoidance() {
       return (
-        componentProps.collisionAvoidance ?? positionerProps().collisionAvoidance ??
+        componentProps.collisionAvoidance ??
+        positionerProps().collisionAvoidance ??
         POPUP_COLLISION_AVOIDANCE
       );
     },

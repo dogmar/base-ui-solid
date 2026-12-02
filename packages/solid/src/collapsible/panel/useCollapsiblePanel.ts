@@ -1,6 +1,14 @@
-import { createEffect, createRenderEffect, createSignal, onCleanup, untrack, type Accessor } from 'solid-js';
+import {
+  createEffect,
+  createRenderEffect,
+  createSignal,
+  onCleanup,
+  untrack,
+  type Accessor,
+} from 'solid-js';
 import { addEventListener } from '../../base-utils/addEventListener';
 import { AnimationFrame } from '../../base-utils/useAnimationFrame';
+import { Timeout } from '../../base-utils/useTimeout';
 import { warn } from '../../base-utils/warn';
 import { ownerWindow } from '../../base-utils/owner';
 import type { HTMLProps } from '../../internals/types';
@@ -146,6 +154,13 @@ export function useCollapsiblePanel(
     }),
     (current) => {
       const { panel, mounted, open, transitionStatus } = current;
+
+      // A render function can remove the panel on close. Clear one-shot open animation
+      // suppression even without an element, so the next open animates normally.
+      if (!open) {
+        shouldPreventMountAnimationRef = false;
+      }
+
       if (!panel) {
         return undefined;
       }
@@ -223,8 +238,6 @@ export function useCollapsiblePanel(
       // deferred ending phase applies closed styles. This keeps close transitions
       // starting from a measured pixel value, including interrupted opens.
       if (!open && mounted && (transitionStatus === 'idle' || transitionStatus === 'starting')) {
-        shouldPreventMountAnimationRef = false;
-
         if (animationType === 'none') {
           setDimensions(EMPTY_DIMENSIONS, false);
           parameters.setMounted(false);
@@ -304,6 +317,10 @@ export function useCollapsiblePanel(
 
       const panel = panelRef.current;
       if (!panel) {
+        // A render function can drop the panel element while it closes. There is nothing left
+        // to animate, so finish closing instead of staying in the ending phase.
+        parameters.setMounted(false);
+        setDimensions(EMPTY_DIMENSIONS, false);
         return undefined;
       }
 
@@ -357,20 +374,85 @@ export function useCollapsiblePanel(
         return undefined;
       }
 
-      function handleBeforeMatch(event: Event) {
+      const revealDecisionTimeout = Timeout.create();
+      let revertRevealFrame = -1;
+      const isOpen = () => untrack(() => parameters.open);
+
+      // Reverting must wait until the browser has measured the match. The panel's
+      // `hidden` and `data-starting-style` values do not change while it stays closed,
+      // so the reactive bindings never rewrite attributes that were changed behind
+      // their back (the browser removes `hidden` as part of the reveal).
+      //
+      // Whether the open arrived is decided in a task, not a frame, so the decision
+      // drains after the open state has been flushed even when a busy main thread delays
+      // both. When the consumer ignores the open, the decision holds. The DOM revert
+      // then runs in a frame so it stays atomic with respect to paint.
+      const scheduleRevealRevert = (
+        revertSkippedMotion: boolean,
+        restoreStartingStyle: boolean,
+      ) => {
+        revealDecisionTimeout.start(0, () => {
+          if (isOpen()) {
+            return;
+          }
+
+          revertRevealFrame = AnimationFrame.request(() => {
+            if (isOpen()) {
+              return;
+            }
+
+            if (revertSkippedMotion) {
+              // The open never happened, so the next one is an ordinary open that
+              // should keep its author-defined motion.
+              shouldSkipNextOpenRef = false;
+            }
+
+            if (restoreStartingStyle) {
+              panel.setAttribute(CollapsiblePanelDataAttributes.startingStyle, '');
+            }
+
+            panel.setAttribute('hidden', 'until-found');
+          });
+        });
+      };
+
+      // The handler must touch the same element the listener is attached to.
+      const handleBeforeMatch = (event: Event) => {
         const eventDetails = createChangeEventDetails(REASONS.none, event);
 
         parameters.onOpenChange(true, eventDetails);
 
         if (eventDetails.isCanceled) {
+          // A canceled reveal means the panel must stay hidden, so undo the
+          // browser's removal of `hidden` and keep the content searchable.
+          scheduleRevealRevert(false, false);
           return;
         }
 
         shouldSkipNextOpenRef = true;
-        parameters.setOpen(true);
-      }
 
-      return addEventListener(panel, 'beforematch', handleBeforeMatch);
+        // The browser removes `hidden` and measures the match in the same task that
+        // dispatches this event, while the open state update below only lands in a
+        // later flush. Panels kept collapsed by persisted starting styles would still
+        // be zero-sized at that point and the match highlight is dropped, so drop
+        // those styles synchronously here.
+        const hadStartingStyle = panel.hasAttribute(CollapsiblePanelDataAttributes.startingStyle);
+        panel.removeAttribute(CollapsiblePanelDataAttributes.startingStyle);
+
+        parameters.setOpen(true);
+
+        // A controlled panel whose `onOpenChange` is ignored never receives the open
+        // state, so return it to the fully closed state once the browser has measured.
+        scheduleRevealRevert(true, hadStartingStyle);
+      };
+
+      const cleanupBeforeMatchListener = addEventListener(panel, 'beforematch', handleBeforeMatch);
+
+      return () => {
+        revealDecisionTimeout.clear();
+        AnimationFrame.cancel(revertRevealFrame);
+        cleanupBeforeMatchListener();
+      };
     },
   );
 

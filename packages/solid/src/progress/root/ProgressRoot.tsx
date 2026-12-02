@@ -1,13 +1,13 @@
 import { createMemo, createSignal, omit } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import { formatNumber } from '../../base-utils/formatNumber';
 import { clamp } from '../../base-utils/clamp';
+import { formatRangeValue } from '../../utils/formatRangeValue';
 import { visuallyHidden } from '../../solid-utils/visuallyHidden';
 import { valueToPercent } from '../../utils/valueToPercent';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { ProgressRootContext } from './ProgressRootContext';
 import { progressStateAttributesMapping } from './stateAttributesMapping';
-import { BaseUIComponentProps, HTMLProps } from '../../internals/types';
+import type { BaseUIComponentProps, HTMLProps } from '../../internals/types';
 
 /**
  * Groups all parts of the progress bar and provides the task completion status to screen readers.
@@ -59,9 +59,12 @@ export function ProgressRoot(componentProps: ProgressRoot.Props): JSX.Element {
       // Format the clamped value so visible and accessible text stay in sync with `aria-valuenow`
       // and the indicator fill. The raw value remains available as the second `getAriaValueText`
       // argument.
-      formattedValue = componentProps.format
-        ? formatNumber(clampedValue, componentProps.locale, componentProps.format)
-        : formatNumber(percentageValue / 100, componentProps.locale, { style: 'percent' });
+      formattedValue = formatRangeValue(
+        clampedValue,
+        percentageValue,
+        componentProps.locale,
+        componentProps.format,
+      );
       defaultAriaValueText = formattedValue;
     }
 
@@ -75,7 +78,9 @@ export function ProgressRoot(componentProps: ProgressRoot.Props): JSX.Element {
   };
 
   const contextValue: ProgressRootContext = {
-    formattedValue: () => derived().formattedValue,
+    clampedValue: () => derived().clampedValue,
+    format: () => componentProps.format,
+    locale: () => componentProps.locale,
     percentageValue: () => derived().percentageValue,
     setLabelId,
     state,

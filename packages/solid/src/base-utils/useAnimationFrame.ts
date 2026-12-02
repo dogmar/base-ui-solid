@@ -1,4 +1,3 @@
-
 type AnimationFrameId = number;
 
 /** Unlike `setTimeout`, rAF doesn't guarantee a positive integer return value, so we can't have
@@ -140,4 +139,3 @@ export class AnimationFrame {
     return this.cancel;
   };
 }
-

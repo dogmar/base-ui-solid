@@ -19,8 +19,7 @@ export const AccordionRootContext = createOptionalContext<AccordionRootContext<a
 
 export function useAccordionRootContext<Value = any>() {
   const context = useOptionalContext(AccordionRootContext) as
-    | AccordionRootContext<Value>
-    | undefined;
+    AccordionRootContext<Value> | undefined;
   if (context === undefined) {
     throw new Error(
       'Base UI: AccordionRootContext is missing. Accordion parts must be placed within <Accordion.Root>.',

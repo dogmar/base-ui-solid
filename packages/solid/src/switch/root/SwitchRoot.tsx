@@ -2,7 +2,7 @@ import { createEffect, createMemo, omit, onCleanup, untrack, Show } from 'solid-
 import type { JSX } from '@solidjs/web';
 import { useControlled } from '../../solid-utils/useControlled';
 import { applyRef, createRef, type RefInput } from '../../solid-utils/refs';
-import { visuallyHidden, visuallyHiddenInput } from '../../solid-utils/visuallyHidden';
+import { visuallyHiddenInput, visuallyHiddenInputPinned } from '../../solid-utils/visuallyHidden';
 import { useRenderElement } from '../../internals/useRenderElement';
 import type { BaseUIComponentProps, HTMLProps, NonNativeButtonProps } from '../../internals/types';
 import { useBaseUiId } from '../../internals/useBaseUiId';
@@ -12,10 +12,12 @@ import { stateAttributesMapping } from '../stateAttributesMapping';
 import { dispatchClickWithModifiers } from '../../utils/dispatchClickWithModifiers';
 import type { FieldRootState } from '../../field/root/FieldRoot';
 import { useFieldRootContext } from '../../internals/field-root-context/FieldRootContext';
+import { useSetFieldFocused } from '../../internals/field-root-context/useSetFieldFocused';
 import { useRegisterFieldControl } from '../../internals/field-register-control/useRegisterFieldControl';
 import { useFormContext } from '../../internals/form-context/FormContext';
 import { useLabelableContext } from '../../internals/labelable-provider/LabelableContext';
 import { useAriaLabelledBy } from '../../internals/labelable-provider/useAriaLabelledBy';
+import { resolveRenderedAriaLabel } from '../../internals/resolveRenderedAriaLabel';
 import { useLabelableId } from '../../internals/labelable-provider/useLabelableId';
 import {
   createChangeEventDetails,
@@ -23,6 +25,7 @@ import {
 } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
 import { useValueChanged } from '../../internals/useValueChanged';
+import { handleHiddenInputInvalid } from '../../internals/handleHiddenInputInvalid';
 
 /**
  * Represents the switch itself.
@@ -61,7 +64,6 @@ export function SwitchRoot(componentProps: SwitchRoot.Props): JSX.Element {
     setDirty,
     validityData,
     setFilled,
-    setFocused,
     validationMode,
     disabled: fieldDisabled,
     name: fieldName,
@@ -96,6 +98,7 @@ export function SwitchRoot(componentProps: SwitchRoot.Props): JSX.Element {
   });
 
   const switchRef = createRef<HTMLElement>();
+  const setFocused = useSetFieldFocused(disabled, switchRef);
 
   const id = useBaseUiId();
 
@@ -153,6 +156,7 @@ export function SwitchRoot(componentProps: SwitchRoot.Props): JSX.Element {
     inputRef,
     () => !nativeButton(),
     hiddenInputId,
+    () => resolveRenderedAriaLabel(componentProps),
   );
 
   const rootProps: HTMLProps = {
@@ -175,9 +179,7 @@ export function SwitchRoot(componentProps: SwitchRoot.Props): JSX.Element {
       return ariaLabelledBy();
     },
     onFocus() {
-      if (!untrack(disabled)) {
-        setFocused(true);
-      }
+      setFocused(true);
     },
     onBlur() {
       const element = inputRef.current;
@@ -292,7 +294,8 @@ export function SwitchRoot(componentProps: SwitchRoot.Props): JSX.Element {
         id={hiddenInputId()}
         name={name()}
         required={required()}
-        style={name() ? visuallyHiddenInput : visuallyHidden}
+        style={name() ? visuallyHiddenInput : visuallyHiddenInputPinned}
+        onInvalid={handleHiddenInputInvalid}
         tabindex={-1}
         type="checkbox"
         aria-hidden="true"

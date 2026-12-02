@@ -5,7 +5,7 @@ import { ownerWindow } from '../../base-utils/owner';
 import { getDefaultFormSubmitter } from '../../base-utils/getDefaultFormSubmitter';
 import { useControlled } from '../../solid-utils/useControlled';
 import { applyRef, createRef, type RefInput } from '../../solid-utils/refs';
-import { visuallyHidden, visuallyHiddenInput } from '../../solid-utils/visuallyHidden';
+import { visuallyHiddenInput, visuallyHiddenInputPinned } from '../../solid-utils/visuallyHidden';
 import { getCheckboxStateAttributesMapping } from '../utils/getCheckboxStateAttributesMapping';
 import { dispatchClickWithModifiers } from '../../utils/dispatchClickWithModifiers';
 import { useRenderElement } from '../../internals/useRenderElement';
@@ -20,20 +20,21 @@ import { mergeProps } from '../../merge-props';
 import { useButton } from '../../internals/use-button/useButton';
 import type { FieldRootState } from '../../field/root/FieldRoot';
 import { useFieldRootContext } from '../../internals/field-root-context/FieldRootContext';
+import { useSetFieldFocused } from '../../internals/field-root-context/useSetFieldFocused';
 import { useRegisterFieldControl } from '../../internals/field-register-control/useRegisterFieldControl';
 import { useFieldItemContext } from '../../field/item/FieldItemContext';
 import { useFormContext } from '../../internals/form-context/FormContext';
 import { useLabelableContext } from '../../internals/labelable-provider/LabelableContext';
 import { useAriaLabelledBy } from '../../internals/labelable-provider/useAriaLabelledBy';
+import { resolveRenderedAriaLabel } from '../../internals/resolveRenderedAriaLabel';
 import { useLabelableId } from '../../internals/labelable-provider/useLabelableId';
 import { useCheckboxGroupContext } from '../../checkbox-group/CheckboxGroupContext';
 import { CheckboxRootContext } from './CheckboxRootContext';
-import {
-  type BaseUIChangeEventDetails,
-  createChangeEventDetails,
-} from '../../internals/createBaseUIEventDetails';
+import type { BaseUIChangeEventDetails } from '../../internals/createBaseUIEventDetails';
+import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
 import { useValueChanged } from '../../internals/useValueChanged';
+import { handleHiddenInputInvalid } from '../../internals/handleHiddenInputInvalid';
 
 export const PARENT_CHECKBOX = 'data-parent';
 
@@ -75,7 +76,6 @@ export function CheckboxRoot(componentProps: CheckboxRoot.Props): JSX.Element {
     name: fieldName,
     setDirty,
     setFilled,
-    setFocused,
     setTouched,
     state: fieldState,
     validationMode,
@@ -100,9 +100,9 @@ export function CheckboxRoot(componentProps: CheckboxRoot.Props): JSX.Element {
   const disabled = () =>
     Boolean(
       rootDisabled() ||
-        fieldItemContext.disabled() ||
-        groupContext?.disabled() ||
-        componentProps.disabled,
+      fieldItemContext.disabled() ||
+      groupContext?.disabled() ||
+      componentProps.disabled,
     );
   const name = () => fieldName() ?? componentProps.name;
   const value = () => componentProps.value ?? name();
@@ -140,14 +140,12 @@ export function CheckboxRoot(componentProps: CheckboxRoot.Props): JSX.Element {
 
   const groupChecked = () => groupProps().checked ?? componentProps.checked;
   const groupIndeterminate = () => groupProps().indeterminate ?? indeterminateProp();
-  const groupOnChange = (
-    nextChecked: boolean,
-    eventDetails: CheckboxRoot.ChangeEventDetails,
-  ) => {
+  const groupOnChange = (nextChecked: boolean, eventDetails: CheckboxRoot.ChangeEventDetails) => {
     untrack(groupProps).onCheckedChange?.(nextChecked, eventDetails);
   };
 
   const controlRef = createRef<HTMLElement>();
+  const setFocused = useSetFieldFocused(disabled, controlRef);
 
   const { getButtonProps, buttonRef } = useButton({
     get disabled() {
@@ -236,6 +234,7 @@ export function CheckboxRoot(componentProps: CheckboxRoot.Props): JSX.Element {
     inputRef,
     () => !nativeButton(),
     controlId,
+    () => resolveRenderedAriaLabel(componentProps),
   );
 
   createEffect(
@@ -297,7 +296,9 @@ export function CheckboxRoot(componentProps: CheckboxRoot.Props): JSX.Element {
   );
 
   const inputExtraProps = createMemo(() =>
-    mergeProps(getDescriptionProps, (props: any) => validation.getValidationProps(disabled(), props)),
+    mergeProps(getDescriptionProps, (props: any) =>
+      validation.getValidationProps(disabled(), props),
+    ),
   );
 
   createEffect(
@@ -378,9 +379,7 @@ export function CheckboxRoot(componentProps: CheckboxRoot.Props): JSX.Element {
       return parentProp() ? '' : undefined;
     },
     onFocus() {
-      if (!untrack(disabled)) {
-        setFocused(true);
-      }
+      setFocused(true);
     },
     onBlur() {
       const inputEl = inputRef.current;
@@ -519,7 +518,8 @@ export function CheckboxRoot(componentProps: CheckboxRoot.Props): JSX.Element {
         id={nativeButton() ? undefined : controlId()}
         required={required()}
         ref={handleInputRef}
-        style={name() ? visuallyHiddenInput : visuallyHidden}
+        style={name() ? visuallyHiddenInput : visuallyHiddenInputPinned}
+        onInvalid={handleHiddenInputInvalid}
         tabindex={-1}
         type="checkbox"
         aria-hidden="true"

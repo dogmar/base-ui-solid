@@ -1,57 +1,31 @@
-import { createRenderEffect, onCleanup, untrack, Show } from 'solid-js';
+import { createRenderEffect, untrack, Show } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { EMPTY_OBJECT } from '../../base-utils/empty';
-import { useDismiss, FloatingTree } from '../../floating-ui-react';
+import { useDismiss } from '../../utils/popups/interactions/useDismiss';
+import { PopupTree } from '../../utils/popups/tree/PopupTree';
 import { PreviewCardRootContext, usePreviewCardRootContext } from './PreviewCardContext';
-import {
-  createChangeEventDetails,
-  type BaseUIChangeEventDetails,
-} from '../../internals/createBaseUIEventDetails';
-import { REASONS } from '../../internals/reasons';
+import type { BaseUIChangeEventDetails } from '../../internals/createBaseUIEventDetails';
+import type { REASONS } from '../../internals/reasons';
 import { PreviewCardStore } from '../store/PreviewCardStore';
 import {
-  PayloadChildRenderFunction,
   PopupHandleAttachment,
-  useImplicitActiveTrigger,
-  usePopupRootStore,
-  useOpenStateTransitions,
-  usePopupInteractionProps,
-} from '../../utils/popups';
-import { PreviewCardHandle } from '../store/PreviewCardHandle';
+  usePopupRoot,
+  type PayloadChildRenderFunction,
+} from '../../utils/popups/popupRoot';
+import { usePopupInteractionProps } from '../../utils/popups/popupStoreUtils';
+import type { PreviewCardHandle } from '../store/PreviewCardHandle';
 import { IsolateChildren } from '../../solid-utils/isolateChildren';
-import { applyRef, type RefObject } from '../../solid-utils/refs';
+import type { RefObject } from '../../solid-utils/refs';
 import type { HTMLProps } from '../../internals/types';
 
 function PreviewCardRootComponent<Payload>(props: PreviewCardRoot.Props<Payload>): JSX.Element {
-  const store = usePopupRootStore(
-    (floatingId, nested) =>
-      new PreviewCardStore<Payload>(
-        untrack(() => ({
-          open: props.defaultOpen ?? false,
-          openProp: props.open,
-          activeTriggerId: props.defaultTriggerId ?? null,
-          triggerIdProp: props.triggerId,
-        })),
-        floatingId,
-        nested,
-      ),
+  const { store, open, mounted, payload } = usePopupRoot(
+    props,
+    (initialState, defaultPopupId) => new PreviewCardStore<Payload>(initialState, defaultPopupId),
+    { closeOnActiveTriggerUnmount: true, ownsTreeNode: true },
   );
 
-  store.useControlledProp('openProp', () => props.open);
-  store.useControlledProp('triggerIdProp', () => props.triggerId);
-
-  store.useContextCallback('onOpenChange', () => props.onOpenChange);
-  store.useContextCallback('onOpenChangeComplete', () => props.onOpenChangeComplete);
-
-  const open = store.useState('open');
   const activeTriggerId = store.useState('activeTriggerId');
-  const mounted = store.useState('mounted');
-  const payload = store.useState('payload') as () => Payload | undefined;
-
-  useImplicitActiveTrigger(store, { closeOnActiveTriggerUnmount: true });
-  const { forceUnmount } = useOpenStateTransitions(open, store, () => {
-    store.context.inlineRectCoordsRef.current = undefined;
-  });
 
   createRenderEffect(
     () => ({ open: open(), activeTriggerId: activeTriggerId() }),
@@ -64,29 +38,10 @@ function PreviewCardRootComponent<Payload>(props: PreviewCardRoot.Props<Payload>
     },
   );
 
-  const actions: PreviewCardRoot.Actions = {
-    unmount: forceUnmount,
-    close: () => store.setOpen(false, createChangeEventDetails(REASONS.imperativeAction)),
-  };
-
-  createRenderEffect(
-    () => props.actionsRef,
-    (actionsRef) => {
-      if (actionsRef) {
-        applyRef(actionsRef, actions);
-        return () => applyRef(actionsRef, null);
-      }
-      return undefined;
-    },
-  );
-  void onCleanup(() => {
-    const actionsRef = untrack(() => props.actionsRef);
-    if (actionsRef && actionsRef.current === actions) {
-      applyRef(actionsRef, null);
-    }
-  });
-
-  const shouldRenderInteractions = () => open() || mounted();
+  // Detached triggers share this one Root, so keeping its interactions enabled eagerly is cheap.
+  // The trigger props they publish then stay stable, so opening and closing doesn't re-render
+  // inactive triggers.
+  const shouldRenderInteractions = () => open() || mounted() || props.handle != null;
 
   const resolveChildren = (): JSX.Element => {
     // Read `props.children` exactly once: the compiled children getter
@@ -126,9 +81,8 @@ function PreviewCardInteractions<Payload>(props: {
   enabled: boolean;
 }): JSX.Element {
   const store = untrack(() => props.store);
-  const floatingRootContext = store.state.floatingRootContext;
 
-  const dismiss = useDismiss(floatingRootContext, {
+  const dismiss = useDismiss(store, {
     get enabled() {
       return props.enabled;
     },
@@ -164,9 +118,9 @@ export function PreviewCardRoot<Payload = unknown>(
   }
 
   return (
-    <FloatingTree>
+    <PopupTree>
       <PreviewCardRootComponent {...props} />
-    </FloatingTree>
+    </PopupTree>
   );
 }
 
@@ -195,10 +149,12 @@ export interface PreviewCardRootProps<Payload = unknown> {
   onOpenChangeComplete?: ((open: boolean) => void) | undefined;
   /**
    * A ref to imperative actions.
-   * - `unmount`: Unmounts the preview card popup.
+   * - `unmount`: Ends the closing phase of the preview card after an externally controlled closing animation finishes.
+   * Call `preventUnmountOnClose()` in `onOpenChange` first, otherwise the preview card completes closing on its own.
+   * Whether it leaves the DOM is decided by `keepMounted` on the portal.
    * - `close`: Closes the preview card imperatively when called.
    */
-  actionsRef?: RefObject<PreviewCardRoot.Actions | null> | undefined;
+  actionsRef?: RefObject<PreviewCardRoot.Actions> | undefined;
   /**
    * A handle to associate the preview card with a trigger.
    * If specified, allows external triggers to control the card's open state.
@@ -239,7 +195,8 @@ export type PreviewCardRootChangeEventReason =
 
 export type PreviewCardRootChangeEventDetails =
   BaseUIChangeEventDetails<PreviewCardRoot.ChangeEventReason> & {
-    preventUnmountOnClose(): void;
+    /** Prevents the popup from unmounting until the `unmount` action is called. */
+    preventUnmountOnClose: () => void;
   };
 
 export namespace PreviewCardRoot {

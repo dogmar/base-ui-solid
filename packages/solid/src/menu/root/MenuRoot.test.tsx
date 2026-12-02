@@ -1,6 +1,6 @@
 /* eslint-disable react/jsx-fragments */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createSignal, flush } from 'solid-js';
+import { createSignal, flush, Show } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
@@ -762,6 +762,269 @@ describe('<Menu.Root />', () => {
       expect(onOpenChange).toHaveBeenCalledWith(false, REASONS.outsidePress);
       await waitFor(() => {
         expect(screen.queryByRole('menu')).toBeNull();
+      });
+    });
+  });
+
+  describe('prop: onItemHighlighted', () => {
+    function HighlightMenu(props: { onItemHighlighted: Menu.Root.Props['onItemHighlighted'] }) {
+      return (
+        <Menu.Root onItemHighlighted={props.onItemHighlighted}>
+          <Menu.Trigger>Toggle</Menu.Trigger>
+          <Menu.Portal>
+            <Menu.Positioner>
+              <Menu.Popup>
+                <Menu.Item>One</Menu.Item>
+                <Menu.Item>Two</Menu.Item>
+                <Menu.SubmenuRoot>
+                  <Menu.SubmenuTrigger>Three</Menu.SubmenuTrigger>
+                  <Menu.Portal>
+                    <Menu.Positioner>
+                      <Menu.Popup>
+                        <Menu.Item>Nested</Menu.Item>
+                      </Menu.Popup>
+                    </Menu.Positioner>
+                  </Menu.Portal>
+                </Menu.SubmenuRoot>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      );
+    }
+
+    it('passes the keydown event for keyboard highlights', async () => {
+      const onItemHighlighted = vi.fn();
+      const user = userEvent.setup();
+      render(() => <HighlightMenu onItemHighlighted={onItemHighlighted} />);
+      await flushMicrotasks();
+
+      const trigger = screen.getByRole('button', { name: 'Toggle' });
+      trigger.focus();
+      await user.keyboard('[Enter]');
+      await flushMicrotasks();
+      await waitFor(() => {
+        expect(screen.getByRole('menuitem', { name: 'One' })).toHaveFocus();
+      });
+
+      await user.keyboard('{ArrowDown}');
+      await flushMicrotasks();
+      await waitFor(() => {
+        expect(screen.getByRole('menuitem', { name: 'Two' })).toHaveFocus();
+      });
+
+      const details = onItemHighlighted.mock.lastCall?.[1];
+      expect(details.reason).toBe(REASONS.keyboard);
+      expect(details.event).toBeInstanceOf(KeyboardEvent);
+      expect(details.event.key).toBe('ArrowDown');
+    });
+
+    it('passes the keydown event for typeahead highlights', async () => {
+      const onItemHighlighted = vi.fn();
+      const user = userEvent.setup();
+      render(() => <HighlightMenu onItemHighlighted={onItemHighlighted} />);
+      await flushMicrotasks();
+
+      const trigger = screen.getByRole('button', { name: 'Toggle' });
+      trigger.focus();
+      await user.keyboard('[Enter]');
+      await flushMicrotasks();
+      await waitFor(() => {
+        expect(screen.getByRole('menuitem', { name: 'One' })).toHaveFocus();
+      });
+
+      await user.keyboard('t');
+      await flushMicrotasks();
+      await waitFor(() => {
+        expect(screen.getByRole('menuitem', { name: 'Two' })).toHaveFocus();
+      });
+
+      const details = onItemHighlighted.mock.lastCall?.[1];
+      expect(details.reason).toBe(REASONS.keyboard);
+      expect(details.event).toBeInstanceOf(KeyboardEvent);
+      expect(details.event.key).toBe('t');
+    });
+
+    it('passes native mouse and pointer events for pointer highlights', async () => {
+      const onItemHighlighted = vi.fn();
+      render(() => <HighlightMenu onItemHighlighted={onItemHighlighted} />);
+      await flushMicrotasks();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Toggle' }));
+      await flushMicrotasks();
+      const item = await screen.findByRole('menuitem', { name: 'Two' });
+      const hoverEvent = new MouseEvent('mousemove', { bubbles: true });
+      fireEvent(item, hoverEvent);
+      await flushMicrotasks();
+      await waitFor(() => {
+        expect(onItemHighlighted).toHaveBeenLastCalledWith(item, expect.anything());
+      });
+
+      const details = onItemHighlighted.mock.lastCall?.[1];
+      expect(details.reason).toBe(REASONS.pointer);
+      expect(details.event).toBeInstanceOf(MouseEvent);
+      expect(details.event).toBe(hoverEvent);
+      expect(details.event).not.toBeInstanceOf(PointerEvent);
+
+      // Solid port deviation: React maps `onPointerLeave` onto native `pointerout`, so the
+      // upstream test fires `pointerout`. Solid attaches the native compound `pointerleave`
+      // event, which is what `onItemHighlighted` receives here.
+      const leaveEvent = new PointerEvent('pointerleave', {
+        bubbles: true,
+        pointerType: 'mouse',
+      });
+      fireEvent(item, leaveEvent);
+      await flushMicrotasks();
+      await waitFor(() => {
+        expect(onItemHighlighted).toHaveBeenLastCalledWith(
+          undefined,
+          expect.objectContaining({ reason: 'pointer', event: leaveEvent }),
+        );
+      });
+      expect(onItemHighlighted.mock.lastCall?.[1].event).toBe(leaveEvent);
+    });
+
+    it('passes the mouse event when a submenu trigger is hovered', async () => {
+      const onItemHighlighted = vi.fn();
+      render(() => <HighlightMenu onItemHighlighted={onItemHighlighted} />);
+      await flushMicrotasks();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Toggle' }));
+      await flushMicrotasks();
+      const submenuTrigger = await screen.findByRole('menuitem', { name: 'Three' });
+      fireEvent.mouseEnter(submenuTrigger);
+      await flushMicrotasks();
+      await waitFor(() => {
+        expect(onItemHighlighted).toHaveBeenLastCalledWith(submenuTrigger, expect.anything());
+      });
+
+      const details = onItemHighlighted.mock.lastCall?.[1];
+      expect(details.reason).toBe(REASONS.pointer);
+      expect(details.event).toBeInstanceOf(MouseEvent);
+    });
+
+    describe('reporting after the callback or the list changes', () => {
+      function ReportingMenu(props: {
+        onItemHighlighted?: () => Menu.Root.Props['onItemHighlighted'];
+        inserted?: () => boolean;
+      }) {
+        return (
+          <Menu.Root onItemHighlighted={props.onItemHighlighted?.()}>
+            <Menu.Trigger>Toggle</Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Positioner>
+                <Menu.Popup>
+                  <Show when={props.inserted?.()}>
+                    <Menu.Item>Archive</Menu.Item>
+                  </Show>
+                  <Menu.Item>One</Menu.Item>
+                  <Menu.Item>Two</Menu.Item>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+        );
+      }
+
+      async function openWithKeyboard(user: { keyboard: (text: string) => Promise<void> }) {
+        const trigger = screen.getByRole('button', { name: 'Toggle' });
+        trigger.focus();
+        await user.keyboard('[Enter]');
+        await flushMicrotasks();
+        await waitFor(() => {
+          expect(screen.getByRole('menuitem', { name: 'One' })).toHaveFocus();
+        });
+      }
+
+      it('does not report a stale highlight reason for a later list change', async () => {
+        const onItemHighlighted = vi.fn();
+        const user = userEvent.setup();
+        const [inserted, setInserted] = createSignal(false);
+        render(() => (
+          <ReportingMenu onItemHighlighted={() => onItemHighlighted} inserted={inserted} />
+        ));
+        await flushMicrotasks();
+
+        await openWithKeyboard(user);
+        await user.keyboard('[ArrowDown]');
+        await flushMicrotasks();
+        await waitFor(() => {
+          expect(screen.getByRole('menuitem', { name: 'Two' })).toHaveFocus();
+        });
+        expect(onItemHighlighted.mock.lastCall?.[1].reason).toBe(REASONS.keyboard);
+
+        onItemHighlighted.mockClear();
+        setInserted(true);
+        await flushMicrotasks();
+
+        await waitFor(() => {
+          expect(onItemHighlighted).toHaveBeenCalled();
+        });
+        expect(onItemHighlighted.mock.lastCall?.[1].reason).toBe(REASONS.none);
+      });
+
+      it('reports highlights correctly after onItemHighlighted is removed and added back', async () => {
+        const onItemHighlighted = vi.fn();
+        const user = userEvent.setup();
+        const [callback, setCallback] = createSignal<Menu.Root.Props['onItemHighlighted']>(
+          () => onItemHighlighted,
+        );
+        render(() => <ReportingMenu onItemHighlighted={callback} />);
+        await flushMicrotasks();
+
+        await openWithKeyboard(user);
+        const one = screen.getByRole('menuitem', { name: 'One' });
+        const two = screen.getByRole('menuitem', { name: 'Two' });
+
+        // Moving while unobserved, then back once observed again, reports the keyboard move.
+        setCallback(() => undefined);
+        await flushMicrotasks();
+        await user.keyboard('[ArrowDown]');
+        await flushMicrotasks();
+        await waitFor(() => {
+          expect(two).toHaveFocus();
+        });
+        setCallback(() => onItemHighlighted);
+        await flushMicrotasks();
+        onItemHighlighted.mockClear();
+        await user.keyboard('[ArrowUp]');
+        await flushMicrotasks();
+        await waitFor(() => {
+          expect(onItemHighlighted).toHaveBeenLastCalledWith(
+            one,
+            expect.objectContaining({ reason: REASONS.keyboard }),
+          );
+        });
+      });
+
+      it('reports clearing a highlight made before onItemHighlighted was added', async () => {
+        const onItemHighlighted = vi.fn();
+        const user = userEvent.setup();
+        const [callback, setCallback] = createSignal<Menu.Root.Props['onItemHighlighted']>(
+          () => undefined,
+        );
+        render(() => <ReportingMenu onItemHighlighted={callback} />);
+        await flushMicrotasks();
+
+        await user.click(screen.getByRole('button', { name: 'Toggle' }));
+        await flushMicrotasks();
+        const one = await screen.findByRole('menuitem', { name: 'One' });
+        await user.hover(one);
+        await flushMicrotasks();
+        await waitFor(() => {
+          expect(one).toHaveAttribute('data-highlighted');
+        });
+
+        setCallback(() => onItemHighlighted);
+        await flushMicrotasks();
+        await user.unhover(one);
+        await flushMicrotasks();
+        await waitFor(() => {
+          expect(onItemHighlighted).toHaveBeenLastCalledWith(
+            undefined,
+            expect.objectContaining({ reason: REASONS.pointer }),
+          );
+        });
       });
     });
   });

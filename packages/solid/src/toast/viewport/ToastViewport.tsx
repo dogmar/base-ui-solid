@@ -3,8 +3,8 @@ import type { JSX } from '@solidjs/web';
 import { addEventListener } from '../../base-utils/addEventListener';
 import { mergeCleanups } from '../../base-utils/mergeCleanups';
 import { ownerDocument, ownerWindow } from '../../base-utils/owner';
-import { activeElement, contains, getTarget } from '../../floating-ui-react/utils';
-import { FocusGuard } from '../../utils/FocusGuard';
+import { activeElement, contains, getTarget } from '../../base-utils/shadowDom';
+import { FocusGuard } from '../../utils/popups/focus/FocusGuard';
 import type { BaseUIComponentProps, HTMLProps } from '../../internals/types';
 import { useToastProviderContext } from '../provider/ToastProviderContext';
 import { useRenderElement } from '../../internals/useRenderElement';
@@ -34,7 +34,6 @@ export function ToastViewport(componentProps: ToastViewport.Props): JSX.Element 
   const store = useToastProviderContext();
   const windowFocusTimeout = useTimeout();
 
-  let handlingFocusGuard = false;
   let markedReadyForMouseLeave = false;
   let touchActive = false;
 
@@ -43,20 +42,23 @@ export function ToastViewport(componentProps: ToastViewport.Props): JSX.Element 
   const focused = store.useState('focused');
   const expanded = store.useState('expanded');
   const prevFocusElement = store.useState('prevFocusElement');
+  const viewportElement = store.useState('viewport');
 
   const hasTransitioningToasts = createMemo(() =>
     toasts().some((toast) => toast.transitionStatus === 'ending'),
   );
-  const highPriorityToasts = createMemo(() => toasts().filter((toast) => toast.priority === 'high'));
+  const highPriorityToasts = createMemo(() =>
+    toasts().filter((toast) => toast.priority === 'high'),
+  );
 
   createEffect(
-    () => isEmpty(),
-    (empty) => {
-      // `store.state.viewport` isn't available on the first render, since the portal node hasn't
-      // yet been created. Depending on `isEmpty` ensures the listeners are attached once toasts
-      // exist and the viewport ref is available.
-      const viewport = store.state.viewport;
-      if (!viewport || empty) {
+    // Solid port note: the viewport element is tracked as well, since the portal node can attach
+    // after this effect first runs.
+    () => ({ empty: isEmpty(), viewport: viewportElement() }),
+    ({ empty, viewport }) => {
+      // Window focus is tracked even while empty, so toasts added in the background start paused.
+      // `isEmpty` only toggles the F6 and touch listeners.
+      if (!viewport) {
         return undefined;
       }
 
@@ -65,13 +67,21 @@ export function ToastViewport(componentProps: ToastViewport.Props): JSX.Element 
 
       // Listen globally for F6 so we can force-focus the viewport.
       function handleGlobalKeyDown(event: KeyboardEvent) {
-        if (event.key === 'F6' && getTarget(event) !== viewport) {
-          event.preventDefault();
-          store.set('prevFocusElement', activeElement(doc) as HTMLElement | null);
-          viewport?.focus({ preventScroll: true });
-          store.pauseTimers();
-          store.set('focused', true);
+        // Skip presses another viewport already handled.
+        if (event.key !== 'F6' || event.defaultPrevented) {
+          return;
         }
+
+        event.preventDefault();
+        // Set the restore target before focusing: consumer focus handlers may close the toasts.
+        store.set('prevFocusElement', activeElement(doc) as HTMLElement | null);
+        // `handleFocus` pauses only on visible focus, which script focus doesn't get everywhere.
+        // TODO(types): the local TS lib's `FocusOptions` lacks `focusVisible`.
+        const focusOptions: FocusOptions & { focusVisible?: boolean | undefined } = {
+          preventScroll: true,
+          focusVisible: true,
+        };
+        viewport?.focus(focusOptions);
       }
 
       function handleWindowBlur(event: FocusEvent) {
@@ -79,6 +89,7 @@ export function ToastViewport(componentProps: ToastViewport.Props): JSX.Element 
           return;
         }
 
+        windowFocusTimeout.clear();
         store.set('isWindowFocused', false);
         store.pauseTimers();
       }
@@ -88,39 +99,32 @@ export function ToastViewport(componentProps: ToastViewport.Props): JSX.Element 
           return;
         }
 
-        const target = getTarget(event);
-        const activeEl = activeElement(ownerDocument(viewport));
-        if (
-          target === win ||
-          !contains(viewport, target as HTMLElement | null) ||
-          !isFocusVisible(activeEl)
-        ) {
-          store.resumeTimers();
-        }
-
-        // Wait for the `handleFocus` event to fire.
-        windowFocusTimeout.start(0, () => store.set('isWindowFocused', true));
+        // This capture listener also sees element focus, e.g. a click on a toast while nothing
+        // had focus. Wait for `handleFocus` so keyboard focus inside the viewport keeps the pause,
+        // and resume after the flag flips so toasts added in between start running too.
+        windowFocusTimeout.start(0, () => {
+          store.set('isWindowFocused', true);
+          if (!store.select('expanded')) {
+            store.resumeTimers();
+          }
+        });
       }
 
       return mergeCleanups(
-        addEventListener(win, 'keydown', handleGlobalKeyDown),
         addEventListener(win, 'blur', handleWindowBlur, true),
         addEventListener(win, 'focus', handleWindowFocus, true),
-        addEventListener(doc, 'pointerdown', store.handleDocumentPointerDown, true),
+        !empty && addEventListener(win, 'keydown', handleGlobalKeyDown),
+        !empty && addEventListener(doc, 'pointerdown', store.handleDocumentPointerDown, true),
       );
     },
   );
 
   function handleFocusGuard(event: FocusEvent) {
-    handlingFocusGuard = true;
-
     // If we're coming off the container, move to the first toast that can hold
     // focus, skipping toasts that are animating out or inert because they're limited.
     const firstFocusableToast =
       event.relatedTarget === store.state.viewport
-        ? store.state.toasts.find(
-            (toast) => toast.transitionStatus !== 'ending' && !toast.limited,
-          )
+        ? store.state.toasts.find((toast) => toast.transitionStatus !== 'ending' && !toast.limited)
         : undefined;
 
     if (firstFocusableToast) {
@@ -131,13 +135,27 @@ export function ToastViewport(componentProps: ToastViewport.Props): JSX.Element 
   }
 
   function handleKeyDown(event: KeyboardEvent) {
-    if (event.key === 'Tab' && event.shiftKey && getTarget(event) === store.state.viewport) {
+    if (event.defaultPrevented) {
+      return;
+    }
+
+    const isF6 = event.key === 'F6';
+    if (isF6) {
+      // Keep F6 pressed inside the viewport away from the global F6 listeners (including this
+      // one's), which would pull focus back to the viewport. Without a return target, leave the
+      // default action to the browser.
+      event.stopPropagation();
+    }
+
+    if (
+      (isF6 ||
+        (event.key === 'Tab' && event.shiftKey && getTarget(event) === store.state.viewport)) &&
+      store.state.prevFocusElement &&
+      store.restoreFocusToPrevElement()
+    ) {
+      // Cancel only if focus moved: a hidden or disabled return target leaves the
+      // browser free to move focus. `handleBlur` resumes the timers.
       event.preventDefault();
-      // Restoring focus blurs the viewport, and `handleBlur` resumes the timers
-      // from there. Resuming here as well would also fire when the previously
-      // focused element lives inside the viewport, letting toasts dismiss out
-      // from under the keyboard.
-      store.restoreFocusToPrevElement();
     }
   }
 
@@ -148,13 +166,11 @@ export function ToastViewport(componentProps: ToastViewport.Props): JSX.Element 
       return;
     }
 
-    // Once transitions have finished, see if a mouseleave was already triggered
-    // but blocked from taking effect. If so, we can now safely collapse the viewport
-    // without restarting timers while the window is blurred.
-    if (store.state.isWindowFocused) {
+    // Apply any mouseleave that was deferred until transitions finished.
+    store.set('hovering', false);
+    if (!store.select('expandedOrOutOfFocus')) {
       store.resumeTimers();
     }
-    store.set('hovering', false);
     markedReadyForMouseLeave = false;
   }
 
@@ -165,16 +181,38 @@ export function ToastViewport(componentProps: ToastViewport.Props): JSX.Element 
     },
   );
 
+  function handleDocumentMouseOver(event: MouseEvent) {
+    if (
+      store.state.hovering &&
+      !contains(store.state.viewport, getTarget(event) as Element | null)
+    ) {
+      handleMouseLeave();
+    }
+  }
+
+  createEffect(
+    () => ({ expanded: expanded(), viewport: viewportElement() }),
+    (current) => {
+      if (!current.expanded || !current.viewport) {
+        return undefined;
+      }
+
+      // When the toast under the pointer is removed, the browser sends no `mouseout` from the
+      // viewport, so `onMouseLeave` never fires. The next `mouseover` outside the viewport is the
+      // only sign that the pointer has left.
+      return addEventListener(
+        ownerDocument(current.viewport),
+        'mouseover',
+        handleDocumentMouseOver,
+        true,
+      );
+    },
+  );
+
   function handleMouseEnter() {
     store.pauseTimers();
     store.set('hovering', true);
     markedReadyForMouseLeave = false;
-  }
-
-  function resumeTimersIfWindowFocused() {
-    if (store.state.isWindowFocused) {
-      store.resumeTimers();
-    }
   }
 
   function handleMouseLeave() {
@@ -200,11 +238,6 @@ export function ToastViewport(componentProps: ToastViewport.Props): JSX.Element 
   }
 
   function handleFocus() {
-    if (handlingFocusGuard) {
-      handlingFocusGuard = false;
-      return;
-    }
-
     if (untrack(focused)) {
       return;
     }
@@ -212,7 +245,8 @@ export function ToastViewport(componentProps: ToastViewport.Props): JSX.Element 
     // Only set focused when the active element is focus-visible.
     // This prevents the viewport from staying expanded when clicking inside without
     // keyboard navigation.
-    if (isFocusVisible(activeElement(ownerDocument(store.state.viewport)))) {
+    const activeEl = activeElement(ownerDocument(store.state.viewport));
+    if (contains(store.state.viewport, activeEl) && isFocusVisible(activeEl)) {
       store.set('focused', true);
       store.pauseTimers();
     }
@@ -227,7 +261,9 @@ export function ToastViewport(componentProps: ToastViewport.Props): JSX.Element 
     }
 
     store.set('focused', false);
-    resumeTimersIfWindowFocused();
+    if (!store.select('expandedOrOutOfFocus')) {
+      store.resumeTimers();
+    }
   }
 
   const defaultProps: HTMLProps = {
@@ -267,6 +303,14 @@ export function ToastViewport(componentProps: ToastViewport.Props): JSX.Element 
 
   const showFocusGuards = () => !isEmpty() && prevFocusElement() !== null;
 
+  // Solid port note: both inner guards toggle in the same update, and Solid's array reconciliation
+  // replaces (detaches and re-inserts) a lone node sitting between two changed nodes. A toast that
+  // already holds focus (e.g. moved there by a consumer `onFocus` during F6) would then lose it.
+  // Identity-stable empty text nodes around the children keep them in place while the guards
+  // toggle.
+  const childrenStartAnchor = document.createTextNode('');
+  const childrenEndAnchor = document.createTextNode('');
+
   const element = useRenderElement('div', componentProps, {
     ref: [componentProps.ref, store.setViewport],
     state,
@@ -285,7 +329,9 @@ export function ToastViewport(componentProps: ToastViewport.Props): JSX.Element 
                 <FocusGuard onFocus={handleFocusGuard} />
               </Show>
             ),
+            childrenStartAnchor,
             componentProps.children,
+            childrenEndAnchor,
             () => (
               <Show when={showFocusGuards()}>
                 <FocusGuard onFocus={handleFocusGuard} />

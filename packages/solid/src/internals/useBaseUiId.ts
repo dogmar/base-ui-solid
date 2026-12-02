@@ -5,7 +5,9 @@ import { createUniqueId, type Accessor } from 'solid-js';
  * Solid port of `useBaseUiId`; returns an accessor.
  * @param idOverride overrides the generated id when it returns a defined value
  */
-export function useBaseUiId(idOverride?: Accessor<string | undefined>): Accessor<string | undefined> {
+export function useBaseUiId(
+  idOverride?: Accessor<string | undefined>,
+): Accessor<string | undefined> {
   const generatedId = `base-ui-${createUniqueId()}`;
   return () => idOverride?.() ?? generatedId;
 }

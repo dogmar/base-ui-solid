@@ -5,6 +5,7 @@ import { formatNumber } from '../../base-utils/formatNumber';
 import { useNumberFieldRootContext } from '../root/NumberFieldRootContext';
 import type { BaseUIComponentProps, HTMLProps } from '../../internals/types';
 import { useFieldRootContext } from '../../internals/field-root-context/FieldRootContext';
+import { useSetFieldFocused } from '../../internals/field-root-context/useSetFieldFocused';
 import { useRegisterFieldControl } from '../../internals/field-register-control/useRegisterFieldControl';
 import { useFormContext } from '../../internals/form-context/FormContext';
 import { useLabelableContext } from '../../internals/labelable-provider/LabelableContext';
@@ -54,6 +55,7 @@ export function NumberFieldInput(componentProps: NumberFieldInput.Props): JSX.El
     getAllowedNonNumericKeys,
     getStepAmount,
     id,
+    form,
     incrementValue,
     inputMode,
     max,
@@ -72,9 +74,11 @@ export function NumberFieldInput(componentProps: NumberFieldInput.Props): JSX.El
   } = useNumberFieldRootContext();
 
   const { clearErrors } = useFormContext();
-  const { validationMode, setTouched, setFocused, invalid, shouldValidateOnChange, validation } =
+  const { validationMode, setTouched, invalid, shouldValidateOnChange, validation } =
     useFieldRootContext();
   const { labelId } = useLabelableContext();
+
+  const setFocused = useSetFieldFocused(() => state.disabled, inputRef);
 
   const blockRevalidationRef = { current: false };
   const pendingCaretRef = { current: null as number | null };
@@ -119,6 +123,9 @@ export function NumberFieldInput(componentProps: NumberFieldInput.Props): JSX.El
   const inputProps: HTMLProps = {
     get id() {
       return id();
+    },
+    get form() {
+      return form();
     },
     get required() {
       return state.required;
@@ -194,30 +201,25 @@ export function NumberFieldInput(componentProps: NumberFieldInput.Props): JSX.El
         }
 
         const formatOptions = formatOptionsRef.current;
-        const parsedValue = parseNumber(inputValue, locale(), formatOptions);
-        if (parsedValue === null) {
+
+        // Without a manual edit, the visible text is purely formatted display, so keep the
+        // authoritative numeric value rather than re-parsing it: rounded text discards precision,
+        // and compact text (`1.2K`) can't be reversed (e.g. focus/blur with no edits, or blur
+        // after a programmatic change).
+        let committed = hadManualInput ? parseNumber(inputValue, locale(), formatOptions) : value;
+        if (hadManualInput && committed === null) {
           return;
         }
 
+        // Explicit rounding options apply to the committed value, whether typed or external.
         // Avoid applying Intl's default precision unless the format opts into rounding.
-        const hasRoundingOptions = hasNumberFormatRoundingOptions(formatOptions);
-
-        let committed: number | null;
-        if (!hadManualInput && !hasRoundingOptions) {
-          // No rounding options and no manual edit: the visible text is purely formatted
-          // display, so keep the authoritative numeric value as-is rather than re-parsing the
-          // rounded text and discarding precision (e.g. focus/blur with no edits, or blur after
-          // a programmatic change).
-          committed = value;
-        } else if (hasRoundingOptions) {
-          // Explicit rounding options apply to the committed value, whether typed or external.
-          committed = removeFloatingPointErrors(parsedValue, formatOptions);
-        } else {
-          committed = parsedValue;
+        if (committed !== null && hasNumberFormatRoundingOptions(formatOptions)) {
+          committed = removeFloatingPointErrors(committed, formatOptions);
         }
 
         const nextEventDetails = createGenericEventDetails(REASONS.inputBlur, event);
-        const shouldUpdateValue = value !== committed;
+        // A `NaN` value never equals itself, so don't treat it as changed on every blur
+        const shouldUpdateValue = value !== committed && !Number.isNaN(committed);
         const shouldCommit = hadManualInput || shouldUpdateValue || hadPendingProgrammaticChange;
 
         // Use the stored value after `setValue` clamps it.
@@ -259,10 +261,10 @@ export function NumberFieldInput(componentProps: NumberFieldInput.Props): JSX.El
       untrack(() => {
         const inputElement = event.currentTarget as HTMLInputElement;
 
-        allowInputSyncRef.current = false;
         const targetValue = inputElement.value;
 
         if (targetValue.trim() === '') {
+          allowInputSyncRef.current = false;
           setInputValue(targetValue);
           setValue(null, createChangeEventDetails(REASONS.inputClear, event));
           return;
@@ -283,12 +285,15 @@ export function NumberFieldInput(componentProps: NumberFieldInput.Props): JSX.El
             FORMAT_CONTROL_DETECT_RE.test(ch),
         );
 
+        // A rejected change leaves the synced text in place, so it doesn't count as a manual edit
         if (!isValidCharacterString) {
           // React reverts through the controlled re-render; Solid's binding only re-applies
           // when the stored text changes, so restore the DOM value manually.
           inputElement.value = state.inputValue;
           return;
         }
+
+        allowInputSyncRef.current = false;
 
         const parsedValue = parseNumber(targetValue, locale(), formatOptionsRef.current);
 

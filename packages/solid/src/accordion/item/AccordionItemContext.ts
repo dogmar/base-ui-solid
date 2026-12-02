@@ -8,10 +8,7 @@ export interface AccordionItemContext {
   state: AccordionItemState;
   setTriggerId: (
     next:
-      | string
-      | null
-      | undefined
-      | ((prev: string | null | undefined) => string | null | undefined),
+      string | null | undefined | ((prev: string | null | undefined) => string | null | undefined),
   ) => void;
   triggerId: Accessor<string | undefined>;
 }

@@ -141,4 +141,46 @@ describe('<Menu.Item />', () => {
       expect(screen.queryByRole('menu')).toBeNull();
     });
   });
+
+  it.each([{ press: 'mouse' }, { press: 'Enter' }])(
+    'preserves focus moved by onClick after $press activation',
+    async ({ press }) => {
+      const user = userEvent.setup();
+      render(() => (
+        <>
+          <Menu.Root>
+            <Menu.Trigger>Open</Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Positioner>
+                <Menu.Popup finalFocus={false}>
+                  <Menu.Item onClick={() => screen.getByRole('textbox').focus()}>
+                    Focus editor
+                  </Menu.Item>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+          <textarea aria-label="Editor" />
+        </>
+      ));
+      await flushMicrotasks();
+
+      await user.click(screen.getByRole('button', { name: 'Open' }));
+      await flushMicrotasks();
+      const item = await screen.findByRole('menuitem');
+      expect(screen.getByRole('textbox')).not.toHaveFocus();
+
+      if (press === 'Enter') {
+        item.focus();
+        await flushMicrotasks();
+        await user.keyboard('{Enter}');
+      } else {
+        await user.click(item);
+      }
+      await flushMicrotasks();
+
+      expect(screen.queryByRole('menuitem')).toBe(null);
+      expect(screen.getByRole('textbox')).toHaveFocus();
+    },
+  );
 });

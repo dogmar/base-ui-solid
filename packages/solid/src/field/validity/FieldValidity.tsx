@@ -3,7 +3,8 @@ import type { JSX } from '@solidjs/web';
 import { useFieldRootContext } from '../../internals/field-root-context/FieldRootContext';
 import { getCombinedFieldValidityData } from '../utils/getCombinedFieldValidityData';
 import type { FieldValidityData } from '../root/FieldRoot';
-import { type TransitionStatus, useTransitionStatus } from '../../internals/useTransitionStatus';
+import { useTransitionStatus } from '../../internals/useTransitionStatus';
+import type { TransitionStatus } from '../../internals/useTransitionStatus';
 
 /**
  * Used to display a custom message based on the field's validity.
@@ -31,7 +32,7 @@ export function FieldValidity(props: FieldValidity.Props): JSX.Element {
     };
   });
 
-  return (<>{(() => props.children(fieldValidityState())) as unknown as JSX.Element}</>);
+  return <>{(() => props.children(fieldValidityState())) as unknown as JSX.Element}</>;
 }
 
 export interface FieldValidityState extends Omit<FieldValidityData, 'state'> {

@@ -1,5 +1,5 @@
 import type { Accessor, Context } from 'solid-js';
-import type { FloatingRootContext } from '../../floating-ui-react';
+import type { FloatingRootStore } from '../../utils/popups/floating-root/FloatingRootStore';
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
 import type { RefObject } from '../../solid-utils/refs';
 import { createOptionalContext, useOptionalContext } from '../../solid-utils/optionalContext';
@@ -15,7 +15,7 @@ export interface NavigationMenuRootContext<Value = any> {
   value: Accessor<NavigationMenuRoot.Value<Value>>;
   setValue: (
     value: NavigationMenuRoot.Value<Value>,
-    eventDetails: NavigationMenuRoot.ChangeEventDetails,
+    eventDetails: Omit<NavigationMenuRoot.ChangeEventDetails, 'preventUnmountOnClose'>,
   ) => void;
   transitionStatus: Accessor<TransitionStatus>;
   mounted: Accessor<boolean>;
@@ -29,8 +29,8 @@ export interface NavigationMenuRootContext<Value = any> {
   setViewportTargetElement: (element: HTMLElement | null) => void;
   activationDirection: Accessor<'left' | 'right' | 'up' | 'down' | null>;
   setActivationDirection: (direction: 'left' | 'right' | 'up' | 'down' | null) => void;
-  floatingRootContext: Accessor<FloatingRootContext | undefined>;
-  setFloatingRootContext: (context: FloatingRootContext | undefined) => void;
+  floatingRootStore: Accessor<FloatingRootStore | undefined>;
+  setFloatingRootStore: (store: FloatingRootStore | undefined) => void;
   currentContentRef: RefObject<HTMLDivElement>;
   nested: boolean;
   rootRef: RefObject<HTMLDivElement>;
@@ -47,8 +47,7 @@ export interface NavigationMenuRootContext<Value = any> {
   setViewportInert: (inert: boolean) => void;
 }
 
-export const NavigationMenuRootContext =
-  createOptionalContext<NavigationMenuRootContext<any>>();
+export const NavigationMenuRootContext = createOptionalContext<NavigationMenuRootContext<any>>();
 
 function useNavigationMenuRootContext<Value = any>(
   optional?: false,

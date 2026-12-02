@@ -60,7 +60,14 @@ export class Store<
    */
   readonly context: Context;
 
-  private selectors: Selectors | undefined;
+  // The private fields are typed loosely (`any` in place of the generic parameters) on purpose:
+  // private property types still take part in structural assignability between two
+  // instantiations of the same class, and generic parameters in contravariant or invariant
+  // positions (function-typed properties, `Set`) would otherwise make a concrete store, such as
+  // `MenuStore`, unassignable to the base-shaped store type that shared popup utilities accept
+  // (`Store<PopupStoreState<unknown>, PopupStoreContext<never>, PopupStoreSelectors>`).
+  // The public, strictly typed API is unaffected.
+  private selectors: Record<string, SelectorFunction<any>> | undefined;
 
   /**
    * The current state, updated synchronously by `setState`/`set`/`update`.
@@ -70,9 +77,9 @@ export class Store<
 
   private readonly trackedState: Accessor<State>;
 
-  private readonly writeTrackedState: (state: State) => void;
+  private readonly writeTrackedState: (state: any) => void;
 
-  private listeners: Set<Listener<State>>;
+  private listeners: Set<Listener<any>>;
 
   // Internal state to handle recursive `setState()` calls
   private updateTick: number;
@@ -175,7 +182,7 @@ export class Store<
   ): ReturnType<Selectors[Key]>;
 
   select(key: any, ...args: any[]): any {
-    const selector = this.selectors![key as keyof Selectors];
+    const selector = this.selectors![key as string];
     return selector(this.currentState, ...args);
   }
 
@@ -195,7 +202,7 @@ export class Store<
   useState<Key extends keyof State>(key: Key): Accessor<State[Key]>;
 
   useState(key: any, ...args: any[]): any {
-    const selector = this.selectors?.[key as keyof Selectors];
+    const selector = this.selectors?.[key as string];
     // Memoized so downstream computations are only invalidated when the
     // *selected value* changes, not on every store write — the Solid
     // equivalent of `useStore`'s selector equality check in React (without
@@ -346,7 +353,7 @@ export class Store<
     if (typeof selector === 'function') {
       selectFn = selector;
     } else {
-      selectFn = this.selectors![selector] as ObserveSelector<State>;
+      selectFn = this.selectors![selector as string] as ObserveSelector<State>;
     }
 
     let prevValue = selectFn(this.currentState);

@@ -1,21 +1,16 @@
-import { createRenderEffect, onCleanup, untrack, Show } from 'solid-js';
+import { untrack, Show } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { DialogInteractions } from './useDialogRoot';
 import { DialogRootContext, useDialogRootContext } from './DialogRootContext';
 import { DialogStore } from '../store/DialogStore';
-import type { DialogRoot, DialogRootProps } from './DialogRoot';
-import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
-import { REASONS } from '../../internals/reasons';
+import type { DialogRootProps } from './DialogRoot';
 import {
-  useImplicitActiveTrigger,
-  useOpenStateTransitions,
   PopupHandleAttachment,
-  usePopupRootStore,
+  usePopupRoot,
   usePopupRootSync,
   type PayloadChildRenderFunction,
-} from '../../utils/popups';
+} from '../../utils/popups/popupRoot';
 import { IsolateChildren } from '../../solid-utils/isolateChildren';
-import { applyRef } from '../../solid-utils/refs';
 
 export function useRenderDialogRoot<Payload>(
   mode: DialogRootMode,
@@ -24,38 +19,27 @@ export function useRenderDialogRoot<Payload>(
   const isDrawer = mode === 'drawer';
   const isAlertDialog = mode === 'alert-dialog';
   const modal = () => (isAlertDialog ? true : (props.modal ?? true));
-  const disablePointerDismissal = () =>
-    isAlertDialog || (props.disablePointerDismissal ?? false);
+  const disablePointerDismissal = () => isAlertDialog || (props.disablePointerDismissal ?? false);
   const role: 'dialog' | 'alertdialog' = isAlertDialog ? 'alertdialog' : 'dialog';
 
   const parentStore = useDialogRootContext(true);
   const nested = parentStore != null;
 
-  // The store is owned by this Root instance and created exactly once. It is not tied to the handle:
-  // the handle attaches to it, so swapping the handle re-attaches rather than recreating state.
-  // Default values are only initial values; controlled values and root state are synced after creation.
-  // Dialogs pass the popup element to Floating UI as the floating element (`treatPopupAsFloatingElement`).
-  const store = usePopupRootStore(
-    (floatingId, floatingNested) =>
-      new DialogStore<Payload>(
-        untrack(() => ({
-          open: props.defaultOpen ?? false,
-          openProp: props.open,
-          activeTriggerId: props.defaultTriggerId ?? null,
-          triggerIdProp: props.triggerId,
-          modal: modal(),
-          disablePointerDismissal: disablePointerDismissal(),
-          nested,
-          role,
-        })),
-        floatingId,
-        floatingNested,
-      ),
-    true,
+  const { store, open, mounted, payload } = usePopupRoot(props, (initialState, defaultPopupId) =>
+    untrack(
+      () =>
+        new DialogStore<Payload>(
+          {
+            ...initialState,
+            modal: modal(),
+            disablePointerDismissal: disablePointerDismissal(),
+            nested,
+            role,
+          },
+          defaultPopupId,
+        ),
+    ),
   );
-
-  store.useControlledProp('openProp', () => props.open);
-  store.useControlledProp('triggerIdProp', () => props.triggerId);
 
   store.useSyncedValues({
     get modal() {
@@ -67,40 +51,13 @@ export function useRenderDialogRoot<Payload>(
     nested,
     role,
   });
-  store.useContextCallback('onOpenChange', () => props.onOpenChange);
-  store.useContextCallback('onOpenChangeComplete', () => props.onOpenChangeComplete);
-
-  const open = store.useState('open');
-  const mounted = store.useState('mounted');
-  const payload = store.useState('payload') as () => Payload | undefined;
 
   usePopupRootSync(store, open);
-  useImplicitActiveTrigger(store);
-  const { forceUnmount } = useOpenStateTransitions(open, store);
 
-  const actions: DialogRoot.Actions = {
-    unmount: forceUnmount,
-    close: () => store.setOpen(false, createChangeEventDetails(REASONS.imperativeAction)),
-  };
-
-  createRenderEffect(
-    () => props.actionsRef,
-    (actionsRef) => {
-      if (actionsRef) {
-        applyRef(actionsRef, actions);
-        return () => applyRef(actionsRef, null);
-      }
-      return undefined;
-    },
-  );
-  onCleanup(() => {
-    const actionsRef = untrack(() => props.actionsRef);
-    if (actionsRef && actionsRef.current === actions) {
-      applyRef(actionsRef, null);
-    }
-  });
-
-  const shouldRenderInteractions = () => open() || mounted();
+  // Detached triggers share this one Root, so keeping its interactions enabled eagerly is cheap.
+  // The trigger props they publish then stay stable, so opening and closing doesn't re-render
+  // inactive triggers.
+  const shouldRenderInteractions = () => open() || mounted() || props.handle != null;
 
   const resolveChildren = (): JSX.Element => {
     // Read `props.children` exactly once: the compiled children getter

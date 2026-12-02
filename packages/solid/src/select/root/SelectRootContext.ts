@@ -1,27 +1,19 @@
 import type { Accessor } from 'solid-js';
-import { type FloatingRootContext } from '../../floating-ui-react';
 import type { SelectStore } from '../store';
-import type { HTMLProps } from '../../internals/types';
 import { createOptionalContext, useOptionalContext } from '../../solid-utils/optionalContext';
 
-/**
- * Root values consumed during render. Keep these outside `useSyncedValues` so descendant ref
- * callbacks see the current props during the same commit.
- *
- * Solid port note: the fields are accessors so context consumers stay reactive.
- */
-export interface SelectRootPropsContextValue {
-  disabled: Accessor<boolean>;
-  readOnly: Accessor<boolean>;
-  required: Accessor<boolean>;
+export const SelectRootContext = createOptionalContext<SelectStore>();
+// When options and a controlled value change together, item reconciliation can run before
+// the store syncs and clear the new selection using stale inputs. Context provides
+// the current render's value and selection mode. https://github.com/mui/base-ui/issues/5875
+//
+// Solid port note: the fields are accessors so context consumers stay reactive.
+export interface SelectSelectionContextValue {
+  value: Accessor<any>;
   multiple: Accessor<boolean>;
-  highlightItemOnHover: Accessor<boolean>;
-  itemProps: Accessor<HTMLProps>;
 }
 
-export const SelectRootContext = createOptionalContext<SelectStore>();
-export const SelectRootPropsContext = createOptionalContext<SelectRootPropsContextValue>();
-export const SelectFloatingContext = createOptionalContext<FloatingRootContext>();
+export const SelectSelectionContext = createOptionalContext<SelectSelectionContextValue>();
 
 export function useSelectRootContext() {
   const store = useOptionalContext(SelectRootContext);
@@ -33,22 +25,12 @@ export function useSelectRootContext() {
   return store;
 }
 
-export function useSelectRootPropsContext() {
-  const context = useOptionalContext(SelectRootPropsContext);
-  if (context === undefined) {
+export function useSelectSelectionContext() {
+  const selection = useOptionalContext(SelectSelectionContext);
+  if (selection === undefined) {
     throw new Error(
-      'Base UI: SelectRootPropsContext is missing. Select parts must be placed within <Select.Root>.',
+      'Base UI: SelectRootContext is missing. Select parts must be placed within <Select.Root>.',
     );
   }
-  return context;
-}
-
-export function useSelectFloatingContext() {
-  const context = useOptionalContext(SelectFloatingContext);
-  if (context === undefined) {
-    throw new Error(
-      'Base UI: SelectFloatingContext is missing. Select parts must be placed within <Select.Root>.',
-    );
-  }
-  return context;
+  return selection;
 }

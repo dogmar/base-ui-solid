@@ -1,6 +1,7 @@
 import { createEffect, createRenderEffect, createSignal, omit, onCleanup, untrack } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { ownerDocument } from '../../base-utils/owner';
+import { clamp } from '../../base-utils/clamp';
 import { useDialogRootContext } from '../../dialog/root/DialogRootContext';
 import { useRenderElement } from '../../internals/useRenderElement';
 import type { BaseUIComponentProps } from '../../internals/types';
@@ -15,9 +16,9 @@ import * as DrawerPopupDataAttributes from '../popup/DrawerPopupDataAttributes';
 import * as DrawerBackdropCssVars from '../backdrop/DrawerBackdropCssVars';
 import { useDrawerRootContext, type DrawerSwipeDirection } from '../root/DrawerRootContext';
 import { useBaseUiId } from '../../internals/useBaseUiId';
-import { useTriggerRegistration } from '../../utils/popups';
+import { useTriggerRegistration } from '../../utils/popups/popupStoreUtils';
 import { useDrawerProviderContext } from '../provider/DrawerProviderContext';
-import { isVirtualClick } from '../../floating-ui-react/utils/event';
+import { isVirtualClick } from '../../utils/popups/event';
 import { createRef } from '../../solid-utils/refs';
 import * as DrawerSwipeAreaDataAttributes from './DrawerSwipeAreaDataAttributes';
 
@@ -237,14 +238,13 @@ export function DrawerSwipeArea(componentProps: DrawerSwipeArea.Props): JSX.Elem
         ? closedOffset + Math.sqrt(clampedDisplacement - closedOffset)
         : clampedDisplacement;
     const remaining = closedOffset - dampedDisplacement;
-    const directionSign =
-      dismissDirection() === 'left' || dismissDirection() === 'up' ? -1 : 1;
+    const directionSign = dismissDirection() === 'left' || dismissDirection() === 'up' ? -1 : 1;
     const movement = remaining * directionSign;
     const isHorizontal = dismissDirection() === 'left' || dismissDirection() === 'right';
     const movementX = isHorizontal ? movement : 0;
     const movementY = isHorizontal ? 0 : movement;
-    const openProgress = Math.max(0, Math.min(1, clampedDisplacement / closedOffset));
-    const backdropProgress = Math.max(0, Math.min(1, 1 - openProgress));
+    const openProgress = clamp(clampedDisplacement / closedOffset, 0, 1);
+    const backdropProgress = clamp(1 - openProgress, 0, 1);
 
     popupElement.style.setProperty(DrawerPopupCssVars.swipeMovementX, `${movementX}px`);
     popupElement.style.setProperty(DrawerPopupCssVars.swipeMovementY, `${movementY}px`);
@@ -262,10 +262,7 @@ export function DrawerSwipeArea(componentProps: DrawerSwipeArea.Props): JSX.Elem
       backdropElement.style.setProperty(DrawerBackdropCssVars.swipeProgress, `${backdropProgress}`);
       const currentFrontmostHeight = untrack(frontmostHeight);
       if (openProgress > 0 && currentFrontmostHeight > 0) {
-        backdropElement.style.setProperty(
-          DrawerPopupCssVars.height,
-          `${currentFrontmostHeight}px`,
-        );
+        backdropElement.style.setProperty(DrawerPopupCssVars.height, `${currentFrontmostHeight}px`);
       } else {
         backdropElement.style.removeProperty(DrawerPopupCssVars.height);
       }

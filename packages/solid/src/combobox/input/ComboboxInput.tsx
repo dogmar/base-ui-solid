@@ -1,5 +1,5 @@
 /* eslint-disable react/jsx-fragments */
-import { createSignal, flush, omit, untrack, Show } from 'solid-js';
+import { createRenderEffect, createSignal, flush, omit, untrack, Show } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { platform } from '../../base-utils/platform';
 import { BaseUIComponentProps, HTMLProps } from '../../internals/types';
@@ -16,7 +16,9 @@ import {
 import { DEFAULT_FIELD_STATE_ATTRIBUTES } from '../../internals/field-constants/constants';
 import { useLabelableContext } from '../../internals/labelable-provider/LabelableContext';
 import { useComboboxChipsContext } from '../chips/ComboboxChipsContext';
-import { stopEvent } from '../../floating-ui-react/utils';
+import { stopEvent } from '../../utils/popups/event';
+import { getHighlightReason } from '../../utils/getHighlightReason';
+import { useSetFieldFocused } from '../../internals/field-root-context/useSetFieldFocused';
 import { useComboboxPositionerContext } from '../positioner/ComboboxPositionerContext';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
@@ -28,7 +30,6 @@ import { ComboboxInternalDismissButton } from '../utils/ComboboxInternalDismissB
 import {
   clickHighlightedItem,
   getChipNavigationKeys,
-  getIndexAfterChipRemoval,
   useListEmpty,
   usePopupSide,
 } from '../utils/parts';
@@ -55,7 +56,6 @@ export function ComboboxInput(componentProps: ComboboxInput.Props): JSX.Element 
     state: fieldState,
     disabled: fieldDisabled,
     setTouched,
-    setFocused,
     validationMode,
     validation,
   } = useFieldRootContext();
@@ -77,7 +77,7 @@ export function ComboboxInput(componentProps: ComboboxInput.Props): JSX.Element 
   const selectionMode = store.useState('selectionMode');
   const autoHighlightMode = store.useState('autoHighlight');
   const inputProps = store.useState('inputProps');
-  const triggerProps = store.useState('triggerProps');
+  const triggerProps = store.useState('triggerProps', true);
   const open = store.useState('open');
   const mounted = store.useState('mounted');
   const selectedValue = store.useState('selectedValue');
@@ -91,6 +91,8 @@ export function ComboboxInput(componentProps: ComboboxInput.Props): JSX.Element 
     (fieldDisabled() ?? false) || comboboxDisabled() || (componentProps.disabled ?? false);
   const listEmpty = useListEmpty();
 
+  const setFocused = useSetFieldFocused(disabled, store.context.inputRef);
+
   const isInsidePopup = () => hasPositionerParent || inline();
   const focusManagerModal = () => !isInsidePopup() || modal();
   const id = useBaseUiId(
@@ -103,7 +105,16 @@ export function ComboboxInput(componentProps: ComboboxInput.Props): JSX.Element 
   });
   const isComposingRef = { current: false };
   const lastActiveIndexRef = { current: null as number | null };
-  const shouldRestoreActiveIndexRef = { current: false };
+
+  // Restore the saved highlight on refocus only within the same open cycle.
+  createRenderEffect(
+    () => open(),
+    (isOpen) => {
+      if (!isOpen) {
+        lastActiveIndexRef.current = null;
+      }
+    },
+  );
 
   const inputOwnsFormValue = () => selectionMode() === 'none' && !hasPositionerParent;
 
@@ -121,16 +132,13 @@ export function ComboboxInput(componentProps: ComboboxInput.Props): JSX.Element 
     });
   };
 
-  function clearHighlight() {
+  function clearHighlight(event: Event) {
     store.context.setIndices({
       activeIndex: null,
       selectedIndex: null,
-      type: store.context.keyboardActiveRef.current ? REASONS.keyboard : REASONS.pointer,
+      type: getHighlightReason(event),
+      event,
     });
-  }
-
-  function markPointerActive() {
-    store.context.keyboardActiveRef.current = false;
   }
 
   const state: ComboboxInputState = {
@@ -173,35 +181,9 @@ export function ComboboxInput(componentProps: ComboboxInput.Props): JSX.Element 
 
     let nextIndex: number | undefined;
 
-    const highlightedChipIndex = comboboxChipsContext.highlightedChipIndex();
     const renderedChipsCount = comboboxChipsContext.chipsRef.current.length;
-    const [previousChipKey, nextChipKey] = getChipNavigationKeys(untrack(direction));
+    const [previousChipKey] = getChipNavigationKeys(untrack(direction));
 
-    if (highlightedChipIndex !== undefined) {
-      if (event.key === previousChipKey) {
-        event.preventDefault();
-        if (highlightedChipIndex > 0) {
-          nextIndex = highlightedChipIndex - 1;
-        } else {
-          nextIndex = undefined;
-        }
-      } else if (event.key === nextChipKey) {
-        event.preventDefault();
-        if (highlightedChipIndex < renderedChipsCount - 1) {
-          nextIndex = highlightedChipIndex + 1;
-        } else {
-          nextIndex = undefined;
-        }
-      } else if (event.key === 'Backspace' || event.key === 'Delete') {
-        event.preventDefault();
-        // Move highlight appropriately after removal.
-        nextIndex = getIndexAfterChipRemoval(highlightedChipIndex, untrack(selectedValue).length);
-        clearHighlight();
-      }
-      return nextIndex;
-    }
-
-    // Handle navigation when no chip is highlighted
     const input = event.currentTarget as HTMLInputElement;
     if (
       event.key === previousChipKey &&
@@ -249,12 +231,12 @@ export function ComboboxInput(componentProps: ComboboxInput.Props): JSX.Element 
     onFocus() {
       setFocused(true);
 
-      if (!untrack(inline) || !shouldRestoreActiveIndexRef.current) {
+      if (!untrack(inline)) {
         return;
       }
 
-      shouldRestoreActiveIndexRef.current = false;
       const nextActiveIndex = lastActiveIndexRef.current;
+      lastActiveIndexRef.current = null;
 
       if (
         nextActiveIndex == null ||
@@ -273,7 +255,6 @@ export function ComboboxInput(componentProps: ComboboxInput.Props): JSX.Element 
       const activeIndex = store.state.activeIndex;
       if (untrack(inline) && activeIndex !== null && untrack(autoHighlightMode) !== 'always') {
         lastActiveIndexRef.current = activeIndex;
-        shouldRestoreActiveIndexRef.current = true;
         store.context.setIndices({ activeIndex: null });
       }
 
@@ -310,10 +291,10 @@ export function ComboboxInput(componentProps: ComboboxInput.Props): JSX.Element 
           return;
         }
 
-        store.context.setOpen(true, createChangeEventDetails(REASONS.inputChange, event));
+        store.setOpen(true, createChangeEventDetails(REASONS.inputChange, event));
         // When autoHighlight is enabled, keep the highlight (will be set to 0 in root).
         if (!untrack(autoHighlightEnabled)) {
-          clearHighlight();
+          clearHighlight(event);
         }
       }
 
@@ -328,7 +309,7 @@ export function ComboboxInput(componentProps: ComboboxInput.Props): JSX.Element 
         setComposingValue(nextVal);
 
         if (nextVal === '' && !store.state.openOnInputClick && !store.state.inputInsidePopup) {
-          store.context.setOpen(false, createChangeEventDetails(REASONS.inputClear, event));
+          store.setOpen(false, createChangeEventDetails(REASONS.inputClear, event));
         }
 
         const trimmed = nextVal.trim();
@@ -337,7 +318,7 @@ export function ComboboxInput(componentProps: ComboboxInput.Props): JSX.Element 
         maybeOpenOnInput(trimmed);
 
         if (untrack(open) && store.state.activeIndex !== null && !shouldMaintainHighlight) {
-          clearHighlight();
+          clearHighlight(event);
         }
 
         return;
@@ -371,7 +352,7 @@ export function ComboboxInput(componentProps: ComboboxInput.Props): JSX.Element 
         }
 
         if (!store.state.openOnInputClick) {
-          store.context.setOpen(false, clearDetails);
+          store.setOpen(false, clearDetails);
         }
       }
 
@@ -381,16 +362,13 @@ export function ComboboxInput(componentProps: ComboboxInput.Props): JSX.Element 
       // virtual focus returns to the input (aria-activedescendant is
       // cleared).
       if (untrack(open) && store.state.activeIndex !== null && !untrack(autoHighlightEnabled)) {
-        clearHighlight();
+        clearHighlight(event);
       }
     },
     onKeyDown(event: KeyboardEvent) {
       if (event.ctrlKey || event.shiftKey || event.altKey || event.metaKey) {
         return;
       }
-
-      // Tracked before the guards so `readOnly` browsing reports keyboard highlight reasons.
-      store.context.keyboardActiveRef.current = true;
 
       if (untrack(disabled) || untrack(readOnly)) {
         // Browsing can highlight an item, and Enter there must not submit the form.
@@ -444,13 +422,12 @@ export function ComboboxInput(componentProps: ComboboxInput.Props): JSX.Element 
         return;
       }
 
-      // Handle deletion when no chip is highlighted and the input is empty.
+      // Handle deletion when the input is empty.
       const currentSelectedValue = untrack(selectedValue);
       if (
         comboboxChipsContext &&
         event.key === 'Backspace' &&
         input.value === '' &&
-        comboboxChipsContext.highlightedChipIndex() === undefined &&
         Array.isArray(currentSelectedValue) &&
         currentSelectedValue.length > 0
       ) {
@@ -462,25 +439,28 @@ export function ComboboxInput(componentProps: ComboboxInput.Props): JSX.Element 
           (_: any, index: number) => index !== removalIndex,
         );
         // If the removed item was also the active (highlighted) item, clear highlight
-        clearHighlight();
+        clearHighlight(event);
         store.context.setSelectedValue(newValue, createChangeEventDetails(REASONS.none, event));
         return;
       }
 
-      const hadHighlightedChip = comboboxChipsContext?.highlightedChipIndex() !== undefined;
       const nextIndex = handleChipsKeyDown(event);
-
-      comboboxChipsContext?.setHighlightedChipIndex(nextIndex);
-      flush();
 
       if (nextIndex !== undefined) {
         comboboxChipsContext?.chipsRef.current[nextIndex]?.focus();
-      } else if (hadHighlightedChip) {
-        store.context.inputRef.current?.focus();
       }
 
       // event.isComposing
       if (event.which === 229) {
+        return;
+      }
+
+      // Space types into a non-empty input, and otherwise selects the highlighted item.
+      if (event.key === ' ' && untrack(open) && input.value === '') {
+        stopEvent(event);
+        if (store.state.activeIndex !== null) {
+          clickHighlightedItem(store, store.state.activeIndex, event);
+        }
         return;
       }
 
@@ -493,7 +473,7 @@ export function ComboboxInput(componentProps: ComboboxInput.Props): JSX.Element 
           }
 
           // Allow form submission when no item is highlighted.
-          store.context.setOpen(false, createChangeEventDetails(REASONS.none, event));
+          store.setOpen(false, createChangeEventDetails(REASONS.none, event));
           return;
         }
 
@@ -501,8 +481,6 @@ export function ComboboxInput(componentProps: ComboboxInput.Props): JSX.Element 
         clickHighlightedItem(store, activeIndex, event);
       }
     },
-    onPointerMove: markPointerActive,
-    onPointerDown: markPointerActive,
   };
 
   const element = useRenderElement('input', componentProps, {

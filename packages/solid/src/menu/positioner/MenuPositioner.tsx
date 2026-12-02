@@ -1,27 +1,27 @@
-import { createEffect, createMemo, createRenderEffect, omit, onCleanup, untrack, Show } from 'solid-js';
+import { createEffect, createMemo, createRenderEffect, untrack, Show } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import { FloatingNode } from '../../floating-ui-react';
+import { PopupTreeNode } from '../../utils/popups/tree/PopupTree';
 import { MenuPositionerContext } from './MenuPositionerContext';
 import { useMenuRootContext } from '../root/MenuRootContext';
 import type { MenuRoot } from '../root/MenuRoot';
-import {
-  useAnchorPositioning,
-  type Align,
-  type Side,
-  type UseAnchorPositioningSharedParameters,
+import type {
+  Align,
+  Side,
+  UseAnchorPositioningSharedParameters,
 } from '../../internals/useAnchorPositioning';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { CompositeList } from '../../internals/composite/list/CompositeList';
-import { InternalBackdrop } from '../../utils/InternalBackdrop';
+import { InternalBackdrop } from '../../utils/popups/InternalBackdrop';
 import { useMenuPortalContext } from '../portal/MenuPortalContext';
 import { DROPDOWN_COLLISION_AVOIDANCE, POPUP_COLLISION_AVOIDANCE } from '../../internals/constants';
 import { useContextMenuRootContext } from '../../context-menu/root/ContextMenuRootContext';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
-import type { MenuOpenEventDetails } from '../utils/types';
-import { useAnimationsFinished } from '../../internals/useAnimationsFinished';
-import { usePositioner } from '../../utils/usePositioner';
-import { useAnchoredPopupScrollLock } from '../../utils/useAnchoredPopupScrollLock';
+import { getMenuTreeEvents } from '../utils/menuTreeEvents';
+import type { MenuNodeOpenChangeDetails } from '../utils/menuTreeEvents';
+import { useTriggerSwitchTransition } from '../../internals/useTriggerSwitchTransition';
+import { usePopupPositioner } from '../../utils/popups/popupPositioner';
+import { useAnchoredPopupScrollLock } from '../../utils/popups/useAnchoredPopupScrollLock';
 import { useTimeout } from '../../solid-utils/timers';
 import { IsolateChildren } from '../../solid-utils/isolateChildren';
 
@@ -32,58 +32,20 @@ import { IsolateChildren } from '../../solid-utils/isolateChildren';
  * Documentation: [Base UI Menu](https://base-ui.com/react/components/menu)
  */
 export function MenuPositioner(componentProps: MenuPositioner.Props): JSX.Element {
-  const elementProps = omit(
-    componentProps,
-    'anchor',
-    'positionMethod',
-    'className',
-    'class',
-    'render',
-    'side',
-    'align',
-    'sideOffset',
-    'alignOffset',
-    'collisionBoundary',
-    'collisionPadding',
-    'arrowPadding',
-    'sticky',
-    'disableAnchorTracking',
-    'collisionAvoidance',
-    'style',
-    'ref',
-  );
-
-  const { store } = useMenuRootContext();
-
+  const { store, virtualFocus, syncHighlightedItem } = useMenuRootContext();
   const keepMounted = useMenuPortalContext();
   const contextMenuContext = useContextMenuRootContext(true);
 
   const parent = store.useState('parent');
-  const floatingRootContext = store.state.floatingRootContext;
-  const floatingTreeRoot = untrack(() => store.select('floatingTreeRoot'));
-  const mounted = store.useState('mounted');
-  const open = store.useState('open');
+  const floatingTreeRoot = store.useState('popupTree');
   const modal = store.useState('modal');
   const openMethod = store.useState('openMethod');
   const triggerElement = store.useState('activeTriggerElement');
-  const transitionStatus = store.useState('transitionStatus');
   const positionerElement = store.useState('positionerElement');
-  const instantType = store.useState('instantType');
-  const adaptiveOrigin = store.useState('adaptiveOrigin');
   const lastOpenChangeReason = store.useState('lastOpenChangeReason');
-  const floatingNodeId = store.useState('floatingNodeId');
-  const floatingParentNodeId = store.useState('floatingParentNodeId');
-  const domReference = floatingRootContext.useState('domReferenceElement');
-
-  const previousTriggerRef: { current: Element | null } = { current: null };
-  const runOnceAnimationsFinish = useAnimationsFinished({
-    get current() {
-      return positionerElement();
-    },
-    set current(_value) {
-      // store-managed
-    },
-  });
+  const floatingNodeId = store.useState('popupNodeId');
+  const floatingParentNodeId = store.useState('popupParentNodeId');
+  const domReference = store.useState('anchorElement');
 
   const isContextMenuParent = () => parent().type === 'context-menu';
 
@@ -110,14 +72,14 @@ export function MenuPositioner(componentProps: MenuPositioner.Props): JSX.Elemen
     if (usesContextMenuOffsets()) {
       return componentProps.sideOffset ?? -5;
     }
-    return componentProps.sideOffset ?? 0;
+    return componentProps.sideOffset;
   };
 
   const alignOffset = () => {
     if (usesContextMenuOffsets()) {
       return componentProps.alignOffset ?? 2;
     }
-    return componentProps.alignOffset ?? 0;
+    return componentProps.alignOffset;
   };
 
   const computedSide = () => {
@@ -140,116 +102,115 @@ export function MenuPositioner(componentProps: MenuPositioner.Props): JSX.Elemen
   };
 
   const collisionAvoidance = () => {
-    if (parent().type === 'menu') {
-      return componentProps.collisionAvoidance ?? POPUP_COLLISION_AVOIDANCE;
-    }
-    return componentProps.collisionAvoidance ?? DROPDOWN_COLLISION_AVOIDANCE;
+    const defaultCollisionAvoidance =
+      parent().type === 'menu' ? POPUP_COLLISION_AVOIDANCE : DROPDOWN_COLLISION_AVOIDANCE;
+    return componentProps.collisionAvoidance ?? defaultCollisionAvoidance;
   };
 
-  const positioner = useAnchorPositioning({
-    get anchor() {
-      return anchor();
-    },
-    floatingRootContext,
-    get positionMethod() {
-      return contextMenuContext ? 'fixed' : (componentProps.positionMethod ?? 'absolute');
-    },
-    get mounted() {
-      return mounted();
-    },
-    get side() {
-      return computedSide();
-    },
-    get sideOffset() {
-      return sideOffset();
-    },
-    get align() {
-      return computedAlign();
-    },
-    get alignOffset() {
-      return alignOffset();
-    },
-    get arrowPadding() {
-      return isContextMenuParent() ? 0 : (componentProps.arrowPadding ?? 5);
-    },
-    get collisionBoundary() {
-      return componentProps.collisionBoundary ?? 'clipping-ancestors';
-    },
-    get collisionPadding() {
-      return componentProps.collisionPadding ?? 5;
-    },
-    get sticky() {
-      return componentProps.sticky ?? false;
-    },
-    get nodeId() {
-      return floatingNodeId();
-    },
+  const {
+    renderElement,
+    positioning: positioner,
+    open,
+    mounted,
+  } = usePopupPositioner(store, componentProps, {
     get keepMounted() {
       return keepMounted();
     },
-    get disableAnchorTracking() {
-      return componentProps.disableAnchorTracking ?? false;
+    positioning: {
+      get anchor() {
+        return anchor();
+      },
+      get collisionAvoidance() {
+        return collisionAvoidance();
+      },
+      get positionMethod() {
+        return contextMenuContext ? ('fixed' as const) : componentProps.positionMethod;
+      },
+      get side() {
+        return computedSide();
+      },
+      get sideOffset() {
+        return sideOffset();
+      },
+      get align() {
+        return computedAlign();
+      },
+      get alignOffset() {
+        return alignOffset();
+      },
+      get arrowPadding() {
+        return isContextMenuParent() ? 0 : componentProps.arrowPadding;
+      },
+      get shift() {
+        const avoidance = collisionAvoidance();
+        return isContextMenuParent()
+          ? {
+              crossAxis: !('side' in avoidance && avoidance.side === 'flip'),
+              rootBoundary: 'layoutViewport' as const,
+            }
+          : undefined;
+      },
+      get lazyFlip() {
+        return virtualFocus ? ('placement' as const) : false;
+      },
     },
-    get collisionAvoidance() {
-      return collisionAvoidance();
+    state: {
+      get nested() {
+        return parent().type === 'menu';
+      },
     },
-    get shift() {
-      const avoidance = collisionAvoidance();
-      return isContextMenuParent()
-        ? {
-            crossAxis: !('side' in avoidance && avoidance.side === 'flip'),
-            rootBoundary: 'layoutViewport' as const,
+  });
+
+  // Listeners are registered keyed on the tree with live store reads: in React the listener
+  // closures are re-created in effect order before the emit effect re-runs, but Solid gives no
+  // such ordering guarantee between sibling effects, so a captured `floatingNodeId` could be stale
+  // when the same flush both updates it and emits `nodeOpenChange` (a spurious self-close).
+  createRenderEffect(
+    () => floatingTreeRoot(),
+    (tree) => {
+      const menuEvents = getMenuTreeEvents(tree);
+
+      function onMenuOpenChange(details: MenuNodeOpenChangeDetails) {
+        const nodeId = store.select('popupNodeId');
+        if (details.open) {
+          if (details.parentNodeId === nodeId) {
+            store.set('hoverEnabled', false);
           }
-        : undefined;
-    },
-    externalTree: floatingTreeRoot,
-    get adaptiveOrigin() {
-      return adaptiveOrigin();
-    },
-  });
-
-  // Registered once with live store reads: in React the listener closures are re-created
-  // in effect order before the emit effect re-runs, but Solid gives no such ordering
-  // guarantee between sibling effects, so a captured `floatingNodeId` could be stale when
-  // the same flush both updates it and emits `menuopenchange` (a spurious self-close).
-  function onMenuOpenChange(details: MenuOpenEventDetails) {
-    const nodeId = store.select('floatingNodeId');
-    if (details.open) {
-      if (details.parentNodeId === nodeId) {
-        store.set('hoverEnabled', false);
+          // A submenu that is already closed has nothing to close, and a dropped close would
+          // cancel a hover open it has pending. This mirrors the drop rule in `setOpen`.
+          if (
+            details.nodeId !== nodeId &&
+            details.parentNodeId === store.select('popupParentNodeId') &&
+            (store.state.open || store.state.openProp)
+          ) {
+            store.setOpen(false, createChangeEventDetails(REASONS.siblingOpen));
+          }
+        }
       }
-      if (
-        details.nodeId !== nodeId &&
-        details.parentNodeId === store.select('floatingParentNodeId')
-      ) {
-        store.setOpen(false, createChangeEventDetails(REASONS.siblingOpen));
+
+      function onParentClose(details: MenuNodeOpenChangeDetails) {
+        const parentNodeId = store.select('popupParentNodeId');
+        if (parentNodeId == null) {
+          return;
+        }
+
+        if (details.open || details.nodeId !== parentNodeId) {
+          return;
+        }
+
+        const reason: MenuRoot.ChangeEventReason = details.reason ?? REASONS.siblingOpen;
+        store.setOpen(false, createChangeEventDetails(reason));
       }
-    }
-  }
 
-  floatingTreeRoot.events.on('menuopenchange', onMenuOpenChange);
-  void onCleanup(() => {
-    floatingTreeRoot.events.off('menuopenchange', onMenuOpenChange);
-  });
+      menuEvents.on('nodeOpenChange', onMenuOpenChange);
+      menuEvents.on('nodeOpenChange', onParentClose);
 
-  function onParentClose(details: MenuOpenEventDetails) {
-    const parentNodeId = store.select('floatingParentNodeId');
-    if (parentNodeId == null) {
-      return;
-    }
-
-    if (details.open || details.nodeId !== parentNodeId) {
-      return;
-    }
-
-    const reason: MenuRoot.ChangeEventReason = details.reason ?? REASONS.siblingOpen;
-    store.setOpen(false, createChangeEventDetails(reason));
-  }
-
-  floatingTreeRoot.events.on('menuopenchange', onParentClose);
-  void onCleanup(() => {
-    floatingTreeRoot.events.off('menuopenchange', onParentClose);
-  });
+      return () => {
+        menuEvents.off('nodeOpenChange', onMenuOpenChange);
+        menuEvents.off('nodeOpenChange', onParentClose);
+      };
+    },
+  );
 
   const closeTimeout = useTimeout();
 
@@ -264,105 +225,89 @@ export function MenuPositioner(componentProps: MenuPositioner.Props): JSX.Elemen
   );
 
   // Close unrelated child submenus when hovering a different item in the parent menu.
-  function onItemHover(event: { nodeId: string | undefined; target: Element | null }) {
-    // If an item within our parent menu is hovered, and this menu's trigger is not that item,
-    // close this submenu. This ensures hovering a different item in the parent closes other
-    // branches.
-    if (!store.select('open') || event.nodeId !== store.select('floatingParentNodeId')) {
-      return;
-    }
+  createRenderEffect(
+    () => floatingTreeRoot(),
+    (tree) => {
+      const menuEvents = getMenuTreeEvents(tree);
 
-    const currentTriggerElement = store.select('activeTriggerElement');
-
-    if (event.target && currentTriggerElement && currentTriggerElement !== event.target) {
-      const delay = store.select('closeDelay');
-      if (delay > 0) {
-        if (!closeTimeout.isStarted()) {
-          closeTimeout.start(delay, () => {
-            store.setOpen(false, createChangeEventDetails(REASONS.siblingOpen));
-          });
+      function onItemHover(event: { nodeId: string | undefined; target: Element | null }) {
+        // If an item within our parent menu is hovered, and this menu's trigger is not that item,
+        // close this submenu. This ensures hovering a different item in the parent closes other
+        // branches.
+        if (!store.select('open') || event.nodeId !== store.select('popupParentNodeId')) {
+          return;
         }
-      } else {
-        store.setOpen(false, createChangeEventDetails(REASONS.siblingOpen));
+
+        const currentTriggerElement = store.select('activeTriggerElement');
+
+        if (event.target && currentTriggerElement && currentTriggerElement !== event.target) {
+          const delay = store.select('closeDelay');
+          if (delay > 0) {
+            if (!closeTimeout.isStarted()) {
+              closeTimeout.start(delay, () => {
+                store.setOpen(false, createChangeEventDetails(REASONS.siblingOpen));
+              });
+            }
+          } else {
+            store.setOpen(false, createChangeEventDetails(REASONS.siblingOpen));
+          }
+        } else {
+          // User re-hovered the submenu trigger, cancel pending close.
+          closeTimeout.clear();
+        }
       }
-    } else {
-      // User re-hovered the submenu trigger, cancel pending close.
-      closeTimeout.clear();
-    }
-  }
 
-  floatingTreeRoot.events.on('itemhover', onItemHover);
-  void onCleanup(() => {
-    floatingTreeRoot.events.off('itemhover', onItemHover);
-  });
+      menuEvents.on('nodeItemHover', onItemHover);
+      return () => {
+        menuEvents.off('nodeItemHover', onItemHover);
+      };
+    },
+  );
 
+  // The parent node id a close reports is the one the open session had: the selector resolves the
+  // trigger-provided parent only while the popup is mounted, and in the Solid port a close and its
+  // unmount can land in the same flush, so a live read at emit time would report `null` for a
+  // detached-trigger menu and its ancestors would never hear about the close.
+  let openSessionParentNodeId: string | null = null;
   createEffect(
     () => ({
+      tree: floatingTreeRoot(),
       open: open(),
       floatingNodeId: floatingNodeId(),
       floatingParentNodeId: floatingParentNodeId(),
     }),
     (current) => {
-      // Live reads so the emitted ids can never disagree with the store state that the
-      // `menuopenchange` listeners above compare against within the same flush.
-      const eventDetails: MenuOpenEventDetails = {
-        open: store.select('open'),
-        nodeId: store.select('floatingNodeId'),
-        parentNodeId: store.select('floatingParentNodeId'),
+      // Live reads otherwise, so the emitted ids can never disagree with the store state that the
+      // `nodeOpenChange` listeners above compare against within the same flush.
+      const isOpen = store.select('open');
+      if (isOpen) {
+        openSessionParentNodeId = store.select('popupParentNodeId');
+      }
+      const eventDetails: MenuNodeOpenChangeDetails = {
+        open: isOpen,
+        nodeId: store.select('popupNodeId'),
+        parentNodeId: isOpen
+          ? openSessionParentNodeId
+          : (openSessionParentNodeId ?? store.select('popupParentNodeId')),
         reason: store.select('lastOpenChangeReason'),
       };
 
-      floatingTreeRoot.events.emit('menuopenchange', eventDetails);
+      getMenuTreeEvents(current.tree).emit('nodeOpenChange', eventDetails);
     },
   );
 
-  // Keep positioner transition behavior aligned with Popover when switching detached triggers.
-  createRenderEffect(
-    () => domReference(),
-    (currentTrigger) => {
-      const previousTrigger = previousTriggerRef.current;
-
-      if (currentTrigger) {
-        previousTriggerRef.current = currentTrigger;
-      }
-
-      if (previousTrigger && currentTrigger && currentTrigger !== previousTrigger) {
-        store.set('instantType', undefined);
-
-        const abortController = new AbortController();
-        runOnceAnimationsFinish(() => {
-          store.set('instantType', 'trigger-change');
-        }, abortController.signal);
-
-        return () => {
-          abortController.abort();
-        };
-      }
-
-      return undefined;
+  useTriggerSwitchTransition({
+    store,
+    get domReference() {
+      return domReference();
     },
-  );
-
-  const state: MenuPositionerState = {
+    get positionerElement() {
+      return positionerElement();
+    },
     get open() {
       return open();
     },
-    get side() {
-      return positioner.side();
-    },
-    get align() {
-      return positioner.align();
-    },
-    get anchorHidden() {
-      return positioner.anchorHidden();
-    },
-    get nested() {
-      return parent().type === 'menu';
-    },
-    get instant() {
-      return instantType();
-    },
-  };
+  });
 
   const menubarModal = () => {
     const currentParent = parent();
@@ -376,8 +321,6 @@ export function MenuPositioner(componentProps: MenuPositioner.Props): JSX.Elemen
     positionerElement,
     triggerElement,
   );
-
-  const setPositionerElement = store.useStateSetter('positionerElement');
 
   const shouldRenderBackdrop = createMemo(() => {
     const currentParent = parent();
@@ -431,29 +374,15 @@ export function MenuPositioner(componentProps: MenuPositioner.Props): JSX.Elemen
             cutout={backdropCutout()}
           />
         </Show>
-        <FloatingNode id={floatingNodeId()}>
+        <PopupTreeNode id={floatingNodeId()}>
           <CompositeList
             elementsRef={store.context.itemDomElements}
             labelsRef={store.context.itemLabels}
+            onMapChange={syncHighlightedItem}
           >
-            {usePositioner(componentProps, state, {
-              get styles() {
-                return positioner.positionerStyles();
-              },
-              get transitionStatus() {
-                return transitionStatus();
-              },
-              props: elementProps,
-              refs: [setPositionerElement],
-              get hidden() {
-                return !mounted();
-              },
-              get inert() {
-                return !open();
-              },
-            })}
+            {renderElement()}
           </CompositeList>
-        </FloatingNode>
+        </PopupTreeNode>
       </IsolateChildren>
     </MenuPositionerContext>
   );
@@ -487,7 +416,25 @@ export interface MenuPositionerState {
 }
 
 export interface MenuPositionerProps
-  extends UseAnchorPositioningSharedParameters, BaseUIComponentProps<'div', MenuPositionerState> {}
+  extends
+    Omit<UseAnchorPositioningSharedParameters, 'side' | 'align'>,
+    BaseUIComponentProps<'div', MenuPositionerState> {
+  /**
+   * How to align the popup relative to the specified side.
+   *
+   * Submenus and menubars default to `'start'`.
+   * @default 'center'
+   */
+  align?: UseAnchorPositioningSharedParameters['align'] | undefined;
+  /**
+   * Which side of the anchor element to align the popup against.
+   * May automatically change to avoid collisions.
+   *
+   * Submenus and vertical menubars default to `'inline-end'`.
+   * @default 'bottom'
+   */
+  side?: UseAnchorPositioningSharedParameters['side'] | undefined;
+}
 
 export namespace MenuPositioner {
   export type State = MenuPositionerState;

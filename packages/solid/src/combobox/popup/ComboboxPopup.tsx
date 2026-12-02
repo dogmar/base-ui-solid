@@ -1,19 +1,17 @@
 /* eslint-disable react/jsx-fragments */
 import { createRenderEffect, omit, onCleanup, untrack, Show } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import { InteractionType } from '../../base-utils/useEnhancedClickHandler';
-import { FloatingFocusManager } from '../../floating-ui-react';
-import { BaseUIComponentProps, HTMLProps } from '../../internals/types';
+import type { InteractionType } from '../../base-utils/useEnhancedClickHandler';
+import { contains, getTarget } from '../../base-utils/shadowDom';
+import { FloatingFocusManager } from '../../utils/popups/focus/FloatingFocusManager';
+import type { BaseUIComponentProps, HTMLProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
-import { useComboboxFloatingContext, useComboboxRootContext } from '../root/ComboboxRootContext';
-import { popupStateMapping } from '../../utils/popupStateMapping';
+import { useComboboxRootContext } from '../root/ComboboxRootContext';
+import { popupTransitionStateMapping } from '../../utils/popups/popupStateMapping';
 import { useComboboxPositionerContext } from '../positioner/ComboboxPositionerContext';
 import type { Side, Align } from '../../internals/useAnchorPositioning';
 import { useOpenChangeComplete } from '../../internals/useOpenChangeComplete';
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
-import { transitionStatusMapping } from '../../internals/stateAttributesMapping';
-import { StateAttributesMapping } from '../../internals/getStateAttributesProps';
-import { contains, getTarget } from '../../floating-ui-react/utils';
 import { getDisabledMountTransitionStyles } from '../../internals/getDisabledMountTransitionStyles';
 import { ComboboxInternalDismissButton } from '../utils/ComboboxInternalDismissButton';
 import { getComboboxPopupId } from '../root/utils';
@@ -21,11 +19,6 @@ import { useListEmpty } from '../utils/parts';
 import { mergeProps } from '../../merge-props';
 import { IsolateChildren } from '../../solid-utils/isolateChildren';
 import type { RefObject } from '../../solid-utils/refs';
-
-const stateAttributesMapping: StateAttributesMapping<ComboboxPopupState> = {
-  ...popupStateMapping,
-  ...transitionStatusMapping,
-};
 
 /**
  * A container for the list.
@@ -47,11 +40,11 @@ export function ComboboxPopup(componentProps: ComboboxPopup.Props): JSX.Element 
 
   const store = useComboboxRootContext();
   const positioning = useComboboxPositionerContext();
-  const floatingRootContext = useComboboxFloatingContext();
 
   const mounted = store.useState('mounted');
   const open = store.useState('open');
   const openMethod = store.useState('openMethod');
+  const instantType = store.useState('instantType');
   const popupProps = store.useState('popupProps');
   const transitionStatus = store.useState('transitionStatus');
   const inputInsidePopup = store.useState('inputInsidePopup');
@@ -68,11 +61,11 @@ export function ComboboxPopup(componentProps: ComboboxPopup.Props): JSX.Element 
     () => popupId(),
     (currentPopupId) => {
       // Prefer the rendered DOM id, which a `render` prop element or function may override.
-      store.set('popupId', store.context.popupRef.current?.id || currentPopupId);
+      store.set('popupElementId', store.context.popupRef.current?.id || currentPopupId);
     },
   );
   void onCleanup(() => {
-    store.set('popupId', undefined);
+    store.set('popupElementId', undefined);
   });
 
   useOpenChangeComplete({
@@ -82,7 +75,7 @@ export function ComboboxPopup(componentProps: ComboboxPopup.Props): JSX.Element 
     ref: store.context.popupRef,
     onComplete() {
       if (untrack(open)) {
-        store.context.onOpenChangeComplete(true);
+        store.context.onOpenChangeComplete?.(true);
       }
     },
   });
@@ -106,6 +99,9 @@ export function ComboboxPopup(componentProps: ComboboxPopup.Props): JSX.Element 
     get empty() {
       return empty();
     },
+    get instant() {
+      return instantType();
+    },
   };
 
   const defaultProps: HTMLProps = {
@@ -128,7 +124,7 @@ export function ComboboxPopup(componentProps: ComboboxPopup.Props): JSX.Element 
 
   const element = useRenderElement('div', componentProps, {
     state,
-    ref: [store.context.popupRef],
+    ref: [store.context.popupRef, store.useStateSetter('popupElement')],
     props: [
       (merged) => mergeProps(merged as HTMLProps, popupProps()),
       defaultProps,
@@ -139,7 +135,7 @@ export function ComboboxPopup(componentProps: ComboboxPopup.Props): JSX.Element 
       },
       elementProps,
     ],
-    stateAttributesMapping,
+    stateAttributesMapping: popupTransitionStateMapping,
   });
 
   // Default initial focus logic:
@@ -169,7 +165,7 @@ export function ComboboxPopup(componentProps: ComboboxPopup.Props): JSX.Element 
   return (
     <IsolateChildren>
       <FloatingFocusManager
-        context={floatingRootContext}
+        store={store.interactions}
         disabled={!mounted()}
         modal={focusManagerModal()}
         openInteractionType={openMethod()}
@@ -216,6 +212,10 @@ export interface ComboboxPopupState {
    * Whether there are no items to display.
    */
   empty: boolean;
+  /**
+   * Whether transitions should be skipped.
+   */
+  instant: 'click' | 'dismiss' | undefined;
 }
 
 export interface ComboboxPopupProps extends BaseUIComponentProps<'div', ComboboxPopupState> {

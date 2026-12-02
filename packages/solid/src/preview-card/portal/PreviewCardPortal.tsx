@@ -2,8 +2,8 @@ import { omit, Show } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { usePreviewCardRootContext } from '../root/PreviewCardContext';
 import { PreviewCardPortalContext } from './PreviewCardPortalContext';
-import { IsolatedFloatingPortalLite } from '../../utils/IsolatedFloatingPortalLite';
-import { type BaseUIComponentProps } from '../../internals/types';
+import { IsolatedFloatingPortalLite } from '../../utils/popups/portal/IsolatedFloatingPortalLite';
+import type { BaseUIComponentProps } from '../../internals/types';
 import type { RefObject } from '../../solid-utils/refs';
 
 /**

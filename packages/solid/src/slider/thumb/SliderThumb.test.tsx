@@ -25,6 +25,19 @@ describe('<Slider.Thumb />', () => {
     (window as any).PointerEvent = window.MouseEvent;
   });
 
+  it('adds data-disabled when only the thumb is disabled', async () => {
+    render(() => (
+      <Slider.Root defaultValue={50}>
+        <Slider.Control>
+          <Slider.Thumb disabled data-testid="thumb" />
+        </Slider.Control>
+      </Slider.Root>
+    ));
+    await settle();
+
+    expect(screen.getByTestId('thumb')).toHaveAttribute('data-disabled');
+  });
+
   it('sets the thumb index data attribute', async () => {
     render(() => (
       <Slider.Root defaultValue={50}>

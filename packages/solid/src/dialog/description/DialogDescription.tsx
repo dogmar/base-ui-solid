@@ -2,7 +2,8 @@ import { omit } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { useDialogRootContext } from '../root/DialogRootContext';
 import { useRenderElement } from '../../internals/useRenderElement';
-import { useBaseUiId } from '../../internals/useBaseUiId';
+import { useRegisteredLabelId } from '../../utils/useRegisteredLabelId';
+import { useStoreIdSetter } from '../../utils/useStoreIdSetter';
 import type { BaseUIComponentProps } from '../../internals/types';
 
 /**
@@ -16,9 +17,8 @@ export function DialogDescription(componentProps: DialogDescription.Props): JSX.
 
   const store = useDialogRootContext();
 
-  const id = useBaseUiId(() => componentProps.id as string | undefined);
-
-  store.useSyncedValueWithCleanup('descriptionElementId', id);
+  const setDescriptionId = useStoreIdSetter(store, 'descriptionElementId');
+  const id = useRegisteredLabelId(() => componentProps.id as string | undefined, setDescriptionId);
 
   return useRenderElement('p', componentProps, {
     props: [

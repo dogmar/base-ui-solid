@@ -58,7 +58,11 @@ describe('<Toolbar.Root />', () => {
         <Toolbar.Root
           disabled
           render={(props, state) => (
-            <div data-testid="custom" data-state-disabled={state.disabled ? 'yes' : 'no'} {...props} />
+            <div
+              data-testid="custom"
+              data-state-disabled={state.disabled ? 'yes' : 'no'}
+              {...props}
+            />
           )}
         />
       ));

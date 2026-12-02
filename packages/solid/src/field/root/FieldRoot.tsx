@@ -199,7 +199,10 @@ function FieldRootInner(componentProps: FieldRoot.Props): JSX.Element {
     },
   );
   onCleanup(() => {
-    applyRef(untrack(() => componentProps.actionsRef), null);
+    applyRef(
+      untrack(() => componentProps.actionsRef),
+      null,
+    );
   });
 
   const contextValue: FieldRootContext = {
@@ -212,6 +215,7 @@ function FieldRootInner(componentProps: FieldRoot.Props): JSX.Element {
     setDirty,
     setFilled,
     setFocused,
+    focusOwnerRef: { current: undefined },
     validationMode,
     shouldValidateOnChange,
     state,

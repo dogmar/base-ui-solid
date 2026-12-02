@@ -138,9 +138,7 @@ export function TabsIndicator(componentProps: TabsIndicator.Props): JSX.Element 
 
   const activeTabSize = (): TabsTab.Size | null => {
     const current = measurement();
-    return current.isTabSelected
-      ? { width: current.width, height: current.height }
-      : null;
+    return current.isTabSelected ? { width: current.width, height: current.height } : null;
   };
 
   const style = (): JSX.CSSProperties | undefined => {

@@ -1,65 +1,59 @@
 import type { JSX } from '@solidjs/web';
-import { type InteractionType } from '../base-utils/useEnhancedClickHandler';
-import type { TransitionStatus } from '../internals/useTransitionStatus';
 import type { HTMLProps } from '../internals/types';
-import type { Side } from '../internals/useAnchorPositioning';
 import { compareItemEquality } from '../internals/itemEquality';
-import { type Group, hasNullItemLabel, stringifyAsValue } from '../internals/resolveValueLabel';
-import { Store } from '../solid-utils/store';
+import { hasNullItemLabel, stringifyAsValue } from '../internals/resolveValueLabel';
+import type { Group } from '../internals/resolveValueLabel';
+import { popupStoreSelectors } from '../utils/popups/store';
+import { isKeyboardOpen } from '../utils/isKeyboardOpen';
 import type { RefObject } from '../solid-utils/refs';
 import type { SelectRoot } from './root/SelectRoot';
+import { ValuePopupStore, valuePopupSelectors } from '../utils/popups/value-popup/ValuePopupStore';
+import type {
+  ValuePopupContext,
+  ValuePopupState,
+} from '../utils/popups/value-popup/ValuePopupStore';
 
-export type State = {
-  id: string | undefined;
-  labelId: string | undefined;
-  modal: boolean;
-  multiple: boolean;
-
+export type State = ValuePopupState & {
   items:
     | Record<string, JSX.Element>
     | ReadonlyArray<{ label: JSX.Element; value: any }>
     | ReadonlyArray<Group<any>>
     | undefined;
-  itemToStringLabel: ((item: any) => string) | undefined;
+  highlightItemOnHover: boolean;
   itemToStringValue: ((item: any) => string) | undefined;
-  isItemEqualToValue: (itemValue: any, selectedValue: any) => boolean;
 
-  value: any;
-
-  open: boolean;
-  mounted: boolean;
-  forceMount: boolean;
-  transitionStatus: TransitionStatus;
-  openMethod: InteractionType | null;
-
-  activeIndex: number | null;
-  selectedIndex: number | null;
-
-  popupProps: HTMLProps;
-  triggerProps: HTMLProps;
-  triggerElement: HTMLElement | null;
-  positionerElement: HTMLElement | null;
+  // Root values every item reads, combined so each item needs a single subscription for them.
+  itemRoot: {
+    props: HTMLProps;
+    multiple: boolean;
+    disabled: boolean;
+    readOnly: boolean;
+    isItemEqualToValue: (itemValue: any, selectedValue: any) => boolean;
+  };
   listElement: HTMLDivElement | null;
-  popupSide: Side | null;
 
   scrollUpArrowVisible: boolean;
   scrollDownArrowVisible: boolean;
 
   hasScrollArrows: boolean;
+
+  // A filterable select keeps real focus on its input and navigates the list virtually.
+  keyboardOpen: boolean;
+  /** Whether list navigation can start from the selected option, which filtering moves. */
+  navigateFromSelected: boolean;
+  inputProps: HTMLProps;
+  highlightedItem: HTMLElement | undefined;
 };
 
 /**
  * Non-reactive values shared with the select parts. Nothing here is observable through
  * `selectors`, so writing to a ref never notifies subscribers.
  */
-export type SelectStoreContext = {
-  readonly listRef: RefObject<Array<HTMLElement | null>> & { current: Array<HTMLElement | null> };
+export type SelectStoreContext = ValuePopupContext<SelectRoot.OpenChangeEventDetails> & {
   readonly popupRef: RefObject<HTMLDivElement>;
   readonly scrollHandlerRef: RefObject<(element: HTMLDivElement) => void>;
   readonly scrollArrowsMountedCountRef: { current: number };
   readonly valueRef: RefObject<HTMLSpanElement>;
-  readonly valuesRef: { current: Array<any> };
-  readonly labelsRef: { current: Array<string | null> };
   readonly typingRef: { current: boolean };
   readonly selectionRef: {
     current: {
@@ -72,78 +66,82 @@ export type SelectStoreContext = {
   readonly selectedItemTextRef: RefObject<HTMLElement>;
   readonly alignItemWithTriggerActiveRef: { current: boolean };
   readonly initialValueRef: { current: any };
+  /**
+   * Whether the select is wrapped in `Select.FilterProvider`, so real focus stays on
+   * `Select.Input` while the list is navigated with `aria-activedescendant`. Fixed for the store's
+   * lifetime.
+   */
+  readonly filterable: boolean;
 
-  // Commands. Seeded with `NOOP` when the store is constructed and assigned during the root's
+  // Callbacks. Initialized when the store is constructed and assigned during the root's
   // first render, so they are not `readonly`.
-  setValue: (nextValue: any, eventDetails: SelectRoot.ChangeEventDetails) => void;
-  setOpen: (open: boolean, eventDetails: SelectRoot.ChangeEventDetails) => void;
+  isItemEqualToValue: State['isItemEqualToValue'];
+  /** `toggledItem` is the item a multiple select's press adds or removes. */
+  setValue: (
+    nextValue: any,
+    eventDetails: SelectRoot.ChangeEventDetails,
+    toggledItem?: { value: unknown },
+  ) => void;
+  /** Called with the item a multiple select's press toggled, once the change is accepted. */
+  onItemToggle: (itemValue: unknown, eventDetails: SelectRoot.ChangeEventDetails) => void;
   handleScrollArrowVisibility: (scroller: HTMLElement) => void;
-  onOpenChangeComplete: (open: boolean) => void;
+  /**
+   * Publishes the highlighted element for a filterable select, and reports the highlighted item
+   * through `onItemHighlighted` if it changed.
+   */
+  syncHighlight: () => void;
 };
 
 export const selectors = {
-  id: (state: State) => state.id,
-  labelId: (state: State) => state.labelId,
-  modal: (state: State) => state.modal,
-
+  ...valuePopupSelectors,
   items: (state: State) => state.items,
-  itemToStringLabel: (state: State) => state.itemToStringLabel,
-  isItemEqualToValue: (state: State) => state.isItemEqualToValue,
-
-  value: (state: State) => state.value,
+  hasNullItemLabel: (state: State, enabled: boolean) =>
+    enabled ? hasNullItemLabel(state.items) : false,
+  multiple: (state: State) => state.selectionMode === 'multiple',
+  highlightItemOnHover: (state: State) => state.highlightItemOnHover,
 
   hasSelectedValue: (state: State) => {
-    const { value, multiple, itemToStringValue } = state;
-    if (value == null) {
+    const { selectedValue, itemToStringValue } = state;
+    if (selectedValue == null) {
       return false;
     }
-    if (multiple && Array.isArray(value)) {
-      return value.length > 0;
+    if (state.selectionMode === 'multiple' && Array.isArray(selectedValue)) {
+      return selectedValue.length > 0;
     }
 
-    return stringifyAsValue(value, itemToStringValue) !== '';
+    return stringifyAsValue(selectedValue, itemToStringValue) !== '';
   },
 
-  hasNullItemLabel: (state: State, enabled: boolean) => {
-    return enabled ? hasNullItemLabel(state.items) : false;
-  },
-
-  open: (state: State) => state.open,
-  mounted: (state: State) => state.mounted,
-  forceMount: (state: State) => state.forceMount,
-  transitionStatus: (state: State) => state.transitionStatus,
-  openMethod: (state: State) => state.openMethod,
-
-  activeIndex: (state: State) => state.activeIndex,
-  selectedIndex: (state: State) => state.selectedIndex,
-  isActive: (state: State, index: number) => state.activeIndex === index,
+  // `open` is the effective open state, so a controlled `open` prop counts.
+  isActiveWhileOpen: (state: State, index: number) =>
+    popupStoreSelectors.open(state) && state.activeIndex === index,
 
   isSelected: (state: State, itemValue: any) => {
     const comparer = state.isItemEqualToValue;
-    const storeValue = state.value;
+    const selectedValue = state.selectedValue;
 
-    if (state.multiple) {
+    if (state.selectionMode === 'multiple') {
       return (
-        Array.isArray(storeValue) &&
-        storeValue.some((selectedItem) => compareItemEquality(itemValue, selectedItem, comparer))
+        Array.isArray(selectedValue) &&
+        selectedValue.some((selectedItem) => compareItemEquality(itemValue, selectedItem, comparer))
       );
     }
 
     // The value is the source of truth: a stale `selectedIndex` (e.g. the controlled
     // value changes while the popup is open, where the index sync is deferred) must not
     // keep a previously selected item marked as selected.
-    return compareItemEquality(itemValue, storeValue, comparer);
+    return compareItemEquality(itemValue, selectedValue, comparer);
   },
+  keyboardOpen: (state: State) => state.keyboardOpen,
+  navigateFromSelected: (state: State) => state.navigateFromSelected,
+  inputProps: (state: State) => state.inputProps,
+  highlightedItemId: (state: State) => state.highlightedItem?.id || undefined,
+
   isSelectedByFocus: (state: State, index: number) => {
     return state.selectedIndex === index;
   },
 
-  popupProps: (state: State) => state.popupProps,
-  triggerProps: (state: State) => state.triggerProps,
-  triggerElement: (state: State) => state.triggerElement,
-  positionerElement: (state: State) => state.positionerElement,
-  listElement: (state: State) => state.listElement,
-  popupSide: (state: State) => state.popupSide,
+  itemRoot: (state: State) => state.itemRoot,
 
   scrollUpArrowVisible: (state: State) => state.scrollUpArrowVisible,
   scrollDownArrowVisible: (state: State) => state.scrollDownArrowVisible,
@@ -151,4 +149,32 @@ export const selectors = {
   hasScrollArrows: (state: State) => state.hasScrollArrows,
 };
 
-export type SelectStore = Store<State, SelectStoreContext, typeof selectors>;
+export class SelectStore extends ValuePopupStore<
+  State,
+  SelectStoreContext,
+  typeof selectors,
+  SelectRoot.OpenChangeEventDetails
+> {
+  protected override getAnchorElement(state: Readonly<State>) {
+    return state.triggerElement;
+  }
+
+  protected override prepareOpenChange(
+    nextOpen: boolean,
+    eventDetails: SelectRoot.OpenChangeEventDetails,
+  ) {
+    return {
+      ...super.prepareOpenChange(nextOpen, eventDetails),
+      keyboardOpen: nextOpen && isKeyboardOpen(eventDetails.reason, eventDetails.event),
+    };
+  }
+
+  protected override prepareUnmount() {
+    return {
+      activeIndex: null,
+      openMethod: null,
+      scrollUpArrowVisible: false,
+      scrollDownArrowVisible: false,
+    };
+  }
+}

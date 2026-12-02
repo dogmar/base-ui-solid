@@ -8,7 +8,7 @@ import { getOffset } from '../utils/getOffset';
 import { styleDisableScrollbar } from '../../utils/styles';
 import { useBaseUiId } from '../../internals/useBaseUiId';
 import { scrollAreaStateAttributesMapping } from './stateAttributes';
-import { contains } from '../../floating-ui-react/utils';
+import { contains } from '../../base-utils/shadowDom';
 import { useCSPContext } from '../../internals/csp-context/CSPContext';
 import { createRef } from '../../solid-utils/refs';
 import { useTimeout } from '../../solid-utils/timers';

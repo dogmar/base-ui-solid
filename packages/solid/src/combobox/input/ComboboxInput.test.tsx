@@ -184,4 +184,94 @@ describe('<Combobox.Input />', () => {
     const formData = new FormData(container.querySelector('form')!);
     expect(formData.get('fruit')).toBe('banana');
   });
+
+  describe('Space key', () => {
+    function SpaceCombobox(props: { rootProps?: any }): JSX.Element {
+      return (
+        <Combobox.Root defaultOpen {...(props.rootProps ?? {})}>
+          <Combobox.Input />
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.List>
+                  <Combobox.Item value="apple">apple</Combobox.Item>
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>
+      );
+    }
+
+    it('toggles the highlighted item with Space in multiple mode while keeping the popup open', async () => {
+      const user = userEvent.setup();
+      const onValueChange = vi.fn();
+      render(() => <SpaceCombobox rootProps={{ multiple: true, onValueChange }} />);
+      await flushMicrotasks();
+
+      const input = screen.getByRole<HTMLInputElement>('combobox');
+      await user.click(input);
+      await user.keyboard('{ArrowDown}');
+      const option = screen.getByRole('option', { name: 'apple' });
+      expect(option).toHaveAttribute('data-highlighted');
+      expect(option).not.toHaveAttribute('data-selected');
+      expect(input.value).toBe('');
+      expect(input).toHaveFocus();
+
+      await user.keyboard(' ');
+      await flushMicrotasks();
+
+      expect(onValueChange.mock.lastCall?.[0]).toEqual(['apple']);
+      expect(option).toHaveAttribute('data-selected');
+      expect(option).toHaveAttribute('data-highlighted');
+      expect(screen.getByRole('listbox')).toBeInTheDocument();
+      expect(input.value).toBe('');
+      expect(input).toHaveFocus();
+
+      await user.keyboard(' ');
+      await flushMicrotasks();
+
+      expect(onValueChange.mock.lastCall?.[0]).toEqual([]);
+      expect(option).not.toHaveAttribute('data-selected');
+      expect(screen.getByRole('listbox')).toBeInTheDocument();
+      expect(input.value).toBe('');
+      expect(input).toHaveFocus();
+    });
+
+    it('ignores Space in an empty input without a highlighted item', async () => {
+      const user = userEvent.setup();
+      const onValueChange = vi.fn();
+      render(() => <SpaceCombobox rootProps={{ onValueChange }} />);
+      await flushMicrotasks();
+
+      const input = screen.getByRole<HTMLInputElement>('combobox');
+      await user.click(input);
+      expect(screen.getByRole('option')).not.toHaveAttribute('data-highlighted');
+
+      await user.keyboard(' ');
+      await flushMicrotasks();
+
+      expect(input.value).toBe('');
+      expect(onValueChange).not.toHaveBeenCalled();
+      expect(screen.getByRole('listbox')).not.toBe(null);
+    });
+
+    it('types Space into a non-empty input with a highlighted item', async () => {
+      const user = userEvent.setup();
+      const onValueChange = vi.fn();
+      render(() => <SpaceCombobox rootProps={{ onValueChange }} />);
+      await flushMicrotasks();
+
+      const input = screen.getByRole<HTMLInputElement>('combobox');
+      await user.click(input);
+      await user.keyboard('a{ArrowDown}');
+      expect(screen.getByRole('option')).toHaveAttribute('data-highlighted');
+
+      await user.keyboard(' ');
+      await flushMicrotasks();
+
+      expect(input.value).toBe('a ');
+      expect(onValueChange).not.toHaveBeenCalled();
+    });
+  });
 });

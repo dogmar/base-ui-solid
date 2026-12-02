@@ -20,9 +20,7 @@ const stateAttributesMapping: StateAttributesMapping<DrawerIndentBackgroundState
  *
  * Documentation: [Base UI Drawer](https://base-ui.com/react/components/drawer)
  */
-export function DrawerIndentBackground(
-  componentProps: DrawerIndentBackground.Props,
-): JSX.Element {
+export function DrawerIndentBackground(componentProps: DrawerIndentBackground.Props): JSX.Element {
   const elementProps = omit(componentProps, 'render', 'className', 'class', 'style', 'ref');
 
   const providerContext = useDrawerProviderContext();

@@ -1,24 +1,20 @@
 import { omit } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import type { BaseUIComponentProps, HTMLProps } from '../../internals/types';
-import { useSelectRootContext, useSelectRootPropsContext } from '../root/SelectRootContext';
+import { useSelectRootContext } from '../root/SelectRootContext';
 import { useSelectPositionerContext } from '../positioner/SelectPositionerContext';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { styleDisableScrollbar } from '../../utils/styles';
 import { LIST_FUNCTIONAL_STYLES } from '../popup/utils';
 import { IsolateChildren } from '../../solid-utils/isolateChildren';
+import { useSelectFilterImpl } from '../filter-root/SelectFilterContext';
 
-/**
- * A container for the select items.
- * Renders a `<div>` element.
- *
- * Documentation: [Base UI Select](https://base-ui.com/react/components/select)
- */
-export function SelectList(componentProps: SelectList.Props): JSX.Element {
+export function SelectListPlain(componentProps: SelectList.Props): JSX.Element {
   const elementProps = omit(componentProps, 'render', 'className', 'class', 'style', 'ref');
 
   const store = useSelectRootContext();
-  const { multiple, readOnly } = useSelectRootPropsContext();
+  const multiple = store.useState('multiple');
+  const readOnly = store.useState('readOnly');
   const { alignItemWithTriggerActive } = useSelectPositionerContext();
 
   const hasScrollArrows = store.useState('hasScrollArrows');
@@ -59,6 +55,17 @@ export function SelectList(componentProps: SelectList.Props): JSX.Element {
   // Isolated so re-resolutions of surrounding insertion scopes cannot re-create
   // the list element (whose ref writes reactive state).
   return <IsolateChildren>{element}</IsolateChildren>;
+}
+
+/**
+ * A container for the select items.
+ * Renders a `<div>` element.
+ *
+ * Documentation: [Base UI Select](https://base-ui.com/react/components/select)
+ */
+export function SelectList(props: SelectList.Props): JSX.Element {
+  const List = useSelectFilterImpl()?.List ?? SelectListPlain;
+  return <List {...props} />;
 }
 
 export interface SelectListProps extends BaseUIComponentProps<'div', SelectListState> {}

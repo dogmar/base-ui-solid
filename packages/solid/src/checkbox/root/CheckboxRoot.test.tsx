@@ -108,7 +108,11 @@ describe('<Checkbox.Root />', () => {
       const handleParentClick = vi.fn();
       render(() => (
         <div onClick={handleParentClick}>
-          <Checkbox.Root nativeButton render={(props) => <button {...props} />} data-testid="checkbox" />
+          <Checkbox.Root
+            nativeButton
+            render={(props) => <button {...props} />}
+            data-testid="checkbox"
+          />
         </div>
       ));
 
@@ -213,9 +217,11 @@ describe('<Checkbox.Root />', () => {
     });
 
     it('does not update its state when onCheckedChange cancels the event', () => {
-      const handleChange = vi.fn((_checked: boolean, eventDetails: Checkbox.Root.ChangeEventDetails) => {
-        eventDetails.cancel();
-      });
+      const handleChange = vi.fn(
+        (_checked: boolean, eventDetails: Checkbox.Root.ChangeEventDetails) => {
+          eventDetails.cancel();
+        },
+      );
 
       render(() => <Checkbox.Root onCheckedChange={handleChange} />);
       const checkbox = screen.getByRole('checkbox');
@@ -961,6 +967,50 @@ describe('<Checkbox.Root />', () => {
       expect(button).not.toHaveAttribute('data-focused');
     });
 
+    describe('[data-focused] without a blur event', () => {
+      it('is removed when the focused checkbox becomes disabled', () => {
+        const [disabled, setDisabled] = createSignal(false);
+        render(() => (
+          <Field.Root data-testid="root">
+            <Checkbox.Root data-testid="first" disabled={disabled()} />
+          </Field.Root>
+        ));
+
+        const button = screen.getByTestId('first');
+        button.focus();
+        flush();
+
+        expect(screen.getByTestId('root')).toHaveAttribute('data-focused', '');
+
+        setDisabled(true);
+        flush();
+
+        expect(screen.getByTestId('root')).not.toHaveAttribute('data-focused');
+        expect(button).not.toHaveAttribute('data-focused');
+      });
+
+      it('is removed when the focused checkbox unmounts', () => {
+        const [mounted, setMounted] = createSignal(true);
+        render(() => (
+          <Field.Root data-testid="root">
+            <Show when={mounted()}>
+              <Checkbox.Root data-testid="first" />
+            </Show>
+          </Field.Root>
+        ));
+
+        screen.getByTestId('first').focus();
+        flush();
+
+        expect(screen.getByTestId('root')).toHaveAttribute('data-focused', '');
+
+        setMounted(false);
+        flush();
+
+        expect(screen.getByTestId('root')).not.toHaveAttribute('data-focused');
+      });
+    });
+
     it('[data-invalid]', () => {
       render(() => (
         <Field.Root invalid>
@@ -1279,6 +1329,157 @@ describe('<Checkbox.Root />', () => {
     expect(labelA.id).not.toBe(labelB.id);
     await waitFor(() => {
       expect(checkbox).toHaveAttribute('aria-labelledby', labelB.id);
+    });
+  });
+
+  it('prefers `aria-label` over an associated label', () => {
+    render(() => (
+      <>
+        <label>
+          <Checkbox.Root aria-label="lease.pdf" />
+          lease.pdf
+        </label>
+        <Field.Root>
+          <Field.Label>
+            <Checkbox.Root aria-label="notes.txt" />
+            notes.txt
+          </Field.Label>
+        </Field.Root>
+      </>
+    ));
+    flush();
+
+    const [nativeLabelled, fieldLabelled] = screen.getAllByRole('checkbox');
+    expect(nativeLabelled).not.toHaveAttribute('aria-labelledby');
+    expect(nativeLabelled).toHaveAccessibleName('lease.pdf');
+    expect(fieldLabelled).not.toHaveAttribute('aria-labelledby');
+    expect(fieldLabelled).toHaveAccessibleName('notes.txt');
+  });
+
+  it.each([{ ariaLabel: '' }, { ariaLabel: ' ' }, { ariaLabel: '\n\t ' }])(
+    'ignores a blank `aria-label` ($ariaLabel)',
+    async ({ ariaLabel }) => {
+      render(() => (
+        <>
+          <label>
+            <Checkbox.Root aria-label={ariaLabel} />
+            Native label
+          </label>
+          <Field.Root>
+            <Field.Label>
+              <Checkbox.Root aria-label={ariaLabel} />
+              Field label
+            </Field.Label>
+          </Field.Root>
+          <label for="blank-aria-label">Sibling label</label>
+          <Checkbox.Root id="blank-aria-label" aria-label={ariaLabel} />
+        </>
+      ));
+
+      const [nativeLabelled, fieldLabelled, siblingLabelled] = screen.getAllByRole('checkbox');
+      await waitFor(() => {
+        expect(nativeLabelled).toHaveAccessibleName('Native label');
+      });
+      expect(fieldLabelled).toHaveAccessibleName('Field label');
+      expect(siblingLabelled).toHaveAccessibleName('Sibling label');
+    },
+  );
+
+  describe.each([{ labelType: 'native' }, { labelType: 'Field.Label' }])(
+    'dynamic $labelType label',
+    ({ labelType }) => {
+      function setup(initial: { ariaLabel?: string; showLabel?: boolean }) {
+        const [ariaLabel, setAriaLabel] = createSignal(initial.ariaLabel);
+        const [showLabel, setShowLabel] = createSignal(initial.showLabel ?? true);
+        render(() => (
+          <Field.Root>
+            <Show when={showLabel()}>
+              {labelType === 'native' ? (
+                <label for="dynamic-label">Associated label</label>
+              ) : (
+                <Field.Label>Associated label</Field.Label>
+              )}
+            </Show>
+            <Checkbox.Root id="dynamic-label" aria-label={ariaLabel()} />
+          </Field.Root>
+        ));
+        flush();
+        return {
+          setProps(next: { ariaLabel?: string; showLabel?: boolean }) {
+            if ('ariaLabel' in next) {
+              setAriaLabel(next.ariaLabel);
+            }
+            if ('showLabel' in next) {
+              setShowLabel(next.showLabel!);
+            }
+            flush();
+          },
+        };
+      }
+
+      it('updates the accessible name when `aria-label` is added, cleared, or removed', () => {
+        const { setProps } = setup({});
+        const checkbox = screen.getByRole('checkbox');
+
+        expect(checkbox).toHaveAccessibleName('Associated label');
+
+        setProps({ ariaLabel: 'Custom name' });
+        expect(checkbox).toHaveAccessibleName('Custom name');
+
+        setProps({ ariaLabel: ' \n\t ' });
+        expect(checkbox).toHaveAccessibleName('Associated label');
+
+        setProps({ ariaLabel: 'Custom name' });
+        expect(checkbox).toHaveAccessibleName('Custom name');
+
+        setProps({ ariaLabel: undefined });
+        expect(checkbox).toHaveAccessibleName('Associated label');
+      });
+
+      // A plain `<label>` mounting elsewhere is a DOM-only association change, which the Solid
+      // port's `useAriaLabelledBy` fallback does not observe (it re-runs on reactive inputs only).
+      it.skipIf(labelType === 'native')(
+        'updates the accessible name when the associated label mounts and unmounts',
+        () => {
+          const { setProps } = setup({ showLabel: false });
+          const checkbox = screen.getByRole('checkbox');
+
+          expect(checkbox).toHaveAccessibleName('');
+
+          setProps({ showLabel: true });
+          expect(checkbox).toHaveAccessibleName('Associated label');
+
+          setProps({ showLabel: false });
+          expect(checkbox).toHaveAccessibleName('');
+          expect(checkbox).not.toHaveAttribute('aria-labelledby');
+
+          setProps({ ariaLabel: 'Custom name' });
+          expect(checkbox).toHaveAccessibleName('Custom name');
+
+          setProps({ showLabel: true, ariaLabel: 'Custom name' });
+          expect(checkbox).toHaveAccessibleName('Custom name');
+
+          setProps({ showLabel: false, ariaLabel: 'Custom name' });
+          expect(checkbox).toHaveAccessibleName('Custom name');
+
+          setProps({ showLabel: true, ariaLabel: undefined });
+          expect(checkbox).toHaveAccessibleName('Associated label');
+        },
+      );
+    },
+  );
+
+  describe('hidden input', () => {
+    it('grows to a 1px box when reported invalid', () => {
+      const { container } = render(() => <Checkbox.Root required />);
+      const input = container.querySelector<HTMLInputElement>('input[aria-hidden]')!;
+      input.setCustomValidity('Invalid');
+      expect(input.style.width).not.toBe('1px');
+
+      input.reportValidity();
+
+      expect(input.style.width).toBe('1px');
+      expect(input.style.height).toBe('1px');
     });
   });
 
