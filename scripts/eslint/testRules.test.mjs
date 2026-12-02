@@ -3,7 +3,9 @@
  * Run with `pnpm test:lint-rules` (Vitest doesn't collect `scripts/`). It also runs before ESLint in
  * `pnpm eslint` and `pnpm eslint:ci`, so CI's Linting job catches rule regressions.
  */
+import { fileURLToPath } from 'node:url';
 import { RuleTester } from 'eslint';
+import solidRules from './solidRules.mjs';
 import baseUiTestRules from './testRules.mjs';
 
 // RuleTester registers its cases through `describe`/`it` when a test framework provides them.
@@ -231,4 +233,54 @@ ruleTester.run('no-standalone-user-event-setup', rules['no-standalone-user-event
   ],
 });
 
-process.stdout.write('base-ui-test rules: all RuleTester cases passed.\n');
+const solidTester = new RuleTester({
+  languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
+});
+const filename = fileURLToPath(
+  new URL('../../packages/solid/src/menu/item/Example.tsx', import.meta.url),
+);
+const partImport = "import { Menu as M } from '..'; ";
+solidTester.run('no-element-render', solidRules.rules['no-element-render'], {
+  valid: [
+    { filename, code: `${partImport}<M.Item render="button" />;` },
+    { filename, code: `${partImport}<M.Item render={props => <button {...props} />} />;` },
+    { filename, code: `${partImport}function f(M) { return <M.Item render={<button />} />; }` },
+    { filename, code: "import { X } from 'other'; <X render={<button />} />;" },
+  ],
+  invalid: [
+    {
+      filename,
+      code: `${partImport}<M.Item render={<button />} />;`,
+      output: `${partImport}<M.Item render="button" />;`,
+      errors: [{ messageId: 'element' }],
+    },
+    ...[
+      '<button disabled />',
+      '<button>label</button>',
+      '<Custom />',
+      '<></>',
+      '/* keep */ <button />',
+    ].map((value) => ({
+      filename,
+      code: `import { Button } from '@base-ui/solid/button'; <Button render={${value}} />;`,
+      output: null,
+      errors: [{ messageId: 'element' }],
+    })),
+  ],
+});
+
+solidTester.run('no-setup-props-destructure', solidRules.rules['no-setup-props-destructure'], {
+  valid: [
+    'function Button(componentProps) { const disabled = () => componentProps.disabled; }',
+    'function Button(componentProps) { return () => { const { disabled } = componentProps; }; }',
+    'function helper(componentProps) { const { disabled } = componentProps; }',
+  ],
+  invalid: [
+    {
+      code: 'function Button(componentProps) { const { disabled = false, ...rest } = componentProps; }',
+      errors: [{ messageId: 'snapshot' }],
+    },
+  ],
+});
+
+process.stdout.write('Base UI lint rules: all RuleTester cases passed.\n');

@@ -10,6 +10,7 @@ import { defineConfig, globalIgnores } from 'eslint/config';
 import * as path from 'node:path';
 import { fileURLToPath } from 'url';
 import remarkConfig from './.remarkrc.mjs';
+import solidRules from './scripts/eslint/solidRules.mjs';
 import baseUiTestRules from './scripts/eslint/testRules.mjs';
 
 const filename = fileURLToPath(import.meta.url);
@@ -296,7 +297,10 @@ export default defineConfig(
   {
     name: 'Base UI Solid',
     files: ['packages/solid/**/*.{ts,tsx,mts}'],
+    plugins: { 'base-ui-solid': solidRules },
     rules: {
+      'base-ui-solid/no-element-render': 'error',
+      'base-ui-solid/no-setup-props-destructure': 'error',
       // Solid components run once; its reactive primitives are not React hooks.
       ...Object.fromEntries(
         baseConfig.flatMap((entry) =>

@@ -9,6 +9,37 @@ JSDoc), with the framework-specific parts translated using the rules below.
 Read `node_modules/solid-js/CHEATSHEET.md` before porting — Solid 2.0 differs from
 both React and Solid 1.x. The rules below are the project-specific decisions.
 
+## Deciding what to automate
+
+For a new port, run ESLint on the Solid files with `--fix` and inspect the diff against the
+React files. Two repository rules catch common mistakes in both components and test fixtures:
+
+- `base-ui-solid/no-element-render` recognizes JSX literals passed to `render` on imports
+  from the public Solid package or a relative component barrel. For an empty, attribute-free
+  common HTML tag it rewrites, for example, `render={<button />}` to `render="button"`.
+  With attributes, children, comments, or a custom element it reports the site for review.
+  Move ordinary attributes onto the part when their order and precedence are equivalent.
+  Check handlers, refs, spreads, and children against the upstream behavior before merging
+  them. Use a callback forwarding the supplied props when the element needs composition.
+- `base-ui-solid/no-setup-props-destructure` reports direct object destructuring of the
+  `componentProps` parameter at the top of a capitalized function declaration. Choose an
+  accessor for a value that must update, a getter for a forwarded prop, or an explicit
+  snapshot for initialization. The rule leaves the choice to the porter.
+
+For lifecycle code, decide from the dependency and verify the observable behavior:
+
+| When the upstream code depends on…                        | Solid translation                                                                                    | Regression check                                                                                          |
+| --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| A shared ref that may already point to a replacement      | Release the captured old element with `clearRef` (rule 53).                                          | Assign A, assign B, dispose A, and assert the ref still points to B. Then dispose B and assert it clears. |
+| DOM text, layout, or an attached element                  | Track the element and run the read after insertion (rules 15 and 51).                                | Start open or filtered before registration. Check the first visible result. For layout, use Chromium.     |
+| A descendant reading context during construction          | Create the JSX under the provider. Preserve lazy children when updating fixture props (rule 57).     | Supply different outer and inner values. Check the one observed on mount and after a prop update.         |
+| A write read by another handler before the reactive flush | Track the pending value synchronously where upstream does, and use a signal for rendering (rule 47). | Queue an update and supersede it in the same task. Assert the final rendered value.                       |
+| Hydration of a part with mount effects                    | Keep primitive creation order consistent across server and client (rule 56).                         | Inspect server-generated HTML, hydrate it, then interact with the hydrated node.                          |
+
+A syntax match alone cannot decide whether a focus listener should capture, a read should
+track, or a child should retain its DOM identity. Keep the upstream interaction and assertions
+as the acceptance test for those decisions.
+
 ## Ground rules
 
 1. **Components run once.** Never destructure `componentProps`. Use
