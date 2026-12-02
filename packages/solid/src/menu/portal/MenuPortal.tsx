@@ -4,7 +4,7 @@ import { type BaseUIComponentProps } from '../../internals/types';
 import { ownerVisuallyHidden } from '../../internals/constants';
 import { useMenuRootContext } from '../root/MenuRootContext';
 import { MenuPortalContext } from './MenuPortalContext';
-import { IsolatedFloatingPortalLite } from '../../utils/popups/portal/IsolatedFloatingPortalLite';
+import { FloatingPortalLite } from '../../utils/popups/portal/FloatingPortalLite';
 import { applyRef, type RefObject } from '../../solid-utils/refs';
 
 /**
@@ -39,16 +39,16 @@ export function MenuPortal(props: MenuPortal.Props): JSX.Element {
 
   // Deviations from React, dictated by the Solid port of the floating-ui layer: the committed
   // `FloatingPortal` livelocks when it sits under an element-less provider (see the notes in
-  // `IsolatedFloatingPortalLite`), so the hardened portal is used instead and the hidden
+  // `FloatingPortalLite`), so the hardened portal is used instead and the hidden
   // `aria-owns` owner — which `FloatingPortal` renders itself in React — is rendered here as an
   // always-mounted element whose attributes toggle with the open state. The portal element also
   // stays in the DOM while the menu is closed, with the open/close gate living inside its
   // children (see the note in `TooltipPortal`).
   return (
     <MenuPortalContext value={keepMounted}>
-      <IsolatedFloatingPortalLite {...portalProps} ref={portalRef}>
+      <FloatingPortalLite {...portalProps} ref={portalRef}>
         <Show when={shouldRender()}>{props.children}</Show>
-      </IsolatedFloatingPortalLite>
+      </FloatingPortalLite>
       <span
         role={open() ? portalOwnerRole : undefined}
         aria-owns={open() ? portalNode()?.id || undefined : undefined}

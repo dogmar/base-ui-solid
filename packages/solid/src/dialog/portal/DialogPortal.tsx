@@ -1,6 +1,6 @@
 import { omit, Show } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import { IsolatedFloatingPortalLite } from '../../utils/popups/portal/IsolatedFloatingPortalLite';
+import { FloatingPortalLite } from '../../utils/popups/portal/FloatingPortalLite';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useDialogRootContext } from '../root/DialogRootContext';
 import { DialogPortalContext } from './DialogPortalContext';
@@ -27,20 +27,20 @@ export function DialogPortal(props: DialogPortal.Props): JSX.Element {
 
   // Deviations from React, dictated by the Solid port of the floating-ui
   // layer: the committed `FloatingPortal` livelocks when it sits under an
-  // element-less provider (see the notes in `IsolatedFloatingPortalLite`), so
+  // element-less provider (see the notes in `FloatingPortalLite`), so
   // the hardened portal is used instead. The portal element also stays in the
   // DOM while the dialog is closed, with the open/close gate living inside its
   // children (see the note in `TooltipPortal`).
   return (
     <DialogPortalContext value={keepMounted}>
-      <IsolatedFloatingPortalLite {...portalProps}>
+      <FloatingPortalLite {...portalProps}>
         <Show when={shouldRender()}>
           <Show when={mounted() && modal() === true}>
             <InternalBackdrop ref={store.context.internalBackdropRef} inert={!open()} />
           </Show>
           {props.children}
         </Show>
-      </IsolatedFloatingPortalLite>
+      </FloatingPortalLite>
     </DialogPortalContext>
   );
 }

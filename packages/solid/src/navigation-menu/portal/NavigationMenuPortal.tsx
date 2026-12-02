@@ -3,7 +3,7 @@ import type { JSX } from '@solidjs/web';
 import { type BaseUIComponentProps } from '../../internals/types';
 import { useNavigationMenuRootContext } from '../root/NavigationMenuRootContext';
 import { NavigationMenuPortalContext } from './NavigationMenuPortalContext';
-import { IsolatedFloatingPortalLite } from '../../utils/popups/portal/IsolatedFloatingPortalLite';
+import { FloatingPortalLite } from '../../utils/popups/portal/FloatingPortalLite';
 import type { RefObject } from '../../solid-utils/refs';
 
 /**
@@ -27,9 +27,9 @@ export function NavigationMenuPortal(props: NavigationMenuPortal.Props): JSX.Ele
   // the menu is closed, instead of being removed with the whole portal.
   return (
     <NavigationMenuPortalContext value={keepMounted}>
-      <IsolatedFloatingPortalLite {...portalProps}>
+      <FloatingPortalLite {...portalProps}>
         <Show when={shouldRender()}>{props.children}</Show>
-      </IsolatedFloatingPortalLite>
+      </FloatingPortalLite>
     </NavigationMenuPortalContext>
   );
 }

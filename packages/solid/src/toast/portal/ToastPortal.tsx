@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web';
-import { IsolatedFloatingPortalLite } from '../../utils/popups/portal/IsolatedFloatingPortalLite';
+import { FloatingPortalLite } from '../../utils/popups/portal/FloatingPortalLite';
 import { type BaseUIComponentProps } from '../../internals/types';
 import type { RefObject } from '../../solid-utils/refs';
 
@@ -11,7 +11,7 @@ import type { RefObject } from '../../solid-utils/refs';
  * Documentation: [Base UI Toast](https://base-ui.com/react/components/toast)
  */
 export function ToastPortal(props: ToastPortal.Props): JSX.Element {
-  return <IsolatedFloatingPortalLite {...props} />;
+  return <FloatingPortalLite {...props} />;
 }
 
 export interface ToastPortalState {}

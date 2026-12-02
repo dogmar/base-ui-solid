@@ -484,13 +484,8 @@ describe('<Form />', () => {
     expect(validateSpy).toHaveBeenCalledTimes(1);
     expect(validateSpy.mock.lastCall?.[0]).toBe('abcd');
     // The form error was cleared by the change, but the field failed its own
-    // validation, so it stays invalid and the error message remains rendered.
-    // NOTE: the React test also asserts the message text swaps from
-    // 'submit error' to 'field error'. A mounted <Field.Error> currently never
-    // updates its rendered message text in the Solid port (its internal
-    // `children` getter resolves to a plain string that `createStableChildren`
-    // caches permanently), so the text swap is not asserted here.
+    // validation, so it stays invalid and the message swaps to the field's error.
     expect(input).toHaveAttribute('aria-invalid', 'true');
-    expect(screen.getByTestId('name-error')).toBeInTheDocument();
+    expect(screen.getByTestId('name-error')).toHaveTextContent('field error');
   });
 });

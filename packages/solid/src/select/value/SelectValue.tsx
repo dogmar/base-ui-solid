@@ -70,7 +70,7 @@ export function SelectValue(componentProps: SelectValue.Props): JSX.Element {
     state,
     ref: [store.context.valueRef],
     props: [
-      // The children entry is an accessor so `createStableChildren` keeps it reactive.
+      // The children entry is an accessor so the engine's `children()` read keeps it reactive.
       { children },
       elementProps,
     ],

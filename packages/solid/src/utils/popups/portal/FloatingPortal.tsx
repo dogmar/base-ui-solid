@@ -210,7 +210,7 @@ export function useFloatingPortalNode(
  * provider. Its focus-guard section exposes live accessors that the provider's
  * children resolution subscribes to, and each flip re-creates the whole portal
  * (unbounded remount loop). Portal parts that provide their own context render
- * `IsolatedFloatingPortalLite` instead and emit the aria-owns owner span
+ * `FloatingPortalLite` instead and emit the aria-owns owner span
  * themselves (see MenuPortal).
  * @internal
  */
