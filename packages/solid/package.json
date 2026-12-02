@@ -32,7 +32,8 @@
   },
   "scripts": {
     "typescript": "tsc -p tsconfig.json",
-    "test": "vitest"
+    "test": "vitest",
+    "test:ssr": "vitest --config vitest.ssr.config.mts"
   },
   "dependencies": {
     "@floating-ui/dom": "^1.7.4",

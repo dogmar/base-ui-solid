@@ -12,6 +12,7 @@ import { isFocusVisible } from '../utils/focusVisible';
 import { visuallyHidden } from '../../solid-utils/visuallyHidden';
 import { useTimeout } from '../../solid-utils/timers';
 import { IsolateChildren } from '../../solid-utils/isolateChildren';
+import { createTextAnchor } from '../../solid-utils/textAnchor';
 import * as ToastViewportCssVars from './ToastViewportCssVars';
 
 /**
@@ -308,8 +309,8 @@ export function ToastViewport(componentProps: ToastViewport.Props): JSX.Element 
   // already holds focus (e.g. moved there by a consumer `onFocus` during F6) would then lose it.
   // Identity-stable empty text nodes around the children keep them in place while the guards
   // toggle.
-  const childrenStartAnchor = document.createTextNode('');
-  const childrenEndAnchor = document.createTextNode('');
+  const childrenStartAnchor = createTextAnchor();
+  const childrenEndAnchor = createTextAnchor();
 
   const element = useRenderElement('div', componentProps, {
     ref: [componentProps.ref, store.setViewport],

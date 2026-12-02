@@ -1,4 +1,5 @@
 import { createRenderEffect, createSignal, type Accessor } from 'solid-js';
+import { isServer } from '@solidjs/web';
 import { NOOP } from '../../internals/noop';
 import type { ImageLoadingStatus } from '../root/AvatarRoot';
 
@@ -32,7 +33,9 @@ export function useImageLoadingStatus(
       referrerPolicy: options.referrerpolicy,
     }),
     (current) => {
-      if (!current.enabled) {
+      // React loads the image in `useIsoLayoutEffect`, which never runs on the server. Solid
+      // render effects do, so skip it there: the status stays `idle` and the fallback renders.
+      if (isServer || !current.enabled) {
         return NOOP;
       }
 

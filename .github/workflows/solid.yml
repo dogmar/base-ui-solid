@@ -42,3 +42,6 @@ jobs:
       - name: Test
         working-directory: packages/solid
         run: pnpm exec vitest run --maxWorkers=2
+      - name: Server-render tests
+        working-directory: packages/solid
+        run: pnpm exec vitest run --config vitest.ssr.config.mts
