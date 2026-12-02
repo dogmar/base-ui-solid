@@ -17,3 +17,7 @@ export { SelectScrollUpArrow as ScrollUpArrow } from './scroll-up-arrow/SelectSc
 export { SelectGroup as Group } from './group/SelectGroup';
 export { SelectGroupLabel as GroupLabel } from './group-label/SelectGroupLabel';
 export { SelectSeparator as Separator } from './separator/SelectSeparator';
+
+// Filtering. `Select.FilterProvider`, `Select.Input`, `Select.Clear` and `Select.Empty` are not
+// ported yet (they depend on the filter-dropdown engine).
+export { getFilter as useFilter } from '../internals/filter';
