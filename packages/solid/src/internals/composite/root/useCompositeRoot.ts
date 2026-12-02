@@ -23,7 +23,7 @@ import {
 import { ACTIVE_COMPOSITE_ITEM } from '../constants';
 import type { CompositeMetadata } from '../list/CompositeList';
 import type { HTMLProps } from '../../types';
-import { getTarget } from '../../../floating-ui-react/utils';
+import { getTarget } from '../../../base-utils/shadowDom';
 import { applyRef, createRef, type Ref, type RefCallback } from '../../../solid-utils/refs';
 import type { CompositeGridNavigator } from './gridNavigation';
 

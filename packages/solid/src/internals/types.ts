@@ -35,12 +35,6 @@ export interface FloatingUIOpenChangeDetails {
   open: boolean;
   reason: string;
   nativeEvent: Event;
-  /**
-   * Whether the change came from a nested floating element.
-   * Only the legacy floating-ui-react layer sets it; the popup-store system reads nesting from
-   * the popup tree instead.
-   */
-  nested?: boolean | undefined;
   triggerElement?: Element | undefined;
 }
 
