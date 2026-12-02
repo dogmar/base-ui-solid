@@ -1,25 +1,25 @@
 import { createMemo, onCleanup, untrack, type Accessor } from 'solid-js';
-import { Dynamic, type JSX } from '@solidjs/web';
-import { spread, insert } from '@solidjs/web';
-import { createStableChildren } from '../solid-utils/stableChildren';
-import { mergeObjects } from '../base-utils/mergeObjects';
+import { Dynamic, insert, spread, type JSX } from '@solidjs/web';
 import { warn } from '../base-utils/warn';
 import { EMPTY_OBJECT } from '../base-utils/empty';
 import type { BaseUIComponentProps, ComponentRenderFn, HTMLProps, WithBaseUIEvent } from './types';
-import { getStateAttributesProps, type StateAttributesMapping } from './getStateAttributesProps';
+import type { StateAttributesMapping } from './getStateAttributesProps';
 import { resolveClassName } from '../utils/resolveClassName';
 import { resolveStyle } from '../utils/resolveStyle';
-import { mergeProps, mergePropsN, mergeSolidClasses, mergeStyles } from '../merge-props';
+import { isEventHandler, mergeSolidClasses, mergeStyles } from '../merge-props/mergeProps';
 import { applyRef, type Ref, type RefInput } from '../solid-utils/refs';
+import { createPropsChain, createView } from './propsChain';
+import { createStableChildren } from '../solid-utils/stableChildren';
 
 type IntrinsicTagName = keyof JSX.IntrinsicElements;
 
 /**
  * Renders a Base UI element. Solid port of the React `useRenderElement`.
  *
- * Unlike the React version, this runs once per component instance and returns
- * reactive JSX. Prop objects passed via `params.props` should use getters for
- * reactive values so that the merged output tracks them.
+ * Runs once per component instance and returns reactive JSX. Nothing is merged eagerly: the
+ * element's props are a lazy view in which each key resolves on read, so a change re-reads only
+ * the keys that depend on it, the element is never re-created, and `children` is read once.
+ * Prop objects passed via `params.props` should use getters for reactive values.
  *
  * @param element The default HTML element to render. Can be overridden by the `render` prop.
  * @param componentProps The component's own props; `render`, `className`, `class` and `style` are used here.
@@ -43,52 +43,96 @@ export function useRenderElement<
     return enabledParam !== false;
   };
 
-  // The fully merged spreadable props, minus refs. Recomputed whenever any
-  // reactive dependency (state, component props, prop-object getters) changes.
-  const outProps: Accessor<Record<string, any>> = createMemo(() => {
-    if (!enabled()) {
-      return EMPTY_OBJECT as Record<string, any>;
+  const stateAttributes = createStateAttributes(state, params.stateAttributesMapping, () => {
+    if (process.env.NODE_ENV !== 'production' && params.state != null && params.state !== state) {
+      warn(
+        'A component replaced the `state` object it passes to `useRenderElement`.',
+        'The state object must be created once per component and keep the same identity,',
+        'with getters for reactive values; the replacement is ignored.',
+      );
     }
-
-    const stateProps = getStateAttributesProps(state, params.stateAttributesMapping);
-    const resolvedProps = params.props
-      ? resolveRenderFunctionProps(hideChildrenEntries(params.props))
-      : undefined;
-
-    // Ensure the result is always a new mutable object, never EMPTY_OBJECT.
-    const merged: Record<string, any> = mergeObjects(stateProps, resolvedProps) ?? {};
-
-    // `children` must never flow through this reactive memo: re-reading the
-    // children getter on every prop change would re-create the entire child
-    // subtree. It is routed separately through `stableChildren` below.
-    delete merged.children;
-
-    if (element === 'button' && merged.type === undefined) {
-      merged.type = 'button';
-    }
-    if (element === 'img' && merged.alt === undefined) {
-      merged.alt = '';
-    }
-
-    const className = resolveClassName(componentProps.className, state);
-    if (className !== undefined) {
-      merged.class = mergeSolidClasses(merged.class, className);
-    }
-    if (componentProps.class !== undefined) {
-      merged.class = mergeSolidClasses(merged.class, componentProps.class);
-    }
-
-    const style = resolveStyle(componentProps.style, state);
-    if (style !== undefined) {
-      merged.style = mergeStyles(merged.style, style);
-    }
-
-    return merged;
   });
+  const chain = createPropsChain(params.props);
+
+  // State `data-*` attributes first, then the props chain, as in `{ ...stateProps, ...props }`.
+  function getMerged(key: string) {
+    return chain.has(key) ? chain.get(key) : stateAttributes.get(key);
+  }
+
+  function resolveElementProp(key: string) {
+    switch (key) {
+      case 'class': {
+        let value = getMerged('class');
+        const className = resolveClassName(componentProps.className, state);
+        if (className !== undefined) {
+          value = mergeSolidClasses(value, className);
+        }
+        if (componentProps.class !== undefined) {
+          value = mergeSolidClasses(value, componentProps.class);
+        }
+        return value;
+      }
+      case 'style': {
+        const style = resolveStyle(componentProps.style, state);
+        const value = getMerged('style');
+        return style === undefined ? value : mergeStyles(value, style);
+      }
+      case 'type': {
+        const value = getMerged('type');
+        return element === 'button' && value === undefined ? 'button' : value;
+      }
+      case 'alt': {
+        const value = getMerged('alt');
+        return element === 'img' && value === undefined ? '' : value;
+      }
+      default: {
+        const value = getMerged(key);
+        // Handlers get a stable identity that resolves the current chain when the event fires.
+        // Delegated events then skip the write when the spread re-runs; Solid re-attaches
+        // non-delegated listeners on every spread run regardless (it compares against its own
+        // wrapper), so this does not stop that churn.
+        return isEventHandler(key, value) && value !== undefined ? getDispatcher(key) : value;
+      }
+    }
+  }
+
+  function elementPropKeys() {
+    const keys = new Set([...stateAttributes.keys(), ...chain.keys()]);
+    keys.delete('ref');
+    if (
+      resolveClassName(componentProps.className, state) !== undefined ||
+      componentProps.class !== undefined
+    ) {
+      keys.add('class');
+    }
+    if (resolveStyle(componentProps.style, state) !== undefined) {
+      keys.add('style');
+    }
+    if (element === 'button') {
+      keys.add('type');
+    }
+    if (element === 'img') {
+      keys.add('alt');
+    }
+    return keys;
+  }
+
+  const dispatchers = new Map<string, (...args: unknown[]) => unknown>();
+  function getDispatcher(key: string) {
+    let dispatcher = dispatchers.get(key);
+    if (!dispatcher) {
+      dispatcher = (...args: unknown[]) => {
+        const handler = untrack(() => getMerged(key));
+        return typeof handler === 'function' ? handler(...args) : undefined;
+      };
+      dispatchers.set(key, dispatcher);
+    }
+    return dispatcher;
+  }
 
   const composedRef = (el: RenderedElementType | null) => {
     // The ref present in the merged props (from internal prop objects).
-    const innerRef = untrack(() => outProps().ref) as Ref<RenderedElementType> | undefined;
+    const innerRef = untrack(() => chain.get('ref')) as Ref<RenderedElementType> | undefined;
     applyRef(innerRef, el);
     applyRef(params.ref, el);
     applyRef(componentProps.ref, el);
@@ -98,187 +142,141 @@ export function useRenderElement<
     composedRef(null);
   });
 
-  // Children are kept out of the reactive merged props (see hideChildrenEntries)
-  // and evaluated once with per-child isolation.
-  const childrenReader = readChildren(params.props);
-  const stableChildren = childrenReader ? createStableChildren(childrenReader) : undefined;
+  // Read once, under this component's owner, with each top-level function child in its own memo.
+  // Solid resolves an array of function children in one computation and re-invokes all of them
+  // when any one changes, so without per-child memos a toggling sibling (a focus guard) would
+  // re-create the others or re-insert their nodes, losing focus. The memos also make a render
+  // function that reads `props.children` twice get the same nodes.
+  const childrenEntry = chain.childrenEntry;
+  const resolvedChildren = childrenEntry
+    ? createStableChildren(() => childrenEntry.children)
+    : undefined;
 
-  // A stable reactive view over the merged props, with the composed ref.
-  // Property reads track the memo; spreading it in JSX stays reactive.
-  const propsProxy = createPropsProxy(outProps, composedRef, stableChildren);
-
-  // Spread source for JSX: a call expression keeps the compiled spread reactive.
-  const spreadableProps = createMemo(() => {
-    const merged: Record<string, any> = { ...outProps() };
-    merged.ref = composedRef;
-    return merged;
+  // The props a render function (or the default element) spreads: the element props plus the
+  // composed ref and the children.
+  const renderProps = createView({
+    keys: () => {
+      const keys = elementPropKeys();
+      keys.add('ref');
+      if (resolvedChildren) {
+        keys.add('children');
+      }
+      return keys;
+    },
+    get: (key) => {
+      if (key === 'ref') {
+        return composedRef;
+      }
+      if (key === 'children') {
+        return resolvedChildren?.();
+      }
+      return resolveElementProp(key);
+    },
   });
 
-  // The rendered element is memoized so re-invocations of the returned thunk
-  // (Solid re-resolves all function children of an insertion point when any
-  // sibling's resolved value changes) hand back the same DOM element instead
-  // of re-creating the subtree.
-  return (
-    <>
-      {
-        createMemo(() => {
-          if (!enabled()) {
-            return null;
-          }
+  // Tracks only `enabled` and the `render` prop; everything else updates through the spread, so
+  // the element is created once.
+  return createMemo(() => {
+    if (!enabled()) {
+      return null;
+    }
 
-          const renderProp = componentProps.render;
+    const renderProp = componentProps.render;
 
-          if (renderProp) {
-            return evaluateRenderProp(renderProp, propsProxy, state, composedRef, stableChildren);
-          }
-
-          if (typeof element === 'string') {
-            return (
-              <Dynamic component={element as IntrinsicTagName} {...spreadableProps()}>
-                {stableChildren?.()}
-              </Dynamic>
-            );
-          }
-
-          // Unreachable, but the typings on `useRenderElement` need to be reworked
-          // to annotate it correctly.
-          throw new Error('Base UI: Render element or function are not defined.');
-        }) as unknown as JSX.Element
+    return untrack(() => {
+      if (renderProp) {
+        return evaluateRenderProp(renderProp, renderProps, state, composedRef, resolvedChildren);
       }
-    </>
-  );
-}
 
-function resolveRenderFunctionProps(
-  props: NonNullable<UseRenderElementParameters<any, any, any>['props']>,
-): HTMLProps {
-  if (Array.isArray(props)) {
-    return mergePropsN(props);
-  }
+      if (typeof element === 'string') {
+        // `component` comes after the spread so `Dynamic` finds it without asking `renderProps`
+        // for its keys inside its own memo, which would re-create the element on key changes.
+        return <Dynamic {...renderProps} component={element as IntrinsicTagName} />;
+      }
 
-  return mergeProps(undefined, props);
-}
-
-const CHILDREN_HIDING_TRAPS: ProxyHandler<Record<string, any>> = {
-  get: (target, key) => (key === 'children' ? undefined : Reflect.get(target, key)),
-  has: (target, key) => (key === 'children' ? false : Reflect.has(target, key)),
-  ownKeys: (target) => Reflect.ownKeys(target).filter((key) => key !== 'children'),
-  getOwnPropertyDescriptor: (target, key) =>
-    key === 'children' ? undefined : Reflect.getOwnPropertyDescriptor(target, key),
-};
-
-/**
- * Wraps object prop entries so merging never evaluates their `children`
- * getters — evaluating them inside the reactive merged-props memo would
- * re-create the whole child subtree on every prop change.
- */
-function hideChildrenEntries(
-  props: NonNullable<UseRenderElementParameters<any, any, any>['props']>,
-): NonNullable<UseRenderElementParameters<any, any, any>['props']> {
-  const hide = (entry: any) => {
-    if (!entry || typeof entry === 'function' || !('children' in entry)) {
-      return entry;
-    }
-    return new Proxy(entry, CHILDREN_HIDING_TRAPS);
-  };
-  return Array.isArray(props) ? (props.map(hide) as any) : hide(props);
+      // Unreachable, but the typings on `useRenderElement` need to be reworked
+      // to annotate it correctly.
+      throw new Error('Base UI: Render element or function are not defined.');
+    });
+  }) as unknown as JSX.Element;
 }
 
 /**
- * Finds the rightmost object entry providing `children` and returns a lazy
- * reader for it, matching the React merge's rightmost-wins semantics.
+ * The `data-*` attributes derived from `state`, one memo per state key, so a state change
+ * recomputes only that key's attributes.
  */
-function readChildren(
-  props: UseRenderElementParameters<any, any, any>['props'],
-): (() => any) | undefined {
-  const entries = Array.isArray(props) ? props : [props];
-  for (let i = entries.length - 1; i >= 0; i -= 1) {
-    const entry = entries[i];
-    if (entry && typeof entry !== 'function' && 'children' in entry) {
-      return () => (entry as Record<string, any>).children;
-    }
-  }
-  return undefined;
-}
+function createStateAttributes<State extends Record<string, any>>(
+  state: State,
+  mapping: StateAttributesMapping<State> | undefined,
+  onCompute: () => void,
+) {
+  const records: Array<Accessor<Record<string, string>>> = [];
 
-function createPropsProxy(
-  outProps: Accessor<Record<string, any>>,
-  composedRef: (el: any) => void,
-  stableChildren: Accessor<JSX.Element> | undefined,
-): Record<string, any> {
-  // Structural traps (has/ownKeys/descriptors) are untracked: Solid's spread
-  // and merge helpers enumerate keys inside render computations, and tracking
-  // the whole memo there would subscribe the entire element to every merged
-  // prop change. Value reads through `get` stay tracked.
-  return new Proxy(
-    {},
-    {
-      get(_target, key) {
-        if (key === 'ref') {
-          return composedRef;
+  /* eslint-disable-next-line guard-for-in */
+  for (const key in state) {
+    records.push(
+      createMemo(() => {
+        onCompute();
+        const value = state[key];
+
+        if (mapping?.hasOwnProperty(key)) {
+          return mapping[key]!(value) ?? EMPTY_ATTRIBUTES;
         }
-        if (key === 'children') {
-          return stableChildren?.();
+        if (value === true) {
+          return { [`data-${key.toLowerCase()}`]: '' };
         }
-        return outProps()[key as string];
-      },
-      has(_target, key) {
-        if (key === 'ref') {
-          return true;
+        if (value) {
+          return { [`data-${key.toLowerCase()}`]: value.toString() };
         }
-        if (key === 'children') {
-          return stableChildren !== undefined;
+        return EMPTY_ATTRIBUTES;
+      }),
+    );
+  }
+
+  return {
+    keys() {
+      const keys = new Set<string>();
+      for (const record of records) {
+        for (const key of Object.keys(record())) {
+          keys.add(key);
         }
-        return untrack(() => key in outProps());
-      },
-      ownKeys() {
-        const keys = untrack(() => Reflect.ownKeys(outProps())).filter(
-          (key) => key !== 'ref' && key !== 'children',
-        );
-        keys.push('ref');
-        if (stableChildren !== undefined) {
-          keys.push('children');
-        }
-        return keys;
-      },
-      getOwnPropertyDescriptor(_target, key) {
-        if (key === 'ref') {
-          return { configurable: true, enumerable: true, value: composedRef };
-        }
-        if (key === 'children') {
-          return stableChildren === undefined
-            ? undefined
-            : { configurable: true, enumerable: true, get: stableChildren };
-        }
-        const descriptor = untrack(() => Reflect.getOwnPropertyDescriptor(outProps(), key));
-        if (descriptor) {
-          descriptor.configurable = true;
-        }
-        return descriptor;
-      },
+      }
+      return keys;
     },
-  );
+    get(key: string) {
+      // Later state keys win, as with `Object.assign`.
+      for (let i = records.length - 1; i >= 0; i -= 1) {
+        const record = records[i]();
+        if (key in record) {
+          return record[key];
+        }
+      }
+      return undefined;
+    },
+  };
 }
+
+const EMPTY_ATTRIBUTES: Record<string, string> = {};
 
 function evaluateRenderProp<State>(
   render: NonNullable<UseRenderElementComponentProps<State>['render']>,
-  propsProxy: Record<string, any>,
+  renderProps: Record<string, any>,
   state: State,
   composedRef: (el: any) => void,
-  stableChildren: Accessor<JSX.Element> | undefined,
+  resolvedChildren: Accessor<JSX.Element> | undefined,
 ): JSX.Element {
   if (typeof render === 'function') {
     if (process.env.NODE_ENV !== 'production') {
       warnIfRenderPropLooksLikeComponent(render as { name: string });
     }
-    return (render as ComponentRenderFn<any, State>)(propsProxy, state);
+    return (render as ComponentRenderFn<any, State>)(renderProps, state);
   }
 
-  if (render instanceof Element) {
+  if (typeof Element !== 'undefined' && render instanceof Element) {
     // A plain DOM element created by JSX: spread the merged props onto it,
     // preserving any class it already carries.
     const initialClass = render.getAttribute('class') ?? undefined;
-    const elementProxy = new Proxy(propsProxy, {
+    const elementProps = new Proxy(renderProps, {
       get(target, key) {
         const value = Reflect.get(target, key);
         if (key === 'class') {
@@ -287,12 +285,12 @@ function evaluateRenderProp<State>(
         return value;
       },
     });
-    spread(render, elementProxy, true);
+    spread(render, elementProps, true);
     // Mirror React's cloneElement semantics: the component's children replace
     // the render element's own children when provided.
-    if (stableChildren !== undefined) {
+    if (resolvedChildren !== undefined) {
       render.textContent = '';
-      insert(render, stableChildren);
+      insert(render, resolvedChildren);
     }
     composedRef(render);
     return render as unknown as JSX.Element;
@@ -343,7 +341,7 @@ function warnIfRenderPropLooksLikeComponent(renderFn: { name: string }) {
 
 /**
  * An object entry of `params.props`. Besides `BaseUIEvent` handlers, its
- * `children` may be an accessor: the stable-children machinery memoizes it,
+ * `children` may be an accessor: the engine reads it once through `children()`,
  * keeping the rendered children reactive.
  */
 type ElementPropsInput<TagName> = (TagName extends keyof JSX.IntrinsicElements

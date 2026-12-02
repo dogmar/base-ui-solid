@@ -168,7 +168,7 @@ function mutablyMergeInto(mergedProps: Record<string, any>, externalProps: AnyPr
   return mergedProps;
 }
 
-function isEventHandler(key: string, value: unknown) {
+export function isEventHandler(key: string, value: unknown) {
   // This approach is more efficient than using a regex.
   const code0 = key.charCodeAt(0);
   const code1 = key.charCodeAt(1);
@@ -186,7 +186,7 @@ function isPropsGetter(inputProps: InputProps): inputProps is (props: HTMLProps)
   return typeof inputProps === 'function';
 }
 
-function mergeEventHandlers(ourHandler: Function | undefined, theirHandler: Function | undefined) {
+export function mergeEventHandlers(ourHandler: Function | undefined, theirHandler: Function | undefined) {
   if (!theirHandler) {
     return ourHandler;
   }
@@ -217,7 +217,7 @@ function mergeEventHandlers(ourHandler: Function | undefined, theirHandler: Func
   };
 }
 
-function wrapEventHandler(handler: Function | undefined) {
+export function wrapEventHandler(handler: Function | undefined) {
   if (!handler) {
     return handler;
   }
