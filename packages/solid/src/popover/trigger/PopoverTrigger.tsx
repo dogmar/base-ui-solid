@@ -210,7 +210,6 @@ function PopoverTriggerImpl<Payload>(
     stateAttributesMapping,
   });
 
-
   // Isolated so re-resolutions of surrounding insertion scopes (the focus guards
   // toggling in the same fragment) cannot re-create the trigger element, which
   // would churn trigger registration.

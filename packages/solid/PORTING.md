@@ -310,3 +310,10 @@ Study these before porting anything:
     wraps a function default in a constant compute (`() => defaultProp`); do the same in any
     hand-rolled signal seeded from arbitrary user data, and keep committing such values through
     the updater form.
+45. **Don't toggle nodes on both sides of a lone child in one update.** When one insertion point
+    renders `[a, child, b]` and `a` and `b` change in the same flush (e.g. two conditional focus
+    guards around the children), Solid's array reconciliation `replaceChild`s the lone `child`
+    out and re-inserts it. The node keeps its identity, but a focused descendant silently loses
+    focus (no `focusout`) — React's keyed reconciliation never moves it. Keep identity-stable
+    anchors (e.g. empty text nodes created once) around such children, as `ToastViewport` does,
+    or render the toggling nodes at separate insertion points.

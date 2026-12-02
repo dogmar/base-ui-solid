@@ -1,6 +1,6 @@
 /* eslint-disable react/jsx-fragments */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { createSignal, flush } from 'solid-js';
+import { createSignal, flush, For } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
@@ -288,7 +288,9 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
         expect(screen.queryByRole('menuitem', { name: 'Rename' })).toBe(null);
       });
 
-      await user.click(screen.getByLabelText('Clear filter'));
+      input.blur();
+      expect(input).not.toHaveFocus();
+      fireEvent.click(screen.getByLabelText('Clear filter'));
       await flushMicrotasks();
 
       expect(input).toHaveValue('');
@@ -415,6 +417,88 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
       await flushMicrotasks();
 
       expect(screen.getAllByRole('menuitem')).toHaveLength(2);
+    });
+  });
+
+  describe('prop: filter with null', () => {
+    function ServerResults(props: { items: () => string[]; autoHighlight?: boolean }) {
+      return (
+        <FilterMenu
+          providerProps={{ filter: null, autoHighlight: props.autoHighlight }}
+          rootProps={{ defaultOpen: true }}
+        >
+          <For each={props.items()}>{(item) => <Menu.Item>{item}</Menu.Item>}</For>
+        </FilterMenu>
+      );
+    }
+
+    it('clears a stale highlight when the item set changes', async () => {
+      const user = userEvent.setup();
+      const [items, setItems] = createSignal(['A', 'B', 'C']);
+      render(() => <ServerResults items={items} />);
+      await flushMicrotasks();
+
+      const input = screen.getByRole('searchbox', { name: 'Filter actions' });
+      fireEvent.input(input, { target: { value: 'q' } });
+      await flushMicrotasks();
+      await waitFor(() => {
+        expect(input).toHaveFocus();
+      });
+      await user.keyboard('[ArrowDown][ArrowDown][ArrowDown]');
+      await flushMicrotasks();
+
+      await waitFor(() => {
+        expect(input).toHaveAttribute(
+          'aria-activedescendant',
+          screen.getByRole('menuitem', { name: 'C' }).id,
+        );
+      });
+
+      // Results swap under the highlight. Leaving `activeIndex` alone would point the cursor at
+      // whatever moved into that slot, and Enter would run an item the user never chose.
+      setItems(['X', 'Y', 'Z']);
+      await flushMicrotasks();
+
+      await waitFor(() => {
+        expect(input).not.toHaveAttribute('aria-activedescendant');
+      });
+    });
+
+    it('keeps autoHighlight seeding the first item', async () => {
+      const [items, setItems] = createSignal(['A', 'B']);
+      render(() => <ServerResults items={items} autoHighlight />);
+      await flushMicrotasks();
+      const input = screen.getByRole('searchbox', { name: 'Filter actions' });
+      expect(input).not.toHaveAttribute('aria-activedescendant');
+
+      // The consumer owns matching, so the rendered set never changes here. Seeding must still
+      // follow the query.
+      fireEvent.input(input, { target: { value: 'q' } });
+      await flushMicrotasks();
+
+      await waitFor(() => {
+        expect(input).toHaveAttribute(
+          'aria-activedescendant',
+          screen.getByRole('menuitem', { name: 'A' }).id,
+        );
+      });
+
+      // A query that matches nothing, then results returning, must seed again rather than leave
+      // the list unhighlighted.
+      setItems([]);
+      await flushMicrotasks();
+      await waitFor(() => {
+        expect(input).not.toHaveAttribute('aria-activedescendant');
+      });
+
+      setItems(['X', 'Y']);
+      await flushMicrotasks();
+      await waitFor(() => {
+        expect(input).toHaveAttribute(
+          'aria-activedescendant',
+          screen.getByRole('menuitem', { name: 'X' }).id,
+        );
+      });
     });
   });
 

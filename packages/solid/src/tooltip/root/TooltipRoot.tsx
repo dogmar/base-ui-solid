@@ -282,9 +282,8 @@ function TooltipInteractions<Payload>(props: {
   // inactive trigger props can never differ. `useClientPoint` has no floating-side props.
   // Memoized (like the React version's `useMemo`) so the synced store values keep a stable
   // identity between changes of the underlying hook outputs (PORTING.md rule 33).
-  const triggerProps = createMemo(
-    (): HTMLProps =>
-      props.enabled ? mergeProps(clientPoint.reference, dismiss.reference) : EMPTY_OBJECT,
+  const triggerProps = createMemo((): HTMLProps =>
+    props.enabled ? mergeProps(clientPoint.reference, dismiss.reference) : EMPTY_OBJECT,
   );
   usePopupInteractionProps(store, {
     get activeTriggerProps() {

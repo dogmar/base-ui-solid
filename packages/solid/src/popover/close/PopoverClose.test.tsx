@@ -172,28 +172,31 @@ describe.skipIf(!isJSDOM)('<Popover.Close />', () => {
   it.each([
     { name: 'true', modal: true as const },
     { name: 'trap-focus', modal: 'trap-focus' as const },
-  ])('enables modal focus management when `modal=$name` and close is rendered', async ({ modal }) => {
-    render(() => (
-      <div>
-        <button data-testid="outside">Outside</button>
-        <Popover.Root defaultOpen modal={modal}>
-          <Popover.Trigger>Trigger</Popover.Trigger>
-          <Popover.Portal>
-            <Popover.Positioner>
-              <Popover.Popup>
-                <Popover.Close aria-label="Close popover" />
-              </Popover.Popup>
-            </Popover.Positioner>
-          </Popover.Portal>
-        </Popover.Root>
-      </div>
-    ));
-    await settle();
+  ])(
+    'enables modal focus management when `modal=$name` and close is rendered',
+    async ({ modal }) => {
+      render(() => (
+        <div>
+          <button data-testid="outside">Outside</button>
+          <Popover.Root defaultOpen modal={modal}>
+            <Popover.Trigger>Trigger</Popover.Trigger>
+            <Popover.Portal>
+              <Popover.Positioner>
+                <Popover.Popup>
+                  <Popover.Close aria-label="Close popover" />
+                </Popover.Popup>
+              </Popover.Positioner>
+            </Popover.Portal>
+          </Popover.Root>
+        </div>
+      ));
+      await settle();
 
-    await waitFor(() => {
-      expect(isElementOrAncestorInert(screen.getByTestId('outside'))).toBe(true);
-    });
-  });
+      await waitFor(() => {
+        expect(isElementOrAncestorInert(screen.getByTestId('outside'))).toBe(true);
+      });
+    },
+  );
 
   it('does not enable modal focus management when close is not rendered', async () => {
     render(() => (
