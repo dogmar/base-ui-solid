@@ -1,4 +1,4 @@
-import { createMemo } from 'solid-js';
+import { children, createMemo } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { useComboboxInputValueContext } from '../../combobox/root/ComboboxRootContext';
 
@@ -11,13 +11,19 @@ import { useComboboxInputValueContext } from '../../combobox/root/ComboboxRootCo
 export function AutocompleteValue(props: AutocompleteValue.Props): JSX.Element {
   const inputValue = useComboboxInputValueContext();
 
+  // Resolved once, like `Combobox.Value` and `Select.Value`: each read of the children getter
+  // builds new nodes, so the memo below must not read it again whenever it re-runs. A render
+  // function stays a function (`children()` only calls zero-argument functions). `children()` is
+  // typed for JSX; it passes a render function through.
+  const childrenProp = children(() => props.children as unknown as JSX.Element);
+
   const returnValue = createMemo((): JSX.Element => {
-    const children = props.children;
-    if (typeof children === 'function') {
-      return children(String(inputValue()));
+    const resolvedChildren = childrenProp() as unknown;
+    if (typeof resolvedChildren === 'function') {
+      return resolvedChildren(String(inputValue()));
     }
-    if (children != null) {
-      return children;
+    if (resolvedChildren != null) {
+      return resolvedChildren as JSX.Element;
     }
     return inputValue() as JSX.Element;
   });
