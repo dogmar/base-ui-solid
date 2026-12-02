@@ -260,6 +260,11 @@ export function MenuPositioner(componentProps: MenuPositioner.Props): JSX.Elemen
     },
   );
 
+  // The parent node id a close reports is the one the open session had: the selector resolves the
+  // trigger-provided parent only while the popup is mounted, and in the Solid port a close and its
+  // unmount can land in the same flush, so a live read at emit time would report `null` for a
+  // detached-trigger menu and its ancestors would never hear about the close.
+  let openSessionParentNodeId: string | null = null;
   createEffect(
     () => ({
       tree: floatingTreeRoot(),
@@ -268,12 +273,18 @@ export function MenuPositioner(componentProps: MenuPositioner.Props): JSX.Elemen
       floatingParentNodeId: floatingParentNodeId(),
     }),
     (current) => {
-      // Live reads so the emitted ids can never disagree with the store state that the
+      // Live reads otherwise, so the emitted ids can never disagree with the store state that the
       // `nodeOpenChange` listeners above compare against within the same flush.
+      const isOpen = store.select('open');
+      if (isOpen) {
+        openSessionParentNodeId = store.select('popupParentNodeId');
+      }
       const eventDetails: MenuNodeOpenChangeDetails = {
-        open: store.select('open'),
+        open: isOpen,
         nodeId: store.select('popupNodeId'),
-        parentNodeId: store.select('popupParentNodeId'),
+        parentNodeId: isOpen
+          ? openSessionParentNodeId
+          : (openSessionParentNodeId ?? store.select('popupParentNodeId')),
         reason: store.select('lastOpenChangeReason'),
       };
 

@@ -143,8 +143,6 @@ function MenubarContent(props: { children?: JSX.Element | undefined }): JSX.Elem
   const rootContext = useMenubarContext();
 
   function onSubmenuOpenChange(details: MenuNodeOpenChangeDetails) {
-    // eslint-disable-next-line no-console
-    console.log('[debug menubar nodeOpenChange]', JSON.stringify(details), 'own node', nodeId());
     if (!details.nodeId || details.parentNodeId !== nodeId()) {
       return;
     }

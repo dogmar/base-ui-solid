@@ -1056,4 +1056,73 @@ describe('<Combobox.Root />', () => {
       expect(onValueChange.mock.calls.at(-1)![0]).toBe('b');
     });
   });
+
+  describe('multiple selection anchor', () => {
+    it('anchors the highlight to the first selected item in rendered order regardless of value order', async () => {
+      // `apple` renders first but sits in the middle of the value array, so neither end of
+      // that array points at it and only the rendered order does.
+      const user = userEvent.setup();
+      render(() => (
+        <BasicCombobox
+          rootProps={{ multiple: true, defaultValue: ['banana', 'apple', 'cherry'] }}
+        />
+      ));
+      await flushMicrotasks();
+
+      const input = screen.getByTestId('input');
+      await user.click(input);
+      const appleItem = await screen.findByRole('option', { name: 'apple' });
+
+      await waitFor(() => {
+        expect(appleItem).toHaveAttribute('data-highlighted');
+      });
+      await waitFor(() => {
+        expect(input).toHaveAttribute('aria-activedescendant', appleItem.id);
+      });
+      expect(screen.getByRole('option', { name: 'banana' })).not.toHaveAttribute(
+        'data-highlighted',
+      );
+      expect(screen.getByRole('option', { name: 'cherry' })).not.toHaveAttribute(
+        'data-highlighted',
+      );
+    });
+
+    it('anchors the highlight to the first selected item with individually rendered items', async () => {
+      const user = userEvent.setup();
+      render(() => (
+        <Combobox.Root multiple defaultValue={['banana', 'apple', 'cherry']}>
+          <Combobox.Input data-testid="input" />
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.List>
+                  <Combobox.Item value="apple">apple</Combobox.Item>
+                  <Combobox.Item value="banana">banana</Combobox.Item>
+                  <Combobox.Item value="cherry">cherry</Combobox.Item>
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>
+      ));
+      await flushMicrotasks();
+
+      const input = screen.getByTestId('input');
+      await user.click(input);
+      const appleItem = await screen.findByRole('option', { name: 'apple' });
+
+      await waitFor(() => {
+        expect(appleItem).toHaveAttribute('data-highlighted');
+      });
+      await waitFor(() => {
+        expect(input).toHaveAttribute('aria-activedescendant', appleItem.id);
+      });
+      expect(screen.getByRole('option', { name: 'banana' })).not.toHaveAttribute(
+        'data-highlighted',
+      );
+      expect(screen.getByRole('option', { name: 'cherry' })).not.toHaveAttribute(
+        'data-highlighted',
+      );
+    });
+  });
 });

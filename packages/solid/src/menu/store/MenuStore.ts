@@ -296,8 +296,6 @@ export class MenuStore<Payload> extends BasePopupStore<
   ) {
     const getCommittedOpenState = this.context.getCommittedOpenState;
     if (!getCommittedOpenState) {
-      // eslint-disable-next-line no-console
-      console.log('[debug isOpenChangeIgnored] no committed-state getter', { nextOpen, reason: eventDetails.reason });
       return true;
     }
 
@@ -316,8 +314,6 @@ export class MenuStore<Payload> extends BasePopupStore<
 
     // Repeated requests are compared against what the Root last committed.
     const committed = getCommittedOpenState();
-    // eslint-disable-next-line no-console
-    console.log('[debug isOpenChangeIgnored]', { nextOpen, reason: eventDetails.reason, committedOpen: committed.open, sameTrigger: eventDetails.trigger === committed.activeTriggerElement, committedReason: committed.openChangeReason, popupId: this.state.defaultPopupId });
     return (
       committed.open === nextOpen &&
       eventDetails.trigger === committed.activeTriggerElement &&

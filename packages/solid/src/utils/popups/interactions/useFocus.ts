@@ -129,8 +129,6 @@ export function useFocus(store: PopupInteractionStore, props: UseFocusProps = {}
       resetBlockedFocus();
     },
     onFocusIn(event: FocusEvent) {
-      // eslint-disable-next-line no-console
-      console.log('[debug useFocus onFocusIn]', (event.currentTarget as HTMLElement)?.dataset?.testid, 'enabled?', enabled());
       // The rendered element can keep these handlers for a moment after `enabled` flips off
       // (the DOM updates in a later flush), while React re-renders without them before any
       // deferred focus moves run. Re-check lazily so a disabled hook never acts — e.g. focus
