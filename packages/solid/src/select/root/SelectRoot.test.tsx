@@ -904,7 +904,7 @@ describe('<Select.Root />', () => {
       // `a` renders first but sits in the middle of the value array, so neither end of that
       // array points at it and only the rendered order does.
       const user = userEvent.setup();
-      render(() => <BasicSelect rootProps={{ multiple: true, defaultValue: ['b', 'a', 'c'] }} />);
+      render(() => <BasicSelect rootProps={{ multiple: true, defaultValue: ['b', 'a', 'c'] } as any} />);
       await flushMicrotasks();
 
       await user.click(screen.getByTestId('trigger'));
@@ -919,7 +919,7 @@ describe('<Select.Root />', () => {
 
     it('anchors to the first selected item when opened with the keyboard', async () => {
       const user = userEvent.setup();
-      render(() => <BasicSelect rootProps={{ multiple: true, defaultValue: ['b', 'c'] }} />);
+      render(() => <BasicSelect rootProps={{ multiple: true, defaultValue: ['b', 'c'] } as any} />);
       await flushMicrotasks();
 
       await user.keyboard('{Tab}');

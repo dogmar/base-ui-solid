@@ -1064,7 +1064,7 @@ describe('<Combobox.Root />', () => {
       const user = userEvent.setup();
       render(() => (
         <BasicCombobox
-          rootProps={{ multiple: true, defaultValue: ['banana', 'apple', 'cherry'] }}
+          rootProps={{ multiple: true, defaultValue: ['banana', 'apple', 'cherry'] } as any}
         />
       ));
       await flushMicrotasks();
