@@ -272,3 +272,33 @@ Study these before porting anything:
     object is compared property-wise (strict contravariance), so a richer parameter
     makes the whole store fail `typeof popupStoreSelectors`-bound helpers such as
     `usePopupInteractionProps`.
+39. **`Store`'s private generic-typed fields are deliberately type-erased** (`selectors`,
+    `writeTrackedState`, `listeners` hold `any`-based types). Private properties still take part
+    in structural assignability between two instantiations of the same class, so generic
+    parameters in contravariant/invariant private positions would make every concrete store
+    (`MenuStore` etc.) unassignable to base-shaped store types. With the erasure in place, a
+    store's selector overrides may keep the component's rich state parameter
+    (`(state: State<unknown>) => …`), matching the React source — rule 38's base-state
+    workaround is no longer required for selectors (the public API stays strictly typed).
+40. **`usePopupPositioner` returns `renderElement()`, not the element.** The element's children
+    resolve under the owner active when the element is created (rule 32b), so a Positioner that
+    provides a context its subtree consumes (arrow, popup) must call `renderElement()` lexically
+    inside its provider JSX, exactly once. The React version returns the element directly.
+41. **Interaction-hook handlers must re-check `enabled()` lazily when the event can arrive from
+    deferred work.** Flipping `enabled` off removes the handlers from the DOM only on a later
+    flush, while React re-renders without them before any queued focus moves run. A handler that
+    opens or closes a popup (e.g. `useFocus`'s focus-in) therefore no-ops when `enabled()` is
+    false at event time, or a return-focus after an outside press re-opens a menubar menu whose
+    `hasSubmenuOpen` already flipped.
+42. **DOM connectivity checks that React makes in a passive-effect cleanup belong in the deferred
+    callback in Solid.** React's `useEffect` cleanup runs after the unmounting DOM is detached;
+    Solid's cleanup runs before. `FloatingFocusManager` resolves its return-focus element inside
+    its `queueMicrotask` for this reason — resolving it in the cleanup would prefer a
+    still-connected item of the closing popup over the trigger, and the deferred `focus()` would
+    then no-op on a disconnected node.
+43. **Events emitted on close must carry values captured while the popup was open.** A close and
+    its unmount can land in the same flush, so a live `store.select(...)` read at effect time can
+    pass through mounted-gated selectors that have already collapsed (e.g. `popupParentNodeId`
+    resolving the trigger's parent only while `mounted`). React never sees this because its emit
+    effect captures render-phase values from the commit where `mounted` was still true. See the
+    `nodeOpenChange` emit in `MenuPositioner`, which remembers the open session's parent node id.
