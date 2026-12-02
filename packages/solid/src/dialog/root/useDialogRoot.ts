@@ -1,19 +1,21 @@
 import { createRenderEffect, createSignal, untrack } from 'solid-js';
 import type { JSX } from '@solidjs/web';
+import { isElement } from '@floating-ui/utils/dom';
 import { EMPTY_OBJECT } from '../../base-utils/empty';
+import { contains, getTarget } from '../../base-utils/shadowDom';
 import { useScrollLock } from '../../solid-utils/useScrollLock';
-import { useDismiss } from '../../floating-ui-react';
-import { contains, getTarget } from '../../floating-ui-react/utils/element';
+import { useDismiss } from '../../utils/popups/interactions/useDismiss';
 import { DialogStore } from '../store/DialogStore';
-import { usePopupInteractionProps } from '../../utils/legacy-popups';
+import { usePopupInteractionProps } from '../../utils/popups/popupStoreUtils';
 import type { HTMLProps } from '../../internals/types';
 
 /**
  * Sets up the dialog's dismissal and nesting interactions.
  *
  * Solid port note: the React version is conditionally rendered by the root
- * while the dialog is open or mounted; here it stays mounted (so sibling
- * children stay stable) and the `enabled` prop gates the hooks instead.
+ * while the dialog is open, mounted, or handle-backed; here it stays mounted
+ * (so sibling children stay stable) and the `enabled` prop gates the hooks
+ * instead.
  */
 export function DialogInteractions(props: {
   store: DialogStore<any>;
@@ -26,16 +28,15 @@ export function DialogInteractions(props: {
   const enabled = () => props.enabled;
 
   const open = store.useState('open');
-  const disablePointerDismissal = store.useState('disablePointerDismissal');
+  const mounted = store.useState('mounted');
   const modal = store.useState('modal');
   const popupElement = store.useState('popupElement');
-  const floatingRootContext = store.state.floatingRootContext;
 
   const [ownNestedOpenDialogs, setOwnNestedOpenDialogs] = createSignal(0, { ownedWrite: true });
   const [ownNestedOpenDrawers, setOwnNestedOpenDrawers] = createSignal(0, { ownedWrite: true });
   const isTopmost = () => ownNestedOpenDialogs() === 0;
 
-  const dismiss = useDismiss(floatingRootContext, {
+  const dismiss = useDismiss(store, {
     get enabled() {
       return enabled();
     },
@@ -86,8 +87,9 @@ export function DialogInteractions(props: {
           return internalBackdrop || backdrop
             ? internalBackdrop === target ||
                 backdrop === target ||
+                // `target` can be the document, which contains the popup but isn't an element.
                 (contains(target, store.select('popupElement')) &&
-                  !target?.hasAttribute('data-base-ui-portal'))
+                  !(isElement(target) && target.hasAttribute('data-base-ui-portal')))
             : true;
         }
         return true;
@@ -104,10 +106,25 @@ export function DialogInteractions(props: {
   // Listen for nested open/close events on this store to maintain the counts.
   // A close notification is an open notification with zeroed counts.
   const handleNestedDialogOpen = (dialogCount: number, drawerCount: number) => {
+    // A handle-backed root keeps these interactions mounted while closed. Ignore nested roots that
+    // open meanwhile so their counts don't carry into the next open session.
+    if (!store.select('open') && !store.select('mounted')) {
+      return;
+    }
     setOwnNestedOpenDialogs(dialogCount);
     setOwnNestedOpenDrawers(drawerCount);
   };
   store.useContextCallback('onNestedDialogOpen', () => handleNestedDialogOpen);
+
+  createRenderEffect(
+    () => ({ open: open(), mounted: mounted() }),
+    (current) => {
+      if (!current.open && !current.mounted) {
+        setOwnNestedOpenDialogs(0);
+        setOwnNestedOpenDrawers(0);
+      }
+    },
+  );
 
   // Notify parent of our open/close state using parent callbacks, if any
   createRenderEffect(
@@ -118,15 +135,11 @@ export function DialogInteractions(props: {
       drawers: ownNestedOpenDrawers(),
     }),
     (current) => {
-      if (parentContext?.onNestedDialogOpen) {
-        if (current.open) {
-          parentContext.onNestedDialogOpen(
-            current.dialogs + 1,
-            current.drawers + (current.isDrawer ? 1 : 0),
-          );
-        } else {
-          parentContext.onNestedDialogOpen(0, 0);
-        }
+      if (parentContext?.onNestedDialogOpen && current.open) {
+        parentContext.onNestedDialogOpen(
+          current.dialogs + 1,
+          current.drawers + (current.isDrawer ? 1 : 0),
+        );
       }
       return () => {
         if (parentContext?.onNestedDialogOpen && current.open) {

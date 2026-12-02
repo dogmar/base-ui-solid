@@ -2,7 +2,7 @@ import type { JSX } from '@solidjs/web';
 import type { BaseUIChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
 import { DialogHandle } from '../store/DialogHandle';
-import { type PayloadChildRenderFunction } from '../../utils/legacy-popups';
+import type { PayloadChildRenderFunction } from '../../utils/popups/popupRoot';
 import type { RefObject } from '../../solid-utils/refs';
 import { useRenderDialogRoot } from './useRenderDialogRoot';
 
