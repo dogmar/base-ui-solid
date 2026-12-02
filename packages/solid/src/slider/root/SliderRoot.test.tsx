@@ -585,6 +585,7 @@ describe('<Slider.Root />', () => {
 
           const touches = createTouches([{ identifier: 1, clientX: 100, clientY: 0 }]);
 
+          (globalThis as any).__dbg = [];
           fireEvent.pointerDown(thumb, {
             pointerType,
             pointerId: 1,
@@ -596,7 +597,8 @@ describe('<Slider.Root />', () => {
           fireEvent.touchEnd(document.body, touches);
           await settle();
 
-          expect(handleValueChange.mock.calls.length).toBe(0);
+          expect((globalThis as any).__dbg).toEqual([]);
+          expect(handleValueChange.mock.calls.map((c) => [c[0], c[1].reason, c[1].event.type])).toEqual([]);
         },
       );
     });

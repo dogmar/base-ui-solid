@@ -212,7 +212,13 @@ function PopoverTriggerImpl<Payload>(
 
   // Isolated so re-resolutions of surrounding insertion scopes (the focus guards
   // toggling in the same fragment) cannot re-create the trigger element, which
-  // would churn trigger registration.
+  // would churn trigger registration. Both guards toggle in the same update, and Solid's array
+  // reconciliation replaces (detaches and re-inserts) a lone node between two changed nodes, so a
+  // focused trigger would lose focus (PORTING.md rule 45). Identity-stable empty text nodes around
+  // the trigger keep it in place while the guards toggle.
+  const triggerStartAnchor = document.createTextNode('');
+  const triggerEndAnchor = document.createTextNode('');
+
   return (
     <>
       <Show when={hasFocusGuards()}>
@@ -223,7 +229,9 @@ function PopoverTriggerImpl<Payload>(
           onFocus={handlePreFocusGuardFocus}
         />
       </Show>
+      {triggerStartAnchor}
       <IsolateChildren>{element}</IsolateChildren>
+      {triggerEndAnchor}
       <Show when={hasFocusGuards()}>
         <FocusGuard
           ref={(el: HTMLSpanElement | null) => {
