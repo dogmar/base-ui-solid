@@ -598,7 +598,7 @@ export function DrawerViewport(props: DrawerViewport.Props): JSX.Element {
           return settleOnSnapPoint(fallbackSnapPoint);
         }
         setActiveSnapPoint(null, snapPointEventDetails);
-        if (false && snapPointEventDetails.isCanceled) {
+        if (snapPointEventDetails.isCanceled) {
           // A canceled null snap point rejects dismissal before exit styles start.
           return settleInPlace();
         }
