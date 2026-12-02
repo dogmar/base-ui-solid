@@ -22,7 +22,6 @@ import { REASONS } from '../../internals/reasons';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { mergeProps } from '../../merge-props';
 import { createRef } from '../../solid-utils/refs';
-import { IsolateChildren } from '../../solid-utils/isolateChildren';
 import { useMenuFilterItem } from '../filter-root/MenuFilterContext';
 
 const VOICE_OVER_EXPANDED_PROPS = { 'aria-expanded': undefined };
@@ -328,7 +327,7 @@ export function MenuSubmenuTriggerPlain(componentProps: MenuSubmenuTriggerPlainP
 
   // Isolated so re-resolutions of surrounding insertion scopes cannot re-create the trigger
   // element, which would churn trigger registration.
-  return <IsolateChildren>{element}</IsolateChildren>;
+  return element;
 }
 
 /**

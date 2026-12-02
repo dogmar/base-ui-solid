@@ -14,7 +14,6 @@ import {
 } from '../../utils/popups/popupRoot';
 import { usePopupInteractionProps } from '../../utils/popups/popupStoreUtils';
 import type { PreviewCardHandle } from '../store/PreviewCardHandle';
-import { IsolateChildren } from '../../solid-utils/isolateChildren';
 import type { RefObject } from '../../solid-utils/refs';
 import type { HTMLProps } from '../../internals/types';
 
@@ -60,13 +59,13 @@ function PreviewCardRootComponent<Payload>(props: PreviewCardRoot.Props<Payload>
 
   return (
     <PreviewCardRootContext value={store as PreviewCardRootContext}>
-      <IsolateChildren>
+      <>
         <Show when={props.handle}>
           {(handle) => <PopupHandleAttachment handle={handle()} store={store} />}
         </Show>
         <PreviewCardInteractions store={store} enabled={shouldRenderInteractions()} />
         {resolveChildren()}
-      </IsolateChildren>
+      </>
     </PreviewCardRootContext>
   );
 }

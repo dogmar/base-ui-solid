@@ -16,7 +16,6 @@ import {
 import * as DialogPopupCssVars from './DialogPopupCssVars';
 import { dialogStateAttributesMapping } from '../utils/stateAttributesMapping';
 import { mergeProps } from '../../merge-props';
-import { IsolateChildren } from '../../solid-utils/isolateChildren';
 import type { RefObject } from '../../solid-utils/refs';
 
 /**
@@ -130,7 +129,7 @@ export function DialogPopup(componentProps: DialogPopup.Props): JSX.Element {
   });
 
   return (
-    <IsolateChildren>
+    <>
       <FloatingFocusManager
         store={store}
         openInteractionType={openMethod()}
@@ -143,7 +142,7 @@ export function DialogPopup(componentProps: DialogPopup.Props): JSX.Element {
       >
         {element}
       </FloatingFocusManager>
-    </IsolateChildren>
+    </>
   );
 }
 

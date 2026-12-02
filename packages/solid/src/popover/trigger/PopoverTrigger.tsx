@@ -25,7 +25,6 @@ import { useTriggerFocusGuards } from '../../utils/popups/useTriggerFocusGuards'
 import { useOpenMethodTriggerProps } from '../../utils/popups/interactions/useOpenInteractionType';
 import { mergeProps } from '../../merge-props';
 import { createRef } from '../../solid-utils/refs';
-import { IsolateChildren } from '../../solid-utils/isolateChildren';
 import { createTextAnchor } from '../../solid-utils/textAnchor';
 
 /**
@@ -211,9 +210,8 @@ function PopoverTriggerImpl<Payload>(
     stateAttributesMapping,
   });
 
-  // Isolated so re-resolutions of surrounding insertion scopes (the focus guards
-  // toggling in the same fragment) cannot re-create the trigger element, which
-  // would churn trigger registration. Both guards toggle in the same update, and Solid's array
+  // The engine creates the trigger element once, so re-resolutions of the surrounding fragment
+  // (the focus guards toggling) cannot re-create it, which would churn trigger registration. Both guards toggle in the same update, and Solid's array
   // reconciliation replaces (detaches and re-inserts) a lone node between two changed nodes, so a
   // focused trigger would lose focus (PORTING.md rule 45). Identity-stable empty text nodes around
   // the trigger keep it in place while the guards toggle.
@@ -231,7 +229,7 @@ function PopoverTriggerImpl<Payload>(
         />
       </Show>
       {triggerStartAnchor}
-      <IsolateChildren>{element}</IsolateChildren>
+      {element}
       {triggerEndAnchor}
       <Show when={hasFocusGuards()}>
         <FocusGuard

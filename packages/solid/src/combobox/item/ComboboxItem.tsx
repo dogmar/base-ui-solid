@@ -18,7 +18,6 @@ import {
 } from '../../internals/itemEquality';
 import { mergeProps } from '../../merge-props';
 import { createRef } from '../../solid-utils/refs';
-import { IsolateChildren } from '../../solid-utils/isolateChildren';
 
 /**
  * An individual item in the list.
@@ -165,7 +164,9 @@ export function ComboboxItem(componentProps: ComboboxItem.Props): JSX.Element {
           current.isItemEqualToValue,
           nextIndex,
         );
-      } else if (compareItemEquality(current.itemValue, selectedValue, current.isItemEqualToValue)) {
+      } else if (
+        compareItemEquality(current.itemValue, selectedValue, current.isItemEqualToValue)
+      ) {
         nextIndex = current.index;
       }
       store.set('selectedIndex', nextIndex);
@@ -276,7 +277,7 @@ export function ComboboxItem(componentProps: ComboboxItem.Props): JSX.Element {
 
   return (
     <ComboboxItemContext value={contextValue}>
-      <IsolateChildren>
+      <>
         {useRenderElement('div', componentProps, {
           ref: [buttonRef, listItem.ref, itemRef, pointerDownCaptureRef],
           state,
@@ -287,7 +288,7 @@ export function ComboboxItem(componentProps: ComboboxItem.Props): JSX.Element {
             getButtonProps,
           ],
         })}
-      </IsolateChildren>
+      </>
     </ComboboxItemContext>
   );
 }

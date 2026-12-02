@@ -19,7 +19,6 @@ import { findItemIndex } from '../../internals/itemEquality';
 import { usePositioner } from '../../utils/popups/positioning/usePositioner';
 import { useAnchoredPopupScrollLock } from '../../utils/popups/useAnchoredPopupScrollLock';
 import { createRef } from '../../solid-utils/refs';
-import { IsolateChildren } from '../../solid-utils/isolateChildren';
 
 const FIXED: JSX.CSSProperties = { position: 'fixed' };
 
@@ -266,7 +265,7 @@ export function SelectPositioner(componentProps: SelectPositioner.Props): JSX.El
       onMapChange={onMapChange}
     >
       <SelectPositionerContext value={contextValue}>
-        <IsolateChildren>
+        <>
           <Show when={mounted() && modal()}>
             <InternalBackdrop inert={!open()} cutout={triggerElement()} />
           </Show>
@@ -286,7 +285,7 @@ export function SelectPositioner(componentProps: SelectPositioner.Props): JSX.El
               return !open();
             },
           })}
-        </IsolateChildren>
+        </>
       </SelectPositionerContext>
     </CompositeList>
   );

@@ -5,7 +5,6 @@ import {
   type DrawerVisualState,
   type DrawerVisualStateStore,
 } from './DrawerProviderContext';
-import { IsolateChildren } from '../../solid-utils/isolateChildren';
 
 /**
  * Provides a shared context for coordinating global Drawer UI, such as indent/background effects based on whether any Drawer is open.
@@ -48,7 +47,7 @@ export function DrawerProvider(props: DrawerProvider.Props): JSX.Element {
 
   return (
     <DrawerProviderContext value={contextValue}>
-      <IsolateChildren>{props.children}</IsolateChildren>
+      <>{props.children}</>
     </DrawerProviderContext>
   );
 }

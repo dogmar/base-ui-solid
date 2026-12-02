@@ -10,7 +10,6 @@ import {
   usePopupRootSync,
   type PayloadChildRenderFunction,
 } from '../../utils/popups/popupRoot';
-import { IsolateChildren } from '../../solid-utils/isolateChildren';
 
 export function useRenderDialogRoot<Payload>(
   mode: DialogRootMode,
@@ -76,7 +75,7 @@ export function useRenderDialogRoot<Payload>(
 
   return (
     <DialogRootContext value={store as DialogStore<unknown>}>
-      <IsolateChildren>
+      <>
         <Show when={props.handle}>
           {(handle) => <PopupHandleAttachment handle={handle()} store={store} />}
         </Show>
@@ -87,7 +86,7 @@ export function useRenderDialogRoot<Payload>(
           enabled={shouldRenderInteractions()}
         />
         {resolveChildren()}
-      </IsolateChildren>
+      </>
     </DialogRootContext>
   );
 }
