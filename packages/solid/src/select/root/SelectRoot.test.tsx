@@ -898,4 +898,39 @@ describe('<Select.Root />', () => {
       expect(screen.queryByRole('listbox')).toBeNull();
     });
   });
+
+  describe('multiple selection anchor', () => {
+    it('highlights the first selected item in rendered order regardless of value order', async () => {
+      // `a` renders first but sits in the middle of the value array, so neither end of that
+      // array points at it and only the rendered order does.
+      const user = userEvent.setup();
+      render(() => <BasicSelect rootProps={{ multiple: true, defaultValue: ['b', 'a', 'c'] }} />);
+      await flushMicrotasks();
+
+      await user.click(screen.getByTestId('trigger'));
+
+      const optionA = await screen.findByRole('option', { name: 'a' });
+      await waitFor(() => {
+        expect(optionA).toHaveAttribute('data-highlighted');
+      });
+      expect(screen.getByRole('option', { name: 'b' })).not.toHaveAttribute('data-highlighted');
+      expect(screen.getByRole('option', { name: 'c' })).not.toHaveAttribute('data-highlighted');
+    });
+
+    it('anchors to the first selected item when opened with the keyboard', async () => {
+      const user = userEvent.setup();
+      render(() => <BasicSelect rootProps={{ multiple: true, defaultValue: ['b', 'c'] }} />);
+      await flushMicrotasks();
+
+      await user.keyboard('{Tab}');
+      expect(screen.getByTestId('trigger')).toHaveFocus();
+      await user.keyboard('{ArrowDown}');
+
+      const optionB = await screen.findByRole('option', { name: 'b' });
+      await waitFor(() => {
+        expect(optionB).toHaveAttribute('data-highlighted');
+      });
+      expect(screen.getByRole('option', { name: 'c' })).not.toHaveAttribute('data-highlighted');
+    });
+  });
 });
