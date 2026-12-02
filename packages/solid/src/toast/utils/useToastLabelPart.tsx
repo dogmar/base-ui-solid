@@ -109,7 +109,7 @@ export function useToastLabelElement(
     () => ({ shouldRender: shouldRender(), id: id() }),
     (current) => {
       // An id-less part releases only its own id, in the cleanup of its previous id.
-      if (!current.shouldRender || current.id === undefined) {
+      if (!current.shouldRender) {
         return undefined;
       }
 

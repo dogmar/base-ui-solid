@@ -145,10 +145,13 @@ describe.skipIf(!isJSDOM)('<Tooltip.Trigger />', () => {
 
       // Leaving the window blurs the trigger, then the window, while the trigger stays the
       // active element; coming back focuses the window, then the trigger.
+      // The focus hook listens with `focusin`/`focusout` semantics (PORTING.md rule 10a).
       fireEvent.blur(trigger);
+      fireEvent.focusOut(trigger);
       fireEvent.blur(window);
       fireEvent.focus(window);
       fireEvent.focus(trigger);
+      fireEvent.focusIn(trigger);
       await new Promise((resolve) => {
         setTimeout(resolve, 50);
       });

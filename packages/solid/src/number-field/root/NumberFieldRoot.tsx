@@ -227,7 +227,7 @@ export function NumberFieldRoot(componentProps: NumberFieldRoot.Props): JSX.Elem
       }
     });
     // Digits follow the locale's numbering system, such as `১২` in bn-BD
-    addAll(getLocaleDigits(locale(), format()));
+
 
     const formatStyle = format()?.style;
     const allowPercentSymbols =
@@ -251,7 +251,7 @@ export function NumberFieldRoot(componentProps: NumberFieldRoot.Props): JSX.Elem
       addAll(MINUS_SIGNS_WITH_ASCII);
       // Accounting formats show negatives in parentheses, such as `($1.00)`
       if (format()?.currencySign === 'accounting') {
-        addAll(['(', ')']);
+
       }
     }
 
