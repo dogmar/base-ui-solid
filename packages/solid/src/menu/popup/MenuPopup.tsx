@@ -23,19 +23,27 @@ import { useRenderedId } from '../../internals/resolveRenderedId';
 import { resolvePopupLabel } from '../../internals/resolvePopupLabel';
 import { getMenuTreeEvents } from '../utils/menuTreeEvents';
 import { mergeProps } from '../../merge-props';
+import { EMPTY_OBJECT } from '../../base-utils/empty';
+import { useMenuFilterImpl, useMenuFilterImplContext } from '../filter-root/MenuFilterContext';
+import type { MenuFilterParentHandoff } from '../filter-root/MenuFilterContext';
 import { IsolateChildren } from '../../solid-utils/isolateChildren';
 import type { RefObject } from '../../solid-utils/refs';
 
+interface MenuPopupPlainProps extends MenuPopup.Props {
+  /**
+   * Props a filter root's popup adds under the consumer's.
+   * Solid port note: React merges these into the component props with `mergeProps`, which would
+   * snapshot reactive Solid props, so they are passed separately.
+   */
+  filterProps?: HTMLProps | undefined;
+  /** The role a filter root's popup forces over the consumer's. */
+  filterRole?: 'dialog' | undefined;
+}
+
 /**
- * A container for the menu items.
- * Renders a `<div>` element.
- *
- * Documentation: [Base UI Menu](https://base-ui.com/react/components/menu)
- *
- * Solid port note: the Solid package has no Menu filtering yet, so the plain implementation is
- * the component (React routes through `useMenuFilterImpl()`).
+ * @internal
  */
-export function MenuPopup(componentProps: MenuPopup.Props): JSX.Element {
+export function MenuPopupPlain(componentProps: MenuPopupPlainProps): JSX.Element {
   const elementProps = omit(
     componentProps,
     'render',
@@ -45,6 +53,8 @@ export function MenuPopup(componentProps: MenuPopup.Props): JSX.Element {
     'finalFocus',
     'id',
     'initialFocus',
+    'filterProps',
+    'filterRole',
     'ref',
   );
 
@@ -142,6 +152,16 @@ export function MenuPopup(componentProps: MenuPopup.Props): JSX.Element {
 
   const setPopupElement = store.useStateSetter('popupElement');
 
+  // Only a menu under a filter root bundles the handoff to a filterable parent. Whether one is
+  // above is fixed for a mounted popup.
+  const useParentHandoff = useMenuFilterImplContext()?.useParentHandoff ?? useNoParentHandoff;
+  const { parentVirtualFocusRef, handleFocus } = useParentHandoff(
+    store,
+    untrack(parent),
+    open,
+    rootContext.virtualFocus,
+  );
+
   const state: MenuPopupState = {
     get transitionStatus() {
       return transitionStatus();
@@ -186,6 +206,8 @@ export function MenuPopup(componentProps: MenuPopup.Props): JSX.Element {
         event.stopPropagation();
       }
     },
+    // React's `onFocus` has `focusin` semantics.
+    onFocusIn: handleFocus,
   };
 
   const element = useRenderElement('div', componentProps, {
@@ -200,12 +222,15 @@ export function MenuPopup(componentProps: MenuPopup.Props): JSX.Element {
           return getDisabledMountTransitionStyles(transitionStatus()).style;
         },
       },
+      (merged) => mergeProps(merged, componentProps.filterProps ?? EMPTY_OBJECT),
       elementProps,
       {
         get 'data-rootownerid'() {
           return rootId();
         },
       } as Record<string, any>,
+      (merged) =>
+        componentProps.filterRole ? { ...merged, role: componentProps.filterRole } : merged,
     ],
   });
 
@@ -222,7 +247,7 @@ export function MenuPopup(componentProps: MenuPopup.Props): JSX.Element {
   };
 
   // Internal defaults rather than consumer targets, so focus that already moved is respected.
-  const dynamicReturnFocus = submenuRootContext?.getReturnElement;
+  const dynamicReturnFocus = submenuRootContext?.getReturnElement ?? parentVirtualFocusRef;
 
   return (
     <IsolateChildren>
@@ -254,6 +279,26 @@ export function MenuPopup(componentProps: MenuPopup.Props): JSX.Element {
       </FloatingFocusManager>
     </IsolateChildren>
   );
+}
+
+const NO_PARENT_HANDOFF: MenuFilterParentHandoff = {
+  parentVirtualFocusRef: undefined,
+  handleFocus: undefined,
+};
+
+function useNoParentHandoff() {
+  return NO_PARENT_HANDOFF;
+}
+
+/**
+ * A container for the menu items.
+ * Renders a `<div>` element.
+ *
+ * Documentation: [Base UI Menu](https://base-ui.com/react/components/menu)
+ */
+export function MenuPopup(props: MenuPopup.Props): JSX.Element {
+  const Popup = useMenuFilterImpl()?.Popup ?? MenuPopupPlain;
+  return <Popup {...props} />;
 }
 
 export interface MenuPopupProps extends BaseUIComponentProps<'div', MenuPopupState> {

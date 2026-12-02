@@ -32,6 +32,10 @@ import { useContextMenuRootContext } from '../../context-menu/root/ContextMenuRo
 import { mergeProps } from '../../merge-props';
 import { useAnimationsFinished } from '../../internals/useAnimationsFinished';
 import { MenuStore } from '../store/MenuStore';
+import {
+  MenuFilterProviderContext,
+  useMenuFilterProviderContext,
+} from '../filter-provider/MenuFilterProviderContext';
 import type { MenuHandle } from '../store/MenuHandle';
 import type { PayloadChildRenderFunction } from '../../utils/popups/popupRoot';
 import { usePopupRootWithPopupId, PopupHandleAttachment } from '../../utils/popups/popupRoot';
@@ -722,9 +726,20 @@ export function MenuRootInternal<Payload = unknown>(
  * Documentation: [Base UI Menu](https://base-ui.com/react/components/menu)
  */
 export function MenuRoot<Payload = unknown>(props: MenuRoot.Props<Payload>): JSX.Element {
-  // The Solid port has no Menu filtering yet (`Menu.FilterProvider`), so the Root always renders
-  // the plain implementation.
-  return <MenuRootInternal {...props} />;
+  const filterProvider = useMenuFilterProviderContext();
+
+  if (filterProvider === undefined) {
+    return <MenuRootInternal {...props} />;
+  }
+
+  const FilterRoot = filterProvider.Root;
+
+  return (
+    // The root consumes its provider so a plain submenu inside doesn't inherit it.
+    <MenuFilterProviderContext value={null}>
+      <FilterRoot {...filterProvider.options} {...props} />
+    </MenuFilterProviderContext>
+  );
 }
 
 export interface MenuRootState {}

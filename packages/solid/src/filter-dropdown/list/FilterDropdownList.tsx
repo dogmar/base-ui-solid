@@ -94,7 +94,7 @@ export function FilterDropdownList(componentProps: FilterDropdownList.Props): JS
         // inside an enclosing group, which must not count them as its own members.
         get children() {
           return (
-            <FilterDropdownGroupContext value={undefined}>
+            <FilterDropdownGroupContext value={null}>
               {componentProps.children}
             </FilterDropdownGroupContext>
           );

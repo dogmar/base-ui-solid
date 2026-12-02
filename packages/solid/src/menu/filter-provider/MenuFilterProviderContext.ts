@@ -19,8 +19,9 @@ export interface MenuFilterProviderContext {
  * Set only directly below a provider. The root that consumes it resets it, so a plain
  * `Menu.SubmenuRoot` inside a filterable menu stays plain.
  */
-export const MenuFilterProviderContext = createOptionalContext<MenuFilterProviderContext>();
+// Solid port note: a reset provides `null`, since Solid throws on reading an `undefined` value.
+export const MenuFilterProviderContext = createOptionalContext<MenuFilterProviderContext | null>();
 
 export function useMenuFilterProviderContext(): MenuFilterProviderContext | undefined {
-  return useOptionalContext(MenuFilterProviderContext);
+  return useOptionalContext(MenuFilterProviderContext) ?? undefined;
 }

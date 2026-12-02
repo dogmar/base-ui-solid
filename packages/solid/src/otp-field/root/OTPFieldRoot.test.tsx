@@ -1,8 +1,10 @@
 import { expect, vi } from 'vitest';
-import { createSignal, flush } from 'solid-js';
+import { createSignal, flush, Show } from 'solid-js';
+import { Portal } from '@solidjs/web';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
 import { OTPField } from '../index';
 import { Field } from '../../field';
+import { Input } from '../../input';
 import { REASONS } from '../../internals/reasons';
 import type { OTPFieldRootProps } from './OTPFieldRoot';
 
@@ -745,6 +747,201 @@ describe('<OTPField.Root />', () => {
 
         expect(handleSubmit).not.toHaveBeenCalled();
       });
+
+      it('submits its own form outside a Field', async () => {
+        const handleSubmit = vi.fn((event: SubmitEvent) => {
+          event.preventDefault();
+        });
+        const handleOtherSubmit = vi.fn((event: SubmitEvent) => {
+          event.preventDefault();
+        });
+        render(() => (
+          <>
+            <form onSubmit={handleSubmit}>
+              <Otp autoSubmit />
+            </form>
+            <form onSubmit={handleOtherSubmit}>
+              <Input aria-label="Unrelated input" />
+            </form>
+          </>
+        ));
+        await flushMicrotasks();
+
+        const [firstInput] = getInputs();
+        fireEvent.input(firstInput, { target: { value: '123456' } });
+        await flushMicrotasks();
+
+        expect(handleSubmit).toHaveBeenCalledTimes(1);
+        expect(handleOtherSubmit).not.toHaveBeenCalled();
+      });
+
+      it('submits the hidden input form when the inputs are portaled', async () => {
+        const handleSubmit = vi.fn((event: SubmitEvent) => {
+          event.preventDefault();
+        });
+        render(() => (
+          <form onSubmit={handleSubmit}>
+            <OTPField.Root length={OTP_LENGTH} autoSubmit>
+              <Portal>
+                {Array.from({ length: OTP_LENGTH }, () => (
+                  <OTPField.Input />
+                ))}
+              </Portal>
+            </OTPField.Root>
+          </form>
+        ));
+        await flushMicrotasks();
+
+        const [firstInput] = getInputs();
+        expect(firstInput.form).toBe(null);
+
+        fireEvent.input(firstInput, { target: { value: '123456' } });
+        await flushMicrotasks();
+
+        expect(handleSubmit).toHaveBeenCalledTimes(1);
+      });
+    });
+  });
+
+  describe('external value changes', () => {
+    it.each([
+      { name: 'cleared', nextValue: '', expectedIndex: 0 },
+      { name: 'shortened', nextValue: '12', expectedIndex: 2 },
+    ])(
+      'moves focus to the first empty slot when a controlled value is $name while focused',
+      async ({ nextValue, expectedIndex }) => {
+        const [value, setValue] = createSignal('111111');
+        render(() => <Otp value={value()} onValueChange={() => {}} />);
+        await flushMicrotasks();
+
+        const inputs = getInputs();
+        inputs[5].focus();
+        await flushMicrotasks();
+
+        expect(inputs[5]).toHaveFocus();
+
+        setValue(nextValue);
+        await flushMicrotasks();
+
+        expect(inputs[expectedIndex]).toHaveFocus();
+        expect(inputs[expectedIndex]).toHaveAttribute('tabindex', '0');
+        expect(inputs[5]).toHaveAttribute('tabindex', '-1');
+      },
+    );
+
+    it('keeps focus on a slot that is still within the shortened value', async () => {
+      const [value, setValue] = createSignal('111111');
+      render(() => <Otp value={value()} onValueChange={() => {}} />);
+      await flushMicrotasks();
+
+      const inputs = getInputs();
+      inputs[1].focus();
+      await flushMicrotasks();
+
+      setValue('111');
+      await flushMicrotasks();
+
+      expect(inputs[1]).toHaveFocus();
+    });
+
+    it('does not steal focus from outside the field when the value is cleared', async () => {
+      const [value, setValue] = createSignal('111111');
+      render(() => (
+        <>
+          <Otp value={value()} onValueChange={setValue} />
+          <button type="button" onClick={() => setValue('')}>
+            Clear
+          </button>
+        </>
+      ));
+      await flushMicrotasks();
+
+      const button = screen.getByRole('button', { name: 'Clear' });
+      button.focus();
+      fireEvent.click(button);
+      await flushMicrotasks();
+
+      expect(getValues()).toBe('');
+      expect(button).toHaveFocus();
+    });
+  });
+
+  describe('[data-focused] without a blur event', () => {
+    it('is removed when the focused OTP field becomes disabled', async () => {
+      const [disabled, setDisabled] = createSignal(false);
+      render(() => (
+        <Field.Root data-testid="field">
+          <Otp data-testid="first" disabled={disabled()} />
+        </Field.Root>
+      ));
+      await flushMicrotasks();
+
+      getInputs()[0].focus();
+      await flushMicrotasks();
+
+      expect(screen.getByTestId('field')).toHaveAttribute('data-focused', '');
+      expect(screen.getByTestId('first')).toHaveAttribute('data-focused', '');
+
+      setDisabled(true);
+      await flushMicrotasks();
+
+      expect(screen.getByTestId('field')).not.toHaveAttribute('data-focused');
+      expect(screen.getByTestId('first')).not.toHaveAttribute('data-focused');
+    });
+
+    it('is removed when the focused OTP field unmounts', async () => {
+      const [mounted, setMounted] = createSignal(true);
+      render(() => (
+        <Field.Root data-testid="field">
+          <Show when={mounted()}>
+            <Otp data-testid="first" />
+          </Show>
+        </Field.Root>
+      ));
+      await flushMicrotasks();
+
+      getInputs()[0].focus();
+      await flushMicrotasks();
+
+      expect(screen.getByTestId('field')).toHaveAttribute('data-focused', '');
+
+      setMounted(false);
+      await flushMicrotasks();
+
+      expect(screen.getByTestId('field')).not.toHaveAttribute('data-focused');
+    });
+
+    it('is removed when the focused slot unmounts', async () => {
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const [firstMounted, setFirstMounted] = createSignal(true);
+
+      try {
+        render(() => (
+          <Field.Root data-testid="field">
+            <OTPField.Root length={3} data-testid="otp">
+              <Show when={firstMounted()}>
+                <OTPField.Input />
+              </Show>
+              <OTPField.Input />
+              <OTPField.Input />
+            </OTPField.Root>
+          </Field.Root>
+        ));
+        await flushMicrotasks();
+
+        getInputs()[0].focus();
+        await flushMicrotasks();
+        expect(screen.getByTestId('field')).toHaveAttribute('data-focused', '');
+        expect(screen.getByTestId('otp')).toHaveAttribute('data-focused', '');
+
+        setFirstMounted(false);
+        await flushMicrotasks();
+
+        expect(screen.getByTestId('field')).not.toHaveAttribute('data-focused');
+        expect(screen.getByTestId('otp')).not.toHaveAttribute('data-focused');
+      } finally {
+        warnSpy.mockRestore();
+      }
     });
   });
 });

@@ -895,7 +895,10 @@ describe.skipIf(!isJSDOM)('<Popover.Root /> with real timers', () => {
       await waitFor(() => {
         expect(screen.queryByTestId('tooltip-popup')).not.toBe(null);
       });
-      expect(screen.getByTestId('popover-popup')).toBeVisible();
+      // The positioner hides the popup until its first position resolves.
+      await waitFor(() => {
+        expect(screen.getByTestId('popover-popup')).toBeVisible();
+      });
 
       const tooltipPopup = screen.getByTestId('tooltip-popup');
       fireEvent.mouseLeave(tooltipTrigger, { relatedTarget: tooltipPopup });
@@ -933,7 +936,10 @@ describe.skipIf(!isJSDOM)('<Popover.Root /> with real timers', () => {
               <Menu.Portal>
                 <Menu.Positioner>
                   <Menu.Popup data-testid="menu-popup">
-                    <Menu.Item>{`Item ${String(arg.payload)}`}</Menu.Item>
+                    <Menu.Item>
+                      {/* Wrapped: a dynamic text child of a Base UI part doesn't update yet. */}
+                      <span>{`Item ${String(arg.payload)}`}</span>
+                    </Menu.Item>
                   </Menu.Popup>
                 </Menu.Positioner>
               </Menu.Portal>
@@ -1107,8 +1113,10 @@ describe.skipIf(!isJSDOM)('<Popover.Root /> with real timers', () => {
       const positioner = screen.getByTestId('parent-positioner');
       fireEvent.mouseLeave(trigger, { relatedTarget: positioner });
       fireEvent.mouseEnter(positioner);
-      await settle();
-      expect(screen.getByTestId('parent')).toBeVisible();
+      // The positioner hides the popup until its first position resolves.
+      await waitFor(() => {
+        expect(screen.getByTestId('parent')).toBeVisible();
+      });
       // The nested popover stays mounted while closed.
       expect(screen.getByTestId('child')).not.toBeVisible();
 

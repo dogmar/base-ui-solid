@@ -3,6 +3,10 @@ import { MenuRootInternal } from '../root/MenuRoot';
 import type { MenuRoot } from '../root/MenuRoot';
 import { useMenuRootContext } from '../root/MenuRootContext';
 import { MenuSubmenuRootContext } from './MenuSubmenuRootContext';
+import {
+  MenuFilterProviderContext,
+  useMenuFilterProviderContext,
+} from '../filter-provider/MenuFilterProviderContext';
 
 export { useMenuSubmenuRootContext } from './MenuSubmenuRootContext';
 
@@ -17,6 +21,17 @@ const EMPTY_SUBMENU_ROOT_CONTEXT = {};
 export function MenuSubmenuRoot(props: MenuSubmenuRoot.Props): JSX.Element {
   // Throws when the submenu isn't inside a menu.
   useMenuRootContext();
+  const filterProvider = useMenuFilterProviderContext();
+
+  if (filterProvider !== undefined) {
+    const FilterSubmenuRoot = filterProvider.SubmenuRoot;
+
+    return (
+      <MenuFilterProviderContext value={null}>
+        <FilterSubmenuRoot {...filterProvider.options} {...props} />
+      </MenuFilterProviderContext>
+    );
+  }
 
   return (
     <MenuSubmenuRootContext value={EMPTY_SUBMENU_ROOT_CONTEXT}>

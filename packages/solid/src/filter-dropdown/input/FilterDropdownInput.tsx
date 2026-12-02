@@ -15,6 +15,7 @@ import {
   useFilterDropdownValueContext,
 } from '../root/FilterDropdownRootContext';
 import { refocusOwner, isRefocusingOwner } from '../utils/refocusOwner';
+import { mergeProps } from '../../merge-props';
 
 const NO_FORM_ID = 'base-ui-filter-input-no-form';
 
@@ -32,6 +33,7 @@ export function FilterDropdownInput(componentProps: FilterDropdownInputHostProps
     'disabled',
     'activeItemId',
     'navigationProps',
+    'hostProps',
     'ref',
   );
 
@@ -193,6 +195,7 @@ export function FilterDropdownInput(componentProps: FilterDropdownInputHostProps
           context.setInputFocusVisible(false);
         },
       },
+      (merged: HTMLProps) => mergeProps(merged, componentProps.hostProps ?? EMPTY_OBJECT),
       elementProps,
       {
         // Safari ignores `autocomplete="off"` for contacts AutoFill and guesses from the page whether
@@ -231,6 +234,12 @@ export interface FilterDropdownInputHostProps extends FilterDropdownInputProps {
    * key handler.
    */
   navigationProps?: HTMLProps | undefined;
+  /**
+   * The host's own props, merged under the consumer's.
+   * Solid port note: React merges these into the component props with `mergeProps`, which would
+   * snapshot reactive Solid props, so the host passes them separately.
+   */
+  hostProps?: HTMLProps | undefined;
 }
 
 export namespace FilterDropdownInput {
