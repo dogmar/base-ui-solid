@@ -19,4 +19,5 @@ routeTree.gen.ts
 .benchmark
 
 /playground/vite-app/dist
-/playground/vite-app/test-results
+/playground/solid-vite-app/dist
+/playground/solid-vite-app/test-results

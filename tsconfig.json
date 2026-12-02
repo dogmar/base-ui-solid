@@ -19,6 +19,9 @@
       "path": "playground/vite-app/tsconfig.json"
     },
     {
+      "path": "playground/solid-vite-app/tsconfig.json"
+    },
+    {
       "path": "test/benchmark/tsconfig.json"
     }
   ]
