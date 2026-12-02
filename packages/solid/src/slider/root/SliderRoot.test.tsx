@@ -1858,6 +1858,103 @@ describe('<Slider.Root />', () => {
       expect(root).not.toHaveAttribute('data-focused');
     });
 
+    describe('[data-focused] without a blur event', () => {
+      function setup(initial: { rangeValue?: boolean } = {}) {
+        const [firstMounted, setFirstMounted] = createSignal(true);
+        const [firstDisabled, setFirstDisabled] = createSignal(false);
+        render(() => (
+          <Field.Root data-testid="root">
+            <Slider.Root defaultValue={initial.rangeValue ? [20, 40] : 20}>
+              <Slider.Control>
+                <Show when={firstMounted()}>
+                  <Slider.Thumb index={0} disabled={firstDisabled()} />
+                </Show>
+                <Show when={initial.rangeValue}>
+                  <Slider.Thumb index={1} />
+                </Show>
+              </Slider.Control>
+            </Slider.Root>
+          </Field.Root>
+        ));
+        return {
+          async setFirstMounted(value: boolean) {
+            setFirstMounted(value);
+            await settle();
+          },
+          async setFirstDisabled(value: boolean) {
+            setFirstDisabled(value);
+            await settle();
+          },
+        };
+      }
+
+      it('is removed when the focused thumb becomes disabled', async () => {
+        const { setFirstDisabled } = setup();
+        await settle();
+
+        screen.getByRole('slider').focus();
+        await settle();
+
+        expect(screen.getByTestId('root')).toHaveAttribute('data-focused', '');
+
+        await setFirstDisabled(true);
+
+        expect(screen.getByTestId('root')).not.toHaveAttribute('data-focused');
+      });
+
+      it('is removed when the focused thumb unmounts', async () => {
+        const { setFirstMounted } = setup();
+        await settle();
+
+        screen.getByRole('slider').focus();
+        await settle();
+
+        expect(screen.getByTestId('root')).toHaveAttribute('data-focused', '');
+
+        await setFirstMounted(false);
+
+        expect(screen.getByTestId('root')).not.toHaveAttribute('data-focused');
+      });
+
+      // A thumb's `blur` deliberately does nothing when focus moves to a sibling thumb, so a thumb
+      // that once held focus must not assume it still owns the field's focused state.
+      it('is kept when focus moved to a sibling before the first thumb is disabled', async () => {
+        const { setFirstDisabled } = setup({ rangeValue: true });
+        await settle();
+
+        const [first, second] = screen.getAllByRole('slider');
+
+        first.focus();
+        await settle();
+        second.focus();
+        await settle();
+
+        expect(screen.getByTestId('root')).toHaveAttribute('data-focused', '');
+
+        await setFirstDisabled(true);
+
+        expect(screen.getByTestId('root')).toHaveAttribute('data-focused', '');
+      });
+
+      it('is kept when a sibling thumb is disabled or unmounted', async () => {
+        const { setFirstDisabled, setFirstMounted } = setup({ rangeValue: true });
+        await settle();
+
+        screen.getAllByRole('slider')[1].focus();
+        await settle();
+
+        expect(screen.getByTestId('root')).toHaveAttribute('data-focused', '');
+
+        await setFirstDisabled(true);
+
+        expect(screen.getByTestId('root')).toHaveAttribute('data-focused', '');
+
+        await setFirstMounted(false);
+
+        expect(screen.getByTestId('root')).toHaveAttribute('data-focused', '');
+      });
+    });
+
     describe('prop: validate', () => {
       it('validationMode=onSubmit', async () => {
         render(() => (
@@ -1964,6 +2061,26 @@ describe('<Slider.Root />', () => {
         fireEvent.blur(input);
         await settle();
         expect(input).toHaveAttribute('aria-invalid', 'true');
+      });
+
+      it('validationMode=onBlur preserves single-element array values', async () => {
+        const validate = vi.fn<(value: unknown) => null>(() => null);
+
+        render(() => (
+          <Field.Root validationMode="onBlur" validate={validate}>
+            <Slider.Root defaultValue={[25]}>
+              <Slider.Control>
+                <Slider.Thumb />
+              </Slider.Control>
+            </Slider.Root>
+          </Field.Root>
+        ));
+        await settle();
+
+        fireEvent.blur(screen.getByRole('slider'));
+        await settle();
+
+        expect(validate.mock.calls[0][0]).toEqual([25]);
       });
 
       it('validationMode=onChange', async () => {

@@ -317,3 +317,10 @@ Study these before porting anything:
     focus (no `focusout`) — React's keyed reconciliation never moves it. Keep identity-stable
     anchors (e.g. empty text nodes created once) around such children, as `ToastViewport` does,
     or render the toggling nodes at separate insertion points.
+46. **Ported tests must fire the events the Solid handlers listen to.** `fireEvent.focus`/`fireEvent.blur`
+    dispatch only `focus`/`blur`, which React's `onFocus`/`onBlur` also hear (it listens to
+    `focusin`/`focusout`). The Solid interaction hooks follow rule 10a and attach `onFocusIn`/
+    `onFocusOut`, so a React test ported verbatim never reaches them and a "stays closed" assertion
+    passes vacuously. Fire `fireEvent.focusIn`/`fireEvent.focusOut` alongside (or use
+    `element.focus()`/`user` events, which dispatch both), and break the behavior to confirm the test
+    can fail.
