@@ -1,7 +1,7 @@
-import { createEffect } from 'solid-js';
-import { platform } from '../../base-utils/platform';
-import { useTimeout } from '../../solid-utils/timers';
-import { createRef, type RefObject } from '../../solid-utils/refs';
+import { createEffect, type Accessor } from 'solid-js';
+import { platform } from '../base-utils/platform';
+import { useTimeout } from '../solid-utils/timers';
+import { createRef, type RefObject } from '../solid-utils/refs';
 
 // Word Joiner is invisible and zero-width, so it forces a text mutation without shifting layout.
 const LIVE_REGION_MARKER = '⁠';
@@ -22,15 +22,21 @@ function findLastTextNode(root: HTMLElement): Text | null {
   return lastTextNode;
 }
 
-export function useInitialLiveRegionTextMutation<T extends HTMLElement>(): RefObject<T> {
+/**
+ * @param present Whether the live region element is currently rendered. Lets a conditionally
+ * rendered region re-run the marker each time its element (re)appears with text.
+ */
+export function useInitialLiveRegionTextMutation<T extends HTMLElement>(
+  present: Accessor<boolean> = () => true,
+): RefObject<T> {
   const timeout = useTimeout();
   const rootRef = createRef<T>();
 
   // Only the initial mounted announcement needs the marker; later text updates announce naturally.
   createEffect(
-    () => undefined,
-    () => {
-      if (platform.os.ios) {
+    () => present(),
+    (isPresent) => {
+      if (!isPresent || platform.os.ios) {
         return undefined;
       }
 
