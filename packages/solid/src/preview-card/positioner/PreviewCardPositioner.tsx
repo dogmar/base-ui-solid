@@ -12,7 +12,6 @@ import type { BaseUIComponentProps } from '../../internals/types';
 import { usePreviewCardPortalContext } from '../portal/PreviewCardPortalContext';
 import { usePopupPositioner } from '../../utils/popups/popupPositioner';
 import { createInlineMiddleware } from '../../utils/popups/inlineRect';
-import { IsolateChildren } from '../../solid-utils/isolateChildren';
 
 /**
  * Positions the popup against the trigger.
@@ -50,9 +49,9 @@ export function PreviewCardPositioner(componentProps: PreviewCardPositioner.Prop
 
   return (
     <PreviewCardPositionerContext value={positioning}>
-      <IsolateChildren>
+      <>
         <PopupTreeNode id={nodeId()}>{renderElement()}</PopupTreeNode>
-      </IsolateChildren>
+      </>
     </PreviewCardPositionerContext>
   );
 }

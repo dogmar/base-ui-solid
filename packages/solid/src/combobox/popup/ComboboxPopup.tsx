@@ -17,7 +17,6 @@ import { ComboboxInternalDismissButton } from '../utils/ComboboxInternalDismissB
 import { getComboboxPopupId } from '../root/utils';
 import { useListEmpty } from '../utils/parts';
 import { mergeProps } from '../../merge-props';
-import { IsolateChildren } from '../../solid-utils/isolateChildren';
 import type { RefObject } from '../../solid-utils/refs';
 
 /**
@@ -163,7 +162,7 @@ export function ComboboxPopup(componentProps: ComboboxPopup.Props): JSX.Element 
   const focusManagerModal = () => !inputInsidePopup() || modal();
 
   return (
-    <IsolateChildren>
+    <>
       <FloatingFocusManager
         store={store.interactions}
         disabled={!mounted()}
@@ -183,7 +182,7 @@ export function ComboboxPopup(componentProps: ComboboxPopup.Props): JSX.Element 
           </Show>
         </>
       </FloatingFocusManager>
-    </IsolateChildren>
+    </>
   );
 }
 

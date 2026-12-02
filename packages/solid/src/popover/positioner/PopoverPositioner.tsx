@@ -15,7 +15,6 @@ import { REASONS } from '../../internals/reasons';
 import { useTriggerSwitchTransition } from '../../internals/useTriggerSwitchTransition';
 import { usePopupPositioner } from '../../utils/popups/popupPositioner';
 import { useAnchoredPopupScrollLock } from '../../utils/popups/useAnchoredPopupScrollLock';
-import { IsolateChildren } from '../../solid-utils/isolateChildren';
 
 /**
  * Positions the popover against the trigger.
@@ -70,12 +69,12 @@ export function PopoverPositioner(componentProps: PopoverPositioner.Props): JSX.
 
   return (
     <PopoverPositionerContext value={positioning}>
-      <IsolateChildren>
+      <>
         <Show when={mounted() && trueModalNonHover()}>
           <InternalBackdrop inert={!open()} cutout={triggerElement()} />
         </Show>
         <PopupTreeNode id={nodeId()}>{renderElement()}</PopupTreeNode>
-      </IsolateChildren>
+      </>
     </PopoverPositionerContext>
   );
 }

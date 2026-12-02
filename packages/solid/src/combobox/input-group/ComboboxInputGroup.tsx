@@ -10,7 +10,6 @@ import { triggerStateAttributesMapping } from '../utils/stateAttributesMapping';
 import { handleInputPress } from '../utils/handleInputPress';
 import { useListEmpty, usePopupSide } from '../utils/parts';
 import { contains } from '../../base-utils/shadowDom';
-import { IsolateChildren } from '../../solid-utils/isolateChildren';
 
 /**
  * A wrapper for the input and its associated controls.
@@ -73,10 +72,10 @@ export function ComboboxInputGroup(componentProps: ComboboxInputGroup.Props): JS
 
   const setInputGroupElement = store.useStateSetter('inputGroupElement');
 
-  // Isolated so re-resolutions of surrounding insertion scopes cannot re-create
-  // the group element (whose ref writes reactive state).
+  // The group element is created once inside the engine's memo, so re-resolutions of the
+  // surrounding fragment cannot re-create it (its ref writes reactive state).
   return (
-    <IsolateChildren>
+    <>
       {useRenderElement('div', componentProps, {
         ref: [setInputGroupElement],
         props: [
@@ -93,7 +92,7 @@ export function ComboboxInputGroup(componentProps: ComboboxInputGroup.Props): JS
         state,
         stateAttributesMapping: triggerStateAttributesMapping,
       })}
-    </IsolateChildren>
+    </>
   );
 }
 

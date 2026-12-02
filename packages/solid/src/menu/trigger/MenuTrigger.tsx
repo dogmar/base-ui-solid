@@ -41,7 +41,6 @@ import { mergeProps } from '../../merge-props';
 import { getMenuTreeEvents } from '../utils/menuTreeEvents';
 import { createRef } from '../../solid-utils/refs';
 import { useTimeout } from '../../solid-utils/timers';
-import { IsolateChildren } from '../../solid-utils/isolateChildren';
 import { createTextAnchor } from '../../solid-utils/textAnchor';
 
 /**
@@ -350,8 +349,8 @@ function MenuTriggerImpl<Payload>(
     props: propsList,
   });
 
-  // The focus guards toggle with the open state while the trigger element itself stays mounted;
-  // `IsolateChildren` keeps the sibling re-resolutions from re-creating the trigger element.
+  // The focus guards toggle with the open state while the trigger element itself stays mounted
+  // (the engine creates it once, so sibling re-resolutions cannot re-create it).
   // Both guards toggle in the same update, and Solid's array reconciliation replaces (detaches and
   // re-inserts) a lone node between two changed nodes, so a focused trigger would lose focus
   // (PORTING.md rule 45). Identity-stable empty text nodes around the trigger keep it in place.
@@ -359,7 +358,7 @@ function MenuTriggerImpl<Payload>(
   const triggerEndAnchor = createTextAnchor();
 
   return (
-    <IsolateChildren>
+    <>
       <Show when={isOpenedByThisTrigger()}>
         <FocusGuard
           ref={(el: HTMLSpanElement | null) => {
@@ -379,7 +378,7 @@ function MenuTriggerImpl<Payload>(
           onFocus={handleFocusTargetFocus}
         />
       </Show>
-    </IsolateChildren>
+    </>
   );
 }
 

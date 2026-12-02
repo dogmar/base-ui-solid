@@ -26,7 +26,6 @@ import { mergeProps } from '../../merge-props';
 import { EMPTY_OBJECT } from '../../base-utils/empty';
 import { useMenuFilterImpl, useMenuFilterImplContext } from '../filter-root/MenuFilterContext';
 import type { MenuFilterParentHandoff } from '../filter-root/MenuFilterContext';
-import { IsolateChildren } from '../../solid-utils/isolateChildren';
 import type { RefObject } from '../../solid-utils/refs';
 
 interface MenuPopupPlainProps extends MenuPopup.Props {
@@ -250,7 +249,7 @@ export function MenuPopupPlain(componentProps: MenuPopupPlainProps): JSX.Element
   const dynamicReturnFocus = submenuRootContext?.getReturnElement ?? parentVirtualFocusRef;
 
   return (
-    <IsolateChildren>
+    <>
       <FloatingFocusManager
         store={store}
         openInteractionType={openMethod()}
@@ -277,7 +276,7 @@ export function MenuPopupPlain(componentProps: MenuPopupPlainProps): JSX.Element
       >
         {element}
       </FloatingFocusManager>
-    </IsolateChildren>
+    </>
   );
 }
 

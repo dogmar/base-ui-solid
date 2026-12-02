@@ -19,7 +19,6 @@ import { mergeProps } from '../../merge-props';
 import { useSelectFilterImpl } from '../filter-root/SelectFilterContext';
 import { EMPTY_OBJECT } from '../../base-utils/empty';
 import { createRef } from '../../solid-utils/refs';
-import { IsolateChildren } from '../../solid-utils/isolateChildren';
 
 interface SelectItemPlainProps extends SelectItemProps {
   /** Set by the filter, which points the input's `aria-activedescendant` at the option. */
@@ -295,7 +294,7 @@ export function SelectItemPlain(componentProps: SelectItemPlainProps): JSX.Eleme
 
   return (
     <SelectItemContext value={contextValue}>
-      <IsolateChildren>
+      <>
         {useRenderElement('div', componentProps, {
           ref: [buttonRef, listItem.ref, itemRef],
           state,
@@ -307,7 +306,7 @@ export function SelectItemPlain(componentProps: SelectItemPlainProps): JSX.Eleme
             getButtonProps,
           ],
         })}
-      </IsolateChildren>
+      </>
     </SelectItemContext>
   );
 }

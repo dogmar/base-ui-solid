@@ -14,7 +14,6 @@ import { DROPDOWN_COLLISION_AVOIDANCE } from '../../internals/constants';
 import { InternalBackdrop } from '../../utils/popups/InternalBackdrop';
 import { usePopupPositioner } from '../../utils/popups/popupPositioner';
 import { useAnchoredPopupScrollLock } from '../../utils/popups/useAnchoredPopupScrollLock';
-import { IsolateChildren } from '../../solid-utils/isolateChildren';
 
 /**
  * Positions the popup against the trigger.
@@ -36,8 +35,10 @@ export function ComboboxPositioner(componentProps: ComboboxPositioner.Props): JS
 
   const empty = useListEmpty();
 
-  const { renderElement, positioning, open, mounted } =
-    usePopupPositioner<ComboboxPositionerState>(store, componentProps, {
+  const { renderElement, positioning, open, mounted } = usePopupPositioner<ComboboxPositionerState>(
+    store,
+    componentProps,
+    {
       get keepMounted() {
         return keepMounted();
       },
@@ -58,7 +59,8 @@ export function ComboboxPositioner(componentProps: ComboboxPositioner.Props): JS
           return empty();
         },
       },
-    });
+    },
+  );
 
   useAnchoredPopupScrollLock(
     () => open() && modal(),
@@ -76,7 +78,7 @@ export function ComboboxPositioner(componentProps: ComboboxPositioner.Props): JS
 
   return (
     <ComboboxPositionerContext value={positioning}>
-      <IsolateChildren>
+      <>
         <Show when={mounted() && modal()}>
           <InternalBackdrop
             inert={!open()}
@@ -84,7 +86,7 @@ export function ComboboxPositioner(componentProps: ComboboxPositioner.Props): JS
           />
         </Show>
         {renderElement()}
-      </IsolateChildren>
+      </>
     </ComboboxPositionerContext>
   );
 }
