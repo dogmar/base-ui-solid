@@ -1,4 +1,4 @@
-import { createRenderEffect, createEffect } from 'solid-js';
+import { createSignal, createEffect } from 'solid-js';
 import { isHTMLElement } from '@floating-ui/utils/dom';
 import { error } from '../../base-utils/error';
 import { makeEventPreventable, mergeProps } from '../../merge-props';
@@ -19,7 +19,9 @@ export function useButton(parameters: UseButtonParameters = {}): UseButtonReturn
   const isNativeButton = () => parameters.native ?? true;
   const tabIndex = () => parameters.tabIndex ?? 0;
 
-  let element: HTMLElement | null = null;
+  const [buttonElement, setButtonElement] = createSignal<HTMLElement | null>(null, {
+    ownedWrite: true,
+  });
 
   const compositeRootContext = useCompositeRootContext(true);
   const isCompositeItem = () => parameters.composite ?? compositeRootContext !== undefined;
@@ -44,8 +46,8 @@ export function useButton(parameters: UseButtonParameters = {}): UseButtonReturn
 
   if (process.env.NODE_ENV !== 'production') {
     createEffect(
-      () => isNativeButton(),
-      (nativeButton) => {
+      () => ({ nativeButton: isNativeButton(), element: buttonElement() }),
+      ({ nativeButton, element }) => {
         if (!element) {
           return;
         }
@@ -78,25 +80,17 @@ export function useButton(parameters: UseButtonParameters = {}): UseButtonReturn
   // <Toolbar.Button disabled render={(props) => <Menu.Trigger {...props} />} />
   // the `disabled` prop needs to pass through 2 `useButton`s then finally
   // delete the `disabled` attribute from DOM
-  const updateDisabled = () => {
-    if (!isButtonElement(element)) {
-      return;
-    }
-
-    if (
-      isCompositeItem() &&
-      disabled() &&
-      focusableWhenDisabledProps().disabled === undefined &&
-      element.disabled
-    ) {
-      element.disabled = false;
-    }
-  };
-
-  createRenderEffect(
-    () => [disabled(), isCompositeItem()],
-    () => {
-      updateDisabled();
+  createEffect(
+    () => ({
+      button: buttonElement(),
+      focusable:
+        isCompositeItem() && disabled() && focusableWhenDisabledProps().disabled === undefined,
+    }),
+    ({ button, focusable }) => {
+      // Both composed components have now applied their props to the shared DOM node.
+      if (focusable && isButtonElement(button) && button.disabled) {
+        button.disabled = false;
+      }
     },
   );
 
@@ -238,8 +232,7 @@ export function useButton(parameters: UseButtonParameters = {}): UseButtonReturn
   };
 
   const buttonRef: RefCallback<HTMLElement> = (el) => {
-    element = el;
-    updateDisabled();
+    setButtonElement(el);
   };
 
   return {

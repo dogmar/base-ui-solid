@@ -1,15 +1,27 @@
-import { renderWithProps , createFormDataSpy , isJSDOM, createRenderer, act } from '#test-utils';
-import { AutocompleteSeparatorDataAttributes , Autocomplete } from '@base-ui/solid/autocomplete';
+import { renderWithProps, createFormDataSpy, isJSDOM, createRenderer, act } from '#test-utils';
+
+import { AutocompleteSeparatorDataAttributes, Autocomplete } from '@base-ui/solid/autocomplete';
+
 import { Field } from '@base-ui/solid/field';
+
 import { Form } from '@base-ui/solid/form';
+
 import { Input } from '@base-ui/solid/input';
+
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
+
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
 import { createSignal, omit, flush } from 'solid-js';
+
 import type { JSX } from '@solidjs/web';
+
 import userEvent from '@testing-library/user-event';
+
 import { REASONS } from '../../internals/reasons';
+
 import { createRef } from '../../solid-utils/refs';
+
 import { createHydrationContainer } from '../../../test/hydration/createContainer';
 
 async function flushMicrotasks() {
@@ -729,9 +741,11 @@ describe('<Autocomplete.Root />', () => {
   describe('form integration', () => {
     it('submits the typed input value when name is provided on Autocomplete.Root', async () => {
       const user = userEvent.setup();
+      const handleSubmit = createFormDataSpy('search');
       const { container } = render(() => (
-        <form data-testid="form">
+        <form data-testid="form" onSubmit={handleSubmit}>
           <BasicAutocomplete rootProps={{ name: 'search' }} />
+          <button type="submit">Submit</button>
         </form>
       ));
       const input = screen.getByTestId('input');
@@ -743,6 +757,12 @@ describe('<Autocomplete.Root />', () => {
       // eslint-disable-next-line testing-library/no-container -- Inspect native form serialization through the rendered form.
       const formData = new FormData(container.querySelector('form')!);
       expect(formData.get('search')).toBe('ban');
+      expect(input).toHaveAttribute('name', 'search');
+      expect(input).toHaveValue('ban');
+      await user.keyboard('{Escape}');
+      await user.click(screen.getByRole('button', { name: 'Submit' }));
+      expect(handleSubmit).toHaveBeenCalledTimes(1);
+      expect(handleSubmit.mock.results.at(-1)?.value).toBe('ban');
     });
   });
 

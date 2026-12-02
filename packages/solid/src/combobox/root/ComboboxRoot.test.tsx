@@ -2,18 +2,29 @@ import {
   popupConformanceTests,
   popupListConformanceTests,
   hiddenInputSizeTests,
+  hiddenInputTypeTests,
   createRenderer,
   isJSDOM,
   act,
 } from '#test-utils';
+
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
+
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
 import { createSignal, flush } from 'solid-js';
+
 import type { JSX } from '@solidjs/web';
+
 import userEvent from '@testing-library/user-event';
+
 import { REASONS } from '../../internals/reasons';
+
 import { Combobox } from '..';
+
 import { Field } from '../../field';
+
+import { Form } from '../../form';
 
 async function flushMicrotasks() {
   flush();
@@ -2919,6 +2930,104 @@ describe('<Combobox.Root />', () => {
     });
   });
 
+  it('should handle browser autofill', async () => {
+    const onInputValueChange = vi.fn();
+    const { user } = await renderUpstream(() => (
+      <Combobox.Root name="test" onInputValueChange={onInputValueChange}>
+        <Combobox.Input />
+        <Combobox.Portal>
+          <Combobox.Positioner>
+            <Combobox.Popup>
+              <Combobox.List>
+                <Combobox.Item value="a">a</Combobox.Item>
+                <Combobox.Item value="b">b</Combobox.Item>
+              </Combobox.List>
+            </Combobox.Popup>
+          </Combobox.Positioner>
+        </Combobox.Portal>
+      </Combobox.Root>
+    ));
+
+    const input = screen.getByRole('combobox');
+
+    fireEvent.change(
+      screen.getAllByDisplayValue('').find((el) => el.getAttribute('name') === 'test')!,
+      { target: { value: 'b' } },
+    );
+    await flushMicrotasks();
+    expect(onInputValueChange.mock.lastCall?.[0]).toBe('b');
+    expect(onInputValueChange.mock.lastCall?.[1].reason).toBe(REASONS.none);
+
+    await user.click(input);
+
+    await waitFor(() => {
+      expect(screen.getByRole('option', { name: 'b' })).toHaveAttribute('aria-selected', 'true');
+    });
+  });
+
+  it.each([
+    { lockState: 'readOnly', label: 'inside Field', withField: true, expectedError: 'test' },
+    { lockState: 'disabled', label: 'inside Field', withField: true, expectedError: 'test' },
+    { lockState: 'readOnly', label: 'outside Field', withField: false, expectedError: null },
+    { lockState: 'disabled', label: 'outside Field', withField: false, expectedError: null },
+  ] as const)(
+    'ignores hidden-input autofill when $lockState $label',
+    async ({ lockState, withField, expectedError }) => {
+      const onValueChange = vi.fn();
+      const onInputValueChange = vi.fn();
+      const combobox = () => (
+        <Combobox.Root
+          name={withField ? undefined : 'test'}
+          readOnly={lockState === 'readOnly'}
+          disabled={lockState === 'disabled'}
+          onValueChange={onValueChange}
+          onInputValueChange={onInputValueChange}
+        >
+          <Combobox.Input data-testid="input" />
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.List>
+                  <Combobox.Item value="a">a</Combobox.Item>
+                  <Combobox.Item value="b">b</Combobox.Item>
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>
+      );
+
+      await renderUpstream(() =>
+        withField ? (
+          <Form errors={{ test: 'test' }}>
+            <Field.Root name="test">
+              {combobox()}
+              <Field.Error data-testid="error" />
+            </Field.Root>
+          </Form>
+        ) : (
+          combobox()
+        ),
+      );
+
+      const visibleInput = screen.getByTestId<HTMLInputElement>('input');
+      const hiddenInput = screen
+        .getAllByDisplayValue('')
+        .find((el) => el.getAttribute('name') === 'test') as HTMLInputElement;
+      expect(hiddenInput).not.toBeUndefined();
+      expect(screen.queryByTestId('error')?.textContent ?? null).toBe(expectedError);
+
+      fireEvent.change(hiddenInput, { target: { value: 'b' } });
+      await flushMicrotasks();
+
+      expect(onValueChange).not.toHaveBeenCalled();
+      expect(onInputValueChange).not.toHaveBeenCalled();
+      expect(visibleInput.value).toBe('');
+      expect(hiddenInput.value).toBe('');
+      expect(screen.queryByTestId('error')?.textContent ?? null).toBe(expectedError);
+    },
+  );
+
   it('shows all items when opening after browser autofill', async () => {
     const items = ['a', 'b', 'c'];
     const { user } = await renderUpstream(() => (
@@ -3040,6 +3149,65 @@ describe('<Combobox.Root />', () => {
     });
   });
 
+  it('should handle browser autofill with object values when autofill uses the label', async () => {
+    // Browsers autofill with the displayed text (label), not the underlying value.
+    // For example, Chrome will autofill "United States" (the label), not "US" (the value).
+    const items = [
+      { country: 'United States', code: 'US' },
+      { country: 'Canada', code: 'CA' },
+    ];
+
+    const onValueChange = vi.fn();
+
+    await renderUpstream(() => (
+      <Combobox.Root
+        name="country"
+        items={items}
+        itemToStringLabel={(item: (typeof items)[number]) => item.country}
+        itemToStringValue={(item: (typeof items)[number]) => item.code}
+        onValueChange={onValueChange}
+        defaultOpen
+      >
+        <Combobox.Input />
+        <Combobox.Portal>
+          <Combobox.Positioner>
+            <Combobox.Popup>
+              <Combobox.List>
+                {(item: (typeof items)[1]) => (
+                  <Combobox.Item value={item}>{item.country}</Combobox.Item>
+                )}
+              </Combobox.List>
+            </Combobox.Popup>
+          </Combobox.Positioner>
+        </Combobox.Portal>
+      </Combobox.Root>
+    ));
+
+    const input = screen.getByRole('combobox');
+
+    // Simulate browser autofill with the LABEL (displayed text), not the value
+    fireEvent.change(
+      screen.getAllByDisplayValue('').find((el) => el.getAttribute('name') === 'country')!,
+      { target: { value: 'Canada' } }, // Browser sends "Canada" (label), not "CA" (value)
+    );
+    await flushMicrotasks();
+
+    // onValueChange should be called with the matching object
+    expect(onValueChange).toHaveBeenCalledWith(
+      { country: 'Canada', code: 'CA' },
+      expect.objectContaining({ reason: REASONS.none }),
+    );
+
+    fireEvent.click(input);
+
+    await waitFor(() => {
+      expect(screen.getByRole('option', { name: 'Canada' })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      );
+    });
+  });
+
   it('matches browser autofill against an item rendered label for primitive values regardless of case', async () => {
     const { user } = await renderUpstream(() => (
       <Combobox.Root name="country">
@@ -3147,6 +3315,45 @@ describe('<Combobox.Root />', () => {
     });
   });
 
+  it('matches browser autofill against an item rendered label when using the items prop', async () => {
+    const countryNames: Record<string, string> = {
+      US: 'United States',
+      CA: 'Canada',
+    };
+
+    const { user } = await renderUpstream(() => (
+      <Combobox.Root name="country" items={['US', 'CA']}>
+        <Combobox.Input />
+        <Combobox.Portal>
+          <Combobox.Positioner>
+            <Combobox.Popup>
+              <Combobox.List>
+                {(code: string) => <Combobox.Item value={code}>{countryNames[code]}</Combobox.Item>}
+              </Combobox.List>
+            </Combobox.Popup>
+          </Combobox.Positioner>
+        </Combobox.Portal>
+      </Combobox.Root>
+    ));
+
+    const input = screen.getByRole('combobox');
+    const hiddenInput = screen
+      .getAllByDisplayValue('')
+      .find((el) => el.getAttribute('name') === 'country') as HTMLInputElement;
+
+    fireEvent.change(hiddenInput, { target: { value: 'Canada' } });
+    await flushMicrotasks();
+
+    await user.click(input);
+
+    await waitFor(() => {
+      expect(screen.getByRole('option', { name: 'Canada' })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      );
+    });
+  });
+
   it('does not force-mount the list when autofill matches a serialized value with the items prop', async () => {
     const { user } = await renderUpstream(() => (
       <Combobox.Root name="country" items={['US', 'CA']}>
@@ -3220,6 +3427,49 @@ describe('<Combobox.Root />', () => {
 
     expect(validateSpy.mock.calls[validateSpy.mock.calls.length - 1][0]).toBe('CA');
     expect(input).toHaveAttribute('data-dirty', '');
+  });
+
+  it('does not update field state when autofill is canceled', async () => {
+    await renderUpstream(() => (
+      <Form errors={{ country: 'server error' }}>
+        <Field.Root name="country">
+          <Combobox.Root
+            onValueChange={(_value, eventDetails) => {
+              eventDetails.cancel();
+            }}
+          >
+            <Combobox.Trigger data-testid="trigger" />
+            <Combobox.Portal>
+              <Combobox.Positioner>
+                <Combobox.Popup>
+                  <Combobox.Input />
+                  <Combobox.List>
+                    <Combobox.Item value="US">United States</Combobox.Item>
+                    <Combobox.Item value="CA">Canada</Combobox.Item>
+                  </Combobox.List>
+                </Combobox.Popup>
+              </Combobox.Positioner>
+            </Combobox.Portal>
+          </Combobox.Root>
+          <Field.Error data-testid="error" />
+        </Field.Root>
+      </Form>
+    ));
+
+    const trigger = screen.getByTestId('trigger');
+    const hiddenInput = screen
+      .getAllByDisplayValue('')
+      .find((el) => el.getAttribute('name') === 'country') as HTMLInputElement;
+
+    expect(trigger).not.toHaveAttribute('data-dirty');
+    expect(screen.getByTestId('error')).toHaveTextContent('server error');
+
+    fireEvent.change(hiddenInput, { target: { value: 'CA' } });
+    await flushMicrotasks();
+
+    // The change was canceled, so the value never changed and the field keeps its state.
+    expect(trigger).not.toHaveAttribute('data-dirty');
+    expect(screen.getByTestId('error')).toHaveTextContent('server error');
   });
 
   it('does not mark the field dirty when input autofill is canceled', async () => {
@@ -7208,6 +7458,16 @@ describe('<Combobox.Root />', () => {
       expect(onValueChange).not.toHaveBeenCalled();
     });
   });
+});
+
+hiddenInputTypeTests({
+  render: createRenderer().render,
+  createComponent: (props) => (
+    <Combobox.Root {...props}>
+      <Combobox.Input data-testid="input" />
+    </Combobox.Root>
+  ),
+  getFocusTarget: () => screen.getByTestId('input'),
 });
 
 hiddenInputSizeTests({

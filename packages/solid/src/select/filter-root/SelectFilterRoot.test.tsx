@@ -19,6 +19,7 @@ import { Dialog } from '@base-ui/solid/dialog';
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
 
 import userEvent from '@testing-library/user-event';
+
 import { REASONS } from '../../internals/reasons';
 
 import { Select } from '..';
@@ -260,7 +261,14 @@ describe('<Select.FilterProvider><Select.Root/></Select.FilterProvider>', () => 
       ));
       await flushMicrotasks();
 
-      await user.type(screen.getByRole('searchbox', { name: 'Filter countries' }), 'a');
+      const input = screen.getByRole('searchbox', { name: 'Filter countries' });
+      await waitFor(() => expect(input).toHaveFocus());
+      await user.keyboard('an');
+      expect(screen.queryAllByRole('option')).toHaveLength(0);
+      await user.keyboard('[Backspace][Backspace]ja');
+      expect(optionNames()).toEqual(['Japan']);
+      await user.clear(input);
+      await user.type(input, 'a');
       await flushMicrotasks();
       await waitFor(() => {
         expect(optionNames()).toEqual(['Australia']);
@@ -305,15 +313,24 @@ describe('<Select.FilterProvider><Select.Root/></Select.FilterProvider>', () => 
   describe('value retention', () => {
     it('keeps the selected label while the selected option is filtered out', async () => {
       const user = userEvent.setup();
-      render(() => <Test root={{ defaultOpen: true, defaultValue: 'fr' }} />);
+      const onValueChange = vi.fn();
+      render(() => <Test root={{ defaultOpen: true, defaultValue: 'fr', onValueChange }} />);
       await flushMicrotasks();
 
       expect(screen.getByTestId('value')).toHaveTextContent('France');
-      await user.type(screen.getByRole('searchbox', { name: 'Filter countries' }), 'jap');
+      const input = screen.getByRole('searchbox', { name: 'Filter countries' });
+      await waitFor(() => expect(input).toHaveFocus());
+      await user.keyboard('jap');
       await flushMicrotasks();
-      await waitFor(() => {
-        expect(screen.queryByRole('option', { name: 'France' })).toBe(null);
-      });
+      expect(screen.queryByRole('option', { name: 'France' })).toBe(null);
+      expect(screen.getByTestId('value')).toHaveTextContent('France');
+      expect(onValueChange).not.toHaveBeenCalled();
+      await user.clear(input);
+      expect(screen.getByRole('option', { name: 'France' })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      );
+      expect(onValueChange).not.toHaveBeenCalled();
       expect(screen.getByTestId('value')).toHaveTextContent('France');
     });
   });

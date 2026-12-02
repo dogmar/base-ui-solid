@@ -3,7 +3,7 @@
 The React and Solid playgrounds live alongside each other, like their component packages:
 
 | Implementation | App              | Development                             | Docs export          |
-| -------------- | ---------------- | --------------------------------------- | -------------------- |
+| :------------- | :--------------- | :-------------------------------------- | :------------------- |
 | React          | `vite-app`       | `pnpm -C playground/vite-app dev`       | `/vite-playground/`  |
 | Solid          | `solid-vite-app` | `pnpm -C playground/solid-vite-app dev` | `/solid-playground/` |
 

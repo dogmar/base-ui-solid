@@ -1751,11 +1751,14 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
       },
       // Handle browser autofill.
       onChange(event: Event) {
+        const input = event.currentTarget as HTMLInputElement;
         if (event.defaultPrevented || untrack(disabled) || untrack(readOnly)) {
+          // Autofill has already written to the DOM. No state update will restore a rejected edit.
+          input.value = untrack(serializedValue);
           return;
         }
 
-        const nextValue = (event.currentTarget as HTMLInputElement).value;
+        const nextValue = input.value;
         const nextValueLower = nextValue.toLowerCase();
         const details = createChangeEventDetails(REASONS.none, event);
 

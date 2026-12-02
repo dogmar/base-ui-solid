@@ -1,18 +1,32 @@
 import { describe, expect, test, vi } from 'vitest';
+
 import { createSignal, flush, onCleanup, Show } from 'solid-js';
+
 import type { JSX } from '@solidjs/web';
+
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
+
 import userEvent from '@testing-library/user-event';
 
 import { mergePropsN } from '../../../merge-props';
+
 import { createChangeEventDetails } from '../../../internals/createBaseUIEventDetails';
+
 import { REASONS } from '../../../internals/reasons';
+
 import { PopupTree, PopupTreeNode, usePopupNodeId, usePopupParentNodeId } from '../tree/PopupTree';
+
+import { FloatingFocusManager } from '../focus/FloatingFocusManager';
+
 import { FloatingPortal } from '../portal/FloatingPortal';
+
 import { useFloating } from '../../../../test/floating-ui-tests/useFloating';
+
 import type { PopupInteractionStore } from '../types';
+
 import { normalizeProp, useDismiss } from './useDismiss';
 import type { UseDismissProps } from './useDismiss';
+
 import { useFocus } from './useFocus';
 
 async function settle() {
@@ -375,57 +389,73 @@ describe('useDismiss', () => {
       }
     });
 
-    test('outsidePress not ignored for nested floating elements', async () => {
-      function Popover(props: { children?: JSX.Element; id: string }) {
-        const [open, setOpen] = createSignal(true, { ownedWrite: true });
-        const { refs, context } = useFloating({
-          get open() {
-            return open();
-          },
-          onOpenChange: (o) => setOpen(o),
-        });
-        const dismiss = useDismiss(context.rootStore);
+    test.each([
+      { name: 'two modal managers', outer: true, inner: true },
+      { name: 'a modal parent', outer: true, inner: false },
+      { name: 'a modal child', outer: false, inner: true },
+      { name: 'an unmanaged child', outer: true, inner: null },
+      { name: 'unmanaged popovers', outer: null, inner: null },
+    ])(
+      'outsidePress not ignored for nested floating elements with $name',
+      async ({ outer, inner }) => {
+        function Popover(props: { children?: JSX.Element; id: string; modal: boolean | null }) {
+          const [open, setOpen] = createSignal(true, { ownedWrite: true });
+          const { refs, context } = useFloating({
+            get open() {
+              return open();
+            },
+            onOpenChange: (o) => setOpen(o),
+          });
+          const dismiss = useDismiss(context.rootStore);
 
-        return (
-          <>
-            <button {...mergePropsN([dismiss.reference])} ref={refs.setReference} />
-            <Show when={open()}>
-              {(_) => {
-                onCleanup(() => refs.setFloating(null));
-                return (
-                  <div
-                    role="dialog"
-                    data-testid={props.id}
-                    {...mergePropsN([dismiss.floating])}
-                    ref={refs.setFloating}
-                  >
-                    {props.children}
-                  </div>
-                );
-              }}
-            </Show>
-          </>
-        );
-      }
+          return (
+            <>
+              <button {...mergePropsN([dismiss.reference])} ref={refs.setReference} />
+              <Show when={open()}>
+                {(_) => {
+                  onCleanup(() => refs.setFloating(null));
+                  const dialog = () => (
+                    <div
+                      role="dialog"
+                      data-testid={props.id}
+                      {...mergePropsN([dismiss.floating])}
+                      ref={refs.setFloating}
+                    >
+                      {props.children}
+                    </div>
+                  );
+                  return props.modal === null ? (
+                    dialog()
+                  ) : (
+                    <FloatingFocusManager store={context.rootStore} modal={props.modal}>
+                      {dialog()}
+                    </FloatingFocusManager>
+                  );
+                }}
+              </Show>
+            </>
+          );
+        }
 
-      render(() => (
-        <Popover id="popover-1">
-          <Popover id="popover-2" />
-        </Popover>
-      ));
-      await settle();
+        render(() => (
+          <Popover id="popover-1" modal={outer}>
+            <Popover id="popover-2" modal={inner} />
+          </Popover>
+        ));
+        await settle();
 
-      const popover1 = screen.getByTestId('popover-1');
-      const popover2 = screen.getByTestId('popover-2');
-      await userEvent.click(popover2);
-      await settle();
-      expect(popover1).toBeInTheDocument();
-      expect(popover2).toBeInTheDocument();
-      await userEvent.click(popover1);
-      await settle();
-      expect(screen.queryByTestId('popover-2')).not.toBeInTheDocument();
-      expect(screen.getByTestId('popover-1')).toBeInTheDocument();
-    });
+        const popover1 = screen.getByTestId('popover-1');
+        const popover2 = screen.getByTestId('popover-2');
+        await userEvent.click(popover2);
+        await settle();
+        expect(popover1).toBeInTheDocument();
+        expect(popover2).toBeInTheDocument();
+        await userEvent.click(popover1);
+        await settle();
+        expect(screen.queryByTestId('popover-2')).not.toBeInTheDocument();
+        expect(screen.getByTestId('popover-1')).toBeInTheDocument();
+      },
+    );
   });
 
   describe('options set to false', () => {

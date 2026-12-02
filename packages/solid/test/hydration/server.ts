@@ -1,6 +1,9 @@
 import { createComponent } from 'solid-js';
 import { renderToString, generateHydrationScript } from '@solidjs/web';
-import { AutocompleteForm1, AutocompleteForm2, AutocompleteForm3 ,
+import {
+  AutocompleteForm1,
+  AutocompleteForm2,
+  AutocompleteForm3,
   EmptyFilterMenu,
   SliderLabel,
   HydrationProbe,

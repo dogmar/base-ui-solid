@@ -163,23 +163,6 @@ export function useRenderElement<
     return dispatcher;
   }
 
-  let renderedElement: RenderedElementType | null = null;
-  const composedRef = (el: RenderedElementType | null) => {
-    renderedElement = el;
-    // The ref present in the merged props (from internal prop objects).
-    const innerRef = untrack(() => chain.get('ref')) as Ref<RenderedElementType> | undefined;
-    applyRef(innerRef, el);
-    applyRef(params.ref, el);
-    applyRef(componentProps.ref, el);
-  };
-
-  void onCleanup(() => {
-    const innerRef = untrack(() => chain.get('ref')) as Ref<RenderedElementType> | undefined;
-    clearRef(innerRef, renderedElement);
-    clearRef(params.ref, renderedElement);
-    clearRef(componentProps.ref, renderedElement);
-  });
-
   // Read once, under this component's owner, with each top-level function child in its own memo.
   // Solid resolves an array of function children in one computation and re-invokes all of them
   // when any one changes, so without per-child memos a toggling sibling (a focus guard) would
@@ -189,30 +172,7 @@ export function useRenderElement<
     ? createStableChildren(() => chain.childrenEntry()?.children)
     : undefined;
 
-  // The props a render function (or the default element) spreads: the element props plus the
-  // composed ref and the children.
-  const renderProps = createView({
-    keys: () => {
-      const keys = new Set(elementPropKeys());
-      keys.add('ref');
-      if (resolvedChildren) {
-        keys.add('children');
-      }
-      return keys;
-    },
-    get: (key) => {
-      if (key === 'ref') {
-        return composedRef;
-      }
-      if (key === 'children') {
-        return resolvedChildren?.();
-      }
-      return resolveElementProp(key);
-    },
-  });
-
-  // Tracks only `enabled` and the `render` prop; everything else updates through the spread, so
-  // the element is created once.
+  // Only the enabled state, render override, or default tag can replace the rendered element.
   return createMemo(() => {
     if (!enabled()) {
       return null;
@@ -221,6 +181,45 @@ export function useRenderElement<
     const renderProp = resolvedRender();
 
     const tag = renderedTag();
+    // A render branch can disappear while its component remains mounted. Release only
+    // the refs attached by this branch, even if its replacement has already mounted.
+    let elementRef: RenderedElementType | null = null;
+    let refs: RefInput<RenderedElementType> | undefined;
+    function composedRef(el: RenderedElementType | null) {
+      if (el === null) {
+        clearRef(refs, elementRef);
+      } else {
+        refs = untrack(() => [
+          chain.get('ref') as Ref<RenderedElementType> | undefined,
+          params.ref,
+          componentProps.ref,
+        ]);
+        applyRef(refs, el);
+      }
+      elementRef = el;
+    }
+    void onCleanup(() => clearRef(refs, elementRef));
+
+    const renderProps = createView({
+      keys: () => {
+        const keys = new Set(elementPropKeys());
+        keys.add('ref');
+        if (resolvedChildren) {
+          keys.add('children');
+        }
+        return keys;
+      },
+      get: (key) => {
+        if (key === 'ref') {
+          return composedRef;
+        }
+        if (key === 'children') {
+          return resolvedChildren?.();
+        }
+        return resolveElementProp(key);
+      },
+    });
+
     return untrack(() => {
       if (typeof renderProp === 'function') {
         // A render function and a component reference share one path: called once, untracked,

@@ -1,6 +1,13 @@
-import { renderWithProps , act, flushMicrotasks , createRenderer, isJSDOM , describeConformance } from '#test-utils';
-import { createSignal, createEffect , flush } from 'solid-js';
-import { waitFor , fireEvent, render, screen } from '@solidjs/testing-library';
+import {
+  renderWithProps,
+  act,
+  flushMicrotasks,
+  createRenderer,
+  isJSDOM,
+  describeConformance,
+} from '#test-utils';
+import { createSignal, createEffect, flush } from 'solid-js';
+import { waitFor, fireEvent, render, screen } from '@solidjs/testing-library';
 import { describe, beforeEach, afterEach, it, expect } from 'vitest';
 import { DirectionProvider } from '../../direction-provider/DirectionProvider';
 import { useScrollAreaRootContext } from './ScrollAreaRootContext';

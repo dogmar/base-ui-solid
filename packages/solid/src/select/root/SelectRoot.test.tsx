@@ -2,17 +2,28 @@ import {
   popupConformanceTests,
   popupListConformanceTests,
   hiddenInputSizeTests,
+  hiddenInputTypeTests,
   isJSDOM,
   createRenderer,
   act,
 } from '#test-utils';
+
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
 import { createSignal, flush } from 'solid-js';
+
 import type { JSX } from '@solidjs/web';
+
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
+
 import userEvent from '@testing-library/user-event';
+
 import { Select } from '..';
+
+import { Form } from '../../form';
+
 import { Field } from '../../field';
+
 import { REASONS } from '../../internals/reasons';
 
 async function flushMicrotasks() {
@@ -2323,6 +2334,67 @@ describe('<Select.Root />', () => {
     });
   });
 
+  it.each([
+    { lockState: 'readOnly', label: 'inside Field', withField: true },
+    { lockState: 'disabled', label: 'inside Field', withField: true },
+    { lockState: 'readOnly', label: 'outside Field', withField: false },
+    { lockState: 'disabled', label: 'outside Field', withField: false },
+  ] as const)(
+    'ignores hidden-input autofill when $lockState $label',
+    async ({ lockState, withField }) => {
+      const onValueChange = vi.fn();
+      const select = () => (
+        <Select.Root
+          name={withField ? undefined : 'select'}
+          readOnly={lockState === 'readOnly'}
+          disabled={lockState === 'disabled'}
+          onValueChange={onValueChange}
+        >
+          <Select.Trigger data-testid="trigger">
+            <Select.Value />
+          </Select.Trigger>
+          <Select.Portal>
+            <Select.Positioner>
+              <Select.Popup>
+                <Select.Item value="a">a</Select.Item>
+                <Select.Item value="b">b</Select.Item>
+              </Select.Popup>
+            </Select.Positioner>
+          </Select.Portal>
+        </Select.Root>
+      );
+
+      await renderUpstream(() =>
+        withField ? (
+          <Form errors={{ select: 'test' }}>
+            <Field.Root name="select">
+              {select()}
+              <Field.Error data-testid="error" />
+            </Field.Root>
+          </Form>
+        ) : (
+          select()
+        ),
+      );
+
+      const selectInput = screen.getByRole<HTMLInputElement>('textbox', { hidden: true });
+      expect(selectInput).toHaveAttribute('name', 'select');
+
+      // Only the Field wrapper renders an error.
+      const expectedError = withField ? 'test' : undefined;
+
+      expect(screen.queryByTestId('error')?.textContent).toBe(expectedError);
+
+      fireEvent.change(selectInput, { target: { value: 'b' } });
+      await flushMicrotasks();
+
+      expect(onValueChange).not.toHaveBeenCalled();
+      expect(selectInput.value).toBe('');
+
+      expect(screen.queryByTestId('error')?.textContent).toBe(expectedError);
+    },
+  );
+
   it('ignores browser autofill in multiple mode', async () => {
     const handleValueChange = vi.fn();
 
@@ -3756,6 +3828,18 @@ describe('<Select.Root />', () => {
       expect(triggerRenders).toBe(0);
     });
   });
+});
+
+hiddenInputTypeTests({
+  render: createRenderer().render,
+  createComponent: (props) => (
+    <Select.Root {...props}>
+      <Select.Trigger data-testid="trigger">
+        <Select.Value />
+      </Select.Trigger>
+    </Select.Root>
+  ),
+  getFocusTarget: () => screen.getByTestId('trigger'),
 });
 
 hiddenInputSizeTests({

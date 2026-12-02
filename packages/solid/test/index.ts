@@ -25,6 +25,7 @@ export const isWebKit =
   /AppleWebKit/.test(navigator.userAgent) &&
   !isBlink;
 
+export { hiddenInputTypeTests } from './hiddenInputTypeTests';
 export { hiddenInputSizeTests } from './hiddenInputSizeTests';
 
 export { dialogRootSharedTests } from './dialogRootSharedTests';

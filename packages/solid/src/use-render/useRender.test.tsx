@@ -1,11 +1,16 @@
 import type { JSX } from '@solidjs/web';
-import type { ComponentProps } from 'solid-js';
+
 import { createEffect } from 'solid-js';
+import type { ComponentProps } from 'solid-js';
+
 import { renderWithProps, createRenderer } from '#test-utils';
+
 import { expect, describe, it } from 'vitest';
+
 /* eslint-disable testing-library/render-result-naming-convention */
 
 import { useRender } from '@base-ui/solid/use-render';
+
 import { createRef } from '../solid-utils/refs';
 import type { RefObject } from '../solid-utils/refs';
 
@@ -76,6 +81,33 @@ describe('useRender', () => {
 
     expect(refs[0]).toEqual({ current: container.firstElementChild });
     expect(refs[1]).toEqual({ current: container.firstElementChild });
+  });
+
+  it.each([
+    { name: 'rendering is disabled', enabled: false, forward: true },
+    { name: 'the next renderer omits the ref', enabled: true, forward: false },
+  ])('releases the previous element ref when $name', async ({ enabled, forward }) => {
+    const ref = createRef<HTMLElement>();
+    function Fixture(props: { enabled: boolean; forward: boolean }) {
+      return useRender({
+        ref,
+        enabled: () => props.enabled,
+        get render() {
+          return props.forward ? 'span' : () => <em />;
+        },
+      });
+    }
+    const { container, setProps } = await renderWithProps<ComponentProps<typeof Fixture>>(
+      render,
+      Fixture,
+      { enabled: true, forward: true },
+    );
+    const span = container.firstElementChild;
+    expect(span).toBeInstanceOf(HTMLElement);
+    expect(ref.current).toBe(span);
+    await setProps({ enabled, forward });
+    expect(span).not.toBeInTheDocument();
+    expect(ref.current).toBeNull();
   });
 
   describe('param: defaultTagName', () => {

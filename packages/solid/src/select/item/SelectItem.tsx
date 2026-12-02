@@ -73,20 +73,13 @@ export function SelectItemPlain(componentProps: SelectItemPlainProps): JSX.Eleme
   createRenderEffect(
     () => ({ index: index(), itemValue: itemValue() }),
     (current) => {
-      const values = store.context.valuesRef.current;
-      values[current.index] = current.itemValue;
+      const unregister = store.context.registerItemValue(current.index, current.itemValue);
       // Filtering can move this item into the highlighted index.
       if (current.index === store.state.activeIndex) {
         store.context.syncHighlight();
       }
 
-      return () => {
-        // Solid can register another item at this index before this effect cleans up.
-        // Do not remove the replacement's value when filtering shifts the list.
-        if (values[current.index] === current.itemValue) {
-          delete values[current.index];
-        }
-      };
+      return unregister;
     },
   );
 

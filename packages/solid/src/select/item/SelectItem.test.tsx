@@ -1,10 +1,18 @@
 import { isJSDOM, createRenderer, act, describeConformance } from '#test-utils';
+
 import { waitFor, fireEvent, render, screen } from '@solidjs/testing-library';
+
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { flush } from 'solid-js';
+
+import { createSignal, flush } from 'solid-js';
+
 import type { JSX } from '@solidjs/web';
+
 import userEvent from '@testing-library/user-event';
+
 import { Select } from '..';
+
+import { useSelectRootContext } from '../root/SelectRootContext';
 
 async function flushMicrotasks() {
   flush();
@@ -41,6 +49,35 @@ describe('<Select.Item />', () => {
   const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as any).BASE_UI_ANIMATIONS_DISABLED = true;
+  });
+
+  it('removes the registered value when a NaN option unmounts', async () => {
+    let values: unknown[] = [];
+    function ReadRegistration() {
+      values = useSelectRootContext().context.valuesRef.current;
+      return null;
+    }
+    const [visible, setVisible] = createSignal(true);
+    await renderUpstream(() => (
+      <Select.Root defaultOpen>
+        <ReadRegistration />
+        <Select.Trigger />
+        <Select.Portal>
+          <Select.Positioner>
+            <Select.Popup>
+              {visible() && <Select.Item value={NaN}>Not a number</Select.Item>}
+            </Select.Popup>
+          </Select.Positioner>
+        </Select.Portal>
+      </Select.Root>
+    ));
+    expect(screen.getByRole('option')).toHaveTextContent('Not a number');
+    expect(values).toContainEqual(NaN);
+    await act(async () => {
+      setVisible(false);
+    });
+    expect(screen.queryByRole('option')).toBeNull();
+    expect(values).not.toContainEqual(NaN);
   });
 
   it('renders options with the correct role and default aria-selected', async () => {

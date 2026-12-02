@@ -26,8 +26,11 @@ import type { JSX } from '@solidjs/web';
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
 
 import userEvent from '@testing-library/user-event';
+
 import { createRef } from '../../solid-utils/refs';
+
 import { createHydrationContainer } from '../../../test/hydration/createContainer';
+
 import { EmptyFilterMenu } from '../../../test/hydration/fixtures';
 
 import { Menu } from '..';
@@ -2386,11 +2389,9 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
   describe('prop: filter', () => {
     it('applies a custom filter to item text', async () => {
       const user = userEvent.setup();
+      const filter = vi.fn((text: string, query: string) => text.startsWith(query));
       render(() => (
-        <FilterMenu
-          providerProps={{ filter: (text, query) => text.startsWith(query) }}
-          rootProps={{ defaultOpen: true }}
-        >
+        <FilterMenu providerProps={{ filter }} rootProps={{ defaultOpen: true }}>
           <Menu.Item>Apple</Menu.Item>
           <Menu.Item>Pineapple</Menu.Item>
         </FilterMenu>
@@ -2404,6 +2405,10 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
         expect(screen.getAllByRole('menuitem')).toHaveLength(1);
       });
       expect(screen.getByRole('menuitem')).toHaveTextContent('Apple');
+      expect(screen.queryByRole('menuitem', { name: 'Pineapple' })).toBeNull();
+      expect(filter).toHaveBeenCalledWith('Apple', 'A');
+      expect(filter).toHaveBeenCalledWith('Pineapple', 'A');
+      expect(filter.mock.calls.every((args) => args.length === 2)).toBe(true);
     });
 
     it('keeps every item visible when filtering is turned off with null', async () => {

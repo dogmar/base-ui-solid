@@ -93,7 +93,14 @@ describe('<Dialog.Backdrop />', () => {
               <Dialog.Root defaultOpen>
                 <Dialog.Portal>
                   <Dialog.Backdrop data-testid="nested-backdrop" forceRender />
-                  <Dialog.Popup />
+                  <Dialog.Popup>
+                    <Dialog.Root defaultOpen>
+                      <Dialog.Portal>
+                        <Dialog.Backdrop data-testid="third-backdrop" forceRender />
+                        <Dialog.Popup />
+                      </Dialog.Portal>
+                    </Dialog.Root>
+                  </Dialog.Popup>
                 </Dialog.Portal>
               </Dialog.Root>
             </Dialog.Popup>
@@ -102,6 +109,8 @@ describe('<Dialog.Backdrop />', () => {
       ));
       await settle();
 
+      expect(screen.getByTestId('parent-backdrop')).toBeInTheDocument();
+      expect(screen.getByTestId('third-backdrop')).toBeInTheDocument();
       expect(screen.getByTestId('nested-backdrop')).toBeInTheDocument();
     });
 

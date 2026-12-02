@@ -1,9 +1,15 @@
 import { isJSDOM, createRenderer, act, describeConformance } from '#test-utils';
+
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+
 import { createSignal, flush, Show } from 'solid-js';
+
 import { render, screen, waitFor, fireEvent } from '@solidjs/testing-library';
+
 import { Field } from '../index';
+
 import { createRef } from '../../solid-utils/refs';
+
 import { Form } from '../../form';
 
 async function flushMicrotasks() {
@@ -48,9 +54,14 @@ describe('<Field.Root />', () => {
       render(() => (
         <Field.Root data-testid="field" invalid disabled>
           <Field.Control data-testid="control" />
+          <Field.Label data-testid="label" />
+          <Field.Description data-testid="description" />
         </Field.Root>
       ));
 
+      expect(screen.getByTestId('control')).not.toHaveAttribute('aria-invalid');
+      expect(screen.getByTestId('description')).toHaveAttribute('data-invalid', '');
+      expect(screen.getByTestId('label')).toHaveAttribute('data-invalid', '');
       expect(screen.getByTestId('field')).toHaveAttribute('data-invalid', '');
       expect(screen.getByTestId('control')).toHaveAttribute('data-invalid', '');
     });
@@ -152,19 +163,38 @@ describe('<Field.Root />', () => {
           ['null', null],
           ['undefined', undefined],
           ['empty array', [] as string[]],
+          ['array of empty strings', ['', '']],
         ] as const
       ).map(([label, result]) => ({ label, result })),
-    )('treats $label result as valid', ({ result }) => {
+    )('treats $label result as valid', async ({ result }) => {
+      const onSubmit = vi.fn((event: SubmitEvent) => event.preventDefault());
       render(() => (
-        <Field.Root data-testid="field" validationMode="onChange" validate={() => result as any}>
-          <Field.Control data-testid="control" />
-        </Field.Root>
+        <Form onSubmit={onSubmit}>
+          <Field.Root
+            name="field"
+            data-testid="field"
+            validationMode="onChange"
+            validate={() => result as any}
+          >
+            <Field.Control data-testid="control" />
+            <Field.Error data-testid="error" />
+          </Field.Root>
+          <button type="submit">submit</button>
+        </Form>
       ));
 
       fireEvent.input(screen.getByTestId('control'), { target: { value: 'a' } });
       flush();
 
       expect(screen.getByTestId('field')).toHaveAttribute('data-valid', '');
+      const control = screen.getByTestId('control');
+      expect(control).not.toHaveAttribute('aria-invalid');
+      expect(control).not.toHaveAttribute('data-invalid');
+      expect(screen.queryByTestId('error')).toBeNull();
+      expect(control).toHaveProperty('validationMessage', '');
+      fireEvent.click(screen.getByRole('button', { name: 'submit' }));
+      await flushMicrotasks();
+      expect(onSubmit).toHaveBeenCalledTimes(1);
     });
 
     it('supports async validation', async () => {

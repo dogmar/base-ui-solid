@@ -72,6 +72,7 @@ export type SelectStoreContext = ValuePopupContext<SelectRoot.OpenChangeEventDet
    * lifetime.
    */
   readonly filterable: boolean;
+  readonly registerItemValue: (index: number, value: unknown) => () => void;
 
   // Callbacks. Initialized when the store is constructed and assigned during the root's
   // first render, so they are not `readonly`.
