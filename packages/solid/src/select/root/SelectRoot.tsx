@@ -866,7 +866,7 @@ export interface SelectRootProps<Value, Multiple extends boolean | undefined = f
    * Whether it leaves the DOM is decided by `keepMounted` on the portal.
    * - `close`: Closes the select imperatively when called.
    */
-  actionsRef?: RefObject<SelectRootActions | null> | undefined;
+  actionsRef?: RefObject<SelectRootActions> | undefined;
   /**
    * Data structure of the items rendered in the select popup.
    * When specified, `<Select.Value>` renders the label of the selected item instead of the raw value.
