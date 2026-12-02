@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web';
-import { IsolatedFloatingPortalLite } from '../../utils/IsolatedFloatingPortalLite';
+import { IsolatedFloatingPortalLite } from '../../utils/popups/portal/IsolatedFloatingPortalLite';
 import { type BaseUIComponentProps } from '../../internals/types';
 import type { RefObject } from '../../solid-utils/refs';
 

@@ -1,9 +1,8 @@
 import { createEffect, createRenderEffect, omit, untrack } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import { ownerDocument } from '../../base-utils/owner';
-import { activeElement } from '../../base-utils/shadowDom';
-import { type FieldRootState } from '../root/FieldRoot';
+import type { FieldRootState } from '../root/FieldRoot';
 import { useFieldRootContext } from '../../internals/field-root-context/FieldRootContext';
+import { useSetFieldFocused } from '../../internals/field-root-context/useSetFieldFocused';
 import { useRegisterFieldControl } from '../../internals/field-register-control/useRegisterFieldControl';
 import { useFormContext } from '../../internals/form-context/FormContext';
 import { useLabelableContext } from '../../internals/labelable-provider/LabelableContext';
@@ -15,7 +14,6 @@ import { useValueChanged } from '../../internals/useValueChanged';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
 import type { BaseUIChangeEventDetails } from '../../internals/createBaseUIEventDetails';
-import { useControlled } from '../../solid-utils/useControlled';
 import { createRef } from '../../solid-utils/refs';
 import { useTimeout } from '../../solid-utils/timers';
 
@@ -53,7 +51,6 @@ export function FieldControl(componentProps: FieldControl.Props): JSX.Element {
     setTouched,
     setDirty,
     validityData,
-    setFocused,
     setFilled,
     validationMode,
     validation,
@@ -98,16 +95,8 @@ export function FieldControl(componentProps: FieldControl.Props): JSX.Element {
     },
   });
 
-  const [valueUnwrapped] = useControlled({
-    controlled: () => componentProps.value,
-    default: untrack(() => componentProps.defaultValue) as
-      FieldControl.Props['defaultValue'] | undefined,
-    name: 'FieldControl',
-    state: 'value',
-  });
-
-  const isControlled = () => componentProps.value !== undefined;
-  const value = () => (isControlled() ? valueUnwrapped() : undefined);
+  const value = () => componentProps.value;
+  const isControlled = () => value() !== undefined;
   // The DOM value is always a string, so dirty comparisons must serialize the controlled value.
   const serializedValue = () => {
     const currentValue = value();
@@ -129,8 +118,8 @@ export function FieldControl(componentProps: FieldControl.Props): JSX.Element {
   // populated when the initial value is inspected, matching the React
   // layout-effect timing relative to DOM availability.
   createEffect(
-    () => serializedValue(),
-    (currentSerializedValue) => {
+    () => ({ serialized: serializedValue(), defaultValue: componentProps.defaultValue }),
+    ({ serialized: currentSerializedValue }) => {
       const currentValue = currentSerializedValue ?? validation.inputRef.current?.value;
       if (currentValue !== undefined) {
         setFilled(currentValue !== '');
@@ -151,19 +140,28 @@ export function FieldControl(componentProps: FieldControl.Props): JSX.Element {
   });
 
   const inputRef = createRef<HTMLElement>();
+  const setFocused = useSetFieldFocused(disabled, inputRef);
   const enterValidationTimeout = useTimeout();
 
+  const controlledInitially = untrack(isControlled);
+
+  // `defaultValue` semantics: written to the input's `defaultValue` (its `value` attribute), which
+  // the displayed value follows only until the user edits it. An uncontrolled input carries no
+  // reactive `value` binding at all, so prop recomputes cannot wipe user-typed text, while a
+  // changing `defaultValue` still reaches an unedited input, as React's `defaultValue` prop does.
+  function applyDefaultValue(element: HTMLInputElement | null, defaultValue: unknown) {
+    if (!element || controlledInitially || defaultValue === undefined) {
+      return;
+    }
+    element.defaultValue = String(defaultValue);
+  }
+
   createRenderEffect(
-    () => autofocus(),
-    (shouldAutoFocus) => {
-      if (shouldAutoFocus && inputRef.current === activeElement(ownerDocument(inputRef.current))) {
-        setFocused(true);
-      }
+    () => componentProps.defaultValue,
+    (defaultValue) => {
+      applyDefaultValue(validation.inputRef.current as HTMLInputElement | null, defaultValue);
     },
   );
-
-  const initialDefaultValue = untrack(() => componentProps.defaultValue);
-  const controlledInitially = untrack(isControlled);
 
   const defaultProps: Record<string, any> = {
     get id() {
@@ -177,19 +175,10 @@ export function FieldControl(componentProps: FieldControl.Props): JSX.Element {
     },
     ref(element: HTMLInputElement | null) {
       validation.inputRef.current = element;
-      // `defaultValue` semantics: applied once when the element attaches, then
-      // owned by the DOM. An uncontrolled input carries no reactive `value`
-      // binding at all, so prop recomputes cannot wipe user-typed text.
-      if (
-        element &&
-        !controlledInitially &&
-        initialDefaultValue !== undefined &&
-        element.value === ''
-      ) {
-        element.value = Array.isArray(initialDefaultValue)
-          ? initialDefaultValue.join(',')
-          : String(initialDefaultValue);
-      }
+      applyDefaultValue(
+        element,
+        untrack(() => componentProps.defaultValue),
+      );
     },
     get 'aria-labelledby'() {
       return labelId();
