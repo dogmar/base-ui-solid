@@ -415,7 +415,9 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
       const [label, setLabel] = createSignal('Archive');
       render(() => (
         <FilterMenu rootProps={{ defaultOpen: true }}>
-          <Menu.Item>{label()}</Menu.Item>
+          <Menu.Item>
+            <span>{label()}</span>
+          </Menu.Item>
           <Menu.Item>Delete</Menu.Item>
         </FilterMenu>
       ));

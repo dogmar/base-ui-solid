@@ -401,4 +401,265 @@ describe.skipIf(!isJSDOM)('useSwipeDismiss', () => {
     expect(onSwipingChange).toHaveBeenLastCalledWith(false);
     expect((el as HTMLElement).style.getPropertyValue('--y')).toBe('0px');
   });
+
+  it.each([
+    { trailingTime: 1040, releaseTime: 1048, expectedVelocity: 2.5 },
+    { trailingTime: 1040, releaseTime: 1113, expectedVelocity: 0 },
+    { trailingTime: 1113, releaseTime: 1121, expectedVelocity: 0 },
+  ])(
+    'handles a stationary move at $trailingTime and release at $releaseTime',
+    async ({ trailingTime, releaseTime, expectedVelocity }) => {
+      const onRelease = vi.fn();
+
+      vi.useFakeTimers();
+      try {
+        render(() => <SwipeBox options={{ onRelease }} />);
+        await settle();
+        const el = screen.getByTestId('el');
+
+        pressAtTime(el, 0, 1000);
+        await settle();
+
+        moveAtTime(el, 20, 20, 1008);
+        await settle();
+        moveAtTime(el, 40, 20, 1016);
+        await settle();
+        moveAtTime(el, 60, 20, 1024);
+        await settle();
+        moveAtTime(el, 80, 20, 1032);
+        await settle();
+
+        // Chrome on Android emits an effectively stationary sample right before `pointerup`.
+        moveAtTime(el, 80.5, 0.5, trailingTime);
+        await settle();
+
+        releaseAtTime(el, 80.5, releaseTime);
+        await settle();
+
+        // Keep the last moving sample (20px / 8ms), unless it is older than 80ms.
+        const details = onRelease.mock.calls[0]?.[0];
+        expect(details?.releaseVelocityY).toBeCloseTo(expectedVelocity, 4);
+        expect(details?.releaseVelocityX).toBeCloseTo(0, 2);
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
+
+  it.each([
+    {
+      name: '60 Hz input',
+      moves: [
+        [1016, 14.4],
+        [1032, 28.8],
+        [1048, 43.2],
+        [1064, 57.6],
+      ],
+      release: [1080, 57.6],
+      expected: 0.9,
+    },
+    {
+      name: '120 Hz input',
+      moves: [
+        [1008, 7.2],
+        [1016, 14.4],
+        [1024, 21.6],
+        [1032, 28.8],
+      ],
+      release: [1040, 28.8],
+      expected: 0.9,
+    },
+    {
+      name: 'a slower final step',
+      moves: [
+        [1008, 10],
+        [1016, 20],
+        [1024, 30],
+        [1032, 31],
+      ],
+      release: [1040, 31],
+      expected: 0.125,
+    },
+    {
+      name: 'a flick after a pause',
+      moves: [
+        [1008, 10],
+        [1016, 20],
+        [1216, 30],
+        [1224, 40],
+      ],
+      release: [1232, 40],
+      expected: 1.25,
+    },
+    {
+      // 8px over 2ms is floored to 4ms.
+      name: 'near-simultaneous samples',
+      moves: [
+        [1008, 10],
+        [1010, 18],
+      ],
+      release: [1018, 18],
+      expected: 2,
+    },
+  ])(
+    'measures release velocity from the latest movement ($name)',
+    async ({ moves, release, expected }) => {
+      const onRelease = vi.fn();
+
+      vi.useFakeTimers();
+      try {
+        render(() => <SwipeBox options={{ onRelease }} />);
+        await settle();
+        const el = screen.getByTestId('el');
+
+        pressAtTime(el, 0, 1000);
+        await settle();
+
+        let lastY = 0;
+        for (const [timeStamp, clientY] of moves) {
+          moveAtTime(el, clientY, clientY - lastY, timeStamp);
+          lastY = clientY;
+          // eslint-disable-next-line no-await-in-loop
+          await settle();
+        }
+
+        releaseAtTime(el, release[1], release[0]);
+        await settle();
+
+        const details = onRelease.mock.calls[0]?.[0];
+        expect(details?.releaseVelocityY).toBeCloseTo(expected, 4);
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
+
+  it('keeps release velocity when moves arrive sparsely', async () => {
+    const onRelease = vi.fn();
+
+    vi.useFakeTimers();
+    try {
+      render(() => <SwipeBox options={{ onRelease }} />);
+      await settle();
+      const el = screen.getByTestId('el');
+
+      pressAtTime(el, 0, 1000);
+      await settle();
+
+      moveAtTime(el, 20, 20, 1060);
+      await settle();
+      moveAtTime(el, 200, 180, 1120);
+      await settle();
+      moveAtTime(el, 200.5, 0.5, 1128);
+      await settle();
+
+      releaseAtTime(el, 200.5, 1136);
+      await settle();
+
+      // Keep the last moving sample: 180px over 60ms.
+      const details = onRelease.mock.calls[0]?.[0];
+      expect(details?.releaseVelocityY).toBeCloseTo(3, 4);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('measures release velocity from the first move rather than the press', async () => {
+    const onRelease = vi.fn();
+
+    vi.useFakeTimers();
+    try {
+      render(() => <SwipeBox options={{ onRelease }} />);
+      await settle();
+      const el = screen.getByTestId('el');
+
+      pressAtTime(el, 0, 1000);
+      await settle();
+
+      // The first move arrives 200ms after the press and re-anchors the drag origin.
+      moveAtTime(el, 5, 5, 1200);
+      await settle();
+      moveAtTime(el, 15, 10, 1208);
+      await settle();
+
+      releaseAtTime(el, 15, 1216);
+      await settle();
+
+      // 10px over 8ms. Measuring from the press would report 0.05.
+      const details = onRelease.mock.calls[0]?.[0];
+      expect(details?.releaseVelocityY).toBeCloseTo(1.25, 4);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('decays release velocity while the pointer stays pinned', async () => {
+    const onRelease = vi.fn();
+
+    vi.useFakeTimers();
+    try {
+      render(() => <SwipeBox options={{ onRelease }} />);
+      await settle();
+      const el = screen.getByTestId('el');
+
+      pressAtTime(el, 0, 1000);
+      await settle();
+
+      moveAtTime(el, 0, 0, 1000);
+      await settle();
+      moveAtTime(el, 20, 20, 1016);
+      await settle();
+
+      // An off-screen mouse keeps emitting moves at the pinned coordinates.
+      for (const timeStamp of [1032, 1048, 1064]) {
+        moveAtTime(el, 20, 0, timeStamp);
+        // eslint-disable-next-line no-await-in-loop
+        await settle();
+      }
+
+      releaseAtTime(el, 20, 1072);
+      await settle();
+
+      // Repeated stationary samples clear the velocity from the last movement.
+      const details = onRelease.mock.calls[0]?.[0];
+      expect(details?.releaseVelocityY).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not report a previous gesture velocity for a release without movement', async () => {
+    const onRelease = vi.fn();
+
+    vi.useFakeTimers();
+    try {
+      render(() => <SwipeBox options={{ onRelease }} />);
+      await settle();
+      const el = screen.getByTestId('el');
+
+      pressAtTime(el, 0, 1000);
+      await settle();
+
+      moveAtTime(el, 40, 40, 1008);
+      await settle();
+      moveAtTime(el, 120, 80, 1016);
+      await settle();
+
+      releaseAtTime(el, 120, 1024);
+      await settle();
+
+      expect(onRelease.mock.calls[0]?.[0]?.releaseVelocityY).toBeGreaterThan(1);
+
+      pressAtTime(el, 0, 5000, 2);
+      await settle();
+
+      releaseAtTime(el, 0, 5016, 2);
+      await settle();
+
+      const secondRelease = onRelease.mock.calls[1]?.[0];
+      expect(secondRelease?.releaseVelocityY).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
