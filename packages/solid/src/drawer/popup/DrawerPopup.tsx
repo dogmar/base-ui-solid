@@ -122,6 +122,7 @@ export function DrawerPopup(componentProps: DrawerPopup.Props): JSX.Element {
     'ref',
     'finalFocus',
     'initialFocus',
+    'id',
   );
 
   const store = useDialogRootContext();
