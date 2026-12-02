@@ -49,7 +49,7 @@ const selectors = {
   viewportElement: (state: State<unknown>) => state.viewportElement,
   role: (state: State<unknown>) => state.role,
   // Dialogs aren't anchored, so their popup acts as their positioner.
-  positionerElement: (state: State<unknown>) => state.popupElement,
+  positionerElement: (state: PopupStoreState<unknown>) => state.popupElement,
 };
 
 /**

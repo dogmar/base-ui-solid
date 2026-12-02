@@ -35,7 +35,7 @@ export interface AlertDialogRootProps<Payload = unknown> extends Omit<
    * Whether it leaves the DOM is decided by `keepMounted` on the portal.
    * - `close`: Closes the alert dialog imperatively when called.
    */
-  actionsRef?: RefObject<AlertDialogRoot.Actions | null> | undefined;
+  actionsRef?: RefObject<AlertDialogRoot.Actions> | undefined;
   /**
    * A handle to associate the alert dialog with a trigger.
    * If specified, allows external triggers to control the alert dialog's open state.
