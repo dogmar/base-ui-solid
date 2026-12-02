@@ -70,17 +70,23 @@ export function clearRef<T>(ref: RefInput<T> | undefined, element: T | null): vo
  * Mirrors `useMergedRefs` from `@base-ui/utils` for the Solid port.
  */
 export function useMergedRefs<T>(...refs: Array<Ref<T> | undefined>): RefCallback<T> {
-  return (value) => {
-    for (const ref of refs) {
-      applyRef(ref, value);
-    }
-  };
+  return useMergedRefsN(refs);
 }
 
 export function useMergedRefsN<T>(refs: Array<Ref<T> | undefined>): RefCallback<T> {
+  let element: T | null = null;
   return (value) => {
-    for (const ref of refs) {
-      applyRef(ref, value);
+    if (value === null) {
+      // Distinct merged callbacks can forward to the same ref. Cleanup from the old
+      // scope must not release an element already assigned by its replacement.
+      for (const ref of refs) {
+        clearRef(ref, element);
+      }
+    } else {
+      for (const ref of refs) {
+        applyRef(ref, value);
+      }
     }
+    element = value;
   };
 }

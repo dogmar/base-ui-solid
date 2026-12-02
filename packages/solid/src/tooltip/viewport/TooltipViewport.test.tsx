@@ -1,4 +1,5 @@
 import { Show, flush } from 'solid-js';
+
 import {
   viewportConformanceTests,
   createRenderer,
@@ -6,8 +7,11 @@ import {
   describeConformance,
   isJSDOM,
 } from '#test-utils';
+
 import { beforeEach, describe, expect, it } from 'vitest';
+
 import { render, screen, waitFor } from '@solidjs/testing-library';
+
 import { Tooltip } from '..';
 
 async function settle() {
@@ -18,7 +22,7 @@ async function settle() {
   flush();
 }
 
-describe.skipIf(!isJSDOM)('<Tooltip.Viewport />', () => {
+describe('<Tooltip.Viewport />', () => {
   const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = true;

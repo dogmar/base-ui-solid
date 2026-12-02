@@ -1,10 +1,17 @@
 import { createRenderer, flushMicrotasks, act, describeConformance, isJSDOM } from '#test-utils';
+
 import { waitFor, fireEvent, render, screen } from '@solidjs/testing-library';
+
 import userEvent from '@testing-library/user-event';
+
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
 import { createSignal, flush } from 'solid-js';
+
 import type { JSX } from '@solidjs/web';
+
 import { NavigationMenu } from '..';
+
 import { DirectionProvider } from '../../direction-provider';
 
 async function settle() {
@@ -20,7 +27,7 @@ async function tick(ms: number) {
   await settle();
 }
 
-describe.skipIf(!isJSDOM)('<NavigationMenu.Trigger />', () => {
+describe('<NavigationMenu.Trigger />', () => {
   const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = true;
@@ -155,6 +162,7 @@ describe.skipIf(!isJSDOM)('<NavigationMenu.Trigger />', () => {
     ['Enter', '{Enter}'],
     ['Space', ' '],
   ])('keeps focus on the trigger when opened with %s', async (_keyName, key) => {
+    vi.useRealTimers();
     await renderUpstream(() => (
       <NavigationMenu.Root>
         <NavigationMenu.List>
@@ -189,7 +197,8 @@ describe.skipIf(!isJSDOM)('<NavigationMenu.Trigger />', () => {
   });
 
   it.skipIf(isJSDOM)('handles focus and positioner height', async () => {
-    await renderUpstream(() => (
+    vi.useRealTimers();
+    const { user } = await renderUpstream(() => (
       <NavigationMenu.Root>
         <NavigationMenu.List>
           <NavigationMenu.Item>
@@ -223,7 +232,7 @@ describe.skipIf(!isJSDOM)('<NavigationMenu.Trigger />', () => {
       overviewButton.focus();
     });
 
-    await userEvent.keyboard('{ArrowDown}');
+    await user.keyboard('{ArrowDown}');
     await flushMicrotasks();
 
     const positioner = screen.getByTestId('positioner');
@@ -240,25 +249,25 @@ describe.skipIf(!isJSDOM)('<NavigationMenu.Trigger />', () => {
       expect(overviewButton).toHaveFocus();
     });
 
-    await userEvent.tab();
+    await user.tab();
 
     await waitFor(() => {
       expect(overviewLink).toHaveFocus();
     });
 
-    await userEvent.tab({ shift: true });
+    await user.tab({ shift: true });
 
     await waitFor(() => {
       expect(overviewButton).toHaveFocus();
     });
 
-    await userEvent.keyboard('{ArrowRight}');
+    await user.keyboard('{ArrowRight}');
     const handbookButton = screen.getByRole('button', { name: 'Handbook' });
     await waitFor(() => {
       expect(handbookButton).toHaveFocus();
     });
 
-    await userEvent.keyboard('{ArrowDown}');
+    await user.keyboard('{ArrowDown}');
     await flushMicrotasks();
 
     await waitFor(() => {
@@ -274,23 +283,23 @@ describe.skipIf(!isJSDOM)('<NavigationMenu.Trigger />', () => {
       expect(handbookButton).toHaveFocus();
     });
 
-    await userEvent.tab();
+    await user.tab();
 
     await waitFor(() => {
       expect(handbookLink).toHaveFocus();
     });
 
-    await userEvent.tab({ shift: true });
+    await user.tab({ shift: true });
     await waitFor(() => {
       expect(handbookButton).toHaveFocus();
     });
 
-    await userEvent.keyboard('{ArrowLeft}');
+    await user.keyboard('{ArrowLeft}');
     await waitFor(() => {
       expect(overviewButton).toHaveFocus();
     });
 
-    await userEvent.keyboard('{ArrowDown}');
+    await user.keyboard('{ArrowDown}');
     await flushMicrotasks();
     await waitFor(() => {
       expect(
@@ -305,6 +314,7 @@ describe.skipIf(!isJSDOM)('<NavigationMenu.Trigger />', () => {
   });
 
   it.skipIf(isJSDOM)('handles positioner width correctly', async () => {
+    vi.useRealTimers();
     await renderUpstream(() => (
       <NavigationMenu.Root>
         <NavigationMenu.List>

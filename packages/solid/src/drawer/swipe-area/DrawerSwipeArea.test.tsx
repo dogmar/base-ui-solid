@@ -4,12 +4,16 @@ import {
   act,
   describeConformance,
   firePointer,
-  isJSDOM,
 } from '#test-utils';
+
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
 import { flush } from 'solid-js';
+
 import type { JSX } from '@solidjs/web';
+
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
+
 import { Drawer } from '..';
 
 async function settle() {
@@ -213,7 +217,7 @@ function TestDrawer(props: {
   );
 }
 
-describe.skipIf(!isJSDOM)('<Drawer.SwipeArea />', () => {
+describe('<Drawer.SwipeArea />', () => {
   const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = true;

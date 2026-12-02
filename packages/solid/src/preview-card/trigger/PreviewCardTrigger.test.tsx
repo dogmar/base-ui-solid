@@ -1,8 +1,13 @@
-import { captureRenderError, describeConformance, isJSDOM } from '#test-utils';
+import { captureRenderError, describeConformance } from '#test-utils';
+
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
 import { flush } from 'solid-js';
+
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
+
 import userEvent from '@testing-library/user-event';
+
 import { PreviewCard } from '..';
 
 async function settle() {
@@ -18,7 +23,7 @@ async function tick(ms: number) {
   await settle();
 }
 
-describe.skipIf(!isJSDOM)('<PreviewCard.Trigger />', () => {
+describe('<PreviewCard.Trigger />', () => {
   beforeEach(() => {
     (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = true;
     vi.useFakeTimers();
@@ -107,7 +112,7 @@ describe.skipIf(!isJSDOM)('<PreviewCard.Trigger />', () => {
   });
 });
 
-describe.skipIf(!isJSDOM)('<PreviewCard.Trigger /> with real timers', () => {
+describe('<PreviewCard.Trigger /> with real timers', () => {
   beforeEach(() => {
     (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = true;
   });

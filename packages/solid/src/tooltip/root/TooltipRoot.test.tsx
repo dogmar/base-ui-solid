@@ -1,13 +1,23 @@
 import { popupConformanceTests, createRenderer, act, flushMicrotasks, isJSDOM } from '#test-utils';
+
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
 import { createRenderEffect, createSignal, flush, Show } from 'solid-js';
+
 import type { JSX } from '@solidjs/web';
+
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
+
 import userEvent from '@testing-library/user-event';
+
 import { Tooltip } from '..';
+
 import type { TooltipRoot } from './TooltipRoot';
+
 import type { TooltipTrigger } from '../trigger/TooltipTrigger';
+
 import { OPEN_DELAY } from '../utils/constants';
+
 import { REASONS } from '../../internals/reasons';
 
 async function settle() {
@@ -90,7 +100,7 @@ function hoverTrigger(trigger: Element) {
   fireEvent.mouseMove(trigger);
 }
 
-describe.skipIf(!isJSDOM)('<Tooltip.Root />', () => {
+describe('<Tooltip.Root />', () => {
   const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = true;
@@ -1015,6 +1025,9 @@ describe.skipIf(!isJSDOM)('<Tooltip.Root />', () => {
     describe('when using $name', () => {
       describe('animations', () => {
         it('toggles instant animations for adjacent tooltips only while opening', async () => {
+          // Browser transitions and positioning require real animation frames.
+          vi.useRealTimers();
+
           globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
 
           // A long transition keeps the exit running until the final assertion, even on slow runs.
@@ -1095,6 +1108,9 @@ describe.skipIf(!isJSDOM)('<Tooltip.Root />', () => {
         });
 
         it('unmounts an exiting tooltip when another tooltip opens', async () => {
+          // Browser transitions and positioning require real animation frames.
+          vi.useRealTimers();
+
           globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
           const handleFirstOpenChange = vi.fn();
 
@@ -1159,6 +1175,9 @@ describe.skipIf(!isJSDOM)('<Tooltip.Root />', () => {
   it.skipIf(isJSDOM)(
     'tracks the cursor on the first delayed hover when trackCursorAxis is x',
     async () => {
+      // Browser transitions and positioning require real animation frames.
+      vi.useRealTimers();
+
       await renderUpstream(() => (
         <div style={{ 'padding-top': '100px', 'padding-left': '40px' }}>
           <Tooltip.Root trackCursorAxis="x">
@@ -1196,6 +1215,9 @@ describe.skipIf(!isJSDOM)('<Tooltip.Root />', () => {
   it.skipIf(isJSDOM)(
     'updates the tracked cursor position after closing and reopening',
     async () => {
+      // Browser transitions and positioning require real animation frames.
+      vi.useRealTimers();
+
       await renderUpstream(() => (
         <div style={{ 'padding-top': '100px', 'padding-left': '40px' }}>
           <Tooltip.Root trackCursorAxis="x">
@@ -1555,7 +1577,7 @@ describe.skipIf(!isJSDOM)('<Tooltip.Root />', () => {
   });
 });
 
-describe.skipIf(!isJSDOM)('<Tooltip.Root /> with real timers', () => {
+describe('<Tooltip.Root /> with real timers', () => {
   beforeEach(() => {
     (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = true;
   });

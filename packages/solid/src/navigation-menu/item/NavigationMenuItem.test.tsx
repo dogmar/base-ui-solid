@@ -1,7 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+
 import { flush } from 'solid-js';
+
 import { render, screen } from '@solidjs/testing-library';
-import { describeConformance, isJSDOM } from '#test-utils';
+
+import { describeConformance } from '#test-utils';
+
 import { NavigationMenu } from '..';
 
 async function settle() {
@@ -12,7 +16,7 @@ async function settle() {
   flush();
 }
 
-describe.skipIf(!isJSDOM)('<NavigationMenu.Item />', () => {
+describe('<NavigationMenu.Item />', () => {
   beforeEach(() => {
     (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = true;
   });

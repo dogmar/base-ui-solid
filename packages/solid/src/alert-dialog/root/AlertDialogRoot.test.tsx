@@ -5,10 +5,15 @@ import {
   createRenderer,
   isJSDOM,
 } from '#test-utils';
+
 import { waitFor, fireEvent, render, screen } from '@solidjs/testing-library';
+
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
 import { createSignal, flush } from 'solid-js';
+
 import { AlertDialog } from '..';
+
 import { REASONS } from '../../internals/reasons';
 
 async function settle() {
@@ -30,7 +35,7 @@ function getInternalBackdrop(): Element | null {
   return document.querySelector('[data-base-ui-inert][role="presentation"]');
 }
 
-describe.skipIf(!isJSDOM)('<AlertDialog.Root />', () => {
+describe('<AlertDialog.Root />', () => {
   const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = true;

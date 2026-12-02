@@ -321,14 +321,10 @@ export function useScrollLock(
   enabled: Accessor<boolean>,
   referenceElement: Accessor<Element | null> = () => null,
 ) {
-  if (isServer) {
-    return;
-  }
-
   createRenderEffect(
     () => ({ enabled: enabled(), referenceElement: referenceElement() }),
     (current) => {
-      if (!current.enabled) {
+      if (isServer || !current.enabled) {
         return undefined;
       }
       return SCROLL_LOCKER.acquire(current.referenceElement);

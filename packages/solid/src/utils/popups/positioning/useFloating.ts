@@ -119,6 +119,11 @@ export function useBaseUIFloating(
       if (node) {
         node.context = context;
       }
+      return () => {
+        if (node?.context === context) {
+          node.context = undefined;
+        }
+      };
     },
   );
 

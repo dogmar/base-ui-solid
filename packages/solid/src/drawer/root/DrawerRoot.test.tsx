@@ -1,10 +1,17 @@
-import { captureRenderError, createRenderer, act, isJSDOM } from '#test-utils';
+import { captureRenderError, createRenderer, act } from '#test-utils';
+
 import { waitFor, fireEvent, render, screen } from '@solidjs/testing-library';
+
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
 import { flush } from 'solid-js';
+
 import type { JSX } from '@solidjs/web';
+
 import { Drawer, DrawerCloseDataAttributes, DrawerTriggerDataAttributes } from '..';
+
 import { useDrawerRootContext } from './DrawerRootContext';
+
 import { REASONS } from '../../internals/reasons';
 
 async function settle() {
@@ -36,7 +43,7 @@ function TestDrawer(props: {
   );
 }
 
-describe.skipIf(!isJSDOM)('<Drawer.Root />', () => {
+describe('<Drawer.Root />', () => {
   const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = true;

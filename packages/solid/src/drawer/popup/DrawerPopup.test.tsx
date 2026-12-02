@@ -1,7 +1,11 @@
 import { createRenderer, act, describeConformance, isJSDOM } from '#test-utils';
+
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
 import { flush } from 'solid-js';
+
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
+
 import { Drawer } from '..';
 
 async function settle() {
@@ -12,7 +16,7 @@ async function settle() {
   flush();
 }
 
-describe.skipIf(!isJSDOM)('<Drawer.Popup />', () => {
+describe('<Drawer.Popup />', () => {
   const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = true;

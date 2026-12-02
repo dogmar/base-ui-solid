@@ -50,3 +50,7 @@ export * from './renderWithProps';
 export * from './resetBrowserPointer';
 
 export * from './useTestInteractions';
+
+export { isScrollLocked } from './scrollLock';
+
+export { filterablePopupConformanceTests } from './filterablePopupConformanceTests';

@@ -4,12 +4,16 @@ import {
   flushMicrotasks,
   describeConformance,
   firePointer,
-  isJSDOM,
 } from '#test-utils';
+
 import { waitFor, fireEvent, render, screen } from '@solidjs/testing-library';
+
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
 import { createSignal, flush } from 'solid-js';
+
 import { Drawer } from '..';
+
 import { REASONS } from '../../internals/reasons';
 
 async function settle() {
@@ -109,7 +113,7 @@ function releaseAt(el: Element, x: number, y: number) {
   });
 }
 
-describe.skipIf(!isJSDOM)('<Drawer.Viewport />', () => {
+describe('<Drawer.Viewport />', () => {
   const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = true;

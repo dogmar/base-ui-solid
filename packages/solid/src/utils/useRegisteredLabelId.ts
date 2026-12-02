@@ -1,3 +1,4 @@
+import { isServer } from '@solidjs/web';
 import { createRenderEffect, onCleanup } from 'solid-js';
 import type { Accessor } from 'solid-js';
 import { useBaseUiId } from '../internals/useBaseUiId';
@@ -20,7 +21,8 @@ export function useRegisteredLabelId(
   createRenderEffect(
     () => id(),
     (currentId) => {
-      if (currentId === lastSyncedId) {
+      // Match layout-effect registration: server markup has no mounted label yet.
+      if (isServer || currentId === lastSyncedId) {
         return;
       }
       lastSyncedId = currentId;

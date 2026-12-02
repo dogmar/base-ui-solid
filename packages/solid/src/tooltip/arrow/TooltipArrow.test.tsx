@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
+
 import { flush } from 'solid-js';
+
 import { render, screen } from '@solidjs/testing-library';
-import { describeConformance, isJSDOM } from '#test-utils';
+
+import { describeConformance } from '#test-utils';
+
 import { Tooltip } from '..';
 
 async function settle() {
@@ -12,7 +16,7 @@ async function settle() {
   flush();
 }
 
-describe.skipIf(!isJSDOM)('<Tooltip.Arrow />', () => {
+describe('<Tooltip.Arrow />', () => {
   function ArrowTooltip(props: { arrowPadding?: number; triggerWidth?: number }) {
     return (
       <div style={{ position: 'fixed', top: '0', left: '0' }}>

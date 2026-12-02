@@ -3,11 +3,14 @@ import {
   createRenderer,
   positionerConformanceTests,
   describeConformance,
-  isJSDOM,
 } from '#test-utils';
+
 import { describe, expect, it, vi } from 'vitest';
+
 import { flush } from 'solid-js';
+
 import { render, screen } from '@solidjs/testing-library';
+
 import { PreviewCard } from '..';
 
 async function settle() {
@@ -18,7 +21,7 @@ async function settle() {
   flush();
 }
 
-describe.skipIf(!isJSDOM)('<PreviewCard.Positioner />', () => {
+describe('<PreviewCard.Positioner />', () => {
   it('throws a descriptive error when rendered outside <PreviewCard.Root>', async () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 

@@ -3,11 +3,14 @@ import {
   createRenderer,
   positionerConformanceTests,
   describeConformance,
-  isJSDOM,
 } from '#test-utils';
+
 import { describe, expect, it, vi } from 'vitest';
+
 import { flush } from 'solid-js';
+
 import { render, screen } from '@solidjs/testing-library';
+
 import { Tooltip } from '..';
 
 async function settle() {
@@ -18,7 +21,7 @@ async function settle() {
   flush();
 }
 
-describe.skipIf(!isJSDOM)('<Tooltip.Positioner />', () => {
+describe('<Tooltip.Positioner />', () => {
   describe('prop: side', () => {
     it('defaults to the top side', async () => {
       render(() => (

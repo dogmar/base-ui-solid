@@ -1,12 +1,21 @@
-import { popupConformanceTests, createRenderer, dialogRootSharedTests, isJSDOM } from '#test-utils';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { popupConformanceTests, createRenderer, dialogRootSharedTests, wait } from '#test-utils';
+
+import { beforeEach, describe, expect, it, vi, onTestFinished } from 'vitest';
+
 import { createSignal, flush } from 'solid-js';
+
 import type { JSX } from '@solidjs/web';
+
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
+
 import { Dialog } from '..';
+
 import type { DialogRoot } from './DialogRoot';
+
 import type { DialogTrigger } from '../trigger/DialogTrigger';
+
 import type { DialogPopup } from '../popup/DialogPopup';
+
 import { REASONS } from '../../internals/reasons';
 
 async function settle() {
@@ -82,7 +91,7 @@ function getInternalBackdrop(): Element | null {
   return document.querySelector('[data-base-ui-inert][role="presentation"]');
 }
 
-describe.skipIf(!isJSDOM)('<Dialog.Root />', () => {
+describe('<Dialog.Root />', () => {
   beforeEach(() => {
     (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = true;
   });
@@ -451,7 +460,33 @@ describe.skipIf(!isJSDOM)('<Dialog.Root />', () => {
   });
 
   describe('scroll lock', () => {
+    beforeEach(async () => {
+      // Allow the previous dialog's deferred unlock to finish before setting up the page.
+      await wait(10);
+      // Vitest's browser shell already hides overflow. Start each case with an unlocked page.
+      const elements = [document.documentElement, document.body];
+      const originals = elements.map((element) => ({
+        overflow: element.style.overflow,
+        overflowX: element.style.overflowX,
+        overflowY: element.style.overflowY,
+      }));
+      elements.forEach((element) => {
+        Object.assign(element.style, { overflow: 'auto', overflowX: 'auto', overflowY: 'auto' });
+      });
+      onTestFinished(() => {
+        elements.forEach((element, index) => Object.assign(element.style, originals[index]));
+      });
+    });
+
+    function isScrollLocked() {
+      // Overlay and stable-gutter scrollbars do not need the inset-scrollbar data attribute.
+      return [document.documentElement, document.body].some(
+        (element) => getComputedStyle(element).overflowY === 'hidden',
+      );
+    }
+
     it('locks page scroll while a modal dialog is open and releases it on close', async () => {
+      expect(isScrollLocked()).toBe(false);
       render(() => <ContainedTriggerDialog />);
       await settle();
 
@@ -459,15 +494,14 @@ describe.skipIf(!isJSDOM)('<Dialog.Root />', () => {
       await settle();
 
       await waitFor(() => {
-        expect(document.documentElement).toHaveAttribute('data-base-ui-scroll-locked');
+        expect(isScrollLocked()).toBe(true);
       });
 
       fireEvent.click(screen.getByTestId('close'));
       await settle();
 
-      await waitFor(() => {
-        expect(document.documentElement).not.toHaveAttribute('data-base-ui-scroll-locked');
-      });
+      await wait(10);
+      expect(isScrollLocked()).toBe(false);
     });
 
     it('does not lock page scroll for non-modal dialogs', async () => {
@@ -477,11 +511,9 @@ describe.skipIf(!isJSDOM)('<Dialog.Root />', () => {
       fireEvent.click(screen.getByTestId('trigger'));
       await settle();
       // Wait past the scroll locker's deferred 0ms lock.
-      await new Promise((resolve) => {
-        setTimeout(resolve, 10);
-      });
+      await wait(10);
 
-      expect(document.documentElement).not.toHaveAttribute('data-base-ui-scroll-locked');
+      expect(isScrollLocked()).toBe(false);
     });
 
     it('does not lock page scroll for trap-focus dialogs', async () => {
@@ -490,11 +522,9 @@ describe.skipIf(!isJSDOM)('<Dialog.Root />', () => {
 
       fireEvent.click(screen.getByTestId('trigger'));
       await settle();
-      await new Promise((resolve) => {
-        setTimeout(resolve, 10);
-      });
+      await wait(10);
 
-      expect(document.documentElement).not.toHaveAttribute('data-base-ui-scroll-locked');
+      expect(isScrollLocked()).toBe(false);
     });
   });
 });

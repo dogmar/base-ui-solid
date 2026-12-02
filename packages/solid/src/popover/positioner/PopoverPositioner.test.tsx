@@ -3,11 +3,14 @@ import {
   createRenderer,
   positionerConformanceTests,
   describeConformance,
-  isJSDOM,
 } from '#test-utils';
+
 import { describe, expect, it, vi } from 'vitest';
+
 import { flush } from 'solid-js';
+
 import { render, screen } from '@solidjs/testing-library';
+
 import { Popover } from '..';
 
 async function settle() {
@@ -18,7 +21,7 @@ async function settle() {
   flush();
 }
 
-describe.skipIf(!isJSDOM)('<Popover.Positioner />', () => {
+describe('<Popover.Positioner />', () => {
   it('throws a descriptive error when rendered outside <Popover.Root>', async () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 

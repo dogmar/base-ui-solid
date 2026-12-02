@@ -1,7 +1,11 @@
-import { captureRenderError, describeConformance, isJSDOM } from '#test-utils';
+import { captureRenderError, describeConformance } from '#test-utils';
+
 import { describe, expect, it, vi } from 'vitest';
+
 import { flush } from 'solid-js';
+
 import { render, screen } from '@solidjs/testing-library';
+
 import { Tooltip } from '..';
 
 async function settle() {
@@ -12,7 +16,7 @@ async function settle() {
   flush();
 }
 
-describe.skipIf(!isJSDOM)('<Tooltip.Popup />', () => {
+describe('<Tooltip.Popup />', () => {
   it('should render the children', async () => {
     render(() => (
       <Tooltip.Root open>

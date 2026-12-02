@@ -85,6 +85,14 @@ export function SelectFilterDropdown(props: SelectFilterDropdownProps): JSX.Elem
       { isItemPress: true },
     );
     handleValueChange('', clearDetails);
+    // An ignored controlled clear does not invalidate `query`, so its effect cannot consume
+    // this item. Drop the pending restoration after the current update has settled.
+    const pendingItem = toggledItem;
+    queueMicrotask(() => {
+      if (toggledItem === pendingItem) {
+        toggledItem = null;
+      }
+    });
     if (clearDetails.isCanceled) {
       toggledItem = null;
     }

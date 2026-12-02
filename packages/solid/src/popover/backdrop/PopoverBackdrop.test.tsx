@@ -1,7 +1,11 @@
-import { createRenderer, describeConformance, isJSDOM } from '#test-utils';
+import { createRenderer, describeConformance } from '#test-utils';
+
 import { waitFor, fireEvent, render, screen } from '@solidjs/testing-library';
+
 import { beforeEach, describe, expect, it } from 'vitest';
+
 import { createRenderEffect, flush } from 'solid-js';
+
 import { Popover } from '..';
 
 async function settle() {
@@ -12,7 +16,7 @@ async function settle() {
   flush();
 }
 
-describe.skipIf(!isJSDOM)('<Popover.Backdrop />', () => {
+describe('<Popover.Backdrop />', () => {
   const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = true;

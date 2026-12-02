@@ -270,7 +270,7 @@ export function FloatingPortal(componentProps: FloatingPortal.Props<any>): JSX.E
           return;
         }
 
-        if (event.type === 'focusin') {
+        if (event.type === 'focus') {
           // Focus can also arrive without a related target, such as when a popup in a sibling
           // portal returns focus after its focused element was removed.
           if (focusInsideDisabled) {
@@ -283,11 +283,11 @@ export function FloatingPortal(componentProps: FloatingPortal.Props<any>): JSX.E
         }
       }
 
-      // Listen to the event on the capture phase so they run before the focus
-      // trap elements onFocus prop is called.
+      // Solid's onFocus runs on native focus, before focusin. Restore tab stops during
+      // capture so the focus guards can select the next tabbable element.
       return mergeCleanups(
-        addEventListener(node, 'focusin', onFocus, true),
-        addEventListener(node, 'focusout', onFocus, true),
+        addEventListener(node, 'focus', onFocus, true),
+        addEventListener(node, 'blur', onFocus, true),
       );
     },
   );

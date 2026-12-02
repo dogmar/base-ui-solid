@@ -3,11 +3,14 @@ import {
   popupFocusPropsTests,
   createRenderer,
   describeConformance,
-  isJSDOM,
 } from '#test-utils';
+
 import { beforeEach, describe, expect, it } from 'vitest';
+
 import { flush } from 'solid-js';
+
 import { fireEvent, render, screen } from '@solidjs/testing-library';
+
 import { Popover } from '..';
 
 async function settle() {
@@ -18,7 +21,7 @@ async function settle() {
   flush();
 }
 
-describe.skipIf(!isJSDOM)('<Popover.Popup />', () => {
+describe('<Popover.Popup />', () => {
   const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = true;

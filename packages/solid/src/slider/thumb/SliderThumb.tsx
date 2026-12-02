@@ -8,6 +8,7 @@ import {
   untrack,
 } from 'solid-js';
 import type { JSX } from '@solidjs/web';
+import { useFormatLocale } from '../../utils/useFormatLocale';
 import { ownerWindow } from '../../base-utils/owner';
 import { clamp } from '../../base-utils/clamp';
 import { formatNumber } from '../../base-utils/formatNumber';
@@ -147,6 +148,7 @@ export function SliderThumb(componentProps: SliderThumb.Props): JSX.Element {
     thumbRefs,
     values: sliderValues,
   } = useSliderRootContext();
+  const formatLocale = useFormatLocale(locale);
 
   const direction = useDirection();
 
@@ -394,12 +396,12 @@ export function SliderThumb(componentProps: SliderThumb.Props): JSX.Element {
       const getAriaValueTextProp = componentProps.getAriaValueText;
       return typeof getAriaValueTextProp === 'function'
         ? getAriaValueTextProp(
-            formatNumber(thumbValue(), locale(), format()),
+            formatNumber(thumbValue(), formatLocale(), format()),
             thumbValue(),
             index(),
           )
         : (componentProps['aria-valuetext'] ??
-            getDefaultAriaValueText(sliderValues(), index(), format(), locale()));
+            getDefaultAriaValueText(sliderValues(), index(), format(), formatLocale()));
     },
     get disabled() {
       return disabled();

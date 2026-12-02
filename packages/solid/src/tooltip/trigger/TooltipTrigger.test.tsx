@@ -1,9 +1,15 @@
-import { captureRenderError, describeConformance, isJSDOM } from '#test-utils';
+import { captureRenderError, describeConformance } from '#test-utils';
+
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
 import { createSignal, flush } from 'solid-js';
+
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
+
 import userEvent from '@testing-library/user-event';
+
 import { Tooltip } from '..';
+
 import type { TooltipRoot } from '../root/TooltipRoot';
 
 async function settle() {
@@ -14,7 +20,7 @@ async function settle() {
   flush();
 }
 
-describe.skipIf(!isJSDOM)('<Tooltip.Trigger />', () => {
+describe('<Tooltip.Trigger />', () => {
   it('throws a descriptive error when rendered without a root or a handle', async () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 

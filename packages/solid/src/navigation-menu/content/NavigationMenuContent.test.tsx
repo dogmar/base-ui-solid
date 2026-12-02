@@ -1,7 +1,11 @@
-import { createRenderer, isJSDOM } from '#test-utils';
+import { createRenderer } from '#test-utils';
+
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
 import { flush } from 'solid-js';
+
 import { fireEvent, render, screen } from '@solidjs/testing-library';
+
 import { NavigationMenu } from '..';
 
 async function settle() {
@@ -17,7 +21,7 @@ async function tick(ms: number) {
   await settle();
 }
 
-describe.skipIf(!isJSDOM)('<NavigationMenu.Content />', () => {
+describe('<NavigationMenu.Content />', () => {
   const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = true;

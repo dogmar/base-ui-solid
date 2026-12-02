@@ -1,9 +1,12 @@
-import { captureRenderError, describeConformance, isJSDOM } from '#test-utils';
+import { captureRenderError, describeConformance } from '#test-utils';
+
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
 import { render } from '@solidjs/testing-library';
+
 import { NavigationMenu } from '..';
 
-describe.skipIf(!isJSDOM)('<NavigationMenu.Arrow />', () => {
+describe('<NavigationMenu.Arrow />', () => {
   beforeEach(() => {
     (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = true;
   });

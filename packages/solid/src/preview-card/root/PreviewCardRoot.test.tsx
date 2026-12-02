@@ -1,13 +1,23 @@
-import { popupConformanceTests, createRenderer, flushMicrotasks, isJSDOM } from '#test-utils';
+import { popupConformanceTests, createRenderer, flushMicrotasks } from '#test-utils';
+
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
 import { createRenderEffect, createSignal, flush } from 'solid-js';
+
 import type { JSX } from '@solidjs/web';
+
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
+
 import userEvent from '@testing-library/user-event';
+
 import { PreviewCard } from '..';
+
 import type { PreviewCardRoot } from './PreviewCardRoot';
+
 import type { PreviewCardTrigger } from '../trigger/PreviewCardTrigger';
+
 import { CLOSE_DELAY, OPEN_DELAY } from '../utils/constants';
+
 import { REASONS } from '../../internals/reasons';
 
 async function settle() {
@@ -101,7 +111,7 @@ function hoverTrigger(trigger: Element) {
   fireEvent.mouseMove(trigger);
 }
 
-describe.skipIf(!isJSDOM)('<PreviewCard.Root />', () => {
+describe('<PreviewCard.Root />', () => {
   const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = true;
@@ -659,7 +669,7 @@ describe.skipIf(!isJSDOM)('<PreviewCard.Root />', () => {
   });
 });
 
-describe.skipIf(!isJSDOM)('<PreviewCard.Root /> with real timers', () => {
+describe('<PreviewCard.Root /> with real timers', () => {
   beforeEach(() => {
     (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = true;
   });

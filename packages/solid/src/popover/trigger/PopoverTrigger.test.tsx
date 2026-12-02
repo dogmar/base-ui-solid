@@ -4,12 +4,16 @@ import {
   act,
   flushMicrotasks,
   describeConformance,
-  isJSDOM,
 } from '#test-utils';
+
 import { describe, expect, it, vi } from 'vitest';
+
 import { flush } from 'solid-js';
+
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
+
 import userEvent from '@testing-library/user-event';
+
 import { Popover } from '..';
 
 async function settle() {
@@ -20,7 +24,7 @@ async function settle() {
   flush();
 }
 
-describe.skipIf(!isJSDOM)('<Popover.Trigger />', () => {
+describe('<Popover.Trigger />', () => {
   const { render: renderUpstream } = createRenderer();
   it('throws a descriptive error when rendered without a root or a handle', async () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});

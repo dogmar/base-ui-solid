@@ -1,9 +1,15 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+
 import { flush } from 'solid-js';
+
 import type { JSX } from '@solidjs/web';
+
 import { fireEvent, render, screen } from '@solidjs/testing-library';
+
 import { isJSDOM } from '#test-utils';
+
 import { Drawer } from '..';
+
 import { useDrawerProviderContext } from './DrawerProviderContext';
 
 // Test files don't load Node types.
@@ -34,7 +40,7 @@ async function settle() {
   flush();
 }
 
-describe.skipIf(!isJSDOM)('<Drawer.Provider />', () => {
+describe('<Drawer.Provider />', () => {
   beforeEach(() => {
     (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = true;
   });

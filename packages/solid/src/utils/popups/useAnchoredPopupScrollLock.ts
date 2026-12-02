@@ -1,4 +1,4 @@
-import { createRenderEffect, createSignal } from 'solid-js';
+import { createEffect, createSignal } from 'solid-js';
 import type { Accessor } from 'solid-js';
 import { ownerDocument } from '../../base-utils/owner';
 import { useScrollLock } from '../../solid-utils/useScrollLock';
@@ -24,7 +24,7 @@ export function useAnchoredPopupScrollLock(
     ownedWrite: true,
   });
 
-  createRenderEffect(
+  createEffect(
     () => ({
       enabled: enabled(),
       touchOpen: touchOpen(),

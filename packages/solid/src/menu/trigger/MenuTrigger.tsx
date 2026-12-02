@@ -362,9 +362,7 @@ function MenuTriggerImpl<Payload>(
     <>
       <Show when={isOpenedByThisTrigger()}>
         <FocusGuard
-          ref={(el: HTMLSpanElement | null) => {
-            store.context.beforeTriggerFocusGuardRef.current = el;
-          }}
+          {...{ ref: store.context.beforeTriggerFocusGuardRef }}
           onFocus={handlePreFocusGuardFocus}
         />
       </Show>
@@ -373,9 +371,7 @@ function MenuTriggerImpl<Payload>(
       {triggerEndAnchor}
       <Show when={isOpenedByThisTrigger()}>
         <FocusGuard
-          ref={(el: HTMLSpanElement | null) => {
-            store.context.triggerFocusTargetRef.current = el;
-          }}
+          {...{ ref: store.context.triggerFocusTargetRef }}
           onFocus={handleFocusTargetFocus}
         />
       </Show>

@@ -222,9 +222,7 @@ function PopoverTriggerImpl<Payload>(
     <>
       <Show when={hasFocusGuards()}>
         <FocusGuard
-          ref={(el: HTMLSpanElement | null) => {
-            store.context.beforeTriggerFocusGuardRef.current = el;
-          }}
+          {...{ ref: store.context.beforeTriggerFocusGuardRef }}
           onFocus={handlePreFocusGuardFocus}
         />
       </Show>
@@ -233,9 +231,7 @@ function PopoverTriggerImpl<Payload>(
       {triggerEndAnchor}
       <Show when={hasFocusGuards()}>
         <FocusGuard
-          ref={(el: HTMLSpanElement | null) => {
-            store.context.triggerFocusTargetRef.current = el;
-          }}
+          {...{ ref: store.context.triggerFocusTargetRef }}
           onFocus={handleFocusTargetFocus}
         />
       </Show>

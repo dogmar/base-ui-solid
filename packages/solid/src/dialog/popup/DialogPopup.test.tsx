@@ -5,13 +5,21 @@ import {
   describeConformance,
   isJSDOM,
 } from '#test-utils';
+
 import { AlertDialog } from '@base-ui/solid/alert-dialog';
+
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
 import { flush } from 'solid-js';
+
 import type { JSX } from '@solidjs/web';
+
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
+
 import { Dialog } from '..';
+
 import type { DialogPopup } from './DialogPopup';
+
 import { createRef } from '../../solid-utils/refs';
 
 async function settle() {
@@ -22,7 +30,7 @@ async function settle() {
   flush();
 }
 
-describe.skipIf(!isJSDOM)('<Dialog.Popup />', () => {
+describe('<Dialog.Popup />', () => {
   const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = true;

@@ -1,7 +1,11 @@
-import { captureRenderError, describeConformance, isJSDOM } from '#test-utils';
+import { captureRenderError, describeConformance } from '#test-utils';
+
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
 import { flush } from 'solid-js';
+
 import { render, screen } from '@solidjs/testing-library';
+
 import { NavigationMenu } from '..';
 
 const useAnchorPositioningSpy = vi.hoisted(() => vi.fn());
@@ -28,7 +32,7 @@ async function settle() {
   flush();
 }
 
-describe.skipIf(!isJSDOM)('<NavigationMenu.Positioner />', () => {
+describe('<NavigationMenu.Positioner />', () => {
   beforeEach(() => {
     (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = true;
     useAnchorPositioningSpy.mockClear();

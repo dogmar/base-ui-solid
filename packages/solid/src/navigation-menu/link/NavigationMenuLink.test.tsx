@@ -1,8 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
 import { flush } from 'solid-js';
+
 import type { JSX } from '@solidjs/web';
+
 import { fireEvent, render, screen } from '@solidjs/testing-library';
-import { describeConformance, isJSDOM } from '#test-utils';
+
+import { describeConformance } from '#test-utils';
+
 import { NavigationMenu } from '..';
 
 async function settle() {
@@ -43,7 +48,7 @@ function LinkMenu(props: { closeOnClick?: boolean | undefined }): JSX.Element {
   );
 }
 
-describe.skipIf(!isJSDOM)('<NavigationMenu.Link />', () => {
+describe('<NavigationMenu.Link />', () => {
   beforeEach(() => {
     (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = true;
     vi.useFakeTimers();

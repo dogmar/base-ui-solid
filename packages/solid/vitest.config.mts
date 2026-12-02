@@ -3,7 +3,7 @@ import { defineConfig } from 'vitest/config';
 import solid from '@solidjs/vite-plugin';
 
 export default defineConfig({
-  plugins: [solid({ refresh: false })],
+  plugins: [solid({ refresh: false, solid: { hydratable: true } })],
   define: {
     'process.env.NODE_ENV': JSON.stringify('test'),
   },

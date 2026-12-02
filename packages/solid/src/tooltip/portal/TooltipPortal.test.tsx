@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
+
 import { flush } from 'solid-js';
+
 import { render, screen } from '@solidjs/testing-library';
-import { describeConformance, isJSDOM } from '#test-utils';
+
+import { describeConformance } from '#test-utils';
+
 import { Tooltip } from '..';
 
 async function settle() {
@@ -12,7 +16,7 @@ async function settle() {
   flush();
 }
 
-describe.skipIf(!isJSDOM)('<Tooltip.Portal />', () => {
+describe('<Tooltip.Portal />', () => {
   describe('prop: keepMounted', () => {
     function ClosedTooltip(props: { keepMounted?: boolean }) {
       return (

@@ -1,5 +1,6 @@
 import { createMemo, createSignal, omit } from 'solid-js';
 import type { JSX } from '@solidjs/web';
+import { useFormatLocale } from '../../utils/useFormatLocale';
 import { clamp } from '../../base-utils/clamp';
 import { visuallyHidden } from '../../solid-utils/visuallyHidden';
 import { MeterRootContext } from './MeterRootContext';
@@ -31,6 +32,8 @@ export function MeterRoot(componentProps: MeterRoot.Props): JSX.Element {
     'ref',
   );
 
+  const formatLocale = useFormatLocale(() => componentProps.locale);
+
   const max = () => componentProps.max ?? 100;
   const min = () => componentProps.min ?? 0;
 
@@ -51,7 +54,7 @@ export function MeterRoot(componentProps: MeterRoot.Props): JSX.Element {
     const formattedValue = formatRangeValue(
       clampedValue,
       percentageValue,
-      componentProps.locale,
+      formatLocale(),
       componentProps.format,
     );
 

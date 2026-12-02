@@ -104,17 +104,17 @@ export function NavigationMenuPositioner(
       // element outside or using the mouse.
       function onFocus(event: FocusEvent) {
         if (element && isOutsideEvent(event)) {
-          const focusing = event.type === 'focusin';
+          const focusing = event.type === 'focus';
           const manageFocus = focusing ? enableFocusInside : disableFocusInside;
           manageFocus(element);
         }
       }
 
-      // Listen to the event on the capture phase so they run before the focus
-      // trap elements onFocus prop is called.
+      // Solid onFocus handles native focus, before focusin fires. Restore tab stops
+      // during capture so the focus guards can find the next tabbable element.
       return mergeCleanups(
-        addEventListener(element, 'focusin', onFocus, true),
-        addEventListener(element, 'focusout', onFocus, true),
+        addEventListener(element, 'focus', onFocus, true),
+        addEventListener(element, 'blur', onFocus, true),
       );
     },
   );

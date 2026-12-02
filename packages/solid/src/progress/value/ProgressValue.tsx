@@ -1,5 +1,6 @@
 import { createMemo, omit } from 'solid-js';
 import type { JSX } from '@solidjs/web';
+import { useFormatLocale } from '../../utils/useFormatLocale';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { formatRangeValue } from '../../utils/formatRangeValue';
@@ -24,13 +25,12 @@ export function ProgressValue(componentProps: ProgressValue.Props): JSX.Element 
   );
 
   const context = useProgressRootContext();
-  // Upstream resolves the format locale here (`useFormatLocale`) for SSR hydration; the Solid
-  // port has no hydration pass, so the locale prop is used as-is.
+  const formatLocale = useFormatLocale(context.locale);
   const formattedValue = createMemo(() =>
     formatRangeValue(
       context.clampedValue(),
       context.percentageValue(),
-      context.locale(),
+      formatLocale(),
       context.format(),
     ),
   );

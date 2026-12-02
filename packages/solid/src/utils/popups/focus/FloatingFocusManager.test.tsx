@@ -1,13 +1,20 @@
 import { expect, vi, beforeEach, afterEach, describe, it } from 'vitest';
+
 import { createSignal, flush, Show } from 'solid-js';
+
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
+
 import userEvent from '@testing-library/user-event';
+
 import type { JSX } from '@solidjs/web';
-import { isJSDOM } from '#test-utils';
+
 import { useFloating } from '../../../../test/floating-ui-tests/useFloating';
+
 import { FloatingPortal } from '../portal/FloatingPortal';
+
 import { FloatingFocusManager } from './FloatingFocusManager';
 import type { FloatingFocusManagerProps } from './FloatingFocusManager';
+
 import { createRef } from '../../../solid-utils/refs';
 
 async function flushMicrotasks() {
@@ -111,7 +118,7 @@ function RadioApp() {
   );
 }
 
-describe.skipIf(!isJSDOM)('FloatingFocusManager', () => {
+describe('FloatingFocusManager', () => {
   describe('prop: initialFocus', () => {
     it('default behavior focuses first tabbable element', async () => {
       render(() => <App />);

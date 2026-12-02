@@ -456,7 +456,7 @@ export function NavigationMenuTrigger(componentProps: NavigationMenuTrigger.Prop
     },
   );
 
-  createRenderEffect(
+  createEffect(
     () => ({
       open: open(),
       popupElement: popupElement(),

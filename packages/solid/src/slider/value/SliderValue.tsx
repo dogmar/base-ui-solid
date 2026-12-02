@@ -1,5 +1,6 @@
 import { createMemo, omit } from 'solid-js';
 import type { JSX } from '@solidjs/web';
+import { useFormatLocale } from '../../utils/useFormatLocale';
 import { formatNumber } from '../../base-utils/formatNumber';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
@@ -28,6 +29,7 @@ export function SliderValue(componentProps: SliderValue.Props): JSX.Element {
   const ariaLive = () => componentProps['aria-live'] ?? 'off';
 
   const { thumbMap, state, values, format, locale } = useSliderRootContext();
+  const formatLocale = useFormatLocale(locale);
 
   const outputFor = () =>
     Array.from(thumbMap().values(), ({ inputId }) => inputId)
@@ -35,7 +37,7 @@ export function SliderValue(componentProps: SliderValue.Props): JSX.Element {
       .trim() || undefined;
 
   const formattedValues = createMemo(() =>
-    values().map((v) => formatNumber(v, locale(), format())),
+    values().map((v) => formatNumber(v, formatLocale(), format())),
   );
 
   const defaultDisplayValue = () => formattedValues().join(' – ');

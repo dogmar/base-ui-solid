@@ -7,7 +7,7 @@ export default async function setup(project: TestProject) {
   const server = await createServer({
     configFile: false,
     root: path.resolve(import.meta.dirname, '../..'),
-    plugins: [solid({ refresh: false })],
+    plugins: [solid({ refresh: false, solid: { hydratable: true } })],
     resolve: { alias: { '@base-ui/solid': path.resolve(import.meta.dirname, '../../src') } },
     server: { middlewareMode: true, hmr: false, watch: null },
   });

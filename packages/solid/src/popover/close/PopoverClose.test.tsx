@@ -1,9 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
 import { createSignal, flush } from 'solid-js';
+
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
-import { describeConformance, isJSDOM } from '#test-utils';
+
+import { describeConformance } from '#test-utils';
+
 import { Popover } from '..';
+
 import { Tooltip } from '../../tooltip';
+
 import { REASONS } from '../../internals/reasons';
 
 async function settle() {
@@ -25,7 +31,7 @@ function isElementOrAncestorInert(element: HTMLElement) {
   return false;
 }
 
-describe.skipIf(!isJSDOM)('<Popover.Close />', () => {
+describe('<Popover.Close />', () => {
   beforeEach(() => {
     (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = true;
   });

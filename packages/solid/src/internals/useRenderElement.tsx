@@ -41,13 +41,13 @@ export function useRenderElement<
   params: UseRenderElementParameters<State, RenderedElementType, TagName> = {},
 ): JSX.Element {
   const state = (params.state ?? (EMPTY_OBJECT as State)) as State;
-  const enabled = () => {
+  const enabled = createMemo(() => {
     const enabledParam = params.enabled;
     if (typeof enabledParam === 'function') {
       return enabledParam();
     }
     return enabledParam !== false;
-  };
+  });
 
   const stateAttributes = createStateAttributes(
     state,
@@ -74,9 +74,11 @@ export function useRenderElement<
     lazy: true,
   });
 
+  const resolvedRender = createMemo(() => componentProps.render);
+
   // The element actually rendered: a `render` tag string replaces the default one.
   const renderedTag = () => {
-    const renderProp = componentProps.render;
+    const renderProp = resolvedRender();
     if (typeof renderProp === 'string') {
       return renderProp;
     }
@@ -216,7 +218,7 @@ export function useRenderElement<
       return null;
     }
 
-    const renderProp = componentProps.render;
+    const renderProp = resolvedRender();
 
     const tag = renderedTag();
     return untrack(() => {

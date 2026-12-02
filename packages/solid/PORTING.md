@@ -105,10 +105,13 @@ both React and Solid 1.x. The rules below are the project-specific decisions.
     read, so a ref callback must not read such props directly: resolve the prop
     through a component-body `createMemo` and read that (untracked) in the
     callback — see `beforeContentFocusGuardRef` in `FloatingFocusManager`.
-15. `useIsoLayoutEffect(fn, [deps])` → `createRenderEffect(() => [deps...], ([deps]) => { fn })`.
-    `React.useEffect(fn, [deps])` → `createEffect(compute, apply)` (two-arg form —
-    single-arg is an error in Solid 2.0). A cleanup returned from React's effect
-    becomes the value returned from the apply function.
+15. Choose an effect by the phase its work requires, not just the React hook's name.
+    `createRenderEffect(compute, apply)` suits store synchronization needed by descendants.
+    Use `createEffect(compute, apply)` for work requiring mounted DOM, including measuring a
+    newly revealed popup, registering an item's rendered text, and deciding whether an empty
+    state should instantiate its children. React layout effects run after DOM mutation;
+    Solid render effects can run before it. Both Solid effects take two arguments; return
+    cleanup from the apply function. See rules 51–52 for reactive ref sources and setup reads.
 16. `useTimeout`/`useAnimationFrame`/`useInterval` → same names from
     `../solid-utils/timers` (class instances with `onCleanup` wired).
 17. `useStableCallback(fn)` → delete the wrapper; plain functions are already stable.
@@ -444,3 +447,35 @@ These planned differences don't, so an upstream sync should expect hunks there n
       runs while the two are still detached and never re-runs: an initially open menu focused its
       positioner instead of its popup. Pass the registered element instead of finding it in the
       DOM (see `getFloatingFocusElement(positioner, popupElement)`).
+
+53. **Cleanup must release only the element it owns.** During a replacement, the new scope can
+    assign a shared ref before the old scope cleans up. Use `clearRef(ref, oldElement)` from
+    `solid-utils/refs` instead of unconditionally assigning `null`. Pass the shared ref object
+    itself to helpers accepting `RefInput`; separate callback wrappers that assign the same
+    `.current` hide that shared ownership. For custom JSX components, use
+    `{...{ ref: sharedRef }}` to avoid Solid compiling a member-expression `ref={sharedRef}`
+    into an assignment to that expression. `FocusGuard` and Menu/Popover trigger guards are
+    examples. Test switching ownership while both old and new elements participate in the flush.
+54. **Native focus capture must precede native focus handlers.** Solid's `onFocus` runs on
+    `focus`, before `focusin`. A portal restoring tab stops before its focus guards must listen
+    for capture-phase `focus`/`blur`, not `focusin`/`focusout`. This is separate from interaction
+    handlers deliberately using the bubbling events in rule 46. Test tabbing both directions
+    across portal boundaries in Chromium.
+55. **Memoize the effective condition that controls DOM identity.** An accessor for `enabled`
+    or `render` can invalidate when its inputs change even if its result stays equal. Read it
+    through `createMemo` before the computation that creates the element. Preserve the node
+    across state/style updates, and test that a ref captured before an update still points at
+    the connected element afterward. Do not memoize away actual tag or component changes.
+56. **Server rendering must preserve the client owner sequence without performing mount work.**
+    Keep reactive primitive creation in the same order on server and client. Guard mount-only
+    side effects inside their callbacks instead of conditionally omitting the primitive.
+    Label registration must not write mounted label state on the server. Verify with actual
+    server-generated HTML and hydration, not a client-only render called an SSR test.
+57. **Translate test fixtures with the same ownership rules as library components.** Keep JSX
+    factories inside their required providers; do not construct a trigger or submenu in a local
+    JSX variable before its root exists. Use reactive JSX branches instead of an early return
+    reading a signal, and `For` where upstream keys preserve item identity. A mechanical import
+    or syntax conversion is only a first pass. Preserve upstream assertions, check their
+    starting state, and record exact named omissions for React-only protocols. Filtered-out
+    Solid children are disposed rather than inspectable virtual nodes: use a reactive `label`
+    for matching text that must change while its item is unmounted.

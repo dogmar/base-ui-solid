@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+
 import { flush } from 'solid-js';
+
 import { fireEvent, render, screen } from '@solidjs/testing-library';
-import { isJSDOM } from '#test-utils';
+
 import { Drawer } from '..';
 
 async function settle() {
@@ -12,7 +14,7 @@ async function settle() {
   flush();
 }
 
-describe.skipIf(!isJSDOM)('<Drawer.IndentBackground />', () => {
+describe('<Drawer.IndentBackground />', () => {
   beforeEach(() => {
     (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = true;
   });

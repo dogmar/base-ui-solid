@@ -1,7 +1,11 @@
-import { captureRenderError, createRenderer, describeConformance, isJSDOM } from '#test-utils';
+import { captureRenderError, createRenderer, describeConformance } from '#test-utils';
+
 import { beforeEach, describe, expect, it } from 'vitest';
+
 import { flush } from 'solid-js';
+
 import { fireEvent, render, screen } from '@solidjs/testing-library';
+
 import { PreviewCard } from '..';
 
 async function settle() {
@@ -12,7 +16,7 @@ async function settle() {
   flush();
 }
 
-describe.skipIf(!isJSDOM)('<PreviewCard.Popup />', () => {
+describe('<PreviewCard.Popup />', () => {
   const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = true;

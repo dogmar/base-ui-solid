@@ -1,9 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
+
 import { flush } from 'solid-js';
+
 import type { JSX } from '@solidjs/web';
+
 import { fireEvent, render, screen } from '@solidjs/testing-library';
-import { firePointer, isJSDOM } from '#test-utils';
+
+import { firePointer } from '#test-utils';
+
 import { createRef } from '../solid-utils/refs';
+
 import { getDisplacement, useSwipeDismiss } from './useSwipeDismiss';
 import type { UseSwipeDismissOptions } from './useSwipeDismiss';
 
@@ -138,7 +144,7 @@ function releaseAtTime(el: Element, y: number, timeStamp: number, pointerId = 1)
   });
 }
 
-describe.skipIf(!isJSDOM)('useSwipeDismiss', () => {
+describe('useSwipeDismiss', () => {
   describe('getDisplacement', () => {
     it('maps deltas onto the given direction', () => {
       expect(getDisplacement('down', 0, 50)).toBe(50);
