@@ -261,7 +261,9 @@ If a port needs another pure module from `packages/utils/src`, vendor it into
     evaluation happens inside `Portal`'s content memo: a child that throws there stops `Portal`
     before it inserts anything. Read lazily by `Portal`'s insert instead, the error lands in the
     insert's apply phase and leaves `Portal` (Solid 2.0.4) with a cleanup that removes nodes it
-    never inserted, so unmounting under an `<Errored>` boundary throws `NotFoundError`.
+    never inserted, so unmounting under an `<Errored>` boundary throws `NotFoundError`. An
+    upstream canary in `FloatingPortal.test.tsx` reproduces the bug with `Portal` alone and fails,
+    saying what to remove, once a Solid upgrade fixes it.
     32b. `useRenderElement` reads children with Solid's `children()` helper, under the owner
     captured when `useRenderElement` was CALLED, not where its result is placed. A children
     expression that reads a signal at its top level (`{arg.payload ?? 'none'}`) stays reactive,

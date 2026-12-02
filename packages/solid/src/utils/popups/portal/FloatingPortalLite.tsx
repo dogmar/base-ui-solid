@@ -43,6 +43,7 @@ export function FloatingPortalLite(componentProps: FloatingPortalLite.Props<any>
           // memo, a compute phase. If a child throws there (a part outside its required context),
           // `Portal` never inserts anything; read lazily by `Portal`'s insert instead, the error
           // would leave `Portal` with a cleanup that removes nodes it never inserted.
+          // Solid bug; the upstream canary in `FloatingPortal.test.tsx` fails once it is fixed.
           const portalChildren = children(() => componentProps.children);
           return <Portal mount={node()}>{portalChildren()}</Portal>;
         }}

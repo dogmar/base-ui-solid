@@ -358,7 +358,8 @@ export function FloatingPortal(componentProps: FloatingPortal.Props<any>): JSX.E
             // Read through `children()` so the first evaluation happens inside `Portal`'s content
             // memo (see `FloatingPortalLite`): a child that throws then stops `Portal` before it
             // inserts anything, instead of leaving it a cleanup that removes nodes it never
-            // inserted.
+            // inserted. Solid bug; the upstream canary in `FloatingPortal.test.tsx` fails once it
+            // is fixed.
             const portalChildren = children(() => componentProps.children);
             return <Portal mount={node()}>{portalChildren()}</Portal>;
           }}
