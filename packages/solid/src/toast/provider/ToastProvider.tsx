@@ -3,7 +3,6 @@ import type { JSX } from '@solidjs/web';
 import { ToastContext } from './ToastProviderContext';
 import type { ToastManager } from '../createToastManager';
 import { ToastStore } from '../store';
-import { IsolateChildren } from '../../solid-utils/isolateChildren';
 
 /**
  * Provides a context for creating and managing toasts.
@@ -63,7 +62,7 @@ export function ToastProvider(props: ToastProvider.Props): JSX.Element {
 
   return (
     <ToastContext value={store}>
-      <IsolateChildren>{props.children}</IsolateChildren>
+      <>{props.children}</>
     </ToastContext>
   );
 }

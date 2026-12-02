@@ -45,7 +45,6 @@ import { handleHiddenInputInvalid } from '../../internals/handleHiddenInputInval
 import { useControlled } from '../../solid-utils/useControlled';
 import { applyRef, createRef, type RefInput, type RefObject } from '../../solid-utils/refs';
 import { visuallyHiddenInput, visuallyHiddenInputPinned } from '../../solid-utils/visuallyHidden';
-import { IsolateChildren } from '../../solid-utils/isolateChildren';
 import { useSelectFilterProviderContext } from '../filter-provider/SelectFilterProviderContext';
 import type { HTMLProps } from '../../internals/types';
 
@@ -701,7 +700,7 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
   return (
     <SelectRootContext value={store}>
       <SelectSelectionContext value={selection}>
-        <IsolateChildren>{props.children}</IsolateChildren>
+        <>{props.children}</>
       </SelectSelectionContext>
       <input
         {...hiddenInputExtraProps()}

@@ -3,7 +3,6 @@ import { SelectFilterRoot } from '../filter-root/SelectFilterRoot';
 import type { SelectFilterProviderOptions } from './SelectFilterProviderOptions';
 import { SelectFilterProviderContext } from './SelectFilterProviderContext';
 import type { FilterDropdownRoot } from '../../filter-dropdown/root/FilterDropdownRootContext';
-import { IsolateChildren } from '../../solid-utils/isolateChildren';
 
 /**
  * Enables filtering for the select it wraps. Add `Select.Input` to the popup and place its items
@@ -39,7 +38,7 @@ export function SelectFilterProvider(props: SelectFilterProvider.Props): JSX.Ele
 
   return (
     <SelectFilterProviderContext value={contextValue}>
-      <IsolateChildren>{props.children}</IsolateChildren>
+      <>{props.children}</>
     </SelectFilterProviderContext>
   );
 }

@@ -4,7 +4,6 @@ import { MenuFilterSubmenuRoot } from '../filter-submenu-root/MenuFilterSubmenuR
 import type { MenuFilterProviderOptions } from './MenuFilterProviderOptions';
 import { MenuFilterProviderContext } from './MenuFilterProviderContext';
 import type { FilterDropdownRoot } from '../../filter-dropdown/root/FilterDropdownRootContext';
-import { IsolateChildren } from '../../solid-utils/isolateChildren';
 
 /**
  * Enables filtering for the menu or submenu it wraps. Add `Menu.Input` to the popup and place
@@ -42,7 +41,7 @@ export function MenuFilterProvider(props: MenuFilterProvider.Props): JSX.Element
 
   return (
     <MenuFilterProviderContext value={contextValue}>
-      <IsolateChildren>{props.children}</IsolateChildren>
+      <>{props.children}</>
     </MenuFilterProviderContext>
   );
 }
