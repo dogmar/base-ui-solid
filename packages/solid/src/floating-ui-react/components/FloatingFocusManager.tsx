@@ -291,9 +291,13 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): JSX.Elem
   const beforeGuardRef = createRef<HTMLSpanElement>();
   const afterGuardRef = createRef<HTMLSpanElement>();
 
+  // Resolved in the component body: a caller may pass a conditional expression,
+  // whose compiled prop getter creates a memo, and Solid forbids creating one
+  // inside the ref callback below.
+  const beforeContentFocusGuardRef = createMemo(() => props.beforeContentFocusGuardRef);
   const mergedBeforeGuardRef = useMergedRefs<HTMLSpanElement>(
     beforeGuardRef,
-    (el) => applyRef(props.beforeContentFocusGuardRef, el),
+    (el) => applyRef(untrack(beforeContentFocusGuardRef), el),
     portalContext?.beforeInsideRef,
   );
   const mergedAfterGuardRef = useMergedRefs<HTMLSpanElement>(

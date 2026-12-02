@@ -55,6 +55,17 @@ export type WithBaseUIEvent<T> = {
 };
 
 /**
+ * Props for an intrinsic element whose event handlers may take a `BaseUIEvent`.
+ * Use it for internal prop objects passed to `useRenderElement` or `mergeProps`,
+ * which add `preventBaseUIHandler` before the handlers run. It is wider than the
+ * JSX attributes the merged result is spread as.
+ */
+export type BaseUIElementProps<TagName extends keyof JSX.IntrinsicElements> = WithBaseUIEvent<
+  JSX.IntrinsicElements[TagName]
+> &
+  Record<string, any>;
+
+/**
  * A style value: Solid accepts either a CSS properties object (hyphenated keys)
  * or a plain string.
  */

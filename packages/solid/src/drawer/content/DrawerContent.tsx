@@ -17,7 +17,7 @@ export function DrawerContent(componentProps: DrawerContent.Props): JSX.Element 
   useDialogRootContext();
 
   return useRenderElement('div', componentProps, {
-    props: [{ [DRAWER_CONTENT_ATTRIBUTE as string]: '' }, elementProps],
+    props: [{ [DRAWER_CONTENT_ATTRIBUTE]: '' }, elementProps],
   });
 }
 

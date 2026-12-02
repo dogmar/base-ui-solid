@@ -120,7 +120,7 @@ export function TabsPanel(componentProps: TabsPanel.Props): JSX.Element {
           return !open();
         },
         // Computed key: a plain literal key fails the DOM-props excess property check.
-        get [TabsPanelDataAttributes.index as string]() {
+        get [TabsPanelDataAttributes.index]() {
           return index();
         },
       },

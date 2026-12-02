@@ -130,7 +130,7 @@ function DialogTriggerImpl<Payload>(
       (merged) => mergeProps(merged, rootTriggerProps()),
       interactionTypeProps,
       {
-        [CLICK_TRIGGER_IDENTIFIER as string]: '',
+        [CLICK_TRIGGER_IDENTIFIER]: '',
         get id() {
           return thisTriggerId();
         },

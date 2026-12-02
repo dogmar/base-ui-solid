@@ -4,7 +4,7 @@ import { useControlled } from '../../solid-utils/useControlled';
 import { applyRef, createRef, type RefInput } from '../../solid-utils/refs';
 import { visuallyHidden, visuallyHiddenInput } from '../../solid-utils/visuallyHidden';
 import { useRenderElement } from '../../internals/useRenderElement';
-import type { BaseUIComponentProps, NonNativeButtonProps } from '../../internals/types';
+import type { BaseUIComponentProps, HTMLProps, NonNativeButtonProps } from '../../internals/types';
 import { useBaseUiId } from '../../internals/useBaseUiId';
 import { useButton } from '../../internals/use-button';
 import { SwitchRootContext } from './SwitchRootContext';
@@ -155,7 +155,7 @@ export function SwitchRoot(componentProps: SwitchRoot.Props): JSX.Element {
     hiddenInputId,
   );
 
-  const rootProps = {
+  const rootProps: HTMLProps = {
     get id() {
       return nativeButton() ? controlId() : id();
     },

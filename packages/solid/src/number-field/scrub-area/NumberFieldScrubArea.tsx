@@ -7,7 +7,7 @@ import { platform } from '../../base-utils/platform';
 import { getTarget } from '../../base-utils/shadowDom';
 import { useTimeout } from '../../solid-utils/timers';
 import { createRef } from '../../solid-utils/refs';
-import type { BaseUIComponentProps } from '../../internals/types';
+import type { BaseUIComponentProps, HTMLProps } from '../../internals/types';
 import { useNumberFieldRootContext } from '../root/NumberFieldRootContext';
 import type { NumberFieldRootState } from '../root/NumberFieldRoot';
 import { stateAttributesMapping } from '../utils/stateAttributesMapping';
@@ -283,7 +283,7 @@ export function NumberFieldScrubArea(componentProps: NumberFieldScrubArea.Props)
     },
   );
 
-  const defaultProps = {
+  const defaultProps: HTMLProps = {
     role: 'presentation',
     style: SCRUB_AREA_STYLE,
     async onPointerDown(event: PointerEvent) {

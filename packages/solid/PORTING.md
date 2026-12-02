@@ -1,6 +1,6 @@
 # Porting guide: `@base-ui/react` → `@base-ui/solid` (SolidJS 2.0)
 
-This package is a port of `packages/react` to **SolidJS 2.0** (`solid-js@2.0.0-rc.4`)
+This package is a port of `packages/react` to **SolidJS 2.0** (`solid-js@^2.0.4`)
 with an **identical public API surface** wherever Solid's model allows it. Ports are
 mechanical: every file in `packages/solid/src` mirrors its counterpart in
 `packages/react/src` (same directory, same file name, same exported names, same
@@ -94,6 +94,13 @@ both React and Solid 1.x. The rules below are the project-specific decisions.
     lost: stale registrations, leaked registry entries). Capture cleanup
     functions in component-scope variables and release them from a
     component-body `onCleanup` instead.
+14b. **Never create a memo or effect inside a ref callback, even indirectly.**
+    Solid 2.0 throws `PRIMITIVE_IN_EFFECT_CALLBACK` (and halts reactivity) when
+    one is created there. A prop passed a conditional expression
+    (`foo={cond() ? a : b}`) compiles to a getter that may create a memo when
+    read, so a ref callback must not read such props directly: resolve the prop
+    through a component-body `createMemo` and read that (untracked) in the
+    callback — see `beforeContentFocusGuardRef` in `FloatingFocusManager`.
 15. `useIsoLayoutEffect(fn, [deps])` → `createRenderEffect(() => [deps...], ([deps]) => { fn })`.
     `React.useEffect(fn, [deps])` → `createEffect(compute, apply)` (two-arg form —
     single-arg is an error in Solid 2.0). A cleanup returned from React's effect
@@ -119,6 +126,16 @@ both React and Solid 1.x. The rules below are the project-specific decisions.
 20b. **In tests, cascaded updates (effect → signal write → effect) may need a
     second `flush()`** or a `waitFor`: one `flush()` does not always drain
     writes queued by the effects it runs.
+20c. **A subtree mounts before any effect callback in the same flush.** When
+    a signal write mounts children (a `<Show>` turning true, a portal
+    opening), they are created during the flush's compute phase, before
+    `createEffect`/`createRenderEffect` apply functions run. State an effect
+    would write in response arrives after the children have done their
+    setup-time reads. When children read that state once at setup, write it
+    synchronously with the change that mounts them instead: a
+    `store.subscribe` listener runs inside the write (see
+    `useTriggerDataForwarding`, which forwards a trigger's payload, parent and
+    floating node ids that way).
 
 ## Contexts
 
@@ -151,6 +168,20 @@ both React and Solid 1.x. The rules below are the project-specific decisions.
 27. `BaseUIComponentProps<'div', State>` exists with the same name/shape in
     `internals/types.ts` (Solid JSX based). `HTMLProps`, `NativeButtonProps`,
     `NonNativeButtonProps`, `Orientation` etc. are all there.
+27a. **Prop objects carry Base UI handlers in, plain JSX attributes out.**
+    `mergeProps` adds `preventBaseUIHandler` before handlers run, so the props
+    `useRenderElement` takes may hold handlers typed
+    `(event: BaseUIEvent<E>) => void`; the merged result (`HTMLProps`) is what
+    gets spread, typed as plain JSX attributes. Annotate an internal prop
+    object so literal attribute values (`role: 'checkbox'`) don't widen to
+    `string`: `HTMLProps` when its handlers take plain events,
+    `BaseUIElementProps<'span'>` when one takes a `BaseUIEvent`. A props
+    getter in `props` receives the merged-so-far `HTMLProps`, whose handlers
+    may be functions or bound `[handler, data]` tuples: forward to them with
+    `callEventHandler` (`solid-utils/callEventHandler`), never by calling
+    them directly. `data-*` keys are typed by Solid's JSX, so write computed
+    keys from string constants without `as string`
+    (`[ACTIVE_COMPOSITE_ITEM]: ''`).
 28. `React.CSSProperties` → `JSX.CSSProperties | string` (alias `StyleValue`).
     `import type { JSX } from '@solidjs/web'` (NOT from `solid-js`).
 29. Solid's JSX types boolean attributes as `boolean | ""` (e.g. `disabled`).
@@ -206,7 +237,10 @@ If a port needs another pure module from `packages/utils/src`, vendor it into
     livelocks the provider's children resolution — see MenuPortal for the
     safe pattern).
 32b. `createStableChildren` resolves children under the owner captured when
-    `useRenderElement` was CALLED, not where its result is placed. A component
+    `useRenderElement` was CALLED, not where its result is placed. It reads
+    the children expression in its own memo, so a children expression that
+    reads a signal at its top level (`{arg.payload ?? 'none'}`) stays reactive,
+    while element prop changes never re-create the subtree. A component
     that provides a context its own children consume must therefore invoke
     `useRenderElement` lexically inside the provider JSX (rule 24's mechanism),
     and must read `props.children` only inside that deferred position — a body

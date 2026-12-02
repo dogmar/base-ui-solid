@@ -5,7 +5,7 @@ import { createStableChildren } from '../solid-utils/stableChildren';
 import { mergeObjects } from '../base-utils/mergeObjects';
 import { warn } from '../base-utils/warn';
 import { EMPTY_OBJECT } from '../base-utils/empty';
-import type { BaseUIComponentProps, ComponentRenderFn, HTMLProps } from './types';
+import type { BaseUIComponentProps, ComponentRenderFn, HTMLProps, WithBaseUIEvent } from './types';
 import { getStateAttributesProps, type StateAttributesMapping } from './getStateAttributesProps';
 import { resolveClassName } from '../utils/resolveClassName';
 import { resolveStyle } from '../utils/resolveStyle';
@@ -339,9 +339,16 @@ function warnIfRenderPropLooksLikeComponent(renderFn: { name: string }) {
   );
 }
 
-type RenderFunctionProps<TagName> = TagName extends keyof JSX.IntrinsicElements
-  ? JSX.IntrinsicElements[TagName] & Record<string, any>
-  : HTMLProps;
+/**
+ * An object entry of `params.props`. Besides `BaseUIEvent` handlers, its
+ * `children` may be an accessor: the stable-children machinery memoizes it,
+ * keeping the rendered children reactive.
+ */
+type ElementPropsInput<TagName> = (TagName extends keyof JSX.IntrinsicElements
+  ? Omit<WithBaseUIEvent<JSX.IntrinsicElements[TagName]>, 'children'>
+  : Omit<WithBaseUIEvent<JSX.HTMLAttributes<any>>, 'children'>) & {
+  children?: JSX.Element | Accessor<JSX.Element> | undefined;
+} & Record<string, any>;
 
 export type UseRenderElementParameters<
   State,
@@ -365,13 +372,13 @@ export type UseRenderElementParameters<
   /**
    * Intrinsic props to be spread on the rendered element.
    * Use getters inside these objects for reactive values.
+   * Their event handlers may take a `BaseUIEvent`; a function entry receives the
+   * props merged so far.
    */
   props?:
-    | RenderFunctionProps<TagName>
+    | ElementPropsInput<TagName>
     | Array<
-        | RenderFunctionProps<TagName>
-        | undefined
-        | ((props: RenderFunctionProps<TagName>) => RenderFunctionProps<TagName>)
+        ElementPropsInput<TagName> | undefined | ((props: HTMLProps) => ElementPropsInput<TagName>)
       >
     | undefined;
   /**
