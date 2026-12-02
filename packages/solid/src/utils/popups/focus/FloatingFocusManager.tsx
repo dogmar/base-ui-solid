@@ -924,7 +924,6 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): JSX.Elem
 
       const returnFocusValueOrFn = props.returnFocus ?? true;
       const closeType = closeTypeRef.current;
-      const returnElement = getReturnElement(closeType);
 
       const job = { cancelled: false };
       pendingReturnFocusRef.current = job;
@@ -933,6 +932,12 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): JSX.Elem
         if (pendingReturnFocusRef.current === job) {
           pendingReturnFocusRef.current = null;
         }
+        // Resolved here, not in the cleanup: Solid's cleanup runs before the closing popup's DOM
+        // is detached, while React's passive-effect cleanup runs after. Candidates such as the
+        // previously focused element must be connectivity-checked against the settled DOM, or a
+        // focused item of the closing popup would be preferred over the reference and the return
+        // focus would silently no-op on a disconnected element.
+        const returnElement = getReturnElement(closeType);
         // `returnElement` if it is tabbable, otherwise its first tabbable child,
         // otherwise `returnElement` itself (which may not be tabbable at all).
         let tabbableReturnElement = getFirstTabbableElement(returnElement);
@@ -948,15 +953,6 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): JSX.Elem
         const hasExplicitReturnFocus =
           props.explicitReturnFocus ?? typeof returnFocusValueOrFn !== 'boolean';
 
-        // eslint-disable-next-line no-console
-        console.log('[debug ffm return]', {
-          cancelled: job.cancelled,
-          rf: typeof returnFocusValueOrFn === 'function' ? 'fn' : returnFocusValueOrFn,
-          prevent: preventReturnFocusRef.current,
-          target: (tabbableReturnElement as HTMLElement | null)?.textContent,
-          activeEl: (activeEl as HTMLElement | null)?.tagName,
-          inside: isFocusInsideFloatingTree,
-        });
         if (
           !job.cancelled &&
           returnFocusValueOrFn &&
