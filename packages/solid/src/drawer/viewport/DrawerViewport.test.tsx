@@ -437,6 +437,168 @@ describe.skipIf(!isJSDOM)('<Drawer.Viewport />', () => {
       }
     });
 
+    it('navigates snap points from a drag that was never attributed to the swipe axis', async () => {
+      const handleOpenChange = vi.fn();
+      const handleSnapPointChange = vi.fn();
+
+      vi.useFakeTimers();
+      try {
+        render(() => (
+          <Drawer.Root
+            open
+            onOpenChange={handleOpenChange}
+            onSnapPointChange={handleSnapPointChange}
+            snapPoints={['100px', '200px']}
+            swipeDirection="down"
+          >
+            <Drawer.Portal>
+              <Drawer.Viewport
+                data-testid="viewport"
+                ref={(element: HTMLElement) => setHeight(element, 400)}
+              >
+                <Drawer.Popup
+                  data-testid="popup"
+                  ref={(element: HTMLElement) => setHeight(element, 300)}
+                >
+                  Drawer
+                </Drawer.Popup>
+              </Drawer.Viewport>
+            </Drawer.Portal>
+          </Drawer.Root>
+        ));
+        await settle();
+
+        const viewport = screen.getByTestId('viewport');
+        const popup = screen.getByTestId('popup');
+        const originalElementFromPoint = document.elementFromPoint;
+        document.elementFromPoint = () => popup;
+
+        try {
+          // A sustained diagonal drag: cumulative |deltaX| stays above |deltaY| on every
+          // move so no direction is attributed, while the vertical component drags the
+          // sheet 150px upward toward the taller snap point. The timestamps keep the
+          // release slow, so the snap point is chosen by position.
+          timedGesture(viewport, [
+            { x: 300, y: 300, t: 1000 },
+            { x: 280, y: 290, t: 1200 },
+            { x: 200, y: 220, t: 1400 },
+            { x: 140, y: 150, t: 1600 },
+            { x: 140, y: 150, t: 2000 },
+          ]);
+          await settle();
+        } finally {
+          document.elementFromPoint = originalElementFromPoint;
+        }
+
+        expect(handleSnapPointChange).toHaveBeenCalledWith('200px', expect.anything());
+        expect(handleOpenChange).not.toHaveBeenCalled();
+        expect(popup).not.toHaveAttribute('data-ending-style');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('clears nested swipe state after an unattributed snap point gesture', async () => {
+      vi.useFakeTimers();
+      try {
+        render(() => (
+          <Drawer.Root open swipeDirection="down">
+            <Drawer.Portal>
+              <Drawer.Viewport>
+                <Drawer.Popup data-testid="parent-popup">
+                  <Drawer.Root open snapPoints={['100px', '200px']} swipeDirection="down">
+                    <Drawer.Portal>
+                      <Drawer.Viewport
+                        data-testid="child-viewport"
+                        ref={(element: HTMLElement) => setHeight(element, 400)}
+                      >
+                        <Drawer.Popup
+                          data-testid="child-popup"
+                          ref={(element: HTMLElement) => setHeight(element, 300)}
+                        >
+                          Child
+                        </Drawer.Popup>
+                      </Drawer.Viewport>
+                    </Drawer.Portal>
+                  </Drawer.Root>
+                </Drawer.Popup>
+              </Drawer.Viewport>
+            </Drawer.Portal>
+          </Drawer.Root>
+        ));
+        await settle();
+
+        const parentPopup = screen.getByTestId('parent-popup');
+        const childPopup = screen.getByTestId('child-popup');
+        const childViewport = screen.getByTestId('child-viewport');
+        const originalElementFromPoint = document.elementFromPoint;
+        document.elementFromPoint = () => childPopup;
+
+        try {
+          // Mostly horizontal, so no swipe direction is attributed, but the vertical
+          // component still drags the child sheet.
+          timedPress(childViewport, { x: 100, y: 10, t: 1000 });
+          timedMove(childViewport, { x: 120, y: 12, t: 1200 });
+          timedMove(childViewport, { x: 200, y: 30, t: 1400 });
+          await settle();
+
+          expect(parentPopup).toHaveAttribute('data-nested-drawer-swiping', '');
+          expect(parentPopup.style.getPropertyValue('--drawer-swipe-progress')).not.toBe('0');
+
+          timedRelease(childViewport, { x: 200, y: 30, t: 1800 });
+          await settle();
+
+          expect(parentPopup.style.getPropertyValue('--drawer-swipe-progress')).toBe('0');
+          expect(parentPopup).not.toHaveAttribute('data-nested-drawer-swiping');
+        } finally {
+          document.elementFromPoint = originalElementFromPoint;
+        }
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('keeps the resting snap point progress when a press never starts a swipe', async () => {
+      render(() => (
+        <Drawer.Root open snapPoints={['100px', '200px']} swipeDirection="down">
+          <Drawer.Portal>
+            <Drawer.Backdrop data-testid="backdrop" />
+            <Drawer.Viewport
+              data-testid="viewport"
+              ref={(element: HTMLElement) => setHeight(element, 400)}
+            >
+              <Drawer.Popup
+                data-testid="popup"
+                ref={(element: HTMLElement) => setHeight(element, 300)}
+              >
+                <Drawer.Content data-testid="content">Drawer</Drawer.Content>
+              </Drawer.Popup>
+            </Drawer.Viewport>
+          </Drawer.Portal>
+        </Drawer.Root>
+      ));
+      await settle();
+
+      const backdrop = screen.getByTestId('backdrop');
+      const content = screen.getByTestId('content');
+      const originalElementFromPoint = document.elementFromPoint;
+      document.elementFromPoint = () => content;
+
+      expect(backdrop.style.getPropertyValue('--drawer-swipe-progress')).toBe('1');
+
+      try {
+        // A press inside `Drawer.Content` never starts a swipe, but it still reaches the
+        // gesture hook's release handler, which reports progress carrying the last drag deltas.
+        pressAt(content, 100, 100);
+        releaseAt(content, 100, 100);
+        await settle();
+      } finally {
+        document.elementFromPoint = originalElementFromPoint;
+      }
+
+      expect(backdrop.style.getPropertyValue('--drawer-swipe-progress')).toBe('1');
+    });
+
     it('does not dismiss from an unattributed fast swipe with snapToSequentialPoints', async () => {
       const handleOpenChange = vi.fn();
       const handleSnapPointChange = vi.fn();
