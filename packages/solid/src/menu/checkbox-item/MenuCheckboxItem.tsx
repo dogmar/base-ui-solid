@@ -9,7 +9,6 @@ import { useRenderElement } from '../../internals/useRenderElement';
 import { useBaseUiId } from '../../internals/useBaseUiId';
 import type { BaseUIComponentProps, NonNativeButtonProps } from '../../internals/types';
 import { itemMapping } from '../utils/stateAttributesMapping';
-import { useMenuPositionerContext } from '../positioner/MenuPositionerContext';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
 import type { MenuRoot } from '../root/MenuRoot';
@@ -46,13 +45,13 @@ export function MenuCheckboxItem(componentProps: MenuCheckboxItem.Props): JSX.El
       return componentProps.label;
     },
   });
-  const menuPositionerContext = useMenuPositionerContext(true);
   const id = useBaseUiId(() => componentProps.id as string | undefined);
 
   const { store } = useMenuRootContext();
   const rootDisabled = store.useState('disabled');
   const disabled = () => (componentProps.disabled ?? false) || rootDisabled();
   const highlighted = store.useState('isActive', listItem.index);
+  const nodeId = store.useState('popupNodeId');
   const itemProps = store.useState('itemProps');
 
   const [checked, setChecked] = useControlled<boolean>({
@@ -80,7 +79,7 @@ export function MenuCheckboxItem(componentProps: MenuCheckboxItem.Props): JSX.El
       return componentProps.nativeButton ?? false;
     },
     get nodeId() {
-      return menuPositionerContext?.context.nodeId();
+      return nodeId();
     },
     itemMetadata: REGULAR_ITEM,
   });

@@ -13,7 +13,9 @@ import { useControlled } from '../../solid-utils/useControlled';
  *
  * Documentation: [Base UI Menu](https://base-ui.com/react/components/menu)
  */
-export function MenuRadioGroup(componentProps: MenuRadioGroup.Props): JSX.Element {
+export function MenuRadioGroup<Value = any>(
+  componentProps: MenuRadioGroup.Props<Value>,
+): JSX.Element {
   const elementProps = omit(
     componentProps,
     'render',
@@ -95,7 +97,10 @@ export function MenuRadioGroup(componentProps: MenuRadioGroup.Props): JSX.Elemen
   );
 }
 
-export interface MenuRadioGroupProps extends BaseUIComponentProps<'div', MenuRadioGroupState> {
+export interface MenuRadioGroupProps<Value = any> extends BaseUIComponentProps<
+  'div',
+  MenuRadioGroupState
+> {
   /**
    * The content of the component.
    */
@@ -105,18 +110,18 @@ export interface MenuRadioGroupProps extends BaseUIComponentProps<'div', MenuRad
    *
    * To render an uncontrolled radio group, use the `defaultValue` prop instead.
    */
-  value?: any;
+  value?: Value | undefined;
   /**
    * The uncontrolled value of the radio item that should be initially selected.
    *
    * To render a controlled radio group, use the `value` prop instead.
    */
-  defaultValue?: any;
+  defaultValue?: Value | undefined;
   /**
    * Function called when the selected value changes.
    */
   onValueChange?:
-    ((value: any, eventDetails: MenuRadioGroup.ChangeEventDetails) => void) | undefined;
+    ((value: Value, eventDetails: MenuRadioGroup.ChangeEventDetails) => void) | undefined;
   /**
    * Whether the component should ignore user interaction.
    *
@@ -136,7 +141,7 @@ export type MenuRadioGroupChangeEventReason = MenuRoot.ChangeEventReason;
 export type MenuRadioGroupChangeEventDetails = MenuRoot.ChangeEventDetails;
 
 export namespace MenuRadioGroup {
-  export type Props = MenuRadioGroupProps;
+  export type Props<Value = any> = MenuRadioGroupProps<Value>;
   export type State = MenuRadioGroupState;
   export type ChangeEventReason = MenuRadioGroupChangeEventReason;
   export type ChangeEventDetails = MenuRadioGroupChangeEventDetails;
