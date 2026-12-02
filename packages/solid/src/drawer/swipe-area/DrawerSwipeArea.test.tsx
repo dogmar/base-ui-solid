@@ -292,8 +292,6 @@ describe.skipIf(!isJSDOM)('<Drawer.SwipeArea />', () => {
   });
 
   it('synchronizes overshoot styles across the popup, backdrop, and provider indent', async () => {
-    const orig = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight')!;
-    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, get() { if (this.getAttribute('data-testid') === 'popup') console.log('DBG read proto offsetHeight', new Error().stack!.split('\n').slice(2,5).join(' | ')); return orig.get!.call(this); } });
     render(() => (
       <Drawer.Provider>
         <Drawer.Indent data-testid="indent" />
@@ -305,10 +303,9 @@ describe.skipIf(!isJSDOM)('<Drawer.SwipeArea />', () => {
               <Drawer.Popup
                 data-testid="popup"
                 ref={(element: HTMLElement | null) => {
-                  console.log('DBG ref', !!element);
                   if (element) {
                     Object.defineProperties(element, {
-                      offsetHeight: { configurable: true, get() { console.log('DBG own read', new Error().stack!.split('\n').slice(2,4).join(' | ')); return 100; } },
+                      offsetHeight: { configurable: true, value: 100 },
                       offsetWidth: { configurable: true, value: 100 },
                     });
                   }
