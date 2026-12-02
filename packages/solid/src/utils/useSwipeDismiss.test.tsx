@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { flush } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import { createEvent, fireEvent, render, screen } from '@solidjs/testing-library';
-import { isJSDOM } from '#test-utils';
+import { fireEvent, render, screen } from '@solidjs/testing-library';
+import { firePointer, isJSDOM } from '#test-utils';
 import { createRef } from '../solid-utils/refs';
 import { getDisplacement, useSwipeDismiss, type UseSwipeDismissOptions } from './useSwipeDismiss';
 
@@ -85,33 +85,6 @@ function releaseAt(el: Element, x: number, y: number) {
     bubbles: true,
   });
 }
-
-// `timeStamp` is required: `fireEvent` drops it (it is read-only and not part of
-// `PointerEventInit`), so the event would be stamped off the runner's clock and release velocity
-// would depend on how long the runner took between calls. Mirrors React's `firePointer` from
-// `#test-utils`, which the Solid `#test-utils` does not provide.
-type PointerInit = PointerEventInit & { timeStamp: number };
-
-function firePointerEvent(
-  type: 'pointerDown' | 'pointerMove' | 'pointerUp',
-  element: Element,
-  init: PointerInit,
-) {
-  const { timeStamp, ...eventInit } = init;
-  if (!(timeStamp > 0)) {
-    // `getValidTimeStamp` in `useSwipeDismiss` rejects anything <= 0.
-    throw new Error(`firePointer: timeStamp must be greater than 0, received ${timeStamp}.`);
-  }
-  const event = createEvent[type](element, eventInit);
-  Object.defineProperty(event, 'timeStamp', { value: timeStamp });
-  return fireEvent(element, event);
-}
-
-const firePointer = {
-  down: (element: Element, init: PointerInit) => firePointerEvent('pointerDown', element, init),
-  move: (element: Element, init: PointerInit) => firePointerEvent('pointerMove', element, init),
-  up: (element: Element, init: PointerInit) => firePointerEvent('pointerUp', element, init),
-};
 
 function pressAtTime(el: Element, y: number, timeStamp: number, pointerId = 1) {
   firePointer.down(el, {
