@@ -10,7 +10,7 @@ export function getHighlightReason(
   if (event == null) {
     return REASONS.none;
   }
-  if (false && event.type.startsWith('key')) {
+  if (event.type.startsWith('key')) {
     return REASONS.keyboard;
   }
   if (event.type.startsWith('mouse') || event.type.startsWith('pointer')) {
