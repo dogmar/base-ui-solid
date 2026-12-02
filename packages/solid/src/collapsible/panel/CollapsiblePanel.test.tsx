@@ -160,11 +160,97 @@ describe('<Collapsible.Panel />', () => {
       const panel = screen.getByText(PANEL_CONTENT);
 
       fireBeforeMatch(panel);
+      // The browser drops `hidden` as part of revealing the match, regardless of
+      // what the event handler decided.
+      panel.removeAttribute('hidden');
       await settle();
 
       expect(handleOpenChange).toHaveBeenCalledOnce();
       expect(trigger).toHaveAttribute('aria-expanded', 'false');
       expect(panel).toHaveAttribute('data-closed');
+      // A canceled reveal must leave the collapsed styles in place.
+      expect(panel).toHaveAttribute('data-starting-style');
+
+      // A canceled reveal must also stay hidden and searchable.
+      await waitFor(() => {
+        expect(panel).toHaveAttribute('hidden', 'until-found');
+      });
+    });
+
+    it('drops the collapsed starting styles while beforematch is being dispatched', async () => {
+      render(() => (
+        <Collapsible.Root>
+          <Collapsible.Trigger>Trigger</Collapsible.Trigger>
+          <Collapsible.Panel data-testid="panel" hiddenUntilFound>
+            {PANEL_CONTENT}
+          </Collapsible.Panel>
+        </Collapsible.Root>
+      ));
+      await settle();
+
+      const panel = screen.getByTestId('panel');
+
+      expect(panel).toHaveAttribute('data-starting-style');
+
+      let startingStyleWhenRevealed: boolean | undefined;
+
+      // Registered after the component's own listener, so this observes the panel
+      // from where the browser does: the same task, once `beforematch` handling is
+      // done. A panel still holding its collapsed starting styles measures as zero-sized.
+      panel.addEventListener('beforematch', () => {
+        startingStyleWhenRevealed = panel.hasAttribute('data-starting-style');
+      });
+
+      fireBeforeMatch(panel);
+
+      expect(startingStyleWhenRevealed).toBe(false);
+    });
+
+    it('re-collapses the panel when the open state never arrives', async () => {
+      const [open, setOpen] = createSignal(false);
+
+      render(() => (
+        <Collapsible.Root
+          open={open()}
+          onOpenChange={(nextOpen, eventDetails) => {
+            // Opts out of find-in-page reveals while still honoring the trigger.
+            if (eventDetails.reason === REASONS.none) {
+              return;
+            }
+
+            setOpen(nextOpen);
+          }}
+        >
+          <Collapsible.Trigger>Trigger</Collapsible.Trigger>
+          <Collapsible.Panel data-testid="panel" hiddenUntilFound>
+            {PANEL_CONTENT}
+          </Collapsible.Panel>
+        </Collapsible.Root>
+      ));
+      await settle();
+
+      const panel = screen.getByTestId('panel');
+
+      expect(panel).toHaveAttribute('data-starting-style');
+
+      fireBeforeMatch(panel);
+      // The browser drops `hidden` as part of revealing the match.
+      panel.removeAttribute('hidden');
+      await settle();
+
+      expect(panel).not.toHaveAttribute('data-starting-style');
+
+      // The reactive bindings do not change while the panel stays closed, so they cannot
+      // restore the collapsed styles or the `hidden` state on their own.
+      await waitFor(() => {
+        expect(panel).toHaveAttribute('hidden', 'until-found');
+      });
+      expect(panel).toHaveAttribute('data-starting-style');
+
+      await userEvent.click(screen.getByRole('button', { name: 'Trigger' }));
+      await settle();
+
+      expect(panel).toHaveAttribute('data-open');
     });
   });
 

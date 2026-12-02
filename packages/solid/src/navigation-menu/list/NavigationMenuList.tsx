@@ -1,19 +1,14 @@
 import { createSignal, omit, onCleanup, Show, untrack } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { EMPTY_OBJECT } from '../../base-utils/empty';
-import {
-  useDismiss,
-  useHoverFloatingInteraction,
-  type ElementProps,
-  type FloatingRootContext,
-} from '../../floating-ui-react';
-import { getTarget } from '../../floating-ui-react/utils';
+import { closest, getTarget } from '../../base-utils/shadowDom';
+import { useDismiss } from '../../utils/popups/interactions/useDismiss';
+import { useHoverPopupInteraction } from '../../utils/popups/interactions/useHoverPopupInteraction';
+import type { ElementProps } from '../../utils/popups/types';
+import type { FloatingRootStore } from '../../utils/popups/floating-root/FloatingRootStore';
 import type { BaseUIComponentProps, HTMLProps } from '../../internals/types';
 import { CompositeRoot } from '../../internals/composite/root/CompositeRoot';
-import {
-  useNavigationMenuRootContext,
-  useNavigationMenuTreeContext,
-} from '../root/NavigationMenuRootContext';
+import { useNavigationMenuRootContext } from '../root/NavigationMenuRootContext';
 import { NAVIGATION_MENU_TRIGGER_IDENTIFIER } from '../utils/constants';
 import { NavigationMenuDismissContext } from './NavigationMenuDismissContext';
 import { useRenderElement } from '../../internals/useRenderElement';
@@ -30,12 +25,10 @@ import { mergeProps } from '../../merge-props';
 export function NavigationMenuList(componentProps: NavigationMenuList.Props): JSX.Element {
   const elementProps = omit(componentProps, 'render', 'className', 'class', 'style', 'ref');
 
-  const nodeId = useNavigationMenuTreeContext();
-
   const {
     orientation,
     open,
-    floatingRootContext,
+    floatingRootStore,
     positionerElement,
     value,
     closeDelay,
@@ -47,25 +40,24 @@ export function NavigationMenuList(componentProps: NavigationMenuList.Props): JS
   const hoverInteractionsEnabled = () =>
     positionerElement() != null || viewportElement() != null || value() == null;
 
-  // The React version calls `useDismiss`/`useHoverFloatingInteraction`
-  // unconditionally with the active trigger's root context (or an inert
+  // The React version calls `useDismiss`/`useHoverPopupInteraction`
+  // unconditionally with the active trigger's root store (or an inert
   // fallback). In Solid the hooks bind to a store once, so the interaction
   // scope is re-created per active store instead; it renders nothing.
   const [dismissProps, setDismissProps] = createSignal<ElementProps | undefined>(undefined, {
     ownedWrite: true,
   });
 
-  function ListInteractions(props: { store: FloatingRootContext }): JSX.Element {
+  function ListInteractions(props: { store: FloatingRootStore }): JSX.Element {
     const store = untrack(() => props.store);
 
-    useHoverFloatingInteraction(store, {
+    useHoverPopupInteraction(store, {
       get enabled() {
         return hoverInteractionsEnabled();
       },
       get closeDelay() {
         return closeDelay();
       },
-      nodeId,
     });
 
     const dismiss = useDismiss(store, {
@@ -75,7 +67,8 @@ export function NavigationMenuList(componentProps: NavigationMenuList.Props): JS
       outsidePressEvent: 'intentional',
       outsidePress(event) {
         const target = getTarget(event) as HTMLElement | null;
-        const closestNavigationMenuTrigger = target?.closest(
+        const closestNavigationMenuTrigger = closest(
+          target,
           `[${NAVIGATION_MENU_TRIGGER_IDENTIFIER}]`,
         );
         return closestNavigationMenuTrigger === null;
@@ -91,7 +84,7 @@ export function NavigationMenuList(componentProps: NavigationMenuList.Props): JS
   }
 
   const interactionsMount = (
-    <Show when={floatingRootContext()} keyed>
+    <Show when={floatingRootStore()} keyed>
       {(store) => <ListInteractions store={store} />}
     </Show>
   );

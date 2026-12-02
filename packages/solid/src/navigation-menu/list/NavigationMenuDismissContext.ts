@@ -1,5 +1,5 @@
 import type { Accessor } from 'solid-js';
-import type { ElementProps } from '../../floating-ui-react';
+import type { ElementProps } from '../../utils/popups/types';
 import { createOptionalContext, useOptionalContext } from '../../solid-utils/optionalContext';
 
 /**

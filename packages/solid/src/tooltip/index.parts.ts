@@ -5,8 +5,7 @@ export { TooltipPositioner as Positioner } from './positioner/TooltipPositioner'
 export { TooltipPopup as Popup } from './popup/TooltipPopup';
 export { TooltipArrow as Arrow } from './arrow/TooltipArrow';
 export { TooltipProvider as Provider } from './provider/TooltipProvider';
-// Not ported yet (depends on `usePopupViewport`):
-// export { TooltipViewport as Viewport } from './viewport/TooltipViewport';
+export { TooltipViewport as Viewport } from './viewport/TooltipViewport';
 export {
   createTooltipHandle as createHandle,
   TooltipHandle as Handle,

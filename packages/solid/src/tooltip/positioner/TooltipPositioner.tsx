@@ -1,17 +1,14 @@
-import { omit } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { useTooltipRootContext } from '../root/TooltipRootContext';
 import { TooltipPositionerContext } from './TooltipPositionerContext';
-import {
-  useAnchorPositioning,
-  type Side,
-  type Align,
-  type UseAnchorPositioningSharedParameters,
+import type {
+  Side,
+  Align,
+  UseAnchorPositioningSharedParameters,
 } from '../../internals/useAnchorPositioning';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useTooltipPortalContext } from '../portal/TooltipPortalContext';
-import { POPUP_COLLISION_AVOIDANCE } from '../../internals/constants';
-import { usePositioner } from '../../utils/usePositioner';
+import { usePopupPositioner } from '../../utils/popups/popupPositioner';
 import { IsolateChildren } from '../../solid-utils/isolateChildren';
 
 /**
@@ -21,133 +18,40 @@ import { IsolateChildren } from '../../solid-utils/isolateChildren';
  * Documentation: [Base UI Tooltip](https://base-ui.com/react/components/tooltip)
  */
 export function TooltipPositioner(componentProps: TooltipPositioner.Props): JSX.Element {
-  const elementProps = omit(
-    componentProps,
-    'render',
-    'className',
-    'class',
-    'anchor',
-    'positionMethod',
-    'side',
-    'align',
-    'sideOffset',
-    'alignOffset',
-    'collisionBoundary',
-    'collisionPadding',
-    'arrowPadding',
-    'sticky',
-    'disableAnchorTracking',
-    'collisionAvoidance',
-    'style',
-    'ref',
-  );
-
   const store = useTooltipRootContext();
   const keepMounted = useTooltipPortalContext();
 
   const open = store.useState('open');
-  const mounted = store.useState('mounted');
   const trackCursorAxis = store.useState('trackCursorAxis');
   const disableHoverablePopup = store.useState('disableHoverablePopup');
   const instantType = store.useState('instantType');
-  const transitionStatus = store.useState('transitionStatus');
-  const adaptiveOrigin = store.useState('adaptiveOrigin');
 
-  const positioning = useAnchorPositioning({
-    get anchor() {
-      return componentProps.anchor;
+  const { renderElement, positioning } = usePopupPositioner<TooltipPositionerState>(
+    store,
+    componentProps,
+    {
+      get keepMounted() {
+        return keepMounted();
+      },
+      positioning: {
+        get side() {
+          return componentProps.side ?? 'top';
+        },
+      },
+      state: {
+        get instant() {
+          return trackCursorAxis() !== 'none' ? 'tracking-cursor' : instantType();
+        },
+      },
+      get inert() {
+        return !open() || trackCursorAxis() === 'both' || disableHoverablePopup();
+      },
     },
-    get positionMethod() {
-      return componentProps.positionMethod ?? 'absolute';
-    },
-    floatingRootContext: store.state.floatingRootContext,
-    get mounted() {
-      return mounted();
-    },
-    get side() {
-      return componentProps.side ?? 'top';
-    },
-    get sideOffset() {
-      return componentProps.sideOffset ?? 0;
-    },
-    get align() {
-      return componentProps.align ?? 'center';
-    },
-    get alignOffset() {
-      return componentProps.alignOffset ?? 0;
-    },
-    get collisionBoundary() {
-      return componentProps.collisionBoundary ?? 'clipping-ancestors';
-    },
-    get collisionPadding() {
-      return componentProps.collisionPadding ?? 5;
-    },
-    get sticky() {
-      return componentProps.sticky ?? false;
-    },
-    get arrowPadding() {
-      return componentProps.arrowPadding ?? 5;
-    },
-    get disableAnchorTracking() {
-      return componentProps.disableAnchorTracking ?? false;
-    },
-    get keepMounted() {
-      return keepMounted();
-    },
-    get collisionAvoidance() {
-      return componentProps.collisionAvoidance ?? POPUP_COLLISION_AVOIDANCE;
-    },
-    get adaptiveOrigin() {
-      return adaptiveOrigin();
-    },
-  });
-
-  const state: TooltipPositionerState = {
-    get open() {
-      return open();
-    },
-    get side() {
-      return positioning.side();
-    },
-    get align() {
-      return positioning.align();
-    },
-    get anchorHidden() {
-      return positioning.anchorHidden();
-    },
-    get instant() {
-      return trackCursorAxis() !== 'none' ? 'tracking-cursor' : instantType();
-    },
-  };
-
-  const contextValue: TooltipPositionerContext = {
-    side: positioning.side,
-    align: positioning.align,
-    arrowRef: positioning.arrowRef,
-    arrowUncentered: positioning.arrowUncentered,
-    arrowStyles: positioning.arrowStyles,
-  };
+  );
 
   return (
-    <TooltipPositionerContext value={contextValue}>
-      <IsolateChildren>
-        {usePositioner(componentProps, state, {
-          get styles() {
-            return positioning.positionerStyles();
-          },
-          get transitionStatus() {
-            return transitionStatus();
-          },
-          props: elementProps,
-          refs: [store.useStateSetter('positionerElement')],
-          get hidden() {
-            return !mounted();
-          },
-          get inert() {
-            return !open() || trackCursorAxis() === 'both' || disableHoverablePopup();
-          },
-        })}
-      </IsolateChildren>
+    <TooltipPositionerContext value={positioning}>
+      <IsolateChildren>{renderElement()}</IsolateChildren>
     </TooltipPositionerContext>
   );
 }
