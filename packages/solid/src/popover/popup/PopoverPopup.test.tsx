@@ -1,7 +1,7 @@
+import { createRenderer , describeConformance, isJSDOM } from '#test-utils';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { flush } from 'solid-js';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
-import { isJSDOM } from '#test-utils';
 import { Popover } from '..';
 
 async function settle() {
@@ -173,5 +173,70 @@ describe.skipIf(!isJSDOM)('<Popover.Popup />', () => {
     expect(popup).toHaveAttribute('data-open');
 
     (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = true;
+  });
+
+  describeConformance(
+    (props) => <Popover.Popup {...props} />,
+    () => ({
+      refInstanceof: window.HTMLDivElement,
+      render(node) {
+        return render(() => (
+          <Popover.Root open>
+            <Popover.Trigger>Trigger</Popover.Trigger>
+            <Popover.Portal>
+              <Popover.Positioner>{node()}</Popover.Positioner>
+            </Popover.Portal>
+          </Popover.Root>
+        ));
+      },
+    }),
+  );
+
+  const { render: renderUpstream } = createRenderer();
+  it('throws a descriptive error when rendered outside <Popover.Root>', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    try {
+      await expect(renderUpstream(() => <Popover.Popup />)).rejects.toThrow(
+        'Base UI: PopoverRootContext is missing. Popover parts must be placed within <Popover.Root>.',
+      );
+    } finally {
+      errorSpy.mockRestore();
+    }
+  });
+
+  it('throws a descriptive error when rendered outside <Popover.Positioner>', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    try {
+      await expect(
+        renderUpstream(() => (
+          <Popover.Root open>
+            <Popover.Portal>
+              <Popover.Popup />
+            </Popover.Portal>
+          </Popover.Root>
+        )),
+      ).rejects.toThrow(
+        'Base UI: PopoverPositionerContext is missing. PopoverPositioner parts must be placed within <Popover.Positioner>.',
+      );
+    } finally {
+      errorSpy.mockRestore();
+    }
+  });
+
+  it('should render the children', async () => {
+    await renderUpstream(() => (
+      <Popover.Root open>
+        <Popover.Trigger>Trigger</Popover.Trigger>
+        <Popover.Portal>
+          <Popover.Positioner>
+            <Popover.Popup>Content</Popover.Popup>
+          </Popover.Positioner>
+        </Popover.Portal>
+      </Popover.Root>
+    ));
+
+    expect(screen.getByText('Content')).not.toBe(null);
   });
 });

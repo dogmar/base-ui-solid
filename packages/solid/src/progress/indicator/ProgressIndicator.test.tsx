@@ -1,3 +1,4 @@
+import { describeConformance } from '#test-utils';
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@solidjs/testing-library';
 import { Progress } from '..';
@@ -57,4 +58,14 @@ describe('<Progress.Indicator />', () => {
       expect(indicator).toHaveAttribute('data-indeterminate');
     });
   });
+
+  describeConformance(
+    (props) => <Progress.Indicator {...props} />,
+    () => ({
+      render: (node) => {
+        return render(() => <Progress.Root value={40}>{node()}</Progress.Root>);
+      },
+      refInstanceof: window.HTMLDivElement,
+    }),
+  );
 });

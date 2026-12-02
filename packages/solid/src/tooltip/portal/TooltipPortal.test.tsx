@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { flush } from 'solid-js';
 import { render, screen } from '@solidjs/testing-library';
-import { isJSDOM } from '#test-utils';
+import { describeConformance, isJSDOM } from '#test-utils';
 import { Tooltip } from '..';
 
 async function settle() {
@@ -41,4 +41,14 @@ describe.skipIf(!isJSDOM)('<Tooltip.Portal />', () => {
       expect(screen.queryByTestId('popup')).toBe(null);
     });
   });
+
+  describeConformance(
+    (props) => <Tooltip.Portal {...props} />,
+    () => ({
+      refInstanceof: window.HTMLDivElement,
+      render(node) {
+        return render(() => <Tooltip.Root open>{node()}</Tooltip.Root>);
+      },
+    }),
+  );
 });

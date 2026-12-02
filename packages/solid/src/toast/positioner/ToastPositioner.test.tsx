@@ -1,3 +1,4 @@
+import { describeConformance } from '#test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flush, For } from 'solid-js';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
@@ -164,4 +165,14 @@ describe('<Toast.Positioner />', () => {
       errorSpy.mockRestore();
     }
   });
+
+  describeConformance(
+    (props) => <Toast.Positioner toast={toast} {...props} />,
+    () => ({
+      refInstanceof: window.HTMLDivElement,
+      render(node) {
+        return render(() => <Toast.Provider>{node()}</Toast.Provider>);
+      },
+    }),
+  );
 });

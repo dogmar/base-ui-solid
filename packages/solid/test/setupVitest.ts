@@ -1,3 +1,8 @@
+import { afterEach, vi } from 'vitest';
+import { reset } from '../src/base-utils/error';
+import { resetAnimationFrameScheduler } from '../src/base-utils/useAnimationFrame';
+import type {} from '@vitest/browser-playwright';
+import './addVitestMatchers';
 import '@testing-library/jest-dom/vitest';
 
 // jsdom does not implement PointerEvent; Base UI dispatches constructed
@@ -36,3 +41,33 @@ if (typeof globalThis.PointerEvent === 'undefined') {
 
   (globalThis as any).PointerEvent = PointerEventPolyfill;
 }
+
+// Match the upstream jsdom runner: pointer opening waits for a frame after native focus.
+if (/jsdom/i.test(navigator.userAgent)) {
+  window.requestAnimationFrame = (callback) =>
+    Number(setTimeout(() => callback(performance.now()), 0));
+  window.cancelAnimationFrame = (handle) => clearTimeout(handle);
+}
+
+if (!Element.prototype.setPointerCapture) {
+  const captured = new WeakMap<Element, Set<number>>();
+  Element.prototype.setPointerCapture = function setPointerCapture(pointerId) {
+    const pointers = captured.get(this) ?? new Set<number>();
+    pointers.add(pointerId);
+    captured.set(this, pointers);
+  };
+  Element.prototype.releasePointerCapture = function releasePointerCapture(pointerId) {
+    captured.get(this)?.delete(pointerId);
+  };
+  Element.prototype.hasPointerCapture = function hasPointerCapture(pointerId) {
+    return captured.get(this)?.has(pointerId) ?? false;
+  };
+}
+
+(globalThis as { BASE_UI_ANIMATIONS_DISABLED?: boolean }).BASE_UI_ANIMATIONS_DISABLED = true;
+afterEach(() => {
+  vi.resetAllMocks();
+  reset();
+  resetAnimationFrameScheduler();
+  (globalThis as { BASE_UI_ANIMATIONS_DISABLED?: boolean }).BASE_UI_ANIMATIONS_DISABLED = true;
+});

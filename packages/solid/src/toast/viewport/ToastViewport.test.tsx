@@ -1,9 +1,9 @@
+import { createRenderer , act , describeConformance, isJSDOM } from '#test-utils';
+import { waitFor , fireEvent, render, screen, within } from '@solidjs/testing-library';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flush } from 'solid-js';
 import { Portal } from '@solidjs/web';
-import { fireEvent, render, screen, within } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
-import { isJSDOM } from '#test-utils';
 import { Toast } from '..';
 import { List, Button } from '../utils/test-utils';
 
@@ -1945,6 +1945,82 @@ describe('<Toast.Viewport />', () => {
       await settle();
 
       expect(button).toHaveFocus();
+    });
+  });
+
+  describeConformance(
+    (props) => <Toast.Viewport {...props} />,
+    () => ({
+      refInstanceof: window.HTMLDivElement,
+      render(node) {
+        return render(() => <Toast.Provider>{node()}</Toast.Provider>);
+      },
+    }),
+  );
+
+  const { render: renderUpstream } = createRenderer();
+  it.skipIf(isJSDOM)('sets the measured frontmost toast height CSS variable', async () => {
+    const { user } = await renderUpstream(() => (
+      <Toast.Provider>
+        <Toast.Viewport data-testid="viewport">
+          <List />
+        </Toast.Viewport>
+        <Button />
+      </Toast.Provider>
+    ));
+
+    await user.click(screen.getByRole('button', { name: 'add' }));
+
+    await waitFor(() =>
+      expect(
+        screen.getByTestId('viewport').style.getPropertyValue('--toast-frontmost-height'),
+      ).not.toBe(''),
+    );
+  });
+
+  describe.skipIf(isJSDOM)('browser behavior', () => {
+    describe('real browser input', () => {
+      it.each([
+        {
+          name: 'hidden',
+          disable: (element: HTMLButtonElement) => {
+            element.hidden = true;
+          },
+        },
+        {
+          name: 'disabled',
+          disable: (element: HTMLButtonElement) => {
+            element.disabled = true;
+          },
+        },
+        {
+          name: 'inert',
+          disable: (element: HTMLButtonElement) => {
+            element.inert = true;
+          },
+        },
+      ])('leaves F6 to the browser when its origin becomes $name', async ({ disable }) => {
+        const manager = Toast.createToastManager();
+        const { user } = await renderUpstream(() => (
+          <Toast.Provider toastManager={manager}>
+            <button type="button">origin</button>
+            <Toast.Viewport data-testid="viewport">
+              <List />
+            </Toast.Viewport>
+          </Toast.Provider>
+        ));
+        const origin = screen.getByRole<HTMLButtonElement>('button', { name: 'origin' });
+        await act(async () => {
+          manager.add({ title: 'title' });
+          origin.focus();
+        });
+        await user.keyboard('{F6}');
+        const viewport = screen.getByTestId('viewport');
+        expect(viewport).toHaveFocus();
+        disable(origin);
+
+        expect(fireEvent.keyDown(viewport, { key: 'F6' })).toBe(true);
+      });
     });
   });
 });

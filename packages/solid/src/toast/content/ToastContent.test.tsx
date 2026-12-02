@@ -1,3 +1,4 @@
+import { describeConformance } from '#test-utils';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createSignal, flush, For } from 'solid-js';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
@@ -85,4 +86,20 @@ describe('<Toast.Content />', () => {
     await settle();
     expect(content).toHaveAttribute('data-expanded');
   });
+
+  describeConformance(
+    (props) => <Toast.Content {...props} />,
+    () => ({
+      refInstanceof: window.HTMLDivElement,
+      render(node) {
+        return render(() => (
+          <Toast.Provider>
+            <Toast.Viewport>
+              <Toast.Root toast={{ id: 'test', title: 'Toast title' }}>{node()}</Toast.Root>
+            </Toast.Viewport>
+          </Toast.Provider>
+        ));
+      },
+    }),
+  );
 });

@@ -1,3 +1,4 @@
+import { createRenderer , describeConformance } from '#test-utils';
 import { describe, it, expect } from 'vitest';
 import { flush } from 'solid-js';
 import { render, screen, fireEvent, waitFor } from '@solidjs/testing-library';
@@ -122,7 +123,35 @@ describe('<Field.Error />', () => {
 
       expect(screen.queryByText('Message')).toBe(null);
     });
-  });
+  
+
+    it('does not register an empty error id', async () => {
+      await renderUpstream(() => (
+        <Field.Root invalid>
+          <Field.Control aria-describedby="external-description" />
+          <Field.Error id="">Message</Field.Error>
+        </Field.Root>
+      ));
+
+      expect(screen.getByRole('textbox')).toHaveAttribute(
+        'aria-describedby',
+        'external-description',
+      );
+    });
+  
+
+    it('always renders the error message when `match` is true', async () => {
+      await renderUpstream(() => (
+        <Field.Root>
+          <Field.Control required />
+          <Field.Error match>Message</Field.Error>
+        </Field.Root>
+      ));
+
+      expect(screen.queryByText('Message')).not.toBe(null);
+    });
+  
+});
 
   it('does not render when the field is disabled', () => {
     render(() => (
@@ -235,4 +264,59 @@ describe('<Field.Error />', () => {
       expect(screen.getByTestId('error')).toHaveTextContent('error B');
     });
   });
+
+  describeConformance(
+    (props) => <Field.Error match {...props} />,
+    () => ({
+      refInstanceof: window.HTMLDivElement,
+      render(node) {
+        return render(() => <Field.Root invalid>{node()}</Field.Root>);
+      },
+    }),
+  );
+
+  const { render: renderUpstream } = createRenderer();
+  
+
+  
+
+  describe('prop: render', () => {
+    it('describes the control with the id of the render element', async () => {
+      await renderUpstream(() => (
+        <Field.Root invalid>
+          <Field.Control />
+          <Field.Error match render="div" id="custom">
+            Message
+          </Field.Error>
+        </Field.Root>
+      ));
+
+      expect(screen.getByText('Message')).toHaveAttribute('id', 'custom');
+      expect(screen.getByRole('textbox')).toHaveAttribute('aria-describedby', 'custom');
+    });
+  
+
+    // Deliberately skipped: the same-named upstream test is in ../../../../react/src/field/error/FieldError.test.tsx.
+    // React inspects render={<tag id={undefined} />} to suppress its generated id.
+    // Solid accepts tag names/functions, and undefined on the component requests the default id.
+    // Keep this case for upstream comparisons. Revisit if Solid adds an explicit way to suppress
+    // generated ids; a render callback must forward the supplied id and is not equivalent.
+    // eslint-disable-next-line vitest/no-disabled-tests -- Deliberate React-only case; see the explanation above.
+    it.skip('does not reference a missing id when the render element removes it', async () => {
+      await renderUpstream(() => (
+        <Field.Root invalid>
+          <Field.Control />
+          <Field.Error match render="div" id={undefined}>
+            Message
+          </Field.Error>
+        </Field.Root>
+      ));
+
+      expect(screen.getByText('Message')).not.toHaveAttribute('id');
+      expect(screen.getByRole('textbox')).not.toHaveAttribute('aria-describedby');
+    });
+  
+});
+
+  
 });

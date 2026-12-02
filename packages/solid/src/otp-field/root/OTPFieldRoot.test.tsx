@@ -1,3 +1,5 @@
+import { hiddenInputSizeTests } from '#test-utils';
+import { createRenderer , act , describeConformance } from '#test-utils';
 import { expect, vi, describe, it } from 'vitest';
 import { createSignal, flush, Show } from 'solid-js';
 import { Portal } from '@solidjs/web';
@@ -478,7 +480,22 @@ describe('<OTPField.Root />', () => {
       expect(onValueChange).not.toHaveBeenCalled();
       expect(getValues()).toBe('');
     });
-  });
+  
+
+    it('tracks focus state when a readonly slot receives focus', async () => {
+      await renderUpstream(() => <OTPFieldFixture readOnly />);
+
+      const root = screen.getByRole('group');
+      const [firstInput] = screen.getAllByRole<HTMLInputElement>('textbox');
+
+      await act(async () => {
+        firstInput.focus();
+      });
+
+      expect(root).toHaveAttribute('data-focused', '');
+    });
+  
+});
 
   describe('prop: mask', () => {
     it('renders password slot inputs when enabled', async () => {
@@ -801,7 +818,113 @@ describe('<OTPField.Root />', () => {
         expect(handleSubmit).toHaveBeenCalledTimes(1);
       });
     });
-  });
+  
+
+    it('blocks form submission while the code is incomplete', async () => {
+      await renderUpstream(() => (
+        <form data-testid="form">
+          <OTPFieldFixture defaultValue="123" name="otp" required />
+          <button type="submit">Submit</button>
+        </form>
+      ));
+
+      expect(screen.getByTestId<HTMLFormElement>('form').checkValidity()).toBe(false);
+    });
+  
+
+    it('allows form submission when the code is complete', async () => {
+      await renderUpstream(() => (
+        <form data-testid="form">
+          <OTPFieldFixture defaultValue="123456" name="otp" required />
+          <button type="submit">Submit</button>
+        </form>
+      ));
+
+      expect(screen.getByTestId<HTMLFormElement>('form').checkValidity()).toBe(true);
+    });
+  
+
+    it('renders the hidden validation input with the provided name', async () => {
+      await renderUpstream(() => <OTPFieldFixture name="otp" />);
+
+      expect(document.querySelector('input[name="otp"]')).not.toBeNull();
+    });
+  
+
+    it('handles password manager autofill through the hidden input', async () => {
+      const onValueChange = vi.fn();
+      const onValueInvalid = vi.fn();
+      const onValueComplete = vi.fn();
+
+      await renderUpstream(() => (
+        <OTPFieldFixture
+          name="otp"
+          onValueChange={onValueChange}
+          onValueInvalid={onValueInvalid}
+          onValueComplete={onValueComplete}
+        />
+      ));
+
+      const hiddenInput = document.querySelector<HTMLInputElement>('input[name="otp"]');
+
+      expect(hiddenInput).not.toBeNull();
+
+      fireEvent.input(hiddenInput!, { target: { value: '12a34b56' } });
+
+      const inputs = screen.getAllByRole<HTMLInputElement>('textbox');
+
+      expect(inputs.map((input) => input.value)).toEqual(['1', '2', '3', '4', '5', '6']);
+      expect(document.activeElement).toBe(inputs[5]);
+      expect(onValueChange.mock.calls.length).toBe(1);
+      expect(onValueChange.mock.calls[0]?.[0]).toBe('123456');
+      expect(onValueChange.mock.calls[0]?.[1].reason).toBe(REASONS.inputChange);
+      expect(onValueInvalid).toHaveBeenCalledTimes(1);
+      expect(onValueInvalid.mock.calls[0]?.[0]).toBe('12a34b56');
+      expect(onValueInvalid.mock.calls[0]?.[1].reason).toBe(REASONS.inputChange);
+      expect(onValueComplete.mock.calls.length).toBe(1);
+      expect(onValueComplete.mock.calls[0]?.[0]).toBe('123456');
+      expect(onValueComplete.mock.calls[0]?.[1].reason).toBe(REASONS.inputChange);
+    });
+  
+
+    it('composes validation and custom normalization during hidden input autofill', async () => {
+      const onValueChange = vi.fn();
+      const onValueInvalid = vi.fn();
+      const onValueComplete = vi.fn();
+
+      await renderUpstream(() => (
+        <OTPFieldFixture
+          name="otp"
+          validationType="alphanumeric"
+          normalizeValue={(value) => value.toUpperCase()}
+          onValueChange={onValueChange}
+          onValueInvalid={onValueInvalid}
+          onValueComplete={onValueComplete}
+        />
+      ));
+
+      const hiddenInput = document.querySelector<HTMLInputElement>('input[name="otp"]');
+
+      expect(hiddenInput).not.toBeNull();
+
+      fireEvent.input(hiddenInput!, { target: { value: 'ab-12 cd!' } });
+
+      const inputs = screen.getAllByRole<HTMLInputElement>('textbox');
+
+      expect(inputs.map((input) => input.value)).toEqual(['A', 'B', '1', '2', 'C', 'D']);
+      expect(document.activeElement).toBe(inputs[5]);
+      expect(onValueChange.mock.calls.length).toBe(1);
+      expect(onValueChange.mock.calls[0]?.[0]).toBe('AB12CD');
+      expect(onValueChange.mock.calls[0]?.[1].reason).toBe(REASONS.inputChange);
+      expect(onValueInvalid).toHaveBeenCalledTimes(1);
+      expect(onValueInvalid.mock.calls[0]?.[0]).toBe('ab-12 cd!');
+      expect(onValueInvalid.mock.calls[0]?.[1].reason).toBe(REASONS.inputChange);
+      expect(onValueComplete.mock.calls.length).toBe(1);
+      expect(onValueComplete.mock.calls[0]?.[0]).toBe('AB12CD');
+      expect(onValueComplete.mock.calls[0]?.[1].reason).toBe(REASONS.inputChange);
+    });
+  
+});
 
   describe('external value changes', () => {
     it.each([
@@ -944,4 +1067,63 @@ describe('<OTPField.Root />', () => {
       }
     });
   });
+
+  describeConformance(
+    (props) => <OTPField.Root length={1} {...props} />,
+    () => ({
+      refInstanceof: window.HTMLDivElement,
+      render,
+    }),
+  );
+
+  const { render: renderUpstream } = createRenderer();
+  function OTPFieldFixture(props: Omit<OTPField.Root.Props, 'children' | 'length'> = {}) {
+    return (
+      <OTPField.Root length={6} {...props}>
+        {Array.from({ length: 6 }, () => (
+          <OTPField.Input />
+        ))}
+      </OTPField.Root>
+    );
+  }
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  it('updates standalone filled and focused state on the root', async () => {
+    await renderUpstream(() => <OTPFieldFixture data-testid="root" />);
+
+    const root = screen.getByTestId('root');
+    const [firstInput] = screen.getAllByRole<HTMLInputElement>('textbox');
+
+    expect(root).not.toHaveAttribute('data-filled');
+    expect(root).not.toHaveAttribute('data-focused');
+
+    await act(async () => {
+      firstInput.focus();
+    });
+
+    expect(root).toHaveAttribute('data-focused', '');
+
+    fireEvent.input(firstInput, { target: { value: '1' } });
+
+    expect(root).toHaveAttribute('data-filled', '');
+
+    fireEvent.blur(firstInput);
+
+    expect(root).not.toHaveAttribute('data-focused');
+  });
 });
+
+hiddenInputSizeTests({
+    render: createRenderer().render,
+    createComponent: (props) => <OTPField.Root length={1} {...props}><OTPField.Input /></OTPField.Root>,
+  });

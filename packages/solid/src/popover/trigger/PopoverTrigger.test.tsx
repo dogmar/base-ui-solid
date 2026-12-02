@@ -1,8 +1,8 @@
+import { createRenderer , act , flushMicrotasks , describeConformance, isJSDOM } from '#test-utils';
 import { describe, expect, it, vi } from 'vitest';
 import { flush } from 'solid-js';
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
-import { isJSDOM } from '#test-utils';
 import { Popover } from '..';
 
 async function settle() {
@@ -168,4 +168,190 @@ describe.skipIf(!isJSDOM)('<Popover.Trigger />', () => {
     expect(trigger.previousElementSibling).toHaveAttribute('data-base-ui-focus-guard');
     expect(trigger).toHaveFocus();
   });
+
+  describeConformance(
+    (props) => <Popover.Trigger {...props} />,
+    () => ({
+      refInstanceof: window.HTMLButtonElement,
+      testRenderPropWith: 'button',
+      button: true,
+      render(node) {
+        return render(() => <Popover.Root open>{node()}</Popover.Root>);
+      },
+    }),
+  );
+
+  const { render: renderUpstream } = createRenderer();
+  describe('prop: disabled', () => {
+    it('disables the popover', async () => {
+      const { user } = await renderUpstream(() => (
+        <Popover.Root>
+          <Popover.Trigger disabled />
+          <Popover.Portal>
+            <Popover.Positioner>
+              <Popover.Popup>Content</Popover.Popup>
+            </Popover.Positioner>
+          </Popover.Portal>
+        </Popover.Root>
+      ));
+
+      const trigger = screen.getByRole('button');
+      expect(trigger).toHaveAttribute('disabled');
+      expect(trigger).toHaveAttribute('data-disabled');
+
+      await user.click(trigger);
+      expect(screen.queryByText('Content')).toBe(null);
+
+      await user.keyboard('[Tab]');
+      expect(document.activeElement).not.toBe(trigger);
+    });
+  
+
+    it('custom element', async () => {
+      const { user } = await renderUpstream(() => (
+        <Popover.Root>
+          <Popover.Trigger disabled render="span" nativeButton={false} />
+          <Popover.Portal>
+            <Popover.Positioner>
+              <Popover.Popup>Content</Popover.Popup>
+            </Popover.Positioner>
+          </Popover.Portal>
+        </Popover.Root>
+      ));
+
+      const trigger = screen.getByRole('button');
+      expect(trigger).not.toHaveAttribute('disabled');
+      expect(trigger).toHaveAttribute('data-disabled');
+      expect(trigger).toHaveAttribute('aria-disabled', 'true');
+
+      await user.click(trigger);
+      expect(screen.queryByText('Content')).toBe(null);
+
+      await user.keyboard('[Tab]');
+      expect(document.activeElement).not.toBe(trigger);
+    });
+  
+
+    it('does not open on hover when disabled', async () => {
+      const { user } = await renderUpstream(() => (
+        <Popover.Root>
+          <Popover.Trigger disabled openOnHover delay={0} render="span" nativeButton={false} />
+          <Popover.Portal>
+            <Popover.Positioner>
+              <Popover.Popup>Content</Popover.Popup>
+            </Popover.Positioner>
+          </Popover.Portal>
+        </Popover.Root>
+      ));
+
+      const trigger = screen.getByRole('button');
+      expect(trigger).toHaveAttribute('data-disabled');
+
+      await user.hover(trigger);
+      await flushMicrotasks();
+
+      expect(screen.queryByText('Content')).toBe(null);
+      expect(trigger).not.toHaveAttribute('data-popup-open');
+    });
+  
+});
+
+  
+
+  
+
+  describe('style hooks', () => {
+    it('should have the data-popup-open and data-pressed attributes when open by clicking', async () => {
+      await renderUpstream(() => (
+        <Popover.Root>
+          <Popover.Trigger />
+        </Popover.Root>
+      ));
+
+      const trigger = screen.getByRole('button');
+
+      await act(async () => {
+        trigger.click();
+      });
+
+      expect(trigger).toHaveAttribute('data-popup-open');
+      expect(trigger).toHaveAttribute('data-pressed');
+    });
+  
+
+    it('should have the data-popup-open but not the data-pressed attribute when open by hover', async () => {
+      const { user } = await renderUpstream(() => (
+        <Popover.Root>
+          <Popover.Trigger openOnHover delay={0} />
+          <Popover.Portal>
+            <Popover.Positioner>
+              <Popover.Popup />
+            </Popover.Positioner>
+          </Popover.Portal>
+        </Popover.Root>
+      ));
+
+      const trigger = screen.getByRole('button');
+
+      await user.hover(trigger);
+
+      expect(trigger).toHaveAttribute('data-popup-open');
+      expect(trigger).not.toHaveAttribute('data-pressed');
+    });
+  
+
+    it('should not have the data-popup-open and data-pressed attributes when open by click when `openOnHover=true` and `delay=0`', async () => {
+      const { user } = await renderUpstream(() => (
+        <Popover.Root>
+          <Popover.Trigger delay={0} openOnHover />
+          <Popover.Portal>
+            <Popover.Positioner>
+              <Popover.Popup />
+            </Popover.Positioner>
+          </Popover.Portal>
+        </Popover.Root>
+      ));
+
+      const trigger = screen.getByRole('button');
+
+      await user.hover(trigger);
+
+      await act(async () => {
+        trigger.click();
+      });
+
+      expect(trigger).toHaveAttribute('data-popup-open');
+    });
+  
+
+    it('should have the data-popup-open and data-pressed attributes when open by click when `openOnHover=true`', async () => {
+      const { user } = await renderUpstream(() => (
+        <Popover.Root>
+          <Popover.Trigger openOnHover />
+          <Popover.Portal>
+            <Popover.Positioner>
+              <Popover.Popup />
+            </Popover.Positioner>
+          </Popover.Portal>
+        </Popover.Root>
+      ));
+
+      const trigger = screen.getByRole('button');
+
+      await user.hover(trigger);
+      await act(async () => {
+        trigger.click();
+      });
+
+      expect(trigger).toHaveAttribute('data-popup-open');
+      expect(trigger).toHaveAttribute('data-pressed');
+    });
+  
+});
+
+  
+
+  
+
+  
 });

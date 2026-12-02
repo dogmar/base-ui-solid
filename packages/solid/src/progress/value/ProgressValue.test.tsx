@@ -1,3 +1,4 @@
+import { describeConformance } from '#test-utils';
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@solidjs/testing-library';
 import { Progress } from '..';
@@ -69,4 +70,14 @@ describe('<Progress.Value />', () => {
       });
     });
   });
+
+  describeConformance(
+    (props) => <Progress.Value {...props} />,
+    () => ({
+      render: (node) => {
+        return render(() => <Progress.Root value={40}>{node()}</Progress.Root>);
+      },
+      refInstanceof: window.HTMLSpanElement,
+    }),
+  );
 });

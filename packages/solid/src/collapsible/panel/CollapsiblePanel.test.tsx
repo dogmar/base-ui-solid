@@ -1,3 +1,4 @@
+import { describeConformance } from '#test-utils';
 import { describe, beforeEach, it, expect } from 'vitest';
 import { createSignal, flush } from 'solid-js';
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
@@ -285,4 +286,14 @@ describe('<Collapsible.Panel />', () => {
       expect(panel.className).toContain('status-idle');
     });
   });
+
+  describeConformance(
+    (props) => <Collapsible.Panel {...props} />,
+    () => ({
+      refInstanceof: window.HTMLDivElement,
+      render: (node) => {
+        return render(() => <Collapsible.Root defaultOpen>{node()}</Collapsible.Root>);
+      },
+    }),
+  );
 });

@@ -1,3 +1,4 @@
+import { describeConformance } from '#test-utils';
 import { expect, vi, describe, it } from 'vitest';
 import { flush, omit } from 'solid-js';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
@@ -335,4 +336,14 @@ describe('<Slider.Control />', () => {
       },
     );
   });
+
+  describeConformance(
+    (props) => <Slider.Control {...props} />,
+    () => ({
+      render: (node) => {
+        return render(() => <Slider.Root>{node()}</Slider.Root>);
+      },
+      refInstanceof: window.HTMLDivElement,
+    }),
+  );
 });

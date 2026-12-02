@@ -1,3 +1,4 @@
+import { describeConformance } from '#test-utils';
 import { describe, it, expect } from 'vitest';
 import { flush } from 'solid-js';
 import { render, screen } from '@solidjs/testing-library';
@@ -28,4 +29,18 @@ describe('<ScrollArea.Content />', () => {
 
     expect(screen.getByTestId('content')).toBeInTheDocument();
   });
+
+  describeConformance(
+    (props) => <ScrollArea.Content {...props} />,
+    () => ({
+      refInstanceof: window.HTMLDivElement,
+      render(node) {
+        return render(() => (
+          <ScrollArea.Root>
+            <ScrollArea.Viewport>{node()}</ScrollArea.Viewport>
+          </ScrollArea.Root>
+        ));
+      },
+    }),
+  );
 });

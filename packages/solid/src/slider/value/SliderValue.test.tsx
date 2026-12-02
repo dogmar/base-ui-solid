@@ -1,3 +1,4 @@
+import { describeConformance } from '#test-utils';
 import { expect, vi, describe, it } from 'vitest';
 import { createSignal, flush } from 'solid-js';
 import { render, screen, waitFor } from '@solidjs/testing-library';
@@ -117,4 +118,14 @@ describe('<Slider.Value />', () => {
       expect(renderSpy.mock.lastCall?.[1]).toEqual([40, 60]);
     });
   });
+
+  describeConformance(
+    (props) => <Slider.Value {...props} />,
+    () => ({
+      render: (node) => {
+        return render(() => <Slider.Root>{node()}</Slider.Root>);
+      },
+      refInstanceof: window.HTMLOutputElement,
+    }),
+  );
 });

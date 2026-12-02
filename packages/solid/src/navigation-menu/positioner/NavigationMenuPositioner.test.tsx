@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flush } from 'solid-js';
 import { render, screen } from '@solidjs/testing-library';
-import { isJSDOM } from '#test-utils';
+import { describeConformance, isJSDOM } from '#test-utils';
 import { NavigationMenu } from '..';
 
 const useAnchorPositioningSpy = vi.hoisted(() => vi.fn());
@@ -84,4 +84,18 @@ describe.skipIf(!isJSDOM)('<NavigationMenu.Positioner />', () => {
     expect(positioner).toHaveAttribute('role', 'presentation');
     expect(positioner).toHaveAttribute('hidden');
   });
+
+  describeConformance(
+    (props) => <NavigationMenu.Positioner {...props} />,
+    () => ({
+      refInstanceof: window.HTMLDivElement,
+      render(node) {
+        return render(() => (
+          <NavigationMenu.Root value="test">
+            <NavigationMenu.Portal>{node()}</NavigationMenu.Portal>
+          </NavigationMenu.Root>
+        ));
+      },
+    }),
+  );
 });

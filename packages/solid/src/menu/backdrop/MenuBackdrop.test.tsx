@@ -1,6 +1,7 @@
+import { createRenderer , describeConformance } from '#test-utils';
+import { waitFor , fireEvent, render, screen } from '@solidjs/testing-library';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { flush } from 'solid-js';
-import { fireEvent, render, screen } from '@solidjs/testing-library';
 import { Menu } from '..';
 
 async function flushMicrotasks() {
@@ -42,5 +43,56 @@ describe('<Menu.Backdrop />', () => {
 
     expect(backdrop).not.toHaveAttribute('hidden');
     expect(backdrop).toHaveAttribute('data-open');
+  });
+
+  describeConformance(
+    (props) => <Menu.Backdrop {...props} />,
+    () => ({
+      refInstanceof: window.HTMLDivElement,
+      render(node) {
+        return render(() => <Menu.Root open>{node()}</Menu.Root>);
+      },
+    }),
+  );
+
+  const { render: renderUpstream } = createRenderer();
+  it('sets `pointer-events: none` style on backdrop if opened by hover', async () => {
+    const { user } = await renderUpstream(() => (
+      <Menu.Root>
+        <Menu.Trigger delay={0} openOnHover>
+          Open
+        </Menu.Trigger>
+        <Menu.Portal>
+          <Menu.Backdrop data-testid="backdrop" />
+          <Menu.Positioner>
+            <Menu.Popup />
+          </Menu.Positioner>
+        </Menu.Portal>
+      </Menu.Root>
+    ));
+
+    await user.hover(screen.getByText('Open'));
+
+    expect(screen.getByTestId('backdrop').style.pointerEvents).toBe('none');
+  });
+
+  it('does not set `pointer-events: none` style on backdrop if opened by click', async () => {
+    const { user } = await renderUpstream(() => (
+      <Menu.Root>
+        <Menu.Trigger delay={0}>Open</Menu.Trigger>
+        <Menu.Portal>
+          <Menu.Backdrop data-testid="backdrop" />
+          <Menu.Positioner>
+            <Menu.Popup />
+          </Menu.Positioner>
+        </Menu.Portal>
+      </Menu.Root>
+    ));
+
+    await user.click(screen.getByText('Open'));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('backdrop').style.pointerEvents).not.toBe('none');
+    });
   });
 });

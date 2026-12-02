@@ -1,7 +1,7 @@
+import { createRenderer , act , flushMicrotasks , describeConformance, firePointer, isJSDOM } from '#test-utils';
+import { waitFor , fireEvent, render, screen } from '@solidjs/testing-library';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSignal, flush } from 'solid-js';
-import { fireEvent, render, screen } from '@solidjs/testing-library';
-import { firePointer, isJSDOM } from '#test-utils';
 import { Drawer } from '..';
 import { REASONS } from '../../internals/reasons';
 
@@ -650,5 +650,895 @@ describe.skipIf(!isJSDOM)('<Drawer.Viewport />', () => {
         }
       },
     );
+  });
+
+  describeConformance(
+    (props) => <Drawer.Viewport {...props} />,
+    () => ({
+      refInstanceof: window.HTMLDivElement,
+      render(node) {
+        return render(() => (
+          <Drawer.Root open>
+            <Drawer.Portal>{node()}</Drawer.Portal>
+          </Drawer.Root>
+        ));
+      },
+    }),
+  );
+
+  const { render: renderUpstream } = createRenderer();
+  it('clears text selection on swipe start', async () => {
+    await renderUpstream(() => (
+      <Drawer.Root open>
+        <Drawer.Portal>
+          <Drawer.Viewport data-testid="viewport">
+            <Drawer.Popup data-testid="popup">
+              <Drawer.Content>
+                <span data-testid="text">Selectable</span>
+              </Drawer.Content>
+            </Drawer.Popup>
+          </Drawer.Viewport>
+        </Drawer.Portal>
+      </Drawer.Root>
+    ));
+
+    const text = screen.getByTestId('text');
+    expect(text.firstChild).toBeTruthy();
+
+    const selection = window.getSelection();
+    expect(selection).not.toBeNull();
+    if (!selection || !text.firstChild) {
+      return;
+    }
+
+    const range = document.createRange();
+    range.setStart(text.firstChild, 0);
+    range.setEnd(text.firstChild, 5);
+    selection.removeAllRanges();
+    selection.addRange(range);
+    expect(selection.isCollapsed).toBe(false);
+
+    const popup = screen.getByTestId('popup');
+    const viewport = screen.getByTestId('viewport');
+
+    const originalElementFromPoint = document.elementFromPoint;
+    document.elementFromPoint = () => popup;
+
+    try {
+      fireEvent.pointerDown(viewport, {
+        button: 0,
+        buttons: 1,
+        pointerId: 1,
+        clientX: 0,
+        clientY: 0,
+        pointerType: 'mouse',
+      });
+    } finally {
+      document.elementFromPoint = originalElementFromPoint;
+    }
+
+    expect(selection.rangeCount).toBe(0);
+  });
+
+  it('preserves text selection outside the popup when a swipe starts', async () => {
+    await renderUpstream(() => (
+      <div>
+        <span data-testid="outside-text">Outside selection</span>
+        <Drawer.Root open>
+          <Drawer.Portal>
+            <Drawer.Viewport data-testid="viewport">
+              <Drawer.Popup data-testid="popup">Drawer</Drawer.Popup>
+            </Drawer.Viewport>
+          </Drawer.Portal>
+        </Drawer.Root>
+      </div>
+    ));
+
+    const outsideText = screen.getByTestId('outside-text');
+    const textNode = outsideText.firstChild;
+    const selection = window.getSelection();
+    expect(textNode).not.toBeNull();
+    expect(selection).not.toBeNull();
+    if (!textNode || !selection) {
+      return;
+    }
+
+    const range = document.createRange();
+    range.setStart(textNode, 0);
+    range.setEnd(textNode, 7);
+    selection.removeAllRanges();
+    selection.addRange(range);
+
+    const popup = screen.getByTestId('popup');
+    const originalElementFromPoint = document.elementFromPoint;
+    document.elementFromPoint = () => popup;
+
+    try {
+      fireEvent.pointerDown(screen.getByTestId('viewport'), {
+        button: 0,
+        buttons: 1,
+        pointerId: 1,
+        clientX: 0,
+        clientY: 0,
+        pointerType: 'mouse',
+      });
+    } finally {
+      document.elementFromPoint = originalElementFromPoint;
+    }
+
+    expect(selection.rangeCount).toBe(1);
+    expect(selection.toString()).toBe('Outside');
+  });
+
+  it('does not start a mouse drag swipe from an SVG inside scrollable content', async () => {
+    await renderUpstream(() => (
+      <Drawer.Root open swipeDirection="down">
+        <Drawer.Portal>
+          <Drawer.Backdrop data-testid="backdrop" />
+          <Drawer.Viewport data-testid="viewport">
+            <Drawer.Popup>
+              <div data-testid="scroll" style={{ 'overflow-y': 'auto', 'max-height': '40px' }}>
+                <svg width={20} height={20}>
+                  <rect data-testid="rect" width={20} height={20} />
+                </svg>
+                <div style={{ height: '120px' }} />
+              </div>
+            </Drawer.Popup>
+          </Drawer.Viewport>
+        </Drawer.Portal>
+      </Drawer.Root>
+    ));
+
+    const viewport = screen.getByTestId('viewport');
+    const scroll = screen.getByTestId('scroll');
+    const rect = screen.getByTestId('rect');
+    const backdrop = screen.getByTestId('backdrop');
+
+    Object.defineProperty(scroll, 'scrollHeight', { value: 160, configurable: true });
+    Object.defineProperty(scroll, 'clientHeight', { value: 40, configurable: true });
+
+    const originalElementFromPoint = document.elementFromPoint;
+    document.elementFromPoint = () => rect;
+
+    try {
+      fireEvent.pointerDown(rect, {
+        button: 0,
+        buttons: 1,
+        pointerId: 1,
+        clientX: 0,
+        clientY: 0,
+        pointerType: 'mouse',
+      });
+      fireEvent.pointerMove(viewport, {
+        pointerId: 1,
+        buttons: 1,
+        clientX: 0,
+        clientY: 40,
+        pointerType: 'mouse',
+      });
+
+      await flushMicrotasks();
+
+      expect(backdrop).not.toHaveAttribute('data-swiping');
+    } finally {
+      document.elementFromPoint = originalElementFromPoint;
+    }
+  });
+
+  it('does not start non-touch swipes from Drawer.Content', async () => {
+    await renderUpstream(() => (
+      <Drawer.Root open>
+        <Drawer.Portal>
+          <Drawer.Backdrop data-testid="backdrop" />
+          <Drawer.Viewport>
+            <Drawer.Popup>
+              <Drawer.Content>
+                <div data-testid="target">Action</div>
+              </Drawer.Content>
+            </Drawer.Popup>
+          </Drawer.Viewport>
+        </Drawer.Portal>
+      </Drawer.Root>
+    ));
+
+    const target = screen.getByTestId('target');
+    const backdrop = screen.getByTestId('backdrop');
+
+    const originalElementFromPoint = document.elementFromPoint;
+    document.elementFromPoint = () => target;
+
+    try {
+      fireEvent.pointerDown(target, {
+        button: 0,
+        buttons: 1,
+        pointerId: 1,
+        clientX: 0,
+        clientY: 0,
+        pointerType: 'mouse',
+      });
+
+      await flushMicrotasks();
+
+      expect(backdrop).not.toHaveAttribute('data-swiping');
+    } finally {
+      document.elementFromPoint = originalElementFromPoint;
+    }
+  });
+
+  it('keeps damped snap-point styles when a duplicate-coordinate pointermove arrives', async () => {
+    await renderUpstream(() => (
+      <Drawer.Root open snapPoints={['100px', 1]}>
+        <Drawer.Portal>
+          <Drawer.Backdrop />
+          <Drawer.Viewport data-testid="viewport">
+            <Drawer.Popup data-testid="popup">Drawer</Drawer.Popup>
+          </Drawer.Viewport>
+        </Drawer.Portal>
+      </Drawer.Root>
+    ));
+
+    const viewport = screen.getByTestId('viewport');
+    const popup = screen.getByTestId('popup');
+
+    const originalElementFromPoint = document.elementFromPoint;
+    document.elementFromPoint = () => popup;
+
+    try {
+      fireEvent.pointerDown(viewport, {
+        button: 0,
+        buttons: 1,
+        pointerId: 1,
+        clientX: 0,
+        clientY: 100,
+        pointerType: 'mouse',
+      });
+
+      await flushMicrotasks();
+
+      // The first move only re-anchors the drag origin.
+      fireEvent.pointerMove(viewport, {
+        pointerId: 1,
+        buttons: 1,
+        clientX: 0,
+        clientY: 100,
+        pointerType: 'mouse',
+      });
+
+      // Drag upward past the fully-open edge; the snap-point progress handler replaces the raw
+      // frozen transform with square-root-damped movement on every processed move.
+      fireEvent.pointerMove(viewport, {
+        pointerId: 1,
+        buttons: 1,
+        clientX: 0,
+        clientY: 0,
+        pointerType: 'mouse',
+      });
+
+      await flushMicrotasks();
+
+      expect(popup.style.transform).toBe('');
+      const dampedMovementY = popup.style.getPropertyValue('--drawer-swipe-movement-y');
+      expect(dampedMovementY).toBe('-10px');
+
+      // A cursor pinned at a screen edge during an off-screen drag produces
+      // duplicate-coordinate moves. They must not reinstate the raw frozen transform, which
+      // would jump the popup to the undamped position.
+      fireEvent.pointerMove(viewport, {
+        pointerId: 1,
+        buttons: 1,
+        clientX: 0,
+        clientY: 0,
+        pointerType: 'mouse',
+      });
+
+      await flushMicrotasks();
+
+      expect(popup.style.transform).toBe('');
+      expect(popup.style.getPropertyValue('--drawer-swipe-movement-y')).toBe(dampedMovementY);
+
+      // Only vertical directions are enabled, so horizontal jitter while the vertical
+      // position is pinned leaves the drag offset unchanged. Such moves must not reinstate
+      // the raw frozen transform either.
+      fireEvent.pointerMove(viewport, {
+        pointerId: 1,
+        buttons: 1,
+        clientX: 5,
+        clientY: 0,
+        pointerType: 'mouse',
+      });
+
+      await flushMicrotasks();
+
+      expect(popup.style.transform).toBe('');
+      expect(popup.style.getPropertyValue('--drawer-swipe-movement-y')).toBe(dampedMovementY);
+    } finally {
+      document.elementFromPoint = originalElementFromPoint;
+    }
+  });
+
+  it('toggles data-swiping on the backdrop while swiping', async () => {
+    await renderUpstream(() => (
+      <Drawer.Root open>
+        <Drawer.Portal>
+          <Drawer.Backdrop data-testid="backdrop" />
+          <Drawer.Viewport data-testid="viewport">
+            <Drawer.Popup data-testid="popup">Drawer</Drawer.Popup>
+          </Drawer.Viewport>
+        </Drawer.Portal>
+      </Drawer.Root>
+    ));
+
+    const viewport = screen.getByTestId('viewport');
+    const popup = screen.getByTestId('popup');
+    const backdrop = screen.getByTestId('backdrop');
+
+    const originalElementFromPoint = document.elementFromPoint;
+    document.elementFromPoint = () => popup;
+
+    try {
+      fireEvent.pointerDown(viewport, {
+        button: 0,
+        buttons: 1,
+        pointerId: 1,
+        clientX: 0,
+        clientY: 0,
+        pointerType: 'mouse',
+      });
+
+      await flushMicrotasks();
+
+      fireEvent.pointerMove(viewport, {
+        buttons: 1,
+        pointerId: 1,
+        clientX: 0,
+        clientY: 8,
+        pointerType: 'mouse',
+      });
+
+      await flushMicrotasks();
+
+      expect(backdrop).toHaveAttribute('data-swiping', '');
+
+      fireEvent.pointerUp(viewport, {
+        pointerId: 1,
+        clientX: 0,
+        clientY: 8,
+        pointerType: 'mouse',
+      });
+
+      await flushMicrotasks();
+
+      expect(backdrop).not.toHaveAttribute('data-swiping');
+    } finally {
+      document.elementFromPoint = originalElementFromPoint;
+    }
+  });
+
+  it('cancels pointer drags and ignores compatibility touch pointer cancellation', async () => {
+    await renderUpstream(() => (
+      <Drawer.Root open>
+        <Drawer.Portal>
+          <Drawer.Backdrop data-testid="backdrop" />
+          <Drawer.Viewport data-testid="viewport">
+            <Drawer.Popup data-testid="popup">Drawer</Drawer.Popup>
+          </Drawer.Viewport>
+        </Drawer.Portal>
+      </Drawer.Root>
+    ));
+
+    const viewport = screen.getByTestId('viewport');
+    const popup = screen.getByTestId('popup');
+    const backdrop = screen.getByTestId('backdrop');
+    const originalElementFromPoint = document.elementFromPoint;
+    document.elementFromPoint = () => popup;
+
+    try {
+      fireEvent.pointerDown(viewport, {
+        button: 0,
+        buttons: 1,
+        pointerId: 1,
+        clientX: 0,
+        clientY: 0,
+        pointerType: 'mouse',
+      });
+      fireEvent.pointerMove(viewport, {
+        buttons: 1,
+        pointerId: 1,
+        clientX: 0,
+        clientY: 20,
+        pointerType: 'mouse',
+      });
+      expect(backdrop).toHaveAttribute('data-swiping', '');
+
+      fireEvent.pointerCancel(viewport, {
+        pointerId: 1,
+        clientX: 0,
+        clientY: 20,
+        pointerType: 'mouse',
+      });
+      expect(backdrop).not.toHaveAttribute('data-swiping');
+
+      fireEvent.pointerDown(viewport, { pointerId: 2, pointerType: 'touch' });
+      fireEvent.pointerCancel(viewport, { pointerId: 2, pointerType: 'touch' });
+      expect(backdrop).not.toHaveAttribute('data-swiping');
+    } finally {
+      document.elementFromPoint = originalElementFromPoint;
+    }
+  });
+
+  it('ignores touchstart when there is no active touch', async () => {
+    await renderUpstream(() => (
+      <Drawer.Root open>
+        <Drawer.Portal>
+          <Drawer.Backdrop data-testid="backdrop" />
+          <Drawer.Viewport data-testid="viewport">
+            <Drawer.Popup>Drawer</Drawer.Popup>
+          </Drawer.Viewport>
+        </Drawer.Portal>
+      </Drawer.Root>
+    ));
+
+    fireEvent.touchStart(screen.getByTestId('viewport'), { touches: [] });
+    expect(screen.getByTestId('backdrop')).not.toHaveAttribute('data-swiping');
+  });
+
+  it('uses regular horizontal dismissal when snap points are configured', async () => {
+    const handleOpenChange = vi.fn();
+    await renderUpstream(() => (
+      <Drawer.Root
+        open
+        onOpenChange={handleOpenChange}
+        snapPoints={['100px', '200px']}
+        swipeDirection="left"
+      >
+        <Drawer.Portal>
+          <Drawer.Viewport data-testid="viewport">
+            <Drawer.Popup
+              data-testid="popup"
+              ref={(element) => {
+                if (element) {
+                  Object.defineProperty(element, 'offsetWidth', {
+                    configurable: true,
+                    value: 200,
+                  });
+                }
+              }}
+            >
+              Drawer
+            </Drawer.Popup>
+          </Drawer.Viewport>
+        </Drawer.Portal>
+      </Drawer.Root>
+    ));
+
+    const viewport = screen.getByTestId('viewport');
+    const popup = screen.getByTestId('popup');
+    const originalElementFromPoint = document.elementFromPoint;
+    document.elementFromPoint = () => popup;
+
+    try {
+      fireEvent.pointerDown(viewport, {
+        button: 0,
+        buttons: 1,
+        pointerId: 1,
+        clientX: 180,
+        clientY: 10,
+        pointerType: 'mouse',
+      });
+      fireEvent.pointerMove(viewport, {
+        buttons: 1,
+        pointerId: 1,
+        clientX: 179,
+        clientY: 10,
+        pointerType: 'mouse',
+      });
+      fireEvent.pointerMove(viewport, {
+        buttons: 1,
+        pointerId: 1,
+        clientX: 40,
+        clientY: 10,
+        pointerType: 'mouse',
+      });
+      fireEvent.pointerUp(viewport, {
+        pointerId: 1,
+        clientX: 40,
+        clientY: 10,
+        pointerType: 'mouse',
+      });
+      await flushMicrotasks();
+    } finally {
+      document.elementFromPoint = originalElementFromPoint;
+    }
+
+    expect(handleOpenChange).toHaveBeenCalledWith(false, expect.anything());
+  });
+
+  it('does not resolve snap points before the popup has a measurable height', async () => {
+    const handleOpenChange = vi.fn();
+    await renderUpstream(() => (
+      <Drawer.Root
+        open
+        onOpenChange={handleOpenChange}
+        snapPoints={['100px', '200px']}
+        swipeDirection="down"
+      >
+        <Drawer.Portal>
+          <Drawer.Viewport data-testid="viewport">
+            <Drawer.Popup
+              data-testid="popup"
+              ref={(element) => {
+                if (element) {
+                  Object.defineProperty(element, 'offsetHeight', {
+                    configurable: true,
+                    value: 0,
+                  });
+                }
+              }}
+            >
+              Drawer
+            </Drawer.Popup>
+          </Drawer.Viewport>
+        </Drawer.Portal>
+      </Drawer.Root>
+    ));
+
+    const viewport = screen.getByTestId('viewport');
+    const popup = screen.getByTestId('popup');
+    const originalElementFromPoint = document.elementFromPoint;
+    document.elementFromPoint = () => popup;
+
+    try {
+      fireEvent.pointerDown(viewport, {
+        button: 0,
+        buttons: 1,
+        pointerId: 1,
+        clientX: 0,
+        clientY: 0,
+        pointerType: 'mouse',
+      });
+      fireEvent.pointerMove(viewport, {
+        buttons: 1,
+        pointerId: 1,
+        clientX: 0,
+        clientY: 1,
+        pointerType: 'mouse',
+      });
+      fireEvent.pointerMove(viewport, {
+        buttons: 1,
+        pointerId: 1,
+        clientX: 0,
+        clientY: 40,
+        pointerType: 'mouse',
+      });
+      fireEvent.pointerUp(viewport, {
+        pointerId: 1,
+        clientX: 0,
+        clientY: 40,
+        pointerType: 'mouse',
+      });
+      await flushMicrotasks();
+    } finally {
+      document.elementFromPoint = originalElementFromPoint;
+    }
+
+    expect(handleOpenChange).not.toHaveBeenCalled();
+  });
+
+  it('falls back to regular dismissal when all snap points are invalid', async () => {
+    const handleOpenChange = vi.fn();
+    await renderUpstream(() => (
+      <Drawer.Root open onOpenChange={handleOpenChange} snapPoints={['50%']}>
+        <Drawer.Portal>
+          <Drawer.Viewport data-testid="viewport">
+            <Drawer.Popup
+              data-testid="popup"
+              ref={(element) => {
+                if (element) {
+                  Object.defineProperty(element, 'offsetHeight', {
+                    configurable: true,
+                    value: 200,
+                  });
+                }
+              }}
+            >
+              Drawer
+            </Drawer.Popup>
+          </Drawer.Viewport>
+        </Drawer.Portal>
+      </Drawer.Root>
+    ));
+
+    const viewport = screen.getByTestId('viewport');
+    const popup = screen.getByTestId('popup');
+    const originalElementFromPoint = document.elementFromPoint;
+    document.elementFromPoint = () => popup;
+
+    try {
+      fireEvent.pointerDown(viewport, {
+        button: 0,
+        buttons: 1,
+        pointerId: 1,
+        clientX: 0,
+        clientY: 0,
+        pointerType: 'mouse',
+      });
+      fireEvent.pointerMove(viewport, {
+        buttons: 1,
+        pointerId: 1,
+        clientX: 0,
+        clientY: 1,
+        pointerType: 'mouse',
+      });
+      fireEvent.pointerMove(viewport, {
+        buttons: 1,
+        pointerId: 1,
+        clientX: 0,
+        clientY: 140,
+        pointerType: 'mouse',
+      });
+      fireEvent.pointerUp(viewport, {
+        pointerId: 1,
+        clientX: 0,
+        clientY: 140,
+        pointerType: 'mouse',
+      });
+      await flushMicrotasks();
+    } finally {
+      document.elementFromPoint = originalElementFromPoint;
+    }
+
+    expect(handleOpenChange).toHaveBeenCalledWith(false, expect.anything());
+  });
+
+  it('ends swipe drag when the primary mouse button is released mid-gesture', async () => {
+    await renderUpstream(() => (
+      <Drawer.Root open>
+        <Drawer.Portal>
+          <Drawer.Backdrop data-testid="backdrop" />
+          <Drawer.Viewport data-testid="viewport">
+            <Drawer.Popup data-testid="popup">Drawer</Drawer.Popup>
+          </Drawer.Viewport>
+        </Drawer.Portal>
+      </Drawer.Root>
+    ));
+
+    const viewport = screen.getByTestId('viewport');
+    const popup = screen.getByTestId('popup');
+    const backdrop = screen.getByTestId('backdrop');
+
+    const originalElementFromPoint = document.elementFromPoint;
+    document.elementFromPoint = () => popup;
+
+    try {
+      fireEvent.pointerDown(viewport, {
+        button: 0,
+        buttons: 1,
+        pointerId: 1,
+        clientX: 0,
+        clientY: 0,
+        pointerType: 'mouse',
+      });
+
+      await flushMicrotasks();
+
+      fireEvent.pointerMove(viewport, {
+        pointerId: 1,
+        clientX: 0,
+        clientY: 8,
+        buttons: 1,
+        pointerType: 'mouse',
+      });
+
+      await flushMicrotasks();
+
+      expect(backdrop).toHaveAttribute('data-swiping', '');
+
+      // Simulate a right-click interruption where the primary button is no longer pressed.
+      fireEvent.pointerMove(viewport, {
+        pointerId: 1,
+        clientX: 0,
+        clientY: 12,
+        buttons: 2,
+        pointerType: 'mouse',
+      });
+
+      await flushMicrotasks();
+
+      expect(backdrop).not.toHaveAttribute('data-swiping');
+
+      fireEvent.pointerMove(viewport, {
+        pointerId: 1,
+        clientX: 0,
+        clientY: 30,
+        buttons: 0,
+        pointerType: 'mouse',
+      });
+
+      await flushMicrotasks();
+
+      expect(backdrop).not.toHaveAttribute('data-swiping');
+    } finally {
+      document.elementFromPoint = originalElementFromPoint;
+    }
+  });
+
+  it('ignores swipe input until a popup is mounted', async () => {
+    const handleOpenChange = vi.fn();
+    await renderUpstream(() => (
+      <Drawer.Root open onOpenChange={handleOpenChange}>
+        <Drawer.Portal>
+          <Drawer.Viewport data-testid="viewport" />
+        </Drawer.Portal>
+      </Drawer.Root>
+    ));
+
+    const viewport = screen.getByTestId('viewport');
+    const originalElementFromPoint = document.elementFromPoint;
+    document.elementFromPoint = () => viewport;
+
+    try {
+      fireEvent.pointerDown(viewport, {
+        button: 0,
+        buttons: 1,
+        pointerId: 1,
+        clientX: 0,
+        clientY: 0,
+        pointerType: 'mouse',
+      });
+      fireEvent.pointerMove(viewport, {
+        buttons: 1,
+        pointerId: 1,
+        clientX: 0,
+        clientY: 100,
+        pointerType: 'mouse',
+      });
+      fireEvent.pointerUp(viewport, {
+        pointerId: 1,
+        clientX: 0,
+        clientY: 100,
+        pointerType: 'mouse',
+      });
+      await flushMicrotasks();
+    } finally {
+      document.elementFromPoint = originalElementFromPoint;
+    }
+
+    expect(handleOpenChange).not.toHaveBeenCalled();
+  });
+
+  it('does not start pointer swipes while a closed drawer remains mounted', async () => {
+    const handleOpenChange = vi.fn();
+    const originalElementFromPoint = document.elementFromPoint;
+
+    try {
+      await renderUpstream(() => (
+        <Drawer.Root
+          defaultOpen
+          onOpenChange={(nextOpen, eventDetails) => {
+            handleOpenChange(nextOpen);
+            if (!nextOpen) {
+              eventDetails.preventUnmountOnClose();
+            }
+          }}
+        >
+          <Drawer.Portal>
+            <Drawer.Backdrop data-testid="backdrop" />
+            <Drawer.Viewport data-testid="viewport">
+              <Drawer.Popup data-testid="popup">
+                <Drawer.Close>Close</Drawer.Close>
+              </Drawer.Popup>
+            </Drawer.Viewport>
+          </Drawer.Portal>
+        </Drawer.Root>
+      ));
+
+      const viewport = screen.getByTestId('viewport');
+      const popup = screen.getByTestId('popup');
+      document.elementFromPoint = () => popup;
+
+      await act(async () => {
+        screen.getByRole('button', { name: 'Close' }).click();
+      });
+      await waitFor(() => {
+        expect(popup).toHaveAttribute('data-closed', '');
+      });
+      handleOpenChange.mockClear();
+
+      fireEvent.pointerDown(viewport, {
+        button: 0,
+        buttons: 1,
+        pointerId: 1,
+        clientX: 0,
+        clientY: 0,
+        pointerType: 'mouse',
+      });
+      fireEvent.pointerMove(viewport, {
+        buttons: 1,
+        pointerId: 1,
+        clientX: 0,
+        clientY: 100,
+        pointerType: 'mouse',
+      });
+
+      expect(screen.getByTestId('backdrop')).not.toHaveAttribute('data-swiping');
+      expect(handleOpenChange).not.toHaveBeenCalled();
+    } finally {
+      document.elementFromPoint = originalElementFromPoint;
+    }
+  });
+
+  it('publishes and clears swipe progress through Drawer.Provider', async () => {
+    await renderUpstream(() => (
+      <Drawer.Provider>
+        <Drawer.Indent data-testid="indent" />
+        <Drawer.Root open>
+          <Drawer.Portal>
+            <Drawer.Viewport data-testid="viewport">
+              <Drawer.Popup
+                data-testid="popup"
+                ref={(element) => {
+                  if (element) {
+                    Object.defineProperty(element, 'offsetHeight', {
+                      configurable: true,
+                      value: 100,
+                    });
+                  }
+                }}
+              >
+                Drawer
+              </Drawer.Popup>
+            </Drawer.Viewport>
+          </Drawer.Portal>
+        </Drawer.Root>
+      </Drawer.Provider>
+    ));
+
+    const viewport = screen.getByTestId('viewport');
+    const popup = screen.getByTestId('popup');
+    const indent = screen.getByTestId('indent');
+    const originalElementFromPoint = document.elementFromPoint;
+    document.elementFromPoint = () => popup;
+
+    try {
+      fireEvent.pointerDown(viewport, {
+        button: 0,
+        buttons: 1,
+        pointerId: 1,
+        clientX: 0,
+        clientY: 0,
+        pointerType: 'mouse',
+      });
+      fireEvent.pointerMove(viewport, {
+        buttons: 1,
+        pointerId: 1,
+        clientX: 0,
+        clientY: 1,
+        pointerType: 'mouse',
+      });
+      fireEvent.pointerMove(viewport, {
+        buttons: 1,
+        pointerId: 1,
+        clientX: 0,
+        clientY: 40,
+        pointerType: 'mouse',
+      });
+      await flushMicrotasks();
+      expect(
+        Number.parseFloat(indent.style.getPropertyValue('--drawer-swipe-progress')),
+      ).toBeCloseTo(0.39);
+      expect(indent.style.getPropertyValue('--drawer-height')).toBe('100px');
+
+      fireEvent.pointerMove(viewport, {
+        buttons: 1,
+        pointerId: 1,
+        clientX: 0,
+        clientY: 0,
+        pointerType: 'mouse',
+      });
+      expect(indent.style.getPropertyValue('--drawer-swipe-progress')).toBe('0');
+      expect(indent.style.getPropertyValue('--drawer-height')).toBe('');
+    } finally {
+      document.elementFromPoint = originalElementFromPoint;
+    }
   });
 });

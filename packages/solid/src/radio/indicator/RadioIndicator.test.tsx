@@ -1,3 +1,4 @@
+import { describeConformance } from '#test-utils';
 import { expect, describe, beforeEach, it } from 'vitest';
 import { flush } from 'solid-js';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
@@ -115,4 +116,14 @@ describe('<Radio.Indicator />', () => {
     expect(indicator).toHaveAttribute('data-disabled', '');
     expect(indicator).toHaveAttribute('data-required', '');
   });
+
+  describeConformance(
+    (props) => <Radio.Indicator {...props} />,
+    () => ({
+      refInstanceof: window.HTMLSpanElement,
+      render(node) {
+        return render(() => <Radio.Root value="">{node()}</Radio.Root>);
+      },
+    }),
+  );
 });

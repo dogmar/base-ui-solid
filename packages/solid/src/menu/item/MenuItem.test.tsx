@@ -1,3 +1,4 @@
+import { createRenderer , act , describeConformance } from '#test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flush } from 'solid-js';
 import type { JSX } from '@solidjs/web';
@@ -183,4 +184,226 @@ describe('<Menu.Item />', () => {
       expect(screen.getByRole('textbox')).toHaveFocus();
     },
   );
+
+  describeConformance(
+    (props) => <Menu.Item {...props} />,
+    () => ({
+      refInstanceof: window.HTMLDivElement,
+      button: true,
+      render: (node) => {
+        return render(() => <Menu.Root open>{node()}</Menu.Root>);
+      },
+    }),
+  );
+
+  const { render: renderUpstream } = createRenderer();
+  it('throws when rendered outside Menu.Root', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    try {
+      await expect(renderUpstream(() => <Menu.Item />)).rejects.toThrow(
+        'Base UI: MenuRootContext is missing. Menu parts must be placed within <Menu.Root>.',
+      );
+    } finally {
+      errorSpy.mockRestore();
+    }
+  });
+
+  it('calls the onClick handler when clicked', async () => {
+    const onClick = vi.fn();
+    const { user } = await renderUpstream(() => (
+      <Menu.Root open>
+        <Menu.Portal>
+          <Menu.Positioner>
+            <Menu.Popup>
+              <Menu.Item onClick={onClick} id="item">
+                Item
+              </Menu.Item>
+            </Menu.Popup>
+          </Menu.Positioner>
+        </Menu.Portal>
+      </Menu.Root>
+    ));
+
+    const item = screen.getByRole('menuitem');
+    await user.click(item);
+
+    expect(onClick.mock.calls.length).toBe(1);
+  });
+
+  it('does not close the menu when onClick prevents Base UI handler', async () => {
+    const onClick = vi.fn((event) => event.preventBaseUIHandler());
+    const { user } = await renderUpstream(() => (
+      <Menu.Root>
+        <Menu.Trigger>Open</Menu.Trigger>
+        <Menu.Portal>
+          <Menu.Positioner>
+            <Menu.Popup>
+              <Menu.Item onClick={onClick}>Item</Menu.Item>
+            </Menu.Popup>
+          </Menu.Positioner>
+        </Menu.Portal>
+      </Menu.Root>
+    ));
+
+    const trigger = screen.getByRole('button', { name: 'Open' });
+    await user.click(trigger);
+
+    const item = screen.getByRole('menuitem');
+    await user.click(item);
+
+    expect(onClick.mock.calls.length).toBe(1);
+    expect(screen.queryByRole('menu')).not.toBe(null);
+  });
+
+  it('allows onMouseDown to call preventBaseUIHandler', async () => {
+    await renderUpstream(() => (
+      <Menu.Root open>
+        <Menu.Portal>
+          <Menu.Positioner>
+            <Menu.Popup>
+              <Menu.Item onMouseDown={(event) => event.preventBaseUIHandler()}>Item</Menu.Item>
+            </Menu.Popup>
+          </Menu.Positioner>
+        </Menu.Portal>
+      </Menu.Root>
+    ));
+
+    const item = screen.getByRole('menuitem');
+
+    expect(() => fireEvent.mouseDown(item)).not.toThrow();
+  });
+
+  describe('prop: closeOnClick', () => {
+    it('closes the menu when the item is clicked by default', async () => {
+      const { user } = await renderUpstream(() => (
+        <Menu.Root>
+          <Menu.Trigger>Open</Menu.Trigger>
+          <Menu.Portal>
+            <Menu.Positioner>
+              <Menu.Popup>
+                <Menu.Item>Item</Menu.Item>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      ));
+
+      const trigger = screen.getByRole('button', { name: 'Open' });
+      await user.click(trigger);
+
+      const item = screen.getByRole('menuitem');
+      await user.click(item);
+
+      expect(screen.queryByRole('menu')).toBe(null);
+    });
+  
+
+    it('when `closeOnClick=false` does not close the menu when the item is clicked', async () => {
+      const { user } = await renderUpstream(() => (
+        <Menu.Root>
+          <Menu.Trigger>Open</Menu.Trigger>
+          <Menu.Portal>
+            <Menu.Positioner>
+              <Menu.Popup>
+                <Menu.Item closeOnClick={false}>Item</Menu.Item>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      ));
+
+      const trigger = screen.getByRole('button', { name: 'Open' });
+      await user.click(trigger);
+
+      const item = screen.getByRole('menuitem');
+      await user.click(item);
+
+      expect(screen.queryByRole('menu')).not.toBe(null);
+    });
+  
+});
+
+  
+
+  describe('disabled state', () => {
+    it('can be focused but not interacted with when disabled', async () => {
+      const handleClick = vi.fn();
+      const handleKeyDown = vi.fn();
+      const handleKeyUp = vi.fn();
+
+      await renderUpstream(() => (
+        <Menu.Root open>
+          <Menu.Portal>
+            <Menu.Positioner>
+              <Menu.Popup>
+                <Menu.Item
+                  disabled
+                  onClick={handleClick}
+                  onKeyDown={handleKeyDown}
+                  onKeyUp={handleKeyUp}
+                >
+                  Item
+                </Menu.Item>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      ));
+
+      const item = screen.getByRole('menuitem');
+      await act(() => item.focus());
+      expect(item).toHaveFocus();
+
+      fireEvent.keyDown(item, { key: 'Enter' });
+      expect(handleKeyDown.mock.calls.length).toBe(0);
+      expect(handleClick.mock.calls.length).toBe(0);
+
+      fireEvent.keyUp(item, { key: 'Space' });
+      expect(handleKeyUp.mock.calls.length).toBe(0);
+      expect(handleClick.mock.calls.length).toBe(0);
+
+      fireEvent.click(item);
+      expect(handleKeyDown.mock.calls.length).toBe(0);
+      expect(handleKeyUp.mock.calls.length).toBe(0);
+      expect(handleClick.mock.calls.length).toBe(0);
+    });
+  
+
+    it('skips a natively disabled item during keyboard navigation', async () => {
+      const { user } = await renderUpstream(() => (
+        <Menu.Root open>
+          <Menu.Portal>
+            <Menu.Positioner>
+              <Menu.Popup>
+                <Menu.Item>1</Menu.Item>
+                <Menu.Item nativeButton render={(props) => <button {...props} type="button" disabled />}>
+                  2
+                </Menu.Item>
+                <Menu.Item>3</Menu.Item>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      ));
+
+      const [firstItem, , lastItem] = screen.getAllByRole('menuitem');
+      await act(async () => {
+        firstItem.focus();
+      });
+
+      await user.keyboard('{ArrowDown}');
+      await waitFor(() => {
+        expect(lastItem).toHaveFocus();
+      });
+
+      await user.keyboard('{ArrowUp}');
+      await waitFor(() => {
+        expect(firstItem).toHaveFocus();
+      });
+    });
+  
+});
+
+  
 });

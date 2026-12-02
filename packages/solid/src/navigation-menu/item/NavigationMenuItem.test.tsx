@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { flush } from 'solid-js';
 import { render, screen } from '@solidjs/testing-library';
-import { isJSDOM } from '#test-utils';
+import { describeConformance, isJSDOM } from '#test-utils';
 import { NavigationMenu } from '..';
 
 async function settle() {
@@ -47,4 +47,14 @@ describe.skipIf(!isJSDOM)('<NavigationMenu.Item />', () => {
     // The trigger can be activated even without an explicit item value.
     expect(screen.getByTestId('trigger')).toHaveAttribute('aria-expanded', 'false');
   });
+
+  describeConformance(
+    (props) => <NavigationMenu.Item {...props} />,
+    () => ({
+      refInstanceof: window.HTMLLIElement,
+      render(node) {
+        return render(() => <NavigationMenu.Root>{node()}</NavigationMenu.Root>);
+      },
+    }),
+  );
 });

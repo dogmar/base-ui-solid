@@ -1,3 +1,4 @@
+import { describeConformance } from '#test-utils';
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@solidjs/testing-library';
 import { Avatar } from '..';
@@ -45,4 +46,12 @@ describe('<Avatar.Root />', () => {
     expect(called).not.toBeNull();
     expect((called as unknown as HTMLElement).tagName).toBe('SPAN');
   });
+
+  describeConformance(
+    (props) => <Avatar.Root {...props} />,
+    () => ({
+      render,
+      refInstanceof: window.HTMLSpanElement,
+    }),
+  );
 });

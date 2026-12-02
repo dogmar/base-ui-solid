@@ -1,7 +1,7 @@
+import { createRenderer , act , describeConformance, isJSDOM } from '#test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flush } from 'solid-js';
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
-import { isJSDOM } from '#test-utils';
 import { Drawer } from '..';
 
 async function settle() {
@@ -232,4 +232,194 @@ describe.skipIf(!isJSDOM)('<Drawer.Popup />', () => {
     // Drawer popups use drawer-specific nested state attributes.
     expect(parentPopup.style.getPropertyValue('--nested-drawers')).toBe('1');
   });
+
+  describeConformance(
+    (props) => <Drawer.Popup {...props} />,
+    () => ({
+      refInstanceof: window.HTMLDivElement,
+      render(node) {
+        return render(() => (
+          <Drawer.Root open>
+            <Drawer.Portal>
+              <Drawer.Viewport>{node()}</Drawer.Viewport>
+            </Drawer.Portal>
+          </Drawer.Root>
+        ));
+      },
+    }),
+  );
+
+  const { render: renderUpstream } = createRenderer();
+  it('does not throw when a popup render function produces no element', async () => {
+    const popup = () => <Drawer.Popup render={() => null}>Drawer</Drawer.Popup>;
+
+    await expect(
+      renderUpstream(() => (
+        <Drawer.Root open modal={false}>
+          <Drawer.Portal>
+            <Drawer.Viewport>{popup()}</Drawer.Viewport>
+          </Drawer.Portal>
+        </Drawer.Root>
+      )),
+    ).resolves.toBeDefined();
+  });
+
+  it.skipIf(isJSDOM)(
+    'includes border size in frontmost height CSS variable for nested drawers',
+    async () => {
+      await renderUpstream(() => (
+        <Drawer.Root open>
+          <Drawer.Portal>
+            <Drawer.Viewport>
+              <Drawer.Popup data-testid="parent-popup">
+                <Drawer.Root open>
+                  <Drawer.Portal>
+                    <Drawer.Viewport>
+                      <Drawer.Popup
+                        data-testid="child-popup"
+                        style={{
+                          height: '100px',
+                          'border-top': '2px solid transparent',
+                          'border-bottom': '2px solid transparent',
+                        }}
+                      >
+                        <div style={{ height: '10px' }}>Child drawer</div>
+                      </Drawer.Popup>
+                    </Drawer.Viewport>
+                  </Drawer.Portal>
+                </Drawer.Root>
+              </Drawer.Popup>
+            </Drawer.Viewport>
+          </Drawer.Portal>
+        </Drawer.Root>
+      ));
+
+      const parentPopup = screen.getByTestId('parent-popup');
+      const childPopup = screen.getByTestId('child-popup');
+
+      await waitFor(() => {
+        expect(parentPopup.style.getPropertyValue('--drawer-frontmost-height')).toBe(
+          `${childPopup.offsetHeight}px`,
+        );
+      });
+      expect(childPopup.offsetHeight).toBeGreaterThan(childPopup.scrollHeight);
+    },
+  );
+
+  it('clears parent nested drawer state as soon as a nested drawer closes', async () => {
+    await renderUpstream(() => (
+      <Drawer.Root open modal={false}>
+        <Drawer.Portal>
+          <Drawer.Viewport>
+            <Drawer.Popup data-testid="parent-popup">
+              <Drawer.Root modal={false}>
+                <Drawer.Trigger>Open nested drawer</Drawer.Trigger>
+                <Drawer.Portal keepMounted>
+                  <Drawer.Viewport>
+                    <Drawer.Popup data-testid="child-popup">
+                      <Drawer.Close>Close nested drawer</Drawer.Close>
+                    </Drawer.Popup>
+                  </Drawer.Viewport>
+                </Drawer.Portal>
+              </Drawer.Root>
+            </Drawer.Popup>
+          </Drawer.Viewport>
+        </Drawer.Portal>
+      </Drawer.Root>
+    ));
+
+    const parentPopup = screen.getByTestId('parent-popup');
+    const childPopup = screen.getByTestId('child-popup');
+
+    expect(parentPopup.style.getPropertyValue('--nested-drawers')).toBe('0');
+    expect(parentPopup).not.toHaveAttribute('data-nested-drawer-open');
+
+    await act(async () => {
+      screen.getByRole('button', { name: 'Open nested drawer' }).click();
+    });
+
+    await waitFor(() => {
+      expect(parentPopup.style.getPropertyValue('--nested-drawers')).toBe('1');
+    });
+    expect(parentPopup).toHaveAttribute('data-nested-drawer-open', '');
+
+    await act(async () => {
+      screen.getByRole('button', { name: 'Close nested drawer' }).click();
+    });
+
+    expect(childPopup).toBeInTheDocument();
+    expect(parentPopup.style.getPropertyValue('--nested-drawers')).toBe('0');
+    expect(parentPopup).not.toHaveAttribute('data-nested-drawer-open');
+  });
+
+  it.skipIf(isJSDOM)(
+    'clears parent nested drawer state when a nested drawer starts closing before unmount',
+    async () => {
+      globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
+
+      const style = `
+        @keyframes test-drawer-exit {
+          to {
+            opacity: 0;
+          }
+        }
+
+        .animation-test-child-popup[data-ending-style] {
+          animation: test-drawer-exit 100ms;
+        }
+      `;
+
+      try {
+        await renderUpstream(() => (
+          <div>
+            { }
+            <style innerHTML={style} />
+            <Drawer.Root open modal={false}>
+              <Drawer.Portal>
+                <Drawer.Viewport>
+                  <Drawer.Popup data-testid="parent-popup">
+                    <Drawer.Root defaultOpen modal={false}>
+                      <Drawer.Portal>
+                        <Drawer.Viewport>
+                          <Drawer.Popup
+                            className="animation-test-child-popup"
+                            data-testid="child-popup"
+                          >
+                            <Drawer.Close>Close nested drawer</Drawer.Close>
+                          </Drawer.Popup>
+                        </Drawer.Viewport>
+                      </Drawer.Portal>
+                    </Drawer.Root>
+                  </Drawer.Popup>
+                </Drawer.Viewport>
+              </Drawer.Portal>
+            </Drawer.Root>
+          </div>
+        ));
+
+        const parentPopup = screen.getByTestId('parent-popup');
+
+        await waitFor(() => {
+          expect(parentPopup.style.getPropertyValue('--nested-drawers')).toBe('1');
+        });
+        expect(parentPopup).toHaveAttribute('data-nested-drawer-open', '');
+
+        await act(async () => {
+          screen.getByRole('button', { name: 'Close nested drawer' }).click();
+        });
+
+        await waitFor(() => {
+          expect(screen.getByTestId('child-popup')).toHaveAttribute('data-ending-style');
+        });
+        expect(parentPopup.style.getPropertyValue('--nested-drawers')).toBe('0');
+        expect(parentPopup).not.toHaveAttribute('data-nested-drawer-open');
+
+        await waitFor(() => {
+          expect(screen.queryByTestId('child-popup')).toBeNull();
+        });
+      } finally {
+        globalThis.BASE_UI_ANIMATIONS_DISABLED = true;
+      }
+    },
+  );
 });

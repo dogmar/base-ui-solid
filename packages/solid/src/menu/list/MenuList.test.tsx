@@ -1,3 +1,4 @@
+import { createRenderer , act , describeConformance } from '#test-utils';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createSignal, flush } from 'solid-js';
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
@@ -201,5 +202,188 @@ describe('<Menu.List /> in a plain menu', () => {
     await waitFor(() => {
       expect(screen.getByRole('menuitem', { name: 'Delete' })).toHaveFocus();
     });
+  });
+
+  describeConformance(
+    (props) => <Menu.List {...props} />,
+    () => ({
+      refInstanceof: window.HTMLDivElement,
+      render: (node) =>
+        render(() => (
+          <Menu.Root open>
+            <Menu.Portal>
+              <Menu.Positioner>
+                <Menu.Popup>{node()}</Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+        )),
+    }),
+  );
+
+  const { render: renderUpstream } = createRenderer();
+  it('replays keys from an item that holds real focus and activates on Enter', async () => {
+    const onClick = vi.fn();
+    const { user } = await renderUpstream(() => (
+      <Menu.FilterProvider>
+        <Menu.Root defaultOpen>
+          <Menu.Trigger>Actions</Menu.Trigger>
+          <Menu.Portal>
+            <Menu.Positioner>
+              <Menu.Popup>
+                <Menu.Input aria-label="Filter actions" />
+                <Menu.List>
+                  <Menu.Item>Rename</Menu.Item>
+                  <Menu.Item onClick={onClick}>Delete</Menu.Item>
+                </Menu.List>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      </Menu.FilterProvider>
+    ));
+
+    const input = screen.getByRole('searchbox', { name: 'Filter actions' });
+    await waitFor(() => {
+      expect(input).toHaveFocus();
+    });
+    await user.keyboard('[ArrowDown]');
+    const rename = screen.getByRole('menuitem', { name: 'Rename' });
+    const del = screen.getByRole('menuitem', { name: 'Delete' });
+    expect(input).toHaveAttribute('aria-activedescendant', rename.id);
+
+    // A screen reader following `aria-activedescendant` moves real focus onto the item.
+    await act(async () => {
+      rename.focus();
+    });
+    await user.keyboard('[ArrowDown]');
+
+    await waitFor(() => {
+      expect(input).toHaveAttribute('aria-activedescendant', del.id);
+    });
+    expect(input).toHaveFocus();
+
+    await act(async () => {
+      del.focus();
+    });
+    await user.keyboard('[Enter]');
+
+    expect(onClick).toHaveBeenCalledTimes(1);
+    expect(input).toHaveValue('');
+  });
+
+  it('clears the highlight when focus returns to the input from an item', async () => {
+    const { user } = await renderUpstream(() => (
+      <Menu.FilterProvider>
+        <Menu.Root defaultOpen>
+          <Menu.Trigger>Actions</Menu.Trigger>
+          <Menu.Portal>
+            <Menu.Positioner>
+              <Menu.Popup>
+                <Menu.Input aria-label="Filter actions" />
+                <Menu.List>
+                  <Menu.Item>Rename</Menu.Item>
+                  <Menu.Item>Delete</Menu.Item>
+                </Menu.List>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      </Menu.FilterProvider>
+    ));
+
+    const input = screen.getByRole('searchbox', { name: 'Filter actions' });
+    await waitFor(() => {
+      expect(input).toHaveFocus();
+    });
+    await user.keyboard('[ArrowDown]');
+    const rename = screen.getByRole('menuitem', { name: 'Rename' });
+    expect(input).toHaveAttribute('aria-activedescendant', rename.id);
+
+    // A screen reader parks real focus on the item, then the user moves back to the input.
+    await act(async () => {
+      rename.focus();
+    });
+    await act(async () => {
+      input.focus();
+    });
+
+    expect(input).not.toHaveAttribute('aria-activedescendant');
+    expect(rename).not.toHaveAttribute('data-highlighted');
+  });
+
+  it('keeps the highlight when focus returns to the input with autoHighlight="always"', async () => {
+    await renderUpstream(() => (
+      <Menu.FilterProvider autoHighlight="always">
+        <Menu.Root defaultOpen>
+          <Menu.Trigger>Actions</Menu.Trigger>
+          <Menu.Portal>
+            <Menu.Positioner>
+              <Menu.Popup>
+                <Menu.Input aria-label="Filter actions" />
+                <Menu.List>
+                  <Menu.Item>Rename</Menu.Item>
+                  <Menu.Item>Delete</Menu.Item>
+                </Menu.List>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      </Menu.FilterProvider>
+    ));
+
+    const input = screen.getByRole('searchbox', { name: 'Filter actions' });
+    const rename = screen.getByRole('menuitem', { name: 'Rename' });
+    await waitFor(() => {
+      expect(input).toHaveAttribute('aria-activedescendant', rename.id);
+    });
+
+    await act(async () => {
+      rename.focus();
+    });
+    await act(async () => {
+      input.focus();
+    });
+
+    expect(input).toHaveAttribute('aria-activedescendant', rename.id);
+  });
+
+  it('keeps virtual focus on the input without making the list tabbable', async () => {
+    const { user } = await renderUpstream(() => (
+      <Menu.FilterProvider>
+        <Menu.Root open>
+          <Menu.Trigger>Fruit</Menu.Trigger>
+          <Menu.Portal>
+            <Menu.Positioner>
+              <Menu.Popup>
+                <Menu.Input aria-label="Filter fruit" />
+                <Menu.List data-testid="list">
+                  <Menu.Item>Apple</Menu.Item>
+                  <Menu.Item>Banana</Menu.Item>
+                </Menu.List>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      </Menu.FilterProvider>
+    ));
+
+    const input = screen.getByRole('searchbox', { name: 'Filter fruit' });
+    const list = screen.getByTestId('list');
+    const apple = screen.getByRole('menuitem', { name: 'Apple' });
+
+    await waitFor(() => {
+      expect(input).toHaveFocus();
+    });
+    expect(list).not.toHaveAttribute('aria-hidden');
+    expect(list).toHaveAttribute('tabindex', '-1');
+    expect(apple).toHaveAttribute('tabindex', '-1');
+    expect(apple).not.toHaveAttribute('aria-expanded');
+
+    await user.keyboard('[ArrowDown]');
+    await waitFor(() => {
+      expect(input).toHaveAttribute('aria-activedescendant', apple.id);
+    });
+    expect(input).toHaveFocus();
   });
 });

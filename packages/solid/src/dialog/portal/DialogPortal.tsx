@@ -36,7 +36,7 @@ export function DialogPortal(props: DialogPortal.Props): JSX.Element {
       <IsolatedFloatingPortalLite {...portalProps}>
         <Show when={shouldRender()}>
           <Show when={mounted() && modal() === true}>
-            <InternalBackdrop ref={store.context.internalBackdropRef} inert={!open()} />
+            <InternalBackdrop ref={(element) => { store.context.internalBackdropRef.current = element; }} inert={!open()} />
           </Show>
           {props.children}
         </Show>

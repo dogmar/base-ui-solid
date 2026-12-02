@@ -1,3 +1,4 @@
+import { describeConformance } from '#test-utils';
 import type { Mock } from 'vitest';
 import { describe, beforeEach, afterEach, it, expect } from 'vitest';
 import { Show, createSignal, flush } from 'solid-js';
@@ -233,4 +234,14 @@ describe('<Avatar.Fallback />', () => {
       expect(screen.getByTestId('fallback')).not.toBe(null);
     });
   });
+
+  describeConformance(
+    (props) => <Avatar.Fallback {...props} />,
+    () => ({
+      render: (node) => {
+        return render(() => <Avatar.Root>{node()}</Avatar.Root>);
+      },
+      refInstanceof: window.HTMLSpanElement,
+    }),
+  );
 });

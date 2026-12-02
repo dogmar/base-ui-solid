@@ -9,6 +9,10 @@ describe('getChipNavigationKeys', () => {
   it('returns right/left order for rtl', () => {
     expect(getChipNavigationKeys('rtl')).toEqual(['ArrowRight', 'ArrowLeft']);
   });
+
+  it('returns no index after removing the only chip', () => {
+    expect(getIndexAfterChipRemoval(0, 1)).toBe(undefined);
+  });
 });
 
 describe('getIndexAfterChipRemoval', () => {

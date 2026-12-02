@@ -1,3 +1,5 @@
+import { hiddenInputSizeTests } from '#test-utils';
+import { createRenderer , describeConformance } from '#test-utils';
 import { expect, vi, describe, it } from 'vitest';
 import { flush } from 'solid-js';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
@@ -175,7 +177,59 @@ describe('<Radio.Root />', () => {
       expect(screen.getByTestId('radio-b')).toHaveAttribute('aria-checked', 'true');
       expect(handleParentClick).toHaveBeenCalledTimes(0);
     });
-  });
+  
+
+    it.each([false, true])(
+      'propagates a single click event to ancestors per user click (nativeButton=%s)',
+      async (nativeButton) => {
+        const handleParentClick = vi.fn();
+        await renderUpstream(() => (
+          <RadioGroup>
+            <div onClick={handleParentClick}>
+              <Radio.Root
+                value="a"
+                nativeButton={nativeButton}
+                render={nativeButton ? 'button' : 'span'}
+                data-testid="radio"
+              />
+            </div>
+          </RadioGroup>
+        ));
+
+        fireEvent.click(screen.getByTestId('radio'));
+
+        expect(handleParentClick).toHaveBeenCalledTimes(1);
+        expect(screen.getByTestId('radio')).toHaveAttribute('aria-checked', 'true');
+      },
+    );
+  
+
+    it.each([false, true])(
+      'does not propagate to ancestors when stopPropagation() is called (nativeButton=%s)',
+      async (nativeButton) => {
+        const handleParentClick = vi.fn();
+        await renderUpstream(() => (
+          <RadioGroup>
+            <div onClick={handleParentClick}>
+              <Radio.Root
+                value="a"
+                nativeButton={nativeButton}
+                render={nativeButton ? 'button' : 'span'}
+                data-testid="radio"
+                onClick={(event: MouseEvent) => event.stopPropagation()}
+              />
+            </div>
+          </RadioGroup>
+        ));
+
+        fireEvent.click(screen.getByTestId('radio'));
+
+        expect(handleParentClick).toHaveBeenCalledTimes(0);
+        expect(screen.getByTestId('radio')).toHaveAttribute('aria-checked', 'true');
+      },
+    );
+  
+});
 
   describe('prop: disabled', () => {
     it('uses aria-disabled instead of HTML disabled', async () => {
@@ -320,4 +374,69 @@ describe('<Radio.Root />', () => {
       expect(input.style.height).toBe('1px');
     });
   });
+
+  describeConformance(
+    (props) => <Radio.Root value="" {...props} />,
+    () => ({
+      refInstanceof: window.HTMLSpanElement,
+      testRenderPropWith: 'span',
+      button: true,
+      render,
+    }),
+  );
+
+  const { render: renderUpstream } = createRenderer();
+  it('associates `id` with the native button when `nativeButton=true`', async () => {
+    await renderUpstream(() => (
+      <div>
+        <label data-testid="label" for="myRadio">
+          A
+        </label>
+
+        <RadioGroup defaultValue="b">
+          <Radio.Root value="a" id="myRadio" nativeButton render="button" data-testid="a" />
+          <Radio.Root value="b" data-testid="b" />
+        </RadioGroup>
+      </div>
+    ));
+
+    const radioA = screen.getByTestId('a');
+    expect(radioA).toHaveAttribute('id', 'myRadio');
+
+    const hiddenInput = radioA.nextElementSibling as HTMLInputElement | null;
+    expect(hiddenInput?.tagName).toBe('INPUT');
+    expect(hiddenInput).not.toHaveAttribute('id', 'myRadio');
+
+    expect(radioA).toHaveAttribute('aria-checked', 'false');
+    fireEvent.click(screen.getByTestId('label'));
+    expect(radioA).toHaveAttribute('aria-checked', 'true');
+  });
+
+  it("prefers a render element's `aria-label` over an associated label", async () => {
+    await renderUpstream(() => (
+      <RadioGroup>
+        <label>
+          <Radio.Root value="a" render="span" aria-label="Apple" />
+          Apple
+        </label>
+      </RadioGroup>
+    ));
+
+    const radio = screen.getByRole('radio');
+    expect(radio).not.toHaveAttribute('aria-labelledby');
+    expect(radio).toHaveAccessibleName('Apple');
+  });
+
+  
+
+  
 });
+
+hiddenInputSizeTests({
+    render: createRenderer().render,
+    createComponent: (props) => (
+      <RadioGroup {...props}>
+        <Radio.Root value="a" />
+      </RadioGroup>
+    ),
+  });

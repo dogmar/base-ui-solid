@@ -1,3 +1,4 @@
+import { IsolateChildren } from '../../../solid-utils/isolateChildren';
 import { createEffect, createRenderEffect, createSignal, omit, Show } from 'solid-js';
 import type { Accessor } from 'solid-js';
 import { isServer, Portal } from '@solidjs/web';
@@ -320,7 +321,7 @@ export function FloatingPortal(componentProps: FloatingPortal.Props<any>): JSX.E
   return (
     <>
       {portalSubtree}
-      <PortalContext value={portalContextValue}>
+      <PortalContext value={portalContextValue}><IsolateChildren>
         <Show when={shouldRenderGuards() && portalNode()}>
           {(node) => (
             <FocusGuard
@@ -347,7 +348,7 @@ export function FloatingPortal(componentProps: FloatingPortal.Props<any>): JSX.E
           />
         </Show>
         <Show when={portalNode()}>
-          {(node) => <Portal mount={node()}>{componentProps.children}</Portal>}
+          {(node) => <Portal mount={node()}><IsolateChildren>{componentProps.children}</IsolateChildren></Portal>}
         </Show>
         <Show when={shouldRenderGuards() && portalNode()}>
           {(node) => (
@@ -371,7 +372,7 @@ export function FloatingPortal(componentProps: FloatingPortal.Props<any>): JSX.E
             />
           )}
         </Show>
-      </PortalContext>
+      </IsolateChildren></PortalContext>
     </>
   );
 }

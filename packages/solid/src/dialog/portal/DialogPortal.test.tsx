@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flush } from 'solid-js';
 import { render, screen } from '@solidjs/testing-library';
-import { isJSDOM } from '#test-utils';
+import { describeConformance, isJSDOM } from '#test-utils';
 import { Dialog } from '..';
 
 async function settle() {
@@ -54,4 +54,14 @@ describe.skipIf(!isJSDOM)('<Dialog.Portal />', () => {
 
     expect(screen.queryByTestId('popup')).toBeNull();
   });
+
+  describeConformance(
+    (props) => <Dialog.Portal {...props} />,
+    () => ({
+      refInstanceof: window.HTMLDivElement,
+      render(node) {
+        return render(() => <Dialog.Root open>{node()}</Dialog.Root>);
+      },
+    }),
+  );
 });

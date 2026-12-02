@@ -1,7 +1,7 @@
+import { createRenderer , isJSDOM } from '#test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flush } from 'solid-js';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
-import { isJSDOM } from '#test-utils';
 import { NavigationMenu } from '..';
 
 async function settle() {
@@ -165,5 +165,57 @@ describe.skipIf(!isJSDOM)('<NavigationMenu.Content />', () => {
 
     expect(screen.getByTestId('content-1')).toHaveAttribute('hidden');
     expect(viewport.contains(screen.getByTestId('content-1'))).toBe(true);
+  });
+
+  const { render: renderUpstream } = createRenderer();
+  it('keeps the content mounted (hidden) post-hydration when keepMounted is true', async () => {
+    await renderUpstream(() => (
+      <NavigationMenu.Root>
+        <NavigationMenu.List>
+          <NavigationMenu.Item>
+            <NavigationMenu.Trigger>Item 1</NavigationMenu.Trigger>
+            <NavigationMenu.Content keepMounted data-testid="content-1">
+              <NavigationMenu.Link href="#link-1">Link 1</NavigationMenu.Link>
+            </NavigationMenu.Content>
+          </NavigationMenu.Item>
+        </NavigationMenu.List>
+        <NavigationMenu.Portal>
+          <NavigationMenu.Positioner>
+            <NavigationMenu.Popup>
+              <NavigationMenu.Viewport />
+            </NavigationMenu.Popup>
+          </NavigationMenu.Positioner>
+        </NavigationMenu.Portal>
+      </NavigationMenu.Root>
+    ));
+
+    const contents = screen.queryAllByTestId('content-1');
+    expect(contents.length).toBe(1);
+    expect(contents[0]).toHaveAttribute('hidden');
+  });
+
+  it('does not keep the content mounted post-hydration when keepMounted is false', async () => {
+    await renderUpstream(() => (
+      <NavigationMenu.Root>
+        <NavigationMenu.List>
+          <NavigationMenu.Item>
+            <NavigationMenu.Trigger>Item 1</NavigationMenu.Trigger>
+            <NavigationMenu.Content data-testid="content-1">
+              <NavigationMenu.Link href="#link-1">Link 1</NavigationMenu.Link>
+            </NavigationMenu.Content>
+          </NavigationMenu.Item>
+        </NavigationMenu.List>
+        <NavigationMenu.Portal>
+          <NavigationMenu.Positioner>
+            <NavigationMenu.Popup>
+              <NavigationMenu.Viewport />
+            </NavigationMenu.Popup>
+          </NavigationMenu.Positioner>
+        </NavigationMenu.Portal>
+      </NavigationMenu.Root>
+    ));
+
+    const contents = screen.queryAllByTestId('content-1');
+    expect(contents.length).toBe(0);
   });
 });

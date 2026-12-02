@@ -1,3 +1,4 @@
+import { describeConformance } from '#test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from '@solidjs/testing-library';
 import { Toast } from '..';
@@ -27,4 +28,20 @@ describe('<Toast.Arrow />', () => {
       errorSpy.mockRestore();
     }
   });
+
+  describeConformance(
+    (props) => <Toast.Arrow {...props} />,
+    () => ({
+      refInstanceof: window.Element,
+      render(node) {
+        return render(() => (
+          <Toast.Provider>
+            <Toast.Positioner toast={{ id: 'test', title: 'Toast title' }}>
+              {node()}
+            </Toast.Positioner>
+          </Toast.Provider>
+        ));
+      },
+    }),
+  );
 });

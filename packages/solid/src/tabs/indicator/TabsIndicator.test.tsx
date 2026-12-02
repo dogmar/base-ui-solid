@@ -1,3 +1,4 @@
+import { createRenderer , isJSDOM , describeConformance } from '#test-utils';
 import { expect, describe, it } from 'vitest';
 import { flush } from 'solid-js';
 import { render, screen } from '@solidjs/testing-library';
@@ -94,5 +95,40 @@ describe('<Tabs.Indicator />', () => {
     const indicator = screen.getByTestId('indicator');
     expect(indicator).toHaveAttribute('data-orientation', 'vertical');
     expect(indicator).toHaveAttribute('data-activation-direction', 'none');
+  });
+
+  describeConformance(
+    (props) => <Tabs.Indicator {...props} />,
+    () => ({
+      render: (node) => {
+        return render(() => (
+          <Tabs.Root defaultValue={1}>
+            <Tabs.List>
+              <Tabs.Tab value={1} />
+              {node()}
+            </Tabs.List>
+          </Tabs.Root>
+        ));
+      },
+      refInstanceof: window.HTMLSpanElement,
+      testRenderPropWith: 'div',
+    }),
+  );
+
+  const { render: renderUpstream } = createRenderer();
+  describe.skipIf(isJSDOM)('browser behavior', () => {
+    describe('rendering', () => {
+      it('should not render when no tab is active', async () => {
+        await renderUpstream(() => (
+          <Tabs.Root value={null}>
+            <Tabs.List>
+              <Tabs.Indicator data-testid="bubble" />
+            </Tabs.List>
+          </Tabs.Root>
+        ));
+
+        expect(screen.queryByTestId('bubble')).toBe(null);
+      });
+    });
   });
 });

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSignal, flush } from 'solid-js';
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
-import { isJSDOM } from '#test-utils';
+import { describeConformance, isJSDOM } from '#test-utils';
 import { Tooltip } from '..';
 import type { TooltipRoot } from '../root/TooltipRoot';
 
@@ -214,4 +214,14 @@ describe.skipIf(!isJSDOM)('<Tooltip.Trigger />', () => {
       expect(onOpenChange).not.toHaveBeenCalled();
     });
   });
+
+  describeConformance(
+    (props) => <Tooltip.Trigger {...props} />,
+    () => ({
+      refInstanceof: window.HTMLButtonElement,
+      render(node) {
+        return render(() => <Tooltip.Root>{node()}</Tooltip.Root>);
+      },
+    }),
+  );
 });

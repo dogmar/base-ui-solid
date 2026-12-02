@@ -1,7 +1,7 @@
+import { createRenderer , describeConformance, isJSDOM } from '#test-utils';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { flush } from 'solid-js';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
-import { isJSDOM } from '#test-utils';
 import { PreviewCard } from '..';
 
 async function settle() {
@@ -56,5 +56,66 @@ describe.skipIf(!isJSDOM)('<PreviewCard.Popup />', () => {
 
     expect(popup).toHaveAttribute('data-closed');
     expect(popup).not.toHaveAttribute('data-open');
+  });
+
+  describeConformance(
+    (props) => <PreviewCard.Popup {...props} />,
+    () => ({
+      refInstanceof: window.HTMLDivElement,
+      render(node) {
+        return render(() => (
+          <PreviewCard.Root open>
+            <PreviewCard.Portal>
+              <PreviewCard.Positioner>{node()}</PreviewCard.Positioner>
+            </PreviewCard.Portal>
+          </PreviewCard.Root>
+        ));
+      },
+    }),
+  );
+
+  const { render: renderUpstream } = createRenderer();
+  it('throws a descriptive error when rendered outside <PreviewCard.Root>', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    try {
+      await expect(renderUpstream(() => <PreviewCard.Popup />)).rejects.toThrow(
+        'Base UI: PreviewCardRootContext is missing. PreviewCard parts must be placed within <PreviewCard.Root>.',
+      );
+    } finally {
+      errorSpy.mockRestore();
+    }
+  });
+
+  it('throws a descriptive error when rendered outside <PreviewCard.Positioner>', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    try {
+      await expect(
+        renderUpstream(() => (
+          <PreviewCard.Root open>
+            <PreviewCard.Popup />
+          </PreviewCard.Root>
+        )),
+      ).rejects.toThrow(
+        'Base UI: PreviewCardPositionerContext is missing. PreviewCardPositioner parts must be placed within <PreviewCard.Positioner>.',
+      );
+    } finally {
+      errorSpy.mockRestore();
+    }
+  });
+
+  it('should render the children', async () => {
+    await renderUpstream(() => (
+      <PreviewCard.Root open>
+        <PreviewCard.Portal>
+          <PreviewCard.Positioner>
+            <PreviewCard.Popup>Content</PreviewCard.Popup>
+          </PreviewCard.Positioner>
+        </PreviewCard.Portal>
+      </PreviewCard.Root>
+    ));
+
+    expect(screen.getByText('Content')).not.toBe(null);
   });
 });

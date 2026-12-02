@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { flush } from 'solid-js';
 import { render, screen } from '@solidjs/testing-library';
-import { isJSDOM } from '#test-utils';
+import { describeConformance, isJSDOM } from '#test-utils';
 import { Tooltip } from '..';
 
 async function settle() {
@@ -42,4 +42,22 @@ describe.skipIf(!isJSDOM)('<Tooltip.Arrow />', () => {
     expect(arrow).toHaveAttribute('data-side', 'bottom');
     expect(arrow).toHaveAttribute('data-open');
   });
+
+  describeConformance(
+    (props) => <Tooltip.Arrow {...props} />,
+    () => ({
+      refInstanceof: window.Element,
+      render(node) {
+        return render(() => (
+          <Tooltip.Root open>
+            <Tooltip.Portal>
+              <Tooltip.Positioner>
+                <Tooltip.Popup>{node()}</Tooltip.Popup>
+              </Tooltip.Positioner>
+            </Tooltip.Portal>
+          </Tooltip.Root>
+        ));
+      },
+    }),
+  );
 });

@@ -1,3 +1,4 @@
+import { describeConformance } from '#test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSignal, flush, Show } from 'solid-js';
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
@@ -623,4 +624,14 @@ describe('<ContextMenu.Trigger />', () => {
     expect(screen.queryByTestId('outer-menu')).not.toBe(null);
     expect(screen.queryByTestId('inner-menu')).toBe(null);
   });
+
+  describeConformance(
+    (props) => <ContextMenu.Trigger {...props} />,
+    () => ({
+      refInstanceof: window.HTMLDivElement,
+      render(node) {
+        return render(() => <ContextMenu.Root>{node()}</ContextMenu.Root>);
+      },
+    }),
+  );
 });

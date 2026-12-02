@@ -1,7 +1,7 @@
+import { createRenderer , describeConformance, isJSDOM } from '#test-utils';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { flush } from 'solid-js';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
-import { isJSDOM } from '#test-utils';
 import { Dialog } from '..';
 
 async function settle() {
@@ -99,5 +99,47 @@ describe.skipIf(!isJSDOM)('<Dialog.Backdrop />', () => {
 
       expect(screen.getByTestId('nested-backdrop')).toBeInTheDocument();
     });
+  
+
+    it('always renders by default when not nested', async () => {
+      await renderUpstream(() => (
+        <Dialog.Root open>
+          <Dialog.Backdrop data-testid="backdrop" />
+          <Dialog.Portal>
+            <Dialog.Popup>Content</Dialog.Popup>
+          </Dialog.Portal>
+        </Dialog.Root>
+      ));
+
+      expect(screen.getByTestId('backdrop')).not.toBe(null);
+    });
+  
+});
+
+  describeConformance(
+    (props) => <Dialog.Backdrop {...props} />,
+    () => ({
+      refInstanceof: window.HTMLDivElement,
+      render: (node) => {
+        return render(() => (
+          <Dialog.Root open modal={false}>
+            {node()}
+          </Dialog.Root>
+        ));
+      },
+    }),
+  );
+
+  const { render: renderUpstream } = createRenderer();
+  it('has role="presentation"', async () => {
+    await renderUpstream(() => (
+      <Dialog.Root open>
+        <Dialog.Backdrop data-testid="backdrop" />
+      </Dialog.Root>
+    ));
+
+    expect(screen.getByTestId('backdrop')).toHaveAttribute('role', 'presentation');
   });
+
+  
 });

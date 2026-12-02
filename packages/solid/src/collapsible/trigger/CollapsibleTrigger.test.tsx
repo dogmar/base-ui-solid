@@ -1,3 +1,4 @@
+import { describeConformance } from '#test-utils';
 import { describe, it, expect } from 'vitest';
 import { flush } from 'solid-js';
 import { render, screen } from '@solidjs/testing-library';
@@ -119,4 +120,14 @@ describe('<Collapsible.Trigger />', () => {
     expect(trigger.tagName).toBe('SPAN');
     expect(trigger).toHaveAttribute('tabindex', '0');
   });
+
+  describeConformance(
+    (props) => <Collapsible.Trigger {...props} />,
+    () => ({
+      refInstanceof: window.HTMLButtonElement,
+      testRenderPropWith: 'button',
+      button: true,
+      render: (node) => render(() => <Collapsible.Root>{node()}</Collapsible.Root>),
+    }),
+  );
 });

@@ -1,3 +1,4 @@
+import { describeConformance } from '#test-utils';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { flush } from 'solid-js';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
@@ -57,4 +58,14 @@ describe('<Select.Icon />', () => {
 
     expect(icon).toHaveAttribute('data-popup-open', '');
   });
+
+  describeConformance(
+    (props) => <Select.Icon {...props} />,
+    () => ({
+      refInstanceof: window.HTMLSpanElement,
+      render(node) {
+        return render(() => <Select.Root open>{node()}</Select.Root>);
+      },
+    }),
+  );
 });

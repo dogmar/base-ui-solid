@@ -1,3 +1,4 @@
+import { createRenderer , describeConformance } from '#test-utils';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { flush } from 'solid-js';
 import { render, screen } from '@solidjs/testing-library';
@@ -60,5 +61,19 @@ describe('<Menu.Group />', () => {
     await flushMicrotasks();
 
     expect(screen.getByTestId('group')).not.toHaveAttribute('aria-labelledby');
+  });
+
+  describeConformance(
+    (props) => <Menu.Group {...props} />,
+    () => ({
+      render,
+      refInstanceof: window.HTMLDivElement,
+    }),
+  );
+
+  const { render: renderUpstream } = createRenderer();
+  it('renders a div with the `group` role', async () => {
+    await renderUpstream(() => <Menu.Group />);
+    expect(screen.getByRole('group')).toBeVisible();
   });
 });

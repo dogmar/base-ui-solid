@@ -221,9 +221,9 @@ describe('useCheckboxGroupParent', () => {
     });
   });
 
-  it.each([false, true].map((nativeButton) => ({ nativeButton })))(
-    'keeps a rendered child id in aria-controls (nativeButton=$nativeButton)',
-    async ({ nativeButton }) => {
+  it.each([false, true])(
+    'keeps a rendered child id in aria-controls (nativeButton=%s)',
+    async (nativeButton) => {
       render(() => (
         <CheckboxGroup allValues={['a']}>
           <Checkbox.Root

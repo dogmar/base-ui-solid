@@ -1,3 +1,5 @@
+import { hiddenInputSizeTests } from '#test-utils';
+import { createRenderer , describeConformance } from '#test-utils';
 import { describe, it, expect } from 'vitest';
 import { createSignal, flush, Show } from 'solid-js';
 import { render, screen, fireEvent, waitFor } from '@solidjs/testing-library';
@@ -64,7 +66,7 @@ describe('<Switch.Root />', () => {
       expect(switchElement).toHaveAttribute('aria-checked', 'false');
     });
 
-    it.each(['Enter', 'Space'].map((key) => ({ key })))(
+    it.each([{ key: 'Enter' }, { key: 'Space' }])(
       'can be activated with $key key',
       async ({ key }) => {
         render(() => <Switch.Root />);
@@ -80,7 +82,25 @@ describe('<Switch.Root />', () => {
         expect(switchEl).toHaveAttribute('aria-checked', 'true');
       },
     );
-  });
+  
+
+    it('tolerates imperative interaction in its ref callback before the hidden input mounts', async () => {
+      await renderUpstream(() => (
+        <Switch.Root
+          ref={(element) => {
+            if (element) {
+              element.focus();
+              element.blur();
+              element.click();
+            }
+          }}
+        />
+      ));
+
+      expect(screen.getByRole('switch')).toHaveAttribute('aria-checked', 'false');
+    });
+  
+});
 
   describe('extra props', () => {
     it('should override the built-in attributes', () => {
@@ -326,7 +346,48 @@ describe('<Switch.Root />', () => {
       expect(handleParentClick).toHaveBeenCalledTimes(0);
       expect(screen.getByRole('switch')).toHaveAttribute('aria-checked', 'true');
     });
-  });
+  
+
+    it.each([false, true])(
+      'propagates a single click event to ancestors per user click (nativeButton=%s)',
+      async (nativeButton) => {
+        const handleParentClick = vi.fn();
+        await renderUpstream(() => (
+          <div onClick={handleParentClick}>
+            <Switch.Root nativeButton={nativeButton} render={nativeButton ? 'button' : 'span'} />
+          </div>
+        ));
+
+        fireEvent.click(screen.getByRole('switch'));
+
+        expect(handleParentClick).toHaveBeenCalledTimes(1);
+        expect(screen.getByRole('switch')).toHaveAttribute('aria-checked', 'true');
+      },
+    );
+  
+
+    it.each([false, true])(
+      'does not propagate to ancestors when stopPropagation() is called (nativeButton=%s)',
+      async (nativeButton) => {
+        const handleParentClick = vi.fn();
+        await renderUpstream(() => (
+          <div onClick={handleParentClick}>
+            <Switch.Root
+              nativeButton={nativeButton}
+              render={nativeButton ? 'button' : 'span'}
+              onClick={(event: MouseEvent) => event.stopPropagation()}
+            />
+          </div>
+        ));
+
+        fireEvent.click(screen.getByRole('switch'));
+
+        expect(handleParentClick).toHaveBeenCalledTimes(0);
+        expect(screen.getByRole('switch')).toHaveAttribute('aria-checked', 'true');
+      },
+    );
+  
+});
 
   describe('prop: disabled', () => {
     it('uses aria-disabled instead of HTML disabled', () => {
@@ -1200,4 +1261,26 @@ describe('<Switch.Root />', () => {
     flush();
     expect(switchEl).toHaveAttribute('aria-checked', 'true');
   });
+
+  describeConformance(
+    (props) => <Switch.Root {...props} />,
+    () => ({
+      refInstanceof: window.HTMLSpanElement,
+      testRenderPropWith: 'span',
+      button: true,
+      render,
+    }),
+  );
+
+  const { render: renderUpstream } = createRenderer();
+  
+
+  
+
+  
 });
+
+hiddenInputSizeTests({
+    render: createRenderer().render,
+    createComponent: (props) => <Switch.Root {...props} />,
+  });

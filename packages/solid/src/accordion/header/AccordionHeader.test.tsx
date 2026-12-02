@@ -1,3 +1,4 @@
+import { describeConformance } from '#test-utils';
 import { describe, it, expect } from 'vitest';
 import { flush } from 'solid-js';
 import { render, screen } from '@solidjs/testing-library';
@@ -30,4 +31,17 @@ describe('<Accordion.Header />', () => {
     expect(header.tagName).toBe('H3');
     expect(header).toHaveAttribute('data-open');
   });
+
+  describeConformance(
+    (props) => <Accordion.Header {...props} />,
+    () => ({
+      render: (node) =>
+        render(() => (
+          <Accordion.Root>
+            <Accordion.Item>{node()}</Accordion.Item>
+          </Accordion.Root>
+        )),
+      refInstanceof: window.HTMLHeadingElement,
+    }),
+  );
 });

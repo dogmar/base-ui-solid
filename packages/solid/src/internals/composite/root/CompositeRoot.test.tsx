@@ -1,3 +1,4 @@
+import { createRenderer , act } from '#test-utils';
 import { expect, vi, describe, it } from 'vitest';
 import { createSignal, flush, Show } from 'solid-js';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
@@ -418,7 +419,52 @@ describe('Composite', () => {
         expect(item3).toHaveFocus();
       });
     });
-  });
+  
+
+    it('keeps native input behavior when the composed path starts inside a retargeted host', async () => {
+      await renderUpstream(() => (
+        <CompositeRoot orientation="horizontal">
+          <CompositeItem data-testid="1">1</CompositeItem>
+          <div data-testid="host" />
+          <CompositeItem data-testid="2">2</CompositeItem>
+        </CompositeRoot>
+      ));
+
+      const item1 = screen.getByTestId('1');
+      const item2 = screen.getByTestId('2');
+      const host = screen.getByTestId('host');
+      const input = document.createElement('input');
+      host.attachShadow({ mode: 'open' }).append(input);
+
+      input.type = 'text';
+      input.value = 'abcd';
+      input.setSelectionRange(2, 2);
+
+      fireEvent.focusIn(input, { bubbles: true, composed: true });
+
+      // Focusing a native input within a composite selects the whole value so
+      // the first arrow key returns control to the textbox before moving focus.
+      expect(input.selectionStart).toBe(0);
+      expect(input.selectionEnd).toBe(4);
+
+      act(() => item1.focus());
+
+      input.setSelectionRange(1, 1);
+
+      const keyDownEvent = new KeyboardEvent('keydown', {
+        key: 'ArrowRight',
+        bubbles: true,
+        composed: true,
+        cancelable: true,
+      });
+      fireEvent(input, keyDownEvent);
+      await flushMicrotasks();
+
+      expect(item1).toHaveFocus();
+      expect(item2).not.toHaveFocus();
+    });
+  
+});
 
   describe('grid', () => {
     it('prevents default for grid navigation outside the configured orientation', async () => {
@@ -1211,4 +1257,7 @@ describe('Composite', () => {
       expect(item3).toHaveFocus();
     });
   });
+
+  const { render: renderUpstream } = createRenderer();
+  
 });

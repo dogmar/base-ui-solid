@@ -1,3 +1,4 @@
+import { describeConformance } from '#test-utils';
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@solidjs/testing-library';
 import { Meter } from '..';
@@ -24,4 +25,14 @@ describe('<Meter.Track />', () => {
     ));
     expect(screen.getByTestId('track').tagName).toBe('SPAN');
   });
+
+  describeConformance(
+    (props) => <Meter.Track {...props} />,
+    () => ({
+      render: (node) => {
+        return render(() => <Meter.Root value={30}>{node()}</Meter.Root>);
+      },
+      refInstanceof: window.HTMLDivElement,
+    }),
+  );
 });

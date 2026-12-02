@@ -1,3 +1,4 @@
+import { describeConformance } from '#test-utils';
 import { expect, describe, it } from 'vitest';
 import { createSignal, flush, Show } from 'solid-js';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
@@ -253,4 +254,12 @@ describe('<Tabs.List />', () => {
 
     expect(screen.getByRole('tablist')).toHaveAccessibleName('complex name');
   });
+
+  describeConformance(
+    (props) => <Tabs.List {...props} />,
+    () => ({
+      render: (node) => render(() => <Tabs.Root>{node()}</Tabs.Root>),
+      refInstanceof: window.HTMLDivElement,
+    }),
+  );
 });

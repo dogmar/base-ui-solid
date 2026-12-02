@@ -103,7 +103,14 @@ export function FieldControl(componentProps: FieldControl.Props): JSX.Element {
     return currentValue == null ? undefined : String(currentValue);
   };
 
-  const getValueFromInput = () => validation.inputRef.current?.value;
+  const getValueFromInput = () => {
+    const input = validation.inputRef.current;
+    if (input) {
+      return input.value;
+    }
+    const defaultValue = componentProps.defaultValue;
+    return defaultValue == null ? undefined : String(defaultValue);
+  };
 
   useRegisterFieldControl(
     validation.inputRef,

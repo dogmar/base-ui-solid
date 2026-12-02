@@ -1,3 +1,4 @@
+import { createRenderer , describeConformance } from '#test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSignal, flush } from 'solid-js';
 import type { JSX } from '@solidjs/web';
@@ -123,5 +124,19 @@ describe('<Menu.RadioGroup />', () => {
     await flushMicrotasks();
 
     expect(screen.getByTestId('indicator-a')).toHaveAttribute('data-checked');
+  });
+
+  describeConformance(
+    (props) => <Menu.RadioGroup {...props} />,
+    () => ({
+      render,
+      refInstanceof: window.HTMLDivElement,
+    }),
+  );
+
+  const { render: renderUpstream } = createRenderer();
+  it('renders a div with the `group` role', async () => {
+    await renderUpstream(() => <Menu.RadioGroup />);
+    expect(screen.getByRole('group')).toBeVisible();
   });
 });

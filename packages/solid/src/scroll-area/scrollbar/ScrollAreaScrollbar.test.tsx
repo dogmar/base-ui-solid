@@ -1,3 +1,4 @@
+import { createRenderer , isJSDOM , describeConformance } from '#test-utils';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { flush } from 'solid-js';
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
@@ -200,7 +201,52 @@ describe('<ScrollArea.Scrollbar />', () => {
 
       expect(scrollbar).not.toHaveAttribute('data-hovering');
     });
-  });
+  
+
+    it('adds [data-hovering] when the pointer target differs from the composed path', async () => {
+      await renderUpstream(() => (
+        <ScrollArea.Root data-testid="root" style={{ width: '200px', height: '200px' }}>
+          <ScrollArea.Viewport data-testid="viewport" style={{ width: '100%', height: '100%' }}>
+            <div style={{ width: '1000px', height: '1000px' }} />
+          </ScrollArea.Viewport>
+          <ScrollArea.Scrollbar orientation="vertical" data-testid="vertical" keepMounted />
+        </ScrollArea.Root>
+      ));
+
+      const viewport = screen.getByTestId('viewport');
+      const verticalScrollbar = screen.getByTestId('vertical');
+
+      // Real browser runs can start with the viewport already hovered because
+      // ScrollAreaViewport syncs `:hover` on mount.
+      fireEvent.pointerLeave(screen.getByTestId('root'), { pointerType: 'mouse' });
+      expect(verticalScrollbar).not.toHaveAttribute('data-hovering');
+
+      const PointerEventCtor = window.PointerEvent ?? window.Event;
+      const event = new PointerEventCtor('pointerenter', {
+        bubbles: true,
+      });
+
+      Object.defineProperties(event, {
+        composedPath: {
+          configurable: true,
+          value: () => [document.body, viewport],
+        },
+        pointerType: {
+          configurable: true,
+          value: 'mouse',
+        },
+      });
+
+      fireEvent(viewport, event);
+
+      expect(verticalScrollbar).toHaveAttribute('data-hovering', '');
+
+      fireEvent.pointerLeave(screen.getByTestId('root'), { pointerType: 'mouse' });
+
+      expect(verticalScrollbar).not.toHaveAttribute('data-hovering');
+    });
+  
+});
 
   describe('track pointer down', () => {
     it('ignores non-primary pointer presses', () => {
@@ -706,5 +752,103 @@ describe('<ScrollArea.Scrollbar />', () => {
 
       expect(scrollbar).not.toHaveAttribute('data-scrolling');
     });
+  
+
+    it.skipIf(isJSDOM)('registers after the horizontal scrollbar becomes visible', async () => {
+      await renderUpstream(() => (
+        <DirectionProvider direction="rtl">
+          <ScrollArea.Root style={{ width: '200px', height: '200px', direction: 'rtl' }}>
+            <ScrollArea.Viewport data-testid="viewport" style={{ width: '100%', height: '100%' }}>
+              <div style={{ width: '1000px', height: '200px' }} />
+            </ScrollArea.Viewport>
+            <ScrollArea.Scrollbar orientation="horizontal" data-testid="horizontal">
+              <ScrollArea.Thumb />
+            </ScrollArea.Scrollbar>
+          </ScrollArea.Root>
+        </DirectionProvider>
+      ));
+
+      const viewport = screen.getByTestId('viewport') as HTMLDivElement;
+      const horizontalScrollbar = await screen.findByTestId('horizontal');
+
+      await waitFor(() => expect(horizontalScrollbar).toHaveAttribute('data-has-overflow-x'));
+
+      fireEvent.wheel(horizontalScrollbar, { deltaX: -50 });
+
+      expect(viewport.scrollLeft).toBe(-50);
+    });
+  
+});
+
+  describeConformance(
+    (props) => <ScrollArea.Scrollbar keepMounted {...props} />,
+    () => ({
+      refInstanceof: window.HTMLDivElement,
+      render(node) {
+        return render(() => <ScrollArea.Root>{node()}</ScrollArea.Root>);
+      },
+    }),
+  );
+
+  const { render: renderUpstream } = createRenderer();
+  
+
+  describe.skipIf(isJSDOM)('browser behavior', () => {
+    describe('scroll snap on track press', () => {
+      it('does not snap the initial jump-to-click position', async () => {
+        await renderUpstream(() => (
+          <ScrollArea.Root style={{ width: '400px', height: '200px' }}>
+            <ScrollArea.Viewport
+              data-testid="viewport"
+              style={{ width: '100%', height: '100%', 'scroll-snap-type': 'x mandatory' }}
+            >
+              <div style={{ display: 'flex' }}>
+                {Array.from({ length: 10 }, () => (
+                  <div
+                    style={{
+                      'flex-shrink': 0,
+                      width: '200px',
+                      height: '100px',
+                      'scroll-snap-align': 'start',
+                    }}
+                  />
+                ))}
+              </div>
+            </ScrollArea.Viewport>
+            <ScrollArea.Scrollbar orientation="horizontal" data-testid="scrollbar" keepMounted>
+              <ScrollArea.Thumb data-testid="thumb" />
+            </ScrollArea.Scrollbar>
+          </ScrollArea.Root>
+        ));
+
+        const viewport = screen.getByTestId('viewport') as HTMLDivElement;
+        const scrollbar = screen.getByTestId('scrollbar');
+        const thumb = screen.getByTestId('thumb');
+        await waitFor(() => expect(thumb.offsetWidth).toBeGreaterThan(0));
+
+        // Aim mid-way between the 800 and 1000 snap points (200px items).
+        const targetScroll = 900;
+        const maxScroll = viewport.scrollWidth - viewport.clientWidth;
+        const maxThumbOffset = scrollbar.offsetWidth - thumb.offsetWidth;
+        const rect = scrollbar.getBoundingClientRect();
+        const clickX =
+          rect.left + (targetScroll / maxScroll) * maxThumbOffset + thumb.offsetWidth / 2;
+
+        fireEvent.pointerDown(scrollbar, {
+          button: 0,
+          clientX: clickX,
+          clientY: rect.top + rect.height / 2,
+          pointerId: 1,
+        });
+
+        expect(Math.abs(viewport.scrollLeft - targetScroll)).toBeLessThanOrEqual(1);
+
+        // Releasing restores snapping, which re-snaps to the nearest snap point.
+        fireEvent.pointerUp(scrollbar, { pointerId: 1 });
+        await waitFor(() => expect(viewport.scrollLeft % 200).toBe(0));
+      });
+    });
   });
+
+  
 });

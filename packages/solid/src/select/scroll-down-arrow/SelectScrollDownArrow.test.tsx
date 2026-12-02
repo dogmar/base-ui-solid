@@ -1,3 +1,4 @@
+import { describeConformance } from '#test-utils';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { flush } from 'solid-js';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
@@ -63,4 +64,18 @@ describe('<Select.ScrollDownArrow />', () => {
     expect(arrow).toHaveAttribute('data-direction', 'down');
     expect(arrow).toHaveAttribute('aria-hidden', 'true');
   });
+
+  describeConformance(
+    (props) => <Select.ScrollDownArrow keepMounted {...props} />,
+    () => ({
+      refInstanceof: window.HTMLDivElement,
+      render(node) {
+        return render(() => (
+          <Select.Root open>
+            <Select.Positioner>{node()}</Select.Positioner>
+          </Select.Root>
+        ));
+      },
+    }),
+  );
 });

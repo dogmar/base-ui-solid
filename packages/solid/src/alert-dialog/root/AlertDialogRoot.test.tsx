@@ -1,7 +1,8 @@
+import { dialogRootSharedTests } from '#test-utils';
+import { createRenderer , isJSDOM } from '#test-utils';
+import { waitFor , fireEvent, render, screen } from '@solidjs/testing-library';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSignal, flush } from 'solid-js';
-import { fireEvent, render, screen } from '@solidjs/testing-library';
-import { isJSDOM } from '#test-utils';
 import { AlertDialog } from '..';
 import { REASONS } from '../../internals/reasons';
 
@@ -153,4 +154,154 @@ describe.skipIf(!isJSDOM)('<AlertDialog.Root />', () => {
 
     expect(screen.getByTestId('popup')).toBeInTheDocument();
   });
+
+  const { render: renderUpstream } = createRenderer();
+  it('ARIA attributes', async () => {
+    await renderUpstream(() => (
+      <AlertDialog.Root open>
+        <AlertDialog.Trigger />
+        <AlertDialog.Portal>
+          <AlertDialog.Backdrop />
+          <AlertDialog.Popup>
+            <AlertDialog.Title>title text</AlertDialog.Title>
+            <AlertDialog.Description>description text</AlertDialog.Description>
+          </AlertDialog.Popup>
+        </AlertDialog.Portal>
+      </AlertDialog.Root>
+    ));
+
+    const popup = screen.queryByRole('alertdialog');
+    expect(popup).not.toBe(null);
+
+    expect(screen.getByText('title text').getAttribute('id')).toBe(
+      popup?.getAttribute('aria-labelledby'),
+    );
+    expect(screen.getByText('description text').getAttribute('id')).toBe(
+      popup?.getAttribute('aria-describedby'),
+    );
+  });
+
+  it('synchronizes trigger ARIA attributes when initially open with a handle', async () => {
+    const handle = AlertDialog.createHandle();
+
+    await renderUpstream(() => (
+      <AlertDialog.Root handle={handle} defaultOpen defaultTriggerId="trigger">
+        <AlertDialog.Trigger id="trigger">Open</AlertDialog.Trigger>
+        <AlertDialog.Portal>
+          <AlertDialog.Popup>Dialog</AlertDialog.Popup>
+        </AlertDialog.Portal>
+      </AlertDialog.Root>
+    ));
+
+    const trigger = screen.getByText('Open');
+    const popup = screen.getByRole('alertdialog');
+
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    expect(trigger.getAttribute('aria-controls')).toBe(popup.getAttribute('id'));
+  });
+
+  it('does not re-render inactive detached triggers when the popup opens and closes', async () => {
+    const handle = AlertDialog.createHandle();
+    const bystander = { renders: 0 };
+
+    const { user } = await renderUpstream(() => (
+      <div>
+        <AlertDialog.Trigger handle={handle} id="trigger-1">
+          Trigger 1
+        </AlertDialog.Trigger>
+        <AlertDialog.Trigger
+          handle={handle}
+          id="trigger-2"
+          render={(props) => {
+            bystander.renders += 1;
+            return <button {...props} />;
+          }}
+        >
+          Trigger 2
+        </AlertDialog.Trigger>
+        <AlertDialog.Root handle={handle}>
+          <AlertDialog.Portal>
+            <AlertDialog.Popup data-testid="popup">
+              <AlertDialog.Close>Close</AlertDialog.Close>
+            </AlertDialog.Popup>
+          </AlertDialog.Portal>
+        </AlertDialog.Root>
+      </div>
+    ));
+
+    const trigger = screen.getByRole('button', { name: 'Trigger 1' });
+
+    async function openAndClose() {
+      await user.click(trigger);
+      expect(await screen.findByTestId('popup')).not.toBe(null);
+      expect(trigger).toHaveAttribute('aria-expanded', 'true');
+      await user.click(screen.getByRole('button', { name: 'Close' }));
+      await waitFor(() => {
+        expect(screen.queryByTestId('popup')).toBe(null);
+      });
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    }
+
+    bystander.renders = 0;
+    await openAndClose();
+    await openAndClose();
+    expect(bystander.renders).toBe(0);
+  });
+
+  it('renders a viewport', async () => {
+    await renderUpstream(() => (
+      <AlertDialog.Root open>
+        <AlertDialog.Portal>
+          <AlertDialog.Viewport data-testid="viewport">
+            <AlertDialog.Popup>Dialog</AlertDialog.Popup>
+          </AlertDialog.Viewport>
+        </AlertDialog.Portal>
+      </AlertDialog.Root>
+    ));
+
+    expect(screen.getByTestId('viewport')).toContain(screen.getByRole('alertdialog'));
+  });
+
+  describe('prop: onOpenChange', () => {
+    it('does not close when the backdrop is clicked', async () => {
+      const handleOpenChange = vi.fn();
+
+      const { user } = await renderUpstream(() => (
+        <AlertDialog.Root defaultOpen onOpenChange={handleOpenChange}>
+          <AlertDialog.Trigger>Open</AlertDialog.Trigger>
+          <AlertDialog.Portal>
+            <AlertDialog.Popup>
+              <AlertDialog.Close>Close</AlertDialog.Close>
+            </AlertDialog.Popup>
+          </AlertDialog.Portal>
+        </AlertDialog.Root>
+      ));
+
+      await user.click(screen.getByRole('presentation', { hidden: true }));
+
+      expect(handleOpenChange.mock.calls.length).toBe(0);
+      expect(screen.queryByRole('alertdialog')).not.toBe(null);
+    });
+  });
+
+  describe.skipIf(isJSDOM)('browser behavior', () => {
+    describe('modality', () => {
+      it('makes other interactive elements on the page inert when a modal dialog is open', async () => {
+        await renderUpstream(() => (
+          <AlertDialog.Root defaultOpen>
+            <AlertDialog.Trigger>Open Dialog</AlertDialog.Trigger>
+            <AlertDialog.Portal>
+              <AlertDialog.Popup>
+                <AlertDialog.Close>Close Dialog</AlertDialog.Close>
+              </AlertDialog.Popup>
+            </AlertDialog.Portal>
+          </AlertDialog.Root>
+        ));
+
+        expect(screen.getByRole('presentation', { hidden: true })).not.toBe(null);
+      });
+    });
+  });
 });
+
+dialogRootSharedTests({ parts: AlertDialog, popupRole: 'alertdialog', render: createRenderer().render });

@@ -1,3 +1,4 @@
+import { createRenderer , isJSDOM , describeConformance } from '#test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSignal, flush } from 'solid-js';
 import { render, screen, waitFor } from '@solidjs/testing-library';
@@ -149,4 +150,198 @@ describe('<Menu.Positioner />', () => {
     expect(onSubmenuOpenChange.mock.calls[0][0]).toBe(false);
     expect(onSubmenuOpenChange.mock.calls[0][1].reason).toBe(REASONS.imperativeAction);
   });
+
+  describeConformance(
+    (props) => <Menu.Positioner {...props} />,
+    () => ({
+      render: (node) => {
+        return render(() => (
+          <Menu.Root open>
+            <Menu.Portal>{node()}</Menu.Portal>
+          </Menu.Root>
+        ));
+      },
+      refInstanceof: window.HTMLDivElement,
+    }),
+  );
+
+  const { render: renderUpstream } = createRenderer();
+  it('throws when rendered outside Menu.Portal', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    try {
+      await expect(
+        renderUpstream(() => (
+          <Menu.Root open>
+            <Menu.Positioner />
+          </Menu.Root>
+        )),
+      ).rejects.toThrow('Base UI: <Menu.Portal> is missing.');
+    } finally {
+      errorSpy.mockRestore();
+    }
+  });
+
+  describe.skipIf(isJSDOM)('browser behavior', () => {
+    describe('prop: anchor', () => {
+      it('should be placed at the specified position', async () => {
+        const boundingRect = {
+          x: 200,
+          y: 100,
+          top: 100,
+          left: 200,
+          bottom: 100,
+          right: 200,
+          height: 0,
+          width: 0,
+          toJSON: () => {},
+        };
+
+        const virtualElement = { getBoundingClientRect: () => boundingRect };
+
+        await renderUpstream(() => (
+          <Menu.Root open>
+            <Menu.Portal>
+              <Menu.Positioner
+                side="bottom"
+                align="start"
+                anchor={virtualElement}
+                arrowPadding={0}
+                data-testid="positioner"
+              >
+                <Menu.Popup>
+                  <Menu.Item>1</Menu.Item>
+                  <Menu.Item>2</Menu.Item>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+        ));
+
+        const positioner = screen.getByTestId('positioner');
+        expect(positioner.style.getPropertyValue('transform')).toBe(`translate(200px, 100px)`);
+      });
+    
+
+      it('should accept a non-memoized function as an anchor', async () => {
+        function TestComponent() {
+          return (
+            <div style={{ margin: '50px' }}>
+              <Menu.Root open>
+                <Menu.Portal>
+                  <Menu.Positioner
+                    side="bottom"
+                    align="start"
+                    anchor={() => null}
+                    arrowPadding={0}
+                    data-testid="positioner"
+                  >
+                    <Menu.Popup>
+                      <Menu.Item>1</Menu.Item>
+                      <Menu.Item>2</Menu.Item>
+                    </Menu.Popup>
+                  </Menu.Positioner>
+                </Menu.Portal>
+              </Menu.Root>
+            </div>
+          );
+        }
+
+        await renderUpstream(() => <TestComponent />);
+
+        expect(screen.getByTestId('positioner')).toBeInTheDocument();
+        expect(screen.getAllByRole('menuitem')).toHaveLength(2);
+      });
+    
+});
+  
+
+    
+  
+
+    describe('prop: keepMounted', () => {
+      it('when keepMounted=true, should keep the content mounted when closed', async () => {
+        const { userEvent: user } = await import('vitest/browser');
+
+        await renderUpstream(() => (
+          <Menu.Root modal={false}>
+            <Menu.Trigger>Toggle</Menu.Trigger>
+            <Menu.Portal keepMounted>
+              <Menu.Positioner>
+                <Menu.Popup>
+                  <Menu.Item>1</Menu.Item>
+                  <Menu.Item>2</Menu.Item>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+        ));
+
+        const trigger = screen.getByRole('button', { name: 'Toggle' });
+
+        expect(screen.queryByRole('menu', { hidden: true })).not.toBe(null);
+        expect(screen.queryByRole('menu', { hidden: true })).toBeInaccessible();
+
+        await user.click(trigger, { delay: 20 });
+        await waitFor(() => {
+          expect(screen.queryByRole('menu', { hidden: false })).not.toBe(null);
+        });
+        expect(screen.queryByRole('menu', { hidden: false })).not.toBeInaccessible();
+
+        await user.click(trigger, { delay: 20 });
+        await waitFor(() => {
+          expect(screen.queryByRole('menu', { hidden: true })).not.toBe(null);
+        });
+        await waitFor(() => {
+          expect(screen.queryByRole('menu', { hidden: true })).toBeInaccessible();
+        });
+      });
+    
+
+      it('when keepMounted=false, should unmount the content when closed', async () => {
+        const { userEvent: user } = await import('vitest/browser');
+
+        await renderUpstream(() => (
+          <Menu.Root modal={false}>
+            <Menu.Trigger>Toggle</Menu.Trigger>
+            <Menu.Portal keepMounted={false}>
+              <Menu.Positioner>
+                <Menu.Popup>
+                  <Menu.Item>1</Menu.Item>
+                  <Menu.Item>2</Menu.Item>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+        ));
+
+        const trigger = screen.getByRole('button', { name: 'Toggle' });
+
+        expect(screen.queryByRole('menu', { hidden: true })).toBe(null);
+
+        await user.click(trigger, { delay: 20 });
+        await flushMicrotasks();
+        await waitFor(() => {
+          expect(screen.queryByRole('menu', { hidden: false })).not.toBe(null);
+        });
+        expect(screen.queryByRole('menu', { hidden: false })).not.toBeInaccessible();
+
+        await user.click(trigger, { delay: 20 });
+        await waitFor(() => {
+          expect(screen.queryByRole('menu', { hidden: true })).toBe(null);
+        });
+      });
+    
+});
+  
+
+    
+  
+});
+
+  
+
+  
+
+  
 });

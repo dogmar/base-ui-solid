@@ -1,3 +1,4 @@
+import { describeConformance } from '#test-utils';
 import { expect, describe, it } from 'vitest';
 import { flush } from 'solid-js';
 import { render, screen } from '@solidjs/testing-library';
@@ -30,4 +31,14 @@ describe('<Slider.Track />', () => {
     expect(track.style.position).toBe('relative');
     expect(track).toHaveAttribute('data-orientation', 'horizontal');
   });
+
+  describeConformance(
+    (props) => <Slider.Track {...props} />,
+    () => ({
+      render: (node) => {
+        return render(() => <Slider.Root>{node()}</Slider.Root>);
+      },
+      refInstanceof: window.HTMLDivElement,
+    }),
+  );
 });

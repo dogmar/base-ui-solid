@@ -1,3 +1,4 @@
+import { createRenderer , describeConformance } from '#test-utils';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { flush } from 'solid-js';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
@@ -70,4 +71,103 @@ describe('<Select.GroupLabel />', () => {
     expect(screen.getByTestId('group-label').id).toBe('fruits-label');
     expect(screen.getByTestId('group')).toHaveAttribute('aria-labelledby', 'fruits-label');
   });
+
+  describeConformance(
+    (props) => <Select.GroupLabel {...props} />,
+    () => ({
+      refInstanceof: window.HTMLDivElement,
+      render(node) {
+        return render(() => (
+          <Select.Root open>
+            <Select.Group>{node()}</Select.Group>
+          </Select.Root>
+        ));
+      },
+    }),
+  );
+
+  const { render: renderUpstream } = createRenderer();
+  it('is hidden from the accessibility tree by default', async () => {
+    await renderUpstream(() => (
+      <Select.Root open>
+        <Select.Group>
+          <Select.GroupLabel>Fruits</Select.GroupLabel>
+        </Select.Group>
+      </Select.Root>
+    ));
+
+    expect(screen.getByText('Fruits')).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  it('allows overriding aria-hidden', async () => {
+    await renderUpstream(() => (
+      <Select.Root open>
+        <Select.Group>
+          <Select.GroupLabel aria-hidden={undefined}>Fruits</Select.GroupLabel>
+        </Select.Group>
+      </Select.Root>
+    ));
+
+    expect(screen.getByText('Fruits')).not.toHaveAttribute('aria-hidden');
+  });
+
+  it('throws a descriptive error when rendered outside <Select.Group>', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    try {
+      await expect(
+        renderUpstream(() => (
+          <Select.Root open>
+            <Select.GroupLabel />
+          </Select.Root>
+        )),
+      ).rejects.toThrow(
+        'Base UI: SelectGroupContext is missing. SelectGroup parts must be placed within <Select.Group>.',
+      );
+    } finally {
+      errorSpy.mockRestore();
+    }
+  });
+
+  describe('prop: render', () => {
+    it('labels the group with the id of the render element', async () => {
+      await renderUpstream(() => (
+        <Select.Root open>
+          <Select.Group>
+            <Select.GroupLabel render="div" id="custom">
+              Fruits
+            </Select.GroupLabel>
+          </Select.Group>
+        </Select.Root>
+      ));
+
+      expect(screen.getByText('Fruits')).toHaveAttribute('id', 'custom');
+      expect(screen.getByRole('group')).toHaveAttribute('aria-labelledby', 'custom');
+    });
+  
+
+    // Deliberately skipped: the same-named upstream test is in ../../../../react/src/select/group-label/SelectGroupLabel.test.tsx.
+    // React inspects render={<tag id={undefined} />} to suppress its generated id.
+    // Solid accepts tag names/functions, and undefined on the component requests the default id.
+    // Keep this case for upstream comparisons. Revisit if Solid adds an explicit way to suppress
+    // generated ids; a render callback must forward the supplied id and is not equivalent.
+    // eslint-disable-next-line vitest/no-disabled-tests -- Deliberate React-only case; see the explanation above.
+    it.skip('does not reference a missing id when the render element removes it', async () => {
+      await renderUpstream(() => (
+        <Select.Root open>
+          <Select.Group>
+            <Select.GroupLabel render="div" id={undefined}>
+              Fruits
+            </Select.GroupLabel>
+          </Select.Group>
+        </Select.Root>
+      ));
+
+      expect(screen.getByText('Fruits')).not.toHaveAttribute('id');
+      expect(screen.getByRole('group')).not.toHaveAttribute('aria-labelledby');
+    });
+  
+});
+
+  
 });

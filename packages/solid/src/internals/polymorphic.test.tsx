@@ -73,3 +73,11 @@ export function TypedAliasUsage() {
     <Drawer.Trigger<number> payload="wrong" />,
   ];
 }
+
+export function TypedConditionalTagUsage(nativeButton: boolean) {
+  return (
+    <Toolbar.Button render={nativeButton ? 'button' : 'span'} nativeButton={nativeButton} disabled>
+      Save
+    </Toolbar.Button>
+  );
+}

@@ -1,9 +1,9 @@
+import { createRenderer , act , flushMicrotasks , isJSDOM } from '#test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSignal, flush } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
-import { isJSDOM } from '#test-utils';
 import { Popover } from '..';
 import type { PopoverRoot } from './PopoverRoot';
 import type { PopoverTrigger } from '../trigger/PopoverTrigger';
@@ -693,6 +693,208 @@ describe.skipIf(!isJSDOM)('<Popover.Root />', () => {
       expect(screen.getByTestId('popup').textContent).toBe('b');
     });
   });
+
+  const { render: renderUpstream } = createRenderer();
+  describe('when using $name', () => {
+    describe('nested popup interactions', () => {
+      it('keeps the parent popover open when press starts in nested popover and ends outside', async () => {
+        function Test() {
+          return (
+            <div>
+              <button type="button" data-testid="outside">
+                Outside
+              </button>
+
+              <Popover.Root defaultOpen>
+                <Popover.Trigger>Parent</Popover.Trigger>
+                <Popover.Portal>
+                  <Popover.Positioner>
+                    <Popover.Popup data-testid="parent-popup">
+                      <Popover.Root>
+                        <Popover.Trigger>Child</Popover.Trigger>
+                        <Popover.Portal>
+                          <Popover.Positioner>
+                            <Popover.Popup data-testid="child-popup">Child content</Popover.Popup>
+                          </Popover.Positioner>
+                        </Popover.Portal>
+                      </Popover.Root>
+                    </Popover.Popup>
+                  </Popover.Positioner>
+                </Popover.Portal>
+              </Popover.Root>
+            </div>
+          );
+        }
+
+        await renderUpstream(() => <Test />);
+
+        expect(screen.queryByTestId('parent-popup')).not.toBe(null);
+
+        const childTrigger = screen.getByRole('button', { name: 'Child' });
+
+        fireEvent.click(childTrigger);
+
+        const childPopup = await screen.findByTestId('child-popup');
+        const outside = screen.getByTestId('outside');
+
+        fireEvent.pointerDown(childPopup, { pointerType: 'mouse', button: 0 });
+        fireEvent.click(outside);
+
+        await waitFor(() => {
+          expect(screen.queryByTestId('parent-popup')).not.toBe(null);
+        });
+        expect(screen.queryByTestId('child-popup')).not.toBe(null);
+      });
+    });
+  });
+
+  describe('hover open after a dismissal', () => {
+    it('renders the open popup without the dismissal instant type', async () => {
+      const renders: { open: boolean; instant: string | undefined }[] = [];
+
+      const { user } = await renderUpstream(() => (
+        <Popover.Root>
+          <Popover.Trigger openOnHover delay={0}>
+            Trigger
+          </Popover.Trigger>
+          <Popover.Portal keepMounted>
+            <Popover.Positioner>
+              <Popover.Popup
+                data-testid="popup"
+                className={(state) => {
+                  renders.push({ open: state.open, instant: state.instant });
+                  return undefined;
+                }}
+              >
+                Content
+              </Popover.Popup>
+            </Popover.Positioner>
+          </Popover.Portal>
+        </Popover.Root>
+      ));
+      const trigger = screen.getByRole('button', { name: 'Trigger' });
+
+      await user.click(trigger);
+      await waitFor(() => {
+        expect(screen.getByTestId('popup')).toHaveAttribute('data-open');
+      });
+      await user.keyboard('[Escape]');
+      await waitFor(() => {
+        expect(screen.getByTestId('popup')).not.toHaveAttribute('data-open');
+      });
+      expect(screen.getByTestId('popup')).toHaveAttribute('data-instant', 'dismiss');
+      await user.unhover(trigger);
+      renders.length = 0;
+
+      fireEvent.pointerEnter(trigger, { pointerType: 'mouse' });
+      fireEvent.mouseEnter(trigger);
+      fireEvent.mouseMove(trigger);
+      await waitFor(() => {
+        expect(screen.getByTestId('popup')).toHaveAttribute('data-open');
+      });
+
+      expect(renders.find((entry) => entry.open)).toEqual({ open: true, instant: undefined });
+    });
+  });
+
+  describe('popup tree membership', () => {
+    it('keeps a hover-opened popover open when the pointer leaves it for an open popover nested in it', async () => {
+      await renderUpstream(() => (
+        <Popover.Root>
+          <Popover.Trigger openOnHover delay={0} closeDelay={0}>
+            Parent
+          </Popover.Trigger>
+          <Popover.Portal>
+            <Popover.Positioner data-testid="parent-positioner">
+              <Popover.Popup data-testid="parent">
+                <Popover.Root>
+                  <Popover.Trigger openOnHover delay={0} closeDelay={0}>
+                    Child
+                  </Popover.Trigger>
+                  <Popover.Portal>
+                    <Popover.Positioner data-testid="child-positioner">
+                      <Popover.Popup data-testid="child">Child</Popover.Popup>
+                    </Popover.Positioner>
+                  </Popover.Portal>
+                </Popover.Root>
+              </Popover.Popup>
+            </Popover.Positioner>
+          </Popover.Portal>
+        </Popover.Root>
+      ));
+
+      const trigger = screen.getByRole('button', { name: 'Parent' });
+      fireEvent.mouseEnter(trigger);
+      fireEvent.mouseMove(trigger);
+      const positioner = screen.getByTestId('parent-positioner');
+      fireEvent.mouseLeave(trigger, { relatedTarget: positioner });
+      fireEvent.mouseEnter(positioner);
+      const childTrigger = screen.getByRole('button', { name: 'Child' });
+      fireEvent.mouseEnter(childTrigger);
+      fireEvent.mouseMove(childTrigger);
+      await screen.findByTestId('child');
+      await waitFor(() => { expect(screen.getByTestId('parent')).toBeVisible(); });
+
+      const childPositioner = screen.getByTestId('child-positioner');
+      fireEvent.mouseLeave(childTrigger, { relatedTarget: childPositioner });
+      fireEvent.mouseLeave(positioner, { relatedTarget: childPositioner });
+      fireEvent.mouseEnter(childPositioner);
+      await flushMicrotasks();
+
+      await waitFor(() => { expect(screen.getByTestId('parent')).toBeVisible(); });
+      await waitFor(() => { expect(screen.getByTestId('child')).toBeVisible(); });
+    });
+  
+
+    it('closes only a kept-mounted nested popover on Escape from the parent while it is open, then the parent', async () => {
+      const { user } = await renderUpstream(() => (
+        <Popover.Root>
+          <Popover.Trigger>Parent</Popover.Trigger>
+          <Popover.Portal>
+            <Popover.Positioner>
+              <Popover.Popup data-testid="parent">
+                <button type="button">Inside parent</button>
+                <Popover.Root>
+                  <Popover.Trigger>Child</Popover.Trigger>
+                  <Popover.Portal keepMounted>
+                    <Popover.Positioner>
+                      <Popover.Popup data-testid="child">Child</Popover.Popup>
+                    </Popover.Positioner>
+                  </Popover.Portal>
+                </Popover.Root>
+              </Popover.Popup>
+            </Popover.Positioner>
+          </Popover.Portal>
+        </Popover.Root>
+      ));
+
+      await user.click(screen.getByRole('button', { name: 'Parent' }));
+      await screen.findByTestId('parent');
+      expect(screen.getByTestId('child')).not.toBeVisible();
+
+      await user.click(screen.getByRole('button', { name: 'Child' }));
+      await waitFor(() => {
+        expect(screen.getByTestId('child')).toBeVisible();
+      });
+      const insideParent = screen.getByRole('button', { name: 'Inside parent' });
+      await act(async () => insideParent.focus());
+      expect(screen.getByTestId('child')).toBeVisible();
+
+      await user.keyboard('{Escape}');
+      await waitFor(() => {
+        expect(screen.getByTestId('child')).not.toBeVisible();
+      });
+      expect(screen.getByTestId('parent')).toBeVisible();
+
+      await user.keyboard('{Escape}');
+      await waitFor(() => {
+        expect(screen.queryByTestId('parent')).toBe(null);
+      });
+    });
+  
+});
+
+  
 });
 
 describe.skipIf(!isJSDOM)('<Popover.Root /> with real timers', () => {

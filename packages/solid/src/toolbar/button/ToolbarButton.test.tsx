@@ -1,3 +1,4 @@
+import { isJSDOM , createRenderer , describeConformance } from '#test-utils';
 import { expect, vi, describe, it } from 'vitest';
 import { flush } from 'solid-js';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
@@ -142,5 +143,131 @@ describe('<Toolbar.Button />', () => {
       expect(button).toHaveAttribute('data-disabled');
       expect(button).toHaveAttribute('aria-disabled', 'true');
     });
-  });
+  
+
+    it.skipIf(isJSDOM)('allows hover handlers while blocking activation', async () => {
+      const handleClick = vi.fn();
+      const handleMouseMove = vi.fn();
+
+      const { user } = await renderUpstream(() => (
+        <Toolbar.Root>
+          <Toolbar.Button disabled onClick={handleClick} onMouseMove={handleMouseMove} />
+        </Toolbar.Root>
+      ));
+
+      const button = screen.getByRole('button');
+
+      expect(button).not.toHaveAttribute('disabled');
+      expect(button).toHaveAttribute('data-disabled');
+      expect(button).toHaveAttribute('aria-disabled', 'true');
+
+      await user.hover(button);
+
+      expect(handleMouseMove).toHaveBeenCalled();
+
+      await user.click(button);
+
+      expect(handleClick).toHaveBeenCalledTimes(0);
+    });
+  
+});
+
+  describeConformance(
+    (props) => <Toolbar.Button {...props} />,
+    () => ({
+      refInstanceof: window.HTMLButtonElement,
+      testRenderPropWith: 'button',
+      button: true,
+      render: (node) => {
+        return render(() => <Toolbar.Root>{node()}</Toolbar.Root>);
+      },
+    }),
+  );
+
+  const { render: renderUpstream } = createRenderer();
+  describe('prop: nativeButton', () => {
+    it('custom element: dispatches real clicks from Space keyboard activation', async () => {
+      const handleClick = vi.fn();
+      const handleRenderClick = vi.fn();
+      const handleCaptureClick = vi.fn();
+      const handleAncestorClick = vi.fn();
+
+      const { user } = await renderUpstream(() => (
+        <div onClick={handleAncestorClick}>
+          <Toolbar.Root>
+            <Toolbar.Button
+              nativeButton={false}
+              render="span"
+              ref={(element) =>
+                element?.addEventListener('click', handleCaptureClick, { capture: true })
+              }
+              onClick={(event) => {
+                handleRenderClick(event);
+                handleClick(event);
+              }}
+            >
+              Save
+            </Toolbar.Button>
+          </Toolbar.Root>
+        </div>
+      ));
+
+      const button = screen.getByRole('button', { name: 'Save' });
+
+      await user.keyboard('[Tab]');
+      expect(button).toHaveFocus();
+
+      await user.keyboard('[Space]');
+
+      expect(handleCaptureClick).toHaveBeenCalledTimes(1);
+      expect(handleRenderClick).toHaveBeenCalledTimes(1);
+      expect(handleClick).toHaveBeenCalledTimes(1);
+      expect(handleAncestorClick).toHaveBeenCalledTimes(1);
+    });
+  
+
+    it('custom element: dispatches real clicks from Enter keyboard activation', async () => {
+      const handleClick = vi.fn();
+      const handleRenderClick = vi.fn();
+      const handleCaptureClick = vi.fn();
+      const handleAncestorClick = vi.fn();
+
+      const { user } = await renderUpstream(() => (
+        <div onClick={handleAncestorClick}>
+          <Toolbar.Root>
+            <Toolbar.Button
+              nativeButton={false}
+              render="span"
+              ref={(element) =>
+                element?.addEventListener('click', handleCaptureClick, { capture: true })
+              }
+              onClick={(event) => {
+                handleRenderClick(event);
+                handleClick(event);
+              }}
+            >
+              Save
+            </Toolbar.Button>
+          </Toolbar.Root>
+        </div>
+      ));
+
+      const button = screen.getByRole('button', { name: 'Save' });
+
+      await user.keyboard('[Tab]');
+      expect(button).toHaveFocus();
+
+      await user.keyboard('[Enter]');
+
+      expect(handleCaptureClick).toHaveBeenCalledTimes(1);
+      expect(handleRenderClick).toHaveBeenCalledTimes(1);
+      expect(handleClick).toHaveBeenCalledTimes(1);
+      expect(handleAncestorClick).toHaveBeenCalledTimes(1);
+    });
+  
+});
+
+  
+
+  
 });

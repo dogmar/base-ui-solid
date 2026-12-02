@@ -1,7 +1,8 @@
+import { isJSDOM , createRenderer , act , describeConformance } from '#test-utils';
+import { waitFor , fireEvent, render, screen } from '@solidjs/testing-library';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { flush } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import { fireEvent, render, screen } from '@solidjs/testing-library';
 import { Menu } from '..';
 
 async function flushMicrotasks() {
@@ -131,4 +132,283 @@ describe('<Menu.Trigger />', () => {
     expect(trigger.previousElementSibling).toHaveAttribute('data-base-ui-focus-guard');
     expect(trigger).toHaveFocus();
   });
+
+  describeConformance(
+    (props) => <Menu.Trigger {...props} />,
+    () => ({
+      refInstanceof: window.HTMLButtonElement,
+      testRenderPropWith: 'button',
+      button: true,
+      render: (node) => {
+        return render(() => <Menu.Root open>{node()}</Menu.Root>);
+      },
+    }),
+  );
+
+  const { render: renderUpstream } = createRenderer();
+  it('throws without Menu.Root or a handle', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    try {
+      await expect(renderUpstream(() => <Menu.Trigger />)).rejects.toThrow(
+        'Base UI: <Menu.Trigger> must be either used within a <Menu.Root> component or provided with a handle.',
+      );
+    } finally {
+      errorSpy.mockRestore();
+    }
+  });
+
+  describe('prop: disabled', () => {
+    it('should render a disabled button', async () => {
+      await renderUpstream(() => (
+        <Menu.Root>
+          <Menu.Trigger disabled />
+        </Menu.Root>
+      ));
+
+      const button = screen.getByRole('button');
+      expect(button).toHaveProperty('disabled', true);
+    });
+  
+
+    it('should not open the menu when clicked', async () => {
+      const { user } = await renderUpstream(() => (
+        <Menu.Root>
+          <Menu.Trigger disabled />
+          <Menu.Portal>
+            <Menu.Positioner>
+              <Menu.Popup />
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      ));
+
+      const button = screen.getByRole('button');
+      await user.click(button);
+
+      expect(screen.queryByRole('menu', { hidden: false })).toBe(null);
+    });
+  
+});
+
+  
+
+  it('removes the hover mouseup listener when unmounted before mouseup', async () => {
+    const addEventListenerSpy = vi.spyOn(document, 'addEventListener');
+    const removeEventListenerSpy = vi.spyOn(document, 'removeEventListener');
+
+    try {
+      const { user, unmount } = await renderUpstream(() => (
+        <Menu.Root>
+          <Menu.Trigger delay={0} openOnHover>
+            Open
+          </Menu.Trigger>
+          <Menu.Portal>
+            <Menu.Positioner>
+              <Menu.Popup />
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      ));
+
+      const trigger = screen.getByRole('button', { name: 'Open' });
+      addEventListenerSpy.mockClear();
+      await user.hover(trigger);
+      await screen.findByRole('menu', { hidden: false });
+
+      const mouseUpListener = addEventListenerSpy.mock.calls.find(
+        (call) => call[0] === 'mouseup' && typeof call[2] === 'object' && call[2]?.once,
+      )?.[1];
+      expect(mouseUpListener).toBeTypeOf('function');
+
+      unmount();
+      expect(removeEventListenerSpy).toHaveBeenCalledWith('mouseup', mouseUpListener);
+    } finally {
+      addEventListenerSpy.mockRestore();
+      removeEventListenerSpy.mockRestore();
+    }
+  });
+
+  it.each([
+    { name: 'stays open when the mouseup lands inside the popup', insidePopup: true },
+    { name: 'closes when the mouseup lands outside the popup', insidePopup: false },
+  ])('a hover-opened menu in a shadow root $name', async ({ insidePopup }) => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    const shadowRoot = host.attachShadow({ mode: 'open' });
+
+    try {
+      const { user } = await renderUpstream(() => (
+        <Menu.Root>
+          <Menu.Trigger delay={0} openOnHover>
+            Open
+          </Menu.Trigger>
+          <Menu.Portal container={shadowRoot}>
+            <Menu.Positioner>
+              <Menu.Popup />
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      ));
+
+      const trigger = screen.getByRole('button', { name: 'Open' });
+      await user.hover(trigger);
+      await waitFor(() => {
+        expect(trigger).toHaveAttribute('aria-expanded', 'true');
+      });
+
+      const popup = shadowRoot.querySelector('[role="menu"]');
+      expect(popup).not.toBe(null);
+
+      fireEvent.mouseUp(insidePopup ? popup! : document.body, { clientX: 500, clientY: 500 });
+      await flushMicrotasks();
+
+      expect(trigger).toHaveAttribute('aria-expanded', String(insidePopup));
+    } finally {
+      host.remove();
+    }
+  });
+
+  describe('keyboard navigation', () => {
+    const cases = [
+      { buttonType: 'native', key: 'ArrowUp' },
+      { buttonType: 'native', key: 'ArrowDown' },
+      { buttonType: 'non-native', key: 'ArrowUp' },
+      { buttonType: 'non-native', key: 'ArrowDown' },
+      { buttonType: 'non-native', key: 'Enter' },
+      { buttonType: 'non-native', key: 'Space' },
+    ] as const;
+    it.each(cases)(
+      'opens the menu when pressing $key on a $buttonType button',
+      async ({ buttonType, key }) => {
+        const { user } = await renderUpstream(() => (
+          <Menu.Root>
+            {buttonType === 'native' ? (
+              <Menu.Trigger>Open</Menu.Trigger>
+            ) : (
+              <Menu.Trigger render="span" nativeButton={false}>
+                Open
+              </Menu.Trigger>
+            )}
+            <Menu.Portal>
+              <Menu.Positioner>
+                <Menu.Popup>
+                  <Menu.Item>1</Menu.Item>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+        ));
+
+        const button = screen.getByRole('button', { name: 'Open' });
+        expect(button.tagName).toBe(buttonType === 'native' ? 'BUTTON' : 'SPAN');
+        await act(async () => {
+          button.focus();
+        });
+
+        await user.keyboard(`[${key}]`);
+
+        expect(screen.getByRole('menu', { hidden: false })).toBeInTheDocument();
+      },
+    );
+  });
+
+  describe('style hooks', () => {
+    it('should have the data-popup-open and data-pressed attributes when open', async () => {
+      await renderUpstream(() => (
+        <Menu.Root>
+          <Menu.Trigger />
+        </Menu.Root>
+      ));
+
+      const trigger = screen.getByRole('button');
+
+      await act(async () => {
+        trigger.click();
+      });
+
+      expect(trigger).toHaveAttribute('data-popup-open');
+      expect(trigger).toHaveAttribute('data-pressed');
+    });
+  });
+
+  it.skipIf(isJSDOM)(
+    'keeps a hover-opened menu open when mouseup lands outside the trigger DOM but within its bounds',
+    async () => {
+      const { user } = await renderUpstream(() => (
+        <Menu.Root>
+          <Menu.Trigger
+            openOnHover
+            delay={0}
+            style={{ width: '120px', height: '40px', display: 'block' }}
+          >
+            Open
+          </Menu.Trigger>
+          <Menu.Portal>
+            <Menu.Positioner>
+              <Menu.Popup />
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      ));
+
+      const trigger = screen.getByRole('button', { name: 'Open' });
+      await user.hover(trigger);
+      expect(screen.queryByRole('menu')).not.toBe(null);
+
+      const rect = trigger.getBoundingClientRect();
+      fireEvent.mouseUp(document.body, {
+        clientX: rect.left + rect.width / 2,
+        clientY: rect.top + rect.height / 2,
+      });
+
+      expect(screen.queryByRole('menu')).not.toBe(null);
+    },
+  );
+
+  describe('preventBaseUIHandler', () => {
+    it('prevents opening the menu with a mouse when `preventBaseUIHandler` is called in onMouseDown', async () => {
+      const { user } = await renderUpstream(() => (
+        <Menu.Root>
+          <Menu.Trigger onMouseDown={(event) => event.preventBaseUIHandler()} />
+          <Menu.Portal>
+            <Menu.Positioner>
+              <Menu.Popup />
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      ));
+
+      const button = screen.getByRole('button');
+      await user.click(button);
+
+      expect(screen.queryByRole('menu', { hidden: false })).toBe(null);
+    });
+  
+
+    it('prevents opening the menu with keyboard when `preventBaseUIHandler` is called in onClick', async () => {
+      const { user } = await renderUpstream(() => (
+        <Menu.Root>
+          <Menu.Trigger onClick={(event) => event.preventBaseUIHandler()} />
+          <Menu.Portal>
+            <Menu.Positioner>
+              <Menu.Popup />
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      ));
+
+      const button = screen.getByRole('button');
+      await act(async () => {
+        button.focus();
+      });
+
+      await user.keyboard('[Enter]');
+
+      expect(screen.queryByRole('menu', { hidden: false })).toBe(null);
+    });
+  
+});
+
+  
 });

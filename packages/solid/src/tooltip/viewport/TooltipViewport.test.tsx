@@ -1,7 +1,7 @@
+import { createRenderer , act , describeConformance, isJSDOM } from '#test-utils';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { flush } from 'solid-js';
 import { render, screen, waitFor } from '@solidjs/testing-library';
-import { isJSDOM } from '#test-utils';
 import { Tooltip } from '..';
 
 async function settle() {
@@ -79,6 +79,91 @@ describe.skipIf(!isJSDOM)('<Tooltip.Viewport />', () => {
       expect(screen.getByTestId('viewport').querySelector('[data-current]')?.textContent).toBe(
         'Second',
       );
+    });
+  });
+
+  describeConformance(
+    (props) => <Tooltip.Viewport {...props} />,
+    () => ({
+      refInstanceof: window.HTMLDivElement,
+      render(node) {
+        return render(() => (
+          <Tooltip.Root open>
+            <Tooltip.Trigger>Trigger</Tooltip.Trigger>
+            <Tooltip.Portal>
+              <Tooltip.Positioner>
+                <Tooltip.Popup>{node()}</Tooltip.Popup>
+              </Tooltip.Positioner>
+            </Tooltip.Portal>
+          </Tooltip.Root>
+        ));
+      },
+    }),
+  );
+
+  const { render: renderUpstream } = createRenderer();
+  it.skipIf(isJSDOM)('anchors the positioner from the far edge while it transitions', async () => {
+    await renderUpstream(() => (
+      <Tooltip.Root>
+        <style>{`[data-testid="positioner"] { transition: transform 100ms; }`}</style>
+        {/* Leave room on the left so the popup does not flip. */}
+        <Tooltip.Trigger
+          delay={0}
+          closeDelay={0}
+          style={{ position: 'fixed', top: '200px', left: '300px' }}
+        >
+          Trigger
+        </Tooltip.Trigger>
+        <Tooltip.Portal>
+          <Tooltip.Positioner side="left" data-testid="positioner">
+            <Tooltip.Popup>
+              <Tooltip.Viewport>Content</Tooltip.Viewport>
+            </Tooltip.Popup>
+          </Tooltip.Positioner>
+        </Tooltip.Portal>
+      </Tooltip.Root>
+    ));
+
+    const trigger = screen.getByRole('button', { name: 'Trigger' });
+
+    await act(async () => trigger.focus());
+
+    const positioner = await screen.findByTestId('positioner');
+
+    await waitFor(() => {
+      expect(positioner).toHaveAttribute('data-side', 'left');
+    });
+
+    // A transitioning popup on the left side is positioned from the right edge so a size change
+    // keeps its far edge in place.
+    await waitFor(() => {
+      expect(positioner.style.right).not.toBe('');
+    });
+    expect(positioner.style.left).toBe('');
+  });
+
+  it.skipIf(isJSDOM)('should mirror the instant animation type of the tooltip', async () => {
+    await renderUpstream(() => (
+      <Tooltip.Root>
+        <Tooltip.Trigger delay={0} closeDelay={0}>
+          Trigger
+        </Tooltip.Trigger>
+        <Tooltip.Portal>
+          <Tooltip.Positioner>
+            <Tooltip.Popup>
+              <Tooltip.Viewport data-testid="viewport">Content</Tooltip.Viewport>
+            </Tooltip.Popup>
+          </Tooltip.Positioner>
+        </Tooltip.Portal>
+      </Tooltip.Root>
+    ));
+
+    const trigger = screen.getByRole('button', { name: 'Trigger' });
+
+    await act(async () => trigger.focus());
+
+    await waitFor(() => {
+      expect(screen.getByTestId('viewport')).toHaveAttribute('data-instant', 'focus');
     });
   });
 });

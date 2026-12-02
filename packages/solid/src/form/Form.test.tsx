@@ -1,3 +1,4 @@
+import { createRenderer , flushMicrotasks , describeConformance } from '#test-utils';
 import { describe, it, expect } from 'vitest';
 import { createSignal, flush } from 'solid-js';
 import { render, screen, fireEvent, waitFor } from '@solidjs/testing-library';
@@ -274,7 +275,66 @@ describe('<Form />', () => {
 
       expect(screen.getByTestId('age')).not.toHaveFocus();
     });
-  });
+  
+
+    it('runs field validation on change when invalid prop is true and validationMode is onChange', async () => {
+      const validateSpy = vi.fn(() => 'field error');
+
+      function Test() {
+        return (
+          <Form errors={{ name: 'server error' }}>
+            <Field.Root name="name" invalid validate={validateSpy} validationMode="onChange">
+              <Field.Control data-testid="name" />
+              <Field.Error data-testid="name-error" />
+            </Field.Root>
+          </Form>
+        );
+      }
+
+      const { user } = await renderUpstream(() => <Test />);
+
+      const input = screen.getByTestId('name');
+      expect(screen.getByTestId('name-error')).toHaveTextContent('server error');
+
+      await user.click(input);
+      await user.keyboard('a');
+
+      expect(validateSpy.mock.calls.length).toBe(1);
+      expect(screen.getByTestId('name-error')).toHaveTextContent('field error');
+      expect(input).toHaveAttribute('aria-invalid', 'true');
+    });
+  
+
+    it('does not run field validation on change for onBlur mode when invalid prop is true', async () => {
+      const validateSpy = vi.fn(() => 'field error');
+
+      function Test() {
+        return (
+          <Form errors={{ name: 'server error' }}>
+            <Field.Root name="name" invalid validate={validateSpy} validationMode="onBlur">
+              <Field.Control data-testid="name" />
+              <Field.Error data-testid="name-error" />
+            </Field.Root>
+          </Form>
+        );
+      }
+
+      const { user } = await renderUpstream(() => <Test />);
+
+      const input = screen.getByTestId('name');
+      expect(screen.getByTestId('name-error')).toHaveTextContent('server error');
+
+      await user.click(input);
+      await user.keyboard('a');
+      expect(validateSpy.mock.calls.length).toBe(0);
+      expect(screen.queryByTestId('name-error')).toBe(null);
+
+      await user.tab();
+      expect(validateSpy.mock.calls.length).toBe(1);
+      expect(screen.getByTestId('name-error')).toHaveTextContent('field error');
+    });
+  
+});
 
   describe('prop: onFormSubmit', () => {
     it('runs with form values when the form is submitted', () => {
@@ -493,5 +553,120 @@ describe('<Form />', () => {
     // caches permanently), so the text swap is not asserted here.
     expect(input).toHaveAttribute('aria-invalid', 'true');
     expect(screen.getByTestId('name-error')).toBeInTheDocument();
+  });
+
+  describeConformance(
+    (props) => <Form {...props} />,
+    () => ({
+      refInstanceof: window.HTMLFormElement,
+      render,
+    }),
+  );
+
+  const { render: renderUpstream } = createRenderer();
+  it('retires a stale async validation result on the next submit', async () => {
+    const onFormSubmit = vi.fn();
+    const validate = vi.fn((value: unknown) =>
+      Promise.resolve(value === 'bad' ? 'async error' : null),
+    );
+
+    await renderUpstream(() => (
+      <Form onFormSubmit={onFormSubmit}>
+        <Field.Root name="field" validationMode="onSubmit" validate={validate}>
+          <Field.Control data-testid="control" defaultValue="bad" />
+          <Field.Error data-testid="error" />
+        </Field.Root>
+        <button type="submit">Submit</button>
+      </Form>
+    ));
+
+    const control = screen.getByTestId('control');
+    const submit = screen.getByRole('button', { name: 'Submit' });
+
+    fireEvent.click(submit);
+
+    expect(onFormSubmit).toHaveBeenCalledTimes(1);
+
+    await flushMicrotasks();
+
+    await waitFor(() => {
+      expect(screen.getByTestId('error')).toHaveTextContent('async error');
+    });
+
+    fireEvent.input(control, { target: { value: 'good' } });
+    fireEvent.click(submit);
+
+    expect(onFormSubmit).toHaveBeenCalledTimes(2);
+
+    expect(screen.queryByTestId('error')).toBe(null);
+
+    await flushMicrotasks();
+  });
+
+  it.each([{ validationMode: 'onBlur' as const }, { validationMode: 'onChange' as const }])(
+    'blocks submission on a resolved async error in $validationMode mode',
+    async ({ validationMode }) => {
+      const onFormSubmit = vi.fn();
+      const validate = vi.fn((value: unknown) =>
+        Promise.resolve(value === 'taken' ? 'Username is taken' : null),
+      );
+
+      await renderUpstream(() => (
+        <Form onFormSubmit={onFormSubmit}>
+          <Field.Root name="username" validationMode={validationMode} validate={validate}>
+            <Field.Control data-testid="control" />
+            <Field.Error data-testid="error" />
+          </Field.Root>
+          <button type="submit">Submit</button>
+        </Form>
+      ));
+
+      const control = screen.getByTestId('control');
+
+      fireEvent.input(control, { target: { value: 'taken' } });
+      fireEvent.blur(control);
+      await flushMicrotasks();
+
+      await waitFor(() => {
+        expect(screen.getByTestId('error')).toHaveTextContent('Username is taken');
+      });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+
+      expect(onFormSubmit).not.toHaveBeenCalled();
+      expect(screen.getByTestId('error')).toHaveTextContent('Username is taken');
+
+      await flushMicrotasks();
+    },
+  );
+
+  
+
+  
+
+  it('does not submit when invalid prop remains true even if validate returns null', async () => {
+    const submitSpy = vi.fn();
+    const validateSpy = vi.fn(() => null);
+
+    const { user } = await renderUpstream(() => (
+      <Form onSubmit={submitSpy}>
+        <Field.Root name="name" invalid validate={validateSpy} validationMode="onChange">
+          <Field.Control data-testid="name" />
+          <Field.Error data-testid="name-error" />
+        </Field.Root>
+        <button type="submit">submit</button>
+      </Form>
+    ));
+
+    const input = screen.getByTestId('name');
+    await user.click(input);
+    await user.keyboard('o');
+
+    expect(validateSpy.mock.calls.length).toBe(1);
+
+    await user.click(screen.getByText('submit'));
+
+    expect(submitSpy.mock.calls.length).toBe(0);
+    expect(input).toHaveAttribute('aria-invalid', 'true');
   });
 });

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { flush } from 'solid-js';
 import { render, screen } from '@solidjs/testing-library';
-import { isJSDOM } from '#test-utils';
+import { describeConformance, isJSDOM } from '#test-utils';
 import { Tooltip } from '..';
 
 async function settle() {
@@ -108,4 +108,18 @@ describe.skipIf(!isJSDOM)('<Tooltip.Positioner />', () => {
     expect(positioner).toHaveAttribute('hidden');
     expect(positioner).toHaveAttribute('data-closed');
   });
+
+  describeConformance(
+    (props) => <Tooltip.Positioner {...props} />,
+    () => ({
+      refInstanceof: window.HTMLDivElement,
+      render(node) {
+        return render(() => (
+          <Tooltip.Root open>
+            <Tooltip.Portal>{node()}</Tooltip.Portal>
+          </Tooltip.Root>
+        ));
+      },
+    }),
+  );
 });

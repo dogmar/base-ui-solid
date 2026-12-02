@@ -1,3 +1,4 @@
+import { describeConformance } from '#test-utils';
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@solidjs/testing-library';
 import { Progress } from '..';
@@ -23,4 +24,14 @@ describe('<Progress.Track />', () => {
     ));
     expect(screen.getByTestId('track').tagName).toBe('SPAN');
   });
+
+  describeConformance(
+    (props) => <Progress.Track {...props} />,
+    () => ({
+      render: (node) => {
+        return render(() => <Progress.Root value={40}>{node()}</Progress.Root>);
+      },
+      refInstanceof: window.HTMLDivElement,
+    }),
+  );
 });

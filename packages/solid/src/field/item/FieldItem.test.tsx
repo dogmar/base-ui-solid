@@ -1,3 +1,4 @@
+import { describeConformance } from '#test-utils';
 import { describe, it, expect } from 'vitest';
 import { flush } from 'solid-js';
 import { render, screen } from '@solidjs/testing-library';
@@ -63,4 +64,14 @@ describe('<Field.Item />', () => {
     // outer control's id.
     expect(screen.getByTestId('item-label')).not.toHaveAttribute('for', 'outer-control');
   });
+
+  describeConformance(
+    (props) => <Field.Item {...props} />,
+    () => ({
+      refInstanceof: window.HTMLDivElement,
+      render(node) {
+        return render(() => <Field.Root>{node()}</Field.Root>);
+      },
+    }),
+  );
 });

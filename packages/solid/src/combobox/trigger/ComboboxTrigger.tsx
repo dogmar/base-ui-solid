@@ -319,7 +319,8 @@ export function ComboboxTrigger(componentProps: ComboboxTrigger.Props): JSX.Elem
       (merged) =>
         mergeProps(merged as HTMLProps, triggerProps(), click.reference, typeahead.reference),
       defaultProps,
-      (merged) => validation.getValidationProps(disabled(), mergeProps(merged, elementProps)),
+      elementProps,
+      (merged) => validation.getValidationProps(disabled(), merged),
       getButtonProps,
     ],
     stateAttributesMapping: triggerStateAttributesMapping,

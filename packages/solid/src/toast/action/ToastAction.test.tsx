@@ -1,3 +1,4 @@
+import { describeConformance } from '#test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flush } from 'solid-js';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
@@ -168,3 +169,21 @@ describe('<Toast.Action />', () => {
     expect(screen.getByText('Undo')).not.toBe(null);
   });
 });
+
+describeConformance(
+  (props) => <Toast.Action {...props}>action</Toast.Action>,
+  () => ({
+    refInstanceof: window.HTMLButtonElement,
+    testRenderPropWith: 'button',
+    button: true,
+    render(node) {
+      return render(() => (
+        <Toast.Provider>
+          <Toast.Viewport>
+            <Toast.Root toast={{ id: 'conformance', title: 'Toast' }}>{node()}</Toast.Root>
+          </Toast.Viewport>
+        </Toast.Provider>
+      ));
+    },
+  }),
+);

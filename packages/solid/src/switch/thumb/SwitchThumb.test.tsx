@@ -1,3 +1,4 @@
+import { describeConformance } from '#test-utils';
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@solidjs/testing-library';
 import { Switch } from '../index';
@@ -50,4 +51,14 @@ describe('<Switch.Thumb />', () => {
       errorSpy.mockRestore();
     }
   });
+
+  describeConformance(
+    (props) => <Switch.Thumb {...props} />,
+    () => ({
+      refInstanceof: window.HTMLSpanElement,
+      render: (node) => {
+        return render(() => <SwitchRootContext value={testContext}>{node()}</SwitchRootContext>);
+      },
+    }),
+  );
 });

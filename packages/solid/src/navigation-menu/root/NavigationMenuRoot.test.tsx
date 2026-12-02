@@ -1,8 +1,8 @@
+import { createRenderer , flushMicrotasks , act , describeConformance, isJSDOM } from '#test-utils';
+import { waitFor , fireEvent, render, screen } from '@solidjs/testing-library';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSignal, flush } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import { fireEvent, render, screen } from '@solidjs/testing-library';
-import { isJSDOM } from '#test-utils';
 import { NavigationMenu } from '..';
 import type { NavigationMenuRoot } from './NavigationMenuRoot';
 import { OPEN_DELAY } from '../utils/constants';
@@ -270,7 +270,47 @@ describe.skipIf(!isJSDOM)('<NavigationMenu.Root />', () => {
       expect(trigger).toHaveAttribute('aria-expanded', 'true');
       expect(screen.queryByTestId('popup-1')).not.toBe(null);
     });
-  });
+  
+
+    it('disables popup and arrow transitions while a kept portal opens', async () => {
+      await renderUpstream(() => (
+        <NavigationMenu.Root>
+          <NavigationMenu.List>
+            <NavigationMenu.Item value="item-1">
+              <NavigationMenu.Trigger data-testid="trigger-1">Item 1</NavigationMenu.Trigger>
+              <NavigationMenu.Content>
+                <NavigationMenu.Link href="#link-1">Link 1</NavigationMenu.Link>
+              </NavigationMenu.Content>
+            </NavigationMenu.Item>
+          </NavigationMenu.List>
+          <NavigationMenu.Portal keepMounted>
+            <NavigationMenu.Positioner>
+              <NavigationMenu.Popup data-testid="popup-root">
+                <NavigationMenu.Arrow data-testid="arrow" />
+                <NavigationMenu.Viewport />
+              </NavigationMenu.Popup>
+            </NavigationMenu.Positioner>
+          </NavigationMenu.Portal>
+        </NavigationMenu.Root>
+      ));
+
+      fireEvent.click(screen.getByTestId('trigger-1'));
+
+      expect(screen.getByTestId('popup-root')).toHaveStyle({
+        transition: 'none',
+      });
+      expect(screen.getByTestId('arrow')).toHaveStyle({
+        transition: 'none',
+      });
+
+      await tick(100);
+      expect(screen.getByTestId('popup-root')).not.toHaveStyle({ transition: 'none' });
+      expect(screen.getByTestId('arrow')).not.toHaveStyle({
+        transition: 'none',
+      });
+    });
+  
+});
 
   describe('prop: onValueChange', () => {
     it('should call onValueChange when value changes', async () => {
@@ -805,6 +845,135 @@ describe.skipIf(!isJSDOM)('<NavigationMenu.Root />', () => {
       await tick(100);
 
       expect(trigger).not.toHaveAttribute('data-popup-open');
+    });
+  });
+
+  describeConformance(
+    (props) => <NavigationMenu.Root {...props} />,
+    () => ({
+      refInstanceof: window.HTMLElement,
+      render(node) {
+        return render(node);
+      },
+    }),
+  );
+
+  const { render: renderUpstream } = createRenderer();
+  
+
+  describe('tabbing', () => {
+    it('closes after tabbing out of arbitrary tabbable content', async () => {
+      const { user } = await renderUpstream(() => (
+        <div>
+          <NavigationMenu.Root>
+            <NavigationMenu.List>
+              <NavigationMenu.Item value="item">
+                <NavigationMenu.Trigger>Trigger</NavigationMenu.Trigger>
+                <NavigationMenu.Content>
+                  <button>Action</button>
+                </NavigationMenu.Content>
+              </NavigationMenu.Item>
+            </NavigationMenu.List>
+            <NavigationMenu.Portal>
+              <NavigationMenu.Positioner>
+                <NavigationMenu.Popup data-testid="popup">
+                  <NavigationMenu.Viewport />
+                </NavigationMenu.Popup>
+              </NavigationMenu.Positioner>
+            </NavigationMenu.Portal>
+          </NavigationMenu.Root>
+          <button>After menu</button>
+        </div>
+      ));
+
+      const trigger = screen.getByText('Trigger');
+      await act(async () => trigger.focus());
+      fireEvent.click(trigger);
+      await flushMicrotasks();
+
+      await user.tab();
+      expect(screen.getByText('Action')).toHaveFocus();
+
+      await user.tab();
+      expect(screen.getByText('After menu')).toHaveFocus();
+      expect(screen.queryByTestId('popup')).toBe(null);
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    });
+  
+
+    it('returns focus to the trigger when no viewport focus guard is rendered', async () => {
+      await renderUpstream(() => (
+        <NavigationMenu.Root>
+          <NavigationMenu.List>
+            <NavigationMenu.Item value="item">
+              <NavigationMenu.Trigger>Trigger</NavigationMenu.Trigger>
+              <NavigationMenu.Content>Content</NavigationMenu.Content>
+            </NavigationMenu.Item>
+          </NavigationMenu.List>
+          <NavigationMenu.Portal>
+            <NavigationMenu.Positioner>
+              <NavigationMenu.Popup>Popup</NavigationMenu.Popup>
+            </NavigationMenu.Positioner>
+          </NavigationMenu.Portal>
+        </NavigationMenu.Root>
+      ));
+
+      const trigger = screen.getByText('Trigger');
+      await act(async () => trigger.focus());
+      fireEvent.click(trigger);
+      await flushMicrotasks();
+
+      const guards = trigger.parentElement?.querySelectorAll('[data-base-ui-focus-guard]');
+      const afterTriggerGuard = guards?.[1] as HTMLElement;
+      await act(async () => afterTriggerGuard.focus());
+
+      expect(trigger).toHaveFocus();
+      expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    });
+  
+});
+
+  
+
+  describe('nested menus', () => {
+    describe('inline nested viewport', () => {
+      it('adds popup-open data attributes to the active icon', async () => {
+        await renderUpstream(() => (
+          <NavigationMenu.Root defaultValue="item-1">
+            <NavigationMenu.List>
+              <NavigationMenu.Item value="item-1">
+                <NavigationMenu.Trigger>
+                  Item 1
+                  <NavigationMenu.Icon data-testid="icon-1" />
+                </NavigationMenu.Trigger>
+                <NavigationMenu.Content>
+                  <NavigationMenu.Link href="#link-1">Link 1</NavigationMenu.Link>
+                </NavigationMenu.Content>
+              </NavigationMenu.Item>
+              <NavigationMenu.Item value="item-2">
+                <NavigationMenu.Trigger>
+                  Item 2
+                  <NavigationMenu.Icon data-testid="icon-2" />
+                </NavigationMenu.Trigger>
+                <NavigationMenu.Content>
+                  <NavigationMenu.Link href="#link-2">Link 2</NavigationMenu.Link>
+                </NavigationMenu.Content>
+              </NavigationMenu.Item>
+            </NavigationMenu.List>
+
+            <NavigationMenu.Portal>
+              <NavigationMenu.Positioner>
+                <NavigationMenu.Popup>
+                  <NavigationMenu.Viewport />
+                </NavigationMenu.Popup>
+              </NavigationMenu.Positioner>
+            </NavigationMenu.Portal>
+          </NavigationMenu.Root>
+        ));
+
+        expect(screen.getByTestId('icon-1')).toHaveAttribute('data-popup-open');
+        expect(screen.getByTestId('icon-2')).not.toHaveAttribute('data-popup-open');
+      });
     });
   });
 });

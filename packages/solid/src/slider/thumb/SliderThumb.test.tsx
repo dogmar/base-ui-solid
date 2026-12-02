@@ -1,3 +1,4 @@
+import { createRenderer , isJSDOM , describeConformance } from '#test-utils';
 import { expect, vi, describe, beforeAll, it } from 'vitest';
 import { flush } from 'solid-js';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
@@ -52,11 +53,12 @@ describe('<Slider.Thumb />', () => {
   });
 
   describe('ARIA attributes', () => {
-    it.each(
-      (['aria-label', 'aria-labelledby', 'aria-describedby', 'aria-valuetext'] as const).map(
-        (attr) => ({ attr }),
-      ),
-    )('forwards $attr to the input', async ({ attr }) => {
+    it.each([
+      { attr: 'aria-label' },
+      { attr: 'aria-labelledby' },
+      { attr: 'aria-describedby' },
+      { attr: 'aria-valuetext' },
+    ])('forwards $attr to the input', async ({ attr }) => {
       render(() => (
         <Slider.Root defaultValue={50}>
           <Slider.Control>
@@ -107,7 +109,7 @@ describe('<Slider.Thumb />', () => {
       expect(handleKeyDown).toHaveBeenCalledTimes(1);
     });
 
-    it.each(['ArrowRight', 'PageUp'].map((key) => ({ key })))(
+    it.each([{ key: 'ArrowRight' }, { key: 'PageUp' }])(
       'forwards handled $key key events',
       async ({ key }) => {
         const handleKeyDown = vi.fn();
@@ -409,7 +411,42 @@ describe('<Slider.Thumb />', () => {
       expect(thumb.querySelector('input[type="range"]')).toBe(screen.getByRole('slider'));
       expect(thumb.querySelector('[data-testid="child"]')).toBe(screen.getByTestId('child'));
     });
-  });
+  
+
+    it('renders the nested input when using the short form render prop', async () => {
+      await renderUpstream(() => (
+        <Slider.Root defaultValue={50}>
+          <Slider.Control>
+            <Slider.Thumb render="div" data-testid="thumb">
+              <span data-testid="child" />
+            </Slider.Thumb>
+          </Slider.Control>
+        </Slider.Root>
+      ));
+
+      const thumb = screen.getByTestId('thumb');
+      expect(thumb.querySelector('input[type="range"]')).toBe(screen.getByRole('slider'));
+      expect(thumb.querySelector('[data-testid="child"]')).toBe(screen.getByTestId('child'));
+    });
+  
+
+    it('renders the nested input when using the long form render prop', async () => {
+      await renderUpstream(() => (
+        <Slider.Root defaultValue={50}>
+          <Slider.Control>
+            <Slider.Thumb render={(props) => <div data-testid="thumb" {...props} />}>
+              <span data-testid="child" />
+            </Slider.Thumb>
+          </Slider.Control>
+        </Slider.Root>
+      ));
+
+      const thumb = screen.getByTestId('thumb');
+      expect(thumb.querySelector('input[type="range"]')).toBe(screen.getByRole('slider'));
+      expect(thumb.querySelector('[data-testid="child"]')).toBe(screen.getByTestId('child'));
+    });
+  
+});
 
   describe('prop: inputRef', () => {
     it('can focus the input element', async () => {
@@ -513,4 +550,101 @@ describe('<Slider.Thumb />', () => {
       expect(thumb0.style.zIndex).toBe('');
     });
   });
+
+  describeConformance(
+    (props) => <Slider.Thumb {...props} />,
+    () => ({
+      render: (node) => {
+        return render(() => <Slider.Root>{node()}</Slider.Root>);
+      },
+      refInstanceof: window.HTMLDivElement,
+    }),
+  );
+
+  const { render: renderUpstream } = createRenderer();
+  describe.skipIf(isJSDOM)('browser behavior', () => {
+    describe('events', () => {
+      describe('focus and blur', () => {
+        it('single thumb', async () => {
+          const focusAndBlurSpy = vi.fn((event) => event.target);
+          const { user } = await renderUpstream(() => (
+            <Slider.Root defaultValue={50}>
+              <Slider.Control>
+                <Slider.Thumb onFocus={focusAndBlurSpy} onBlur={focusAndBlurSpy} />
+              </Slider.Control>
+            </Slider.Root>
+          ));
+          expect(document.body).toHaveFocus();
+          const input = screen.getByRole('slider');
+          expect(input.tagName).toBe('INPUT');
+          expect(input).toHaveAttribute('type', 'range');
+
+          await user.keyboard('[Tab]');
+          // We assert above that the tabbable elements of the slider are
+          // input[type="range"] because TalkBack doesn't simulate keyboard events for increments
+          // or decrements (proof: https://issues.chromium.org/issues/40816094). Instead, it triggers change events on those native slider inputs.
+          expect(input).toHaveFocus();
+          expect(focusAndBlurSpy.mock.calls.length).toBe(1);
+          expect(focusAndBlurSpy.mock.results[0]?.value).toBe(input);
+
+          await user.keyboard('[Tab]');
+          expect(document.body).toHaveFocus();
+          expect(focusAndBlurSpy.mock.calls.length).toBe(2);
+          expect(focusAndBlurSpy.mock.results.at(-1)?.value).toBe(input);
+        });
+      
+
+        it('multiple thumbs', async () => {
+          const focusSpy = vi.fn((event) => event.target);
+          const blurSpy = vi.fn((event) => event.target);
+          const { user } = await renderUpstream(() => (
+            <Slider.Root defaultValue={[50, 70]}>
+              <Slider.Control>
+                <Slider.Thumb onFocus={focusSpy} onBlur={blurSpy} />
+                <Slider.Thumb onFocus={focusSpy} onBlur={blurSpy} />
+              </Slider.Control>
+            </Slider.Root>
+          ));
+          expect(document.body).toHaveFocus();
+          const [slider1, slider2] = screen.getAllByRole('slider');
+          expect(slider1).toHaveProperty('tagName', 'INPUT');
+          expect(slider1).toHaveAttribute('type', 'range');
+          expect(slider2).toHaveProperty('tagName', 'INPUT');
+          expect(slider2).toHaveAttribute('type', 'range');
+
+          await user.keyboard('[Tab]');
+          expect(slider1).toHaveFocus();
+          expect(focusSpy.mock.calls.length).toBe(1);
+          expect(focusSpy.mock.results.at(-1)?.value).toBe(slider1);
+
+          await user.keyboard('[Tab]');
+          expect(blurSpy.mock.calls.length).toBe(1);
+          expect(blurSpy.mock.results.at(-1)?.value).toBe(slider1);
+          expect(slider2).toHaveFocus();
+          expect(focusSpy.mock.calls.length).toBe(2);
+          expect(focusSpy.mock.results.at(-1)?.value).toBe(slider2);
+
+          await user.keyboard('[Tab]');
+          expect(blurSpy.mock.calls.length).toBe(2);
+          expect(blurSpy.mock.results.at(-1)?.value).toBe(slider2);
+          expect(document.body).toHaveFocus();
+        });
+      
+});
+    
+
+      
+    
+});
+  
+
+    
+  
+});
+
+  
+
+  
+
+  
 });

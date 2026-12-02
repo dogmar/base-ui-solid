@@ -1,3 +1,4 @@
+import { describeConformance } from '#test-utils';
 import { describe, beforeEach, it, expect } from 'vitest';
 import { render, screen } from '@solidjs/testing-library';
 import { Checkbox } from '../index';
@@ -130,4 +131,16 @@ describe('<Checkbox.Indicator />', () => {
       expect(indicator).toHaveAttribute('data-indeterminate', '');
     });
   });
+
+  describeConformance(
+    (props) => <Checkbox.Indicator {...props} />,
+    () => ({
+      refInstanceof: window.HTMLSpanElement,
+      render(node) {
+        return render(() => (
+          <CheckboxRootContext value={testContext}>{node()}</CheckboxRootContext>
+        ));
+      },
+    }),
+  );
 });

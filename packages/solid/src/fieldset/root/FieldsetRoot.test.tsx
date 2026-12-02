@@ -1,3 +1,4 @@
+import { describeConformance } from '#test-utils';
 import { describe, it, expect } from 'vitest';
 import { createSignal, flush } from 'solid-js';
 import { render, screen } from '@solidjs/testing-library';
@@ -81,4 +82,12 @@ describe('<Fieldset.Root />', () => {
     expect(screen.getByTestId('control')).not.toBeDisabled();
     expect(screen.getByTestId('root')).not.toHaveAttribute('data-disabled');
   });
+
+  describeConformance(
+    (props) => <Fieldset.Root {...props} />,
+    () => ({
+      refInstanceof: window.HTMLFieldSetElement,
+      render,
+    }),
+  );
 });

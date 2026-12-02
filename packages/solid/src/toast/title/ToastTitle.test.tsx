@@ -1,3 +1,4 @@
+import { describeConformance } from '#test-utils';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { flush } from 'solid-js';
 import { render, screen } from '@solidjs/testing-library';
@@ -47,3 +48,20 @@ describe('<Toast.Title />', () => {
     expect(ref).toBe(title);
   });
 });
+
+describeConformance(
+  (props) => <Toast.Title {...props}>title</Toast.Title>,
+  () => ({
+    refInstanceof: window.HTMLHeadingElement,
+
+    render(node) {
+      return render(() => (
+        <Toast.Provider>
+          <Toast.Viewport>
+            <Toast.Root toast={{ id: 'conformance', title: 'Toast' }}>{node()}</Toast.Root>
+          </Toast.Viewport>
+        </Toast.Provider>
+      ));
+    },
+  }),
+);

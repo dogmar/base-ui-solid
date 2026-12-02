@@ -1,3 +1,4 @@
+import { isJSDOM , createRenderer , act , describeConformance } from '#test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSignal, flush } from 'solid-js';
 import type { JSX } from '@solidjs/web';
@@ -204,6 +205,364 @@ describe('<Menu.CheckboxItem />', () => {
       await flushMicrotasks();
 
       expect(indicator).toHaveAttribute('data-checked');
+    });
+  });
+
+  describeConformance(
+    (props) => <Menu.CheckboxItem {...props} />,
+    () => ({
+      render: (node) => {
+        return render(() => <Menu.Root open>{node()}</Menu.Root>);
+      },
+      refInstanceof: window.HTMLDivElement,
+    }),
+  );
+
+  const { render: renderUpstream } = createRenderer();
+  describe('state management', () => {
+    it.each([
+      { checked: true, ariaChecked: 'true', dataState: 'checked' },
+      { checked: false, ariaChecked: 'false', dataState: 'unchecked' },
+    ])(
+      'adds the state and ARIA attributes when checked=$checked',
+      async ({ checked, ariaChecked, dataState }) => {
+        const { user } = await renderUpstream(() => (
+          <Menu.Root>
+            <Menu.Trigger>Open</Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Positioner>
+                <Menu.Popup>
+                  <Menu.CheckboxItem checked={checked}>Item</Menu.CheckboxItem>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+        ));
+
+        const trigger = screen.getByRole('button', { name: 'Open' });
+        await user.click(trigger);
+
+        const item = screen.getByRole('menuitemcheckbox');
+        expect(item).toHaveAttribute('aria-checked', ariaChecked);
+        expect(item).toHaveAttribute(`data-${dataState}`, '');
+      },
+    );
+  
+
+    it('toggles the checked state when clicked', async () => {
+      const { user } = await renderUpstream(() => (
+        <Menu.Root>
+          <Menu.Trigger>Open</Menu.Trigger>
+          <Menu.Portal>
+            <Menu.Positioner>
+              <Menu.Popup>
+                <Menu.CheckboxItem>Item</Menu.CheckboxItem>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      ));
+
+      const trigger = screen.getByRole('button', { name: 'Open' });
+      await user.click(trigger);
+
+      const item = screen.getByRole('menuitemcheckbox');
+      await user.click(item);
+
+      expect(item).toHaveAttribute('aria-checked', 'true');
+      expect(item).toHaveAttribute('data-checked', '');
+
+      await user.click(item);
+
+      expect(item).toHaveAttribute('aria-checked', 'false');
+      expect(item).toHaveAttribute('data-unchecked', '');
+    });
+  
+
+    it('toggles with Space after closing during typeahead and reopening', async () => {
+      const { user } = await renderUpstream(() => (
+        <Menu.Root>
+          <Menu.Trigger>Open</Menu.Trigger>
+          <Menu.Portal>
+            <Menu.Positioner>
+              <Menu.Popup>
+                <Menu.CheckboxItem>Settings</Menu.CheckboxItem>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      ));
+
+      const trigger = screen.getByRole('button', { name: 'Open' });
+      await act(async () => {
+        trigger.focus();
+      });
+      await user.keyboard('[Enter]');
+      await waitFor(() => {
+        expect(screen.getByRole('menuitemcheckbox')).toHaveFocus();
+      });
+
+      await user.keyboard('s[Escape]');
+      await waitFor(() => {
+        expect(trigger).toHaveFocus();
+      });
+
+      await user.keyboard('[Enter]');
+      const item = screen.getByRole('menuitemcheckbox');
+      await waitFor(() => {
+        expect(item).toHaveFocus();
+      });
+      expect(item).toHaveAttribute('aria-checked', 'false');
+
+      await user.keyboard('[Space]');
+      expect(item).toHaveAttribute('aria-checked', 'true');
+    });
+  
+
+    it.skipIf(isJSDOM)(
+      'does not toggle when Space is pressed during an active typeahead session',
+      async () => {
+        const onCheckedChange = vi.fn();
+        const { user } = await renderUpstream(() => (
+          <Menu.Root open>
+            <Menu.Portal>
+              <Menu.Positioner>
+                <Menu.Popup>
+                  <Menu.CheckboxItem onCheckedChange={onCheckedChange}>Item One</Menu.CheckboxItem>
+                  <Menu.CheckboxItem onCheckedChange={onCheckedChange}>Item Two</Menu.CheckboxItem>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+        ));
+
+        const [itemOne, itemTwo] = screen.getAllByRole('menuitemcheckbox');
+
+        await act(async () => {
+          itemOne.focus();
+        });
+
+        await user.keyboard('Item T');
+
+        await waitFor(() => {
+          expect(itemTwo).toHaveFocus();
+        });
+
+        await user.keyboard('[Space]');
+        await user.keyboard('[Space]');
+
+        expect(onCheckedChange.mock.calls.length > 0).toBe(false);
+        expect(itemTwo).toHaveAttribute('aria-checked', 'false');
+      },
+    );
+  
+
+    it('calls `onCheckedChange` when the item is clicked', async () => {
+      const onCheckedChange = vi.fn();
+      const { user } = await renderUpstream(() => (
+        <Menu.Root>
+          <Menu.Trigger>Open</Menu.Trigger>
+          <Menu.Portal>
+            <Menu.Positioner>
+              <Menu.Popup>
+                <Menu.CheckboxItem onCheckedChange={onCheckedChange}>Item</Menu.CheckboxItem>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      ));
+
+      const trigger = screen.getByRole('button', { name: 'Open' });
+      await user.click(trigger);
+
+      const item = screen.getByRole('menuitemcheckbox');
+      await user.click(item);
+
+      expect(onCheckedChange.mock.calls.length).toBe(1);
+      expect(onCheckedChange.mock.lastCall?.[0]).toBe(true);
+
+      await user.click(item);
+
+      expect(onCheckedChange.mock.calls.length).toBe(2);
+      expect(onCheckedChange.mock.lastCall?.[0]).toBe(false);
+    });
+  
+
+    it('does not toggle when `onCheckedChange` cancels the event', async () => {
+      const { user } = await renderUpstream(() => (
+        <Menu.Root>
+          <Menu.Trigger>Open</Menu.Trigger>
+          <Menu.Portal>
+            <Menu.Positioner>
+              <Menu.Popup>
+                <Menu.CheckboxItem
+                  onCheckedChange={(_, eventDetails) => {
+                    eventDetails.cancel();
+                  }}
+                >
+                  Item
+                </Menu.CheckboxItem>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      ));
+
+      const trigger = screen.getByRole('button', { name: 'Open' });
+      await user.click(trigger);
+
+      const item = screen.getByRole('menuitemcheckbox');
+      await user.click(item);
+
+      expect(item).toHaveAttribute('aria-checked', 'false');
+      expect(item).not.toHaveAttribute('data-checked');
+    });
+  
+
+    it('keeps the state when closed and reopened', async () => {
+      const { user } = await renderUpstream(() => (
+        <Menu.Root modal={false}>
+          <Menu.Trigger>Open</Menu.Trigger>
+          <Menu.Portal keepMounted>
+            <Menu.Positioner>
+              <Menu.Popup>
+                <Menu.CheckboxItem>Item</Menu.CheckboxItem>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      ));
+
+      const trigger = screen.getByRole('button', { name: 'Open' });
+      await act(() => {
+        trigger.focus();
+      });
+
+      await user.keyboard('{Enter}');
+
+      const item = screen.getByRole('menuitemcheckbox');
+      await user.click(item);
+
+      await user.keyboard('{Enter}');
+      await user.keyboard('{Enter}');
+
+      const itemAfterReopen = screen.getByRole('menuitemcheckbox');
+      expect(itemAfterReopen).toHaveAttribute('aria-checked', 'true');
+      expect(itemAfterReopen).toHaveAttribute('data-checked');
+    });
+  
+});
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+
+  describe('prop: closeOnClick', () => {
+    it('when `closeOnClick=true`, closes the menu when the item is clicked', async () => {
+      const { user } = await renderUpstream(() => (
+        <Menu.Root>
+          <Menu.Trigger>Open</Menu.Trigger>
+          <Menu.Portal>
+            <Menu.Positioner>
+              <Menu.Popup>
+                <Menu.CheckboxItem closeOnClick>Item</Menu.CheckboxItem>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      ));
+
+      const trigger = screen.getByRole('button', { name: 'Open' });
+      await user.click(trigger);
+
+      const item = screen.getByRole('menuitemcheckbox');
+      await user.click(item);
+
+      expect(screen.queryByRole('menu')).toBe(null);
+    });
+  
+
+    it('does not close the menu when the item is clicked by default', async () => {
+      const { user } = await renderUpstream(() => (
+        <Menu.Root>
+          <Menu.Trigger>Open</Menu.Trigger>
+          <Menu.Portal>
+            <Menu.Positioner>
+              <Menu.Popup>
+                <Menu.CheckboxItem>Item</Menu.CheckboxItem>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      ));
+
+      const trigger = screen.getByRole('button', { name: 'Open' });
+      await user.click(trigger);
+
+      const item = screen.getByRole('menuitemcheckbox');
+      await user.click(item);
+
+      expect(screen.queryByRole('menu')).not.toBe(null);
+    });
+  
+});
+
+  
+
+  describe('prop: focusableWhenDisabled', () => {
+    it('can be focused but not interacted with when disabled', async () => {
+      const handleCheckedChange = vi.fn();
+      const handleClick = vi.fn();
+      const handleKeyDown = vi.fn();
+      const handleKeyUp = vi.fn();
+
+      await renderUpstream(() => (
+        <Menu.Root open>
+          <Menu.Portal>
+            <Menu.Positioner>
+              <Menu.Popup>
+                <Menu.CheckboxItem
+                  disabled
+                  onCheckedChange={handleCheckedChange}
+                  onClick={handleClick}
+                  onKeyDown={handleKeyDown}
+                  onKeyUp={handleKeyUp}
+                >
+                  Item
+                </Menu.CheckboxItem>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      ));
+
+      const item = screen.getByRole('menuitemcheckbox');
+      await act(() => item.focus());
+      expect(item).toHaveFocus();
+
+      fireEvent.keyDown(item, { key: 'Enter' });
+      expect(handleKeyDown.mock.calls.length).toBe(0);
+      expect(handleClick.mock.calls.length).toBe(0);
+      expect(handleCheckedChange.mock.calls.length).toBe(0);
+
+      fireEvent.keyUp(item, { key: 'Space' });
+      expect(handleKeyUp.mock.calls.length).toBe(0);
+      expect(handleClick.mock.calls.length).toBe(0);
+      expect(handleCheckedChange.mock.calls.length).toBe(0);
+
+      fireEvent.click(item);
+      expect(handleKeyDown.mock.calls.length).toBe(0);
+      expect(handleKeyUp.mock.calls.length).toBe(0);
+      expect(handleClick.mock.calls.length).toBe(0);
+      expect(handleCheckedChange.mock.calls.length).toBe(0);
     });
   });
 });

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flush } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
-import { isJSDOM } from '#test-utils';
+import { describeConformance, isJSDOM } from '#test-utils';
 import { NavigationMenu } from '..';
 
 async function settle() {
@@ -146,4 +146,18 @@ describe.skipIf(!isJSDOM)('<NavigationMenu.Link />', () => {
     expect(screen.getByRole('link', { name: 'Link 1' })).not.toBe(null);
     expect(trigger).toHaveAttribute('aria-expanded', 'true');
   });
+
+  describeConformance(
+    (props) => <NavigationMenu.Link {...props} />,
+    () => ({
+      refInstanceof: window.HTMLAnchorElement,
+      render(node) {
+        return render(() => (
+          <NavigationMenu.Root>
+            <NavigationMenu.List>{node()}</NavigationMenu.List>
+          </NavigationMenu.Root>
+        ));
+      },
+    }),
+  );
 });

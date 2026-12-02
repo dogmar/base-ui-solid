@@ -1,3 +1,4 @@
+import { createRenderer , describeConformance } from '#test-utils';
 import { expect, vi, describe, it } from 'vitest';
 import { flush } from 'solid-js';
 import { render, screen, fireEvent } from '@solidjs/testing-library';
@@ -167,5 +168,36 @@ describe('<NumberField.ScrubArea />', () => {
 
       expect(handleClick).toHaveBeenCalledTimes(1);
     });
+  });
+
+  describeConformance(
+    (props) => <NumberField.ScrubArea {...props} />,
+    () => ({
+      refInstanceof: window.HTMLSpanElement,
+      render: async (node) => {
+        return render(() => <NumberField.Root>{node()}</NumberField.Root>);
+      },
+    }),
+  );
+
+  const { render: renderUpstream } = createRenderer();
+  it('should fire onClick on child elements', async () => {
+    const handleScrubAreaClick = vi.fn();
+    const handleLabelClick = vi.fn();
+
+    const { user } = await renderUpstream(() => (
+      <NumberField.Root defaultValue={0}>
+        <NumberField.ScrubArea onClick={handleScrubAreaClick}>
+          {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions */}
+          <label onClick={handleLabelClick}>Amount</label>
+          <NumberField.ScrubAreaCursor />
+        </NumberField.ScrubArea>
+      </NumberField.Root>
+    ));
+
+    await user.click(screen.getByText('Amount'));
+
+    expect(handleLabelClick.mock.calls.length).toBe(1);
+    expect(handleScrubAreaClick.mock.calls.length).toBe(1);
   });
 });

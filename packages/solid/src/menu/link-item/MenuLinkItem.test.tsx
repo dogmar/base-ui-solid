@@ -1,3 +1,4 @@
+import { describeConformance } from '#test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flush } from 'solid-js';
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
@@ -81,4 +82,14 @@ describe('<Menu.LinkItem />', () => {
     expect(onClick).toHaveBeenCalled();
     expect(screen.getByRole('menu')).not.toBeNull();
   });
+
+  describeConformance(
+    (props) => <Menu.LinkItem {...props} />,
+    () => ({
+      refInstanceof: window.HTMLAnchorElement,
+      render: (node) => {
+        return render(() => <Menu.Root open>{node()}</Menu.Root>);
+      },
+    }),
+  );
 });

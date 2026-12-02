@@ -1,7 +1,7 @@
+import { createRenderer , describeConformance, isJSDOM } from '#test-utils';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createSignal, flush, Show } from 'solid-js';
 import { render, screen } from '@solidjs/testing-library';
-import { isJSDOM } from '#test-utils';
 import { Popover } from '..';
 
 async function settle() {
@@ -112,4 +112,76 @@ describe.skipIf(!isJSDOM)('<Popover.Description />', () => {
       expect(popup).toHaveAttribute('aria-describedby', 'new-description');
     });
   });
+
+  describeConformance(
+    (props) => <Popover.Description {...props} />,
+    () => ({
+      refInstanceof: window.HTMLParagraphElement,
+      render(node) {
+        return render(() => (
+          <Popover.Root open>
+            <Popover.Trigger>Trigger</Popover.Trigger>
+            <Popover.Portal>
+              <Popover.Positioner>
+                <Popover.Popup>{node()}</Popover.Popup>
+              </Popover.Positioner>
+            </Popover.Portal>
+          </Popover.Root>
+        ));
+      },
+    }),
+  );
+
+  const { render: renderUpstream } = createRenderer();
+  describe('prop: render', () => {
+    it('describes the popup with the id of the render element', async () => {
+      await renderUpstream(() => (
+        <Popover.Root open>
+          <Popover.Trigger>Trigger</Popover.Trigger>
+          <Popover.Portal>
+            <Popover.Positioner>
+              <Popover.Popup>
+                <Popover.Description render="p" id="custom">
+                  Description
+                </Popover.Description>
+              </Popover.Popup>
+            </Popover.Positioner>
+          </Popover.Portal>
+        </Popover.Root>
+      ));
+
+      expect(screen.getByText('Description')).toHaveAttribute('id', 'custom');
+      expect(screen.getByRole('dialog')).toHaveAttribute('aria-describedby', 'custom');
+    });
+  
+
+    // Deliberately skipped: the same-named upstream test is in ../../../../react/src/popover/description/PopoverDescription.test.tsx.
+    // React inspects render={<tag id={undefined} />} to suppress its generated id.
+    // Solid accepts tag names/functions, and undefined on the component requests the default id.
+    // Keep this case for upstream comparisons. Revisit if Solid adds an explicit way to suppress
+    // generated ids; a render callback must forward the supplied id and is not equivalent.
+    // eslint-disable-next-line vitest/no-disabled-tests -- Deliberate React-only case; see the explanation above.
+    it.skip('does not reference a missing id when the render element removes it', async () => {
+      await renderUpstream(() => (
+        <Popover.Root open>
+          <Popover.Trigger>Trigger</Popover.Trigger>
+          <Popover.Portal>
+            <Popover.Positioner>
+              <Popover.Popup>
+                <Popover.Description render="p" id={undefined}>
+                  Description
+                </Popover.Description>
+              </Popover.Popup>
+            </Popover.Positioner>
+          </Popover.Portal>
+        </Popover.Root>
+      ));
+
+      expect(screen.getByText('Description')).not.toHaveAttribute('id');
+      expect(screen.getByRole('dialog')).not.toHaveAttribute('aria-describedby');
+    });
+  
+});
+
+  
 });

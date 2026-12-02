@@ -1,8 +1,8 @@
+import { createRenderer , flushMicrotasks , act , describeConformance, firePointer, isJSDOM } from '#test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flush } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
-import { firePointer, isJSDOM } from '#test-utils';
 import { Drawer } from '..';
 
 async function settle() {
@@ -699,5 +699,108 @@ describe.skipIf(!isJSDOM)('<Drawer.SwipeArea />', () => {
     expect(handleOpenChange).toHaveBeenCalledTimes(1);
     expect(handleOpenChange.mock.calls[0][0]).toBe(true);
     expect(handleOpenChange.mock.calls[0][1].reason).toBe('swipe');
+  });
+
+  describeConformance(
+    (props) => <Drawer.SwipeArea {...props} />,
+    () => ({
+      refInstanceof: window.HTMLDivElement,
+      render(node) {
+        return render(() => <Drawer.Root>{node()}</Drawer.Root>);
+      },
+    }),
+  );
+
+  const { render: renderUpstream } = createRenderer();
+  it('prevents default pointer down for non-touch swipes', async () => {
+    await renderUpstream(() => (
+      <Drawer.Root>
+        <Drawer.SwipeArea data-testid="swipe-area" />
+      </Drawer.Root>
+    ));
+
+    const notCancelled = fireEvent.pointerDown(screen.getByTestId('swipe-area'), {
+      button: 0,
+      buttons: 1,
+      pointerId: 1,
+      clientX: 10,
+      clientY: 120,
+      pointerType: 'mouse',
+    });
+
+    expect(notCancelled).toBe(false);
+  });
+
+  it('does not prevent a non-cancelable pointer start', async () => {
+    await renderUpstream(() => (
+      <Drawer.Root>
+        <Drawer.SwipeArea data-testid="swipe-area" />
+      </Drawer.Root>
+    ));
+
+    const event = new Event('pointerdown', { bubbles: true, cancelable: false });
+    Object.defineProperties(event, {
+      pointerType: { value: 'mouse' },
+      pointerId: { value: 1 },
+      button: { value: 0 },
+      buttons: { value: 1 },
+      clientX: { value: 0 },
+      clientY: { value: 0 },
+    });
+    const preventDefaultSpy = vi.spyOn(event, 'preventDefault');
+
+    let dispatched = false;
+    await act(async () => {
+      dispatched = screen.getByTestId('swipe-area').dispatchEvent(event);
+      await flushMicrotasks();
+    });
+    expect(dispatched).toBe(true);
+    expect(event.defaultPrevented).toBe(false);
+    expect(preventDefaultSpy).not.toHaveBeenCalled();
+
+    fireEvent.pointerCancel(screen.getByTestId('swipe-area'), {
+      pointerType: 'mouse',
+      pointerId: 1,
+    });
+    await flushMicrotasks();
+  });
+
+  it('does not open a horizontal drawer on a stationary pointer move', async () => {
+    const handleOpenChange = vi.fn();
+
+    await renderUpstream(() => (
+      <Drawer.Root onOpenChange={handleOpenChange}>
+        <Drawer.SwipeArea data-testid="swipe-area" swipeDirection="left" />
+      </Drawer.Root>
+    ));
+
+    const swipeArea = screen.getByTestId('swipe-area');
+
+    fireEvent.pointerDown(swipeArea, {
+      button: 0,
+      buttons: 1,
+      pointerId: 1,
+      clientX: 100,
+      clientY: 10,
+      pointerType: 'mouse',
+    });
+    fireEvent.pointerMove(swipeArea, {
+      buttons: 1,
+      pointerId: 1,
+      clientX: 100,
+      clientY: 10,
+      pointerType: 'mouse',
+    });
+
+    expect(handleOpenChange).not.toHaveBeenCalled();
+
+    fireEvent.pointerUp(swipeArea, {
+      pointerId: 1,
+      clientX: 100,
+      clientY: 10,
+      pointerType: 'mouse',
+    });
+
+    expect(handleOpenChange).not.toHaveBeenCalled();
   });
 });

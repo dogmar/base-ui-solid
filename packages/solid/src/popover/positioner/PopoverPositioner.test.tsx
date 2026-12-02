@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { flush } from 'solid-js';
 import { render, screen } from '@solidjs/testing-library';
-import { isJSDOM } from '#test-utils';
+import { describeConformance, isJSDOM } from '#test-utils';
 import { Popover } from '..';
 
 async function settle() {
@@ -79,4 +79,19 @@ describe.skipIf(!isJSDOM)('<Popover.Positioner />', () => {
     expect(positioner).toHaveAttribute('data-closed');
     expect((positioner as HTMLElement).style.pointerEvents).toBe('none');
   });
+
+  describeConformance(
+    (props) => <Popover.Positioner {...props} />,
+    () => ({
+      refInstanceof: window.HTMLDivElement,
+      render(node) {
+        return render(() => (
+          <Popover.Root open>
+            <Popover.Trigger>Trigger</Popover.Trigger>
+            <Popover.Portal>{node()}</Popover.Portal>
+          </Popover.Root>
+        ));
+      },
+    }),
+  );
 });

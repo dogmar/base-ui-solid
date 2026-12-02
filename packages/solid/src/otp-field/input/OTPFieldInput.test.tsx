@@ -1,3 +1,4 @@
+import { createRenderer , act , describeConformance } from '#test-utils';
 import { expect, vi, describe, it } from 'vitest';
 import { createSignal, flush } from 'solid-js';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
@@ -621,5 +622,56 @@ describe('<OTPField.Input />', () => {
     expect(() => render(() => <OTPField.Input />)).toThrow(
       /OTPFieldRootContext is missing\. OTPField parts must be placed within <OTPField\.Root>/,
     );
+  });
+
+  describeConformance(
+    (props) => <OTPField.Input {...props} />,
+    () => ({
+      refInstanceof: window.HTMLInputElement,
+      render(node) {
+        return render(() => <OTPField.Root length={1}>{node()}</OTPField.Root>);
+      },
+    }),
+  );
+
+  const { render: renderUpstream } = createRenderer();
+  it('allows a composed mousedown handler to prevent focus', async () => {
+    await renderUpstream(() => (
+      <OTPField.Root length={2}>
+        <OTPField.Input
+          onMouseDown={(event) => {
+            event.preventDefault();
+          }}
+        />
+        <OTPField.Input />
+      </OTPField.Root>
+    ));
+
+    const [firstInput] = screen.getAllByRole<HTMLInputElement>('textbox');
+
+    expect(fireEvent.mouseDown(firstInput)).toBe(false);
+    expect(firstInput).not.toHaveFocus();
+  });
+
+  it('allows a composed focus handler to prevent internal focus state', async () => {
+    await renderUpstream(() => (
+      <OTPField.Root data-testid="root" length={1}>
+        <OTPField.Input
+          onFocus={(event) => {
+            event.preventBaseUIHandler();
+          }}
+        />
+      </OTPField.Root>
+    ));
+
+    const root = screen.getByTestId('root');
+    const input = screen.getByRole<HTMLInputElement>('textbox');
+
+    await act(async () => {
+      input.focus();
+    });
+
+    expect(input).toHaveFocus();
+    expect(root).not.toHaveAttribute('data-focused');
   });
 });

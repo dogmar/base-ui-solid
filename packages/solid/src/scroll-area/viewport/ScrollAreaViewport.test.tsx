@@ -1,3 +1,4 @@
+import { describeConformance } from '#test-utils';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { Show, createSignal, flush } from 'solid-js';
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
@@ -308,4 +309,14 @@ describe('<ScrollArea.Viewport />', () => {
       },
     );
   });
+
+  describeConformance(
+    (props) => <ScrollArea.Viewport {...props} />,
+    () => ({
+      refInstanceof: window.HTMLDivElement,
+      render(node) {
+        return render(() => <ScrollArea.Root>{node()}</ScrollArea.Root>);
+      },
+    }),
+  );
 });

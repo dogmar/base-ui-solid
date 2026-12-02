@@ -1,3 +1,4 @@
+import { describeConformance } from '#test-utils';
 import { describe, beforeEach, afterEach, it, expect } from 'vitest';
 import { flush } from 'solid-js';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
@@ -53,4 +54,12 @@ describe('<ScrollArea.Root />', () => {
       expect(root).not.toHaveAttribute('data-scrolling');
     });
   });
+
+  describeConformance(
+    (props) => <ScrollArea.Root {...props} />,
+    () => ({
+      refInstanceof: window.HTMLDivElement,
+      render,
+    }),
+  );
 });

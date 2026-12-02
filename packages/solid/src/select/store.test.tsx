@@ -1,3 +1,4 @@
+import { createRenderer } from '#test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSignal, flush } from 'solid-js';
 import type { JSX } from '@solidjs/web';
@@ -130,5 +131,44 @@ describe('select store synchronization', () => {
     await flushMicrotasks();
 
     expect(handleValueChange).not.toHaveBeenCalled();
+  });
+
+  const { render: renderUpstream } = createRenderer();
+  it('provides setOpen to a descendant ref callback on the first commit', async () => {
+    const handleOpenChange = vi.fn();
+    let invoked = false;
+
+    function CommandProbe() {
+      const store = useSelectRootContext();
+
+      return (
+        <div
+          ref={(element) => {
+            if (element && !invoked) {
+              invoked = true;
+              store.setOpen(true, createChangeEventDetails(REASONS.none));
+            }
+          }}
+        />
+      );
+    }
+
+    await renderUpstream(() => (
+      <Select.Root onOpenChange={handleOpenChange}>
+        <CommandProbe />
+        <Select.Trigger />
+        <Select.Portal>
+          <Select.Positioner>
+            <Select.Popup>
+              <Select.Item value="alpha">alpha</Select.Item>
+            </Select.Popup>
+          </Select.Positioner>
+        </Select.Portal>
+      </Select.Root>
+    ));
+
+    expect(invoked).toBe(true);
+    expect(handleOpenChange).toHaveBeenCalled();
+    expect(handleOpenChange.mock.calls[0][0]).toBe(true);
   });
 });

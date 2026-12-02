@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from '@solidjs/testing-library';
-import { isJSDOM } from '#test-utils';
+import { describeConformance, isJSDOM } from '#test-utils';
 import { NavigationMenu } from '..';
 
 describe.skipIf(!isJSDOM)('<NavigationMenu.Arrow />', () => {
@@ -25,4 +25,20 @@ describe.skipIf(!isJSDOM)('<NavigationMenu.Arrow />', () => {
       errorSpy.mockRestore();
     }
   });
+
+  describeConformance(
+    (props) => <NavigationMenu.Arrow {...props} />,
+    () => ({
+      refInstanceof: window.HTMLDivElement,
+      render(node) {
+        return render(() => (
+          <NavigationMenu.Root value="test">
+            <NavigationMenu.Portal>
+              <NavigationMenu.Positioner>{node()}</NavigationMenu.Positioner>
+            </NavigationMenu.Portal>
+          </NavigationMenu.Root>
+        ));
+      },
+    }),
+  );
 });

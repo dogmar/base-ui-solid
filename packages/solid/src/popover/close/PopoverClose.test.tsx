@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSignal, flush } from 'solid-js';
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
-import { isJSDOM } from '#test-utils';
+import { describeConformance, isJSDOM } from '#test-utils';
 import { Popover } from '..';
 import { Tooltip } from '../../tooltip';
 import { REASONS } from '../../internals/reasons';
@@ -221,4 +221,26 @@ describe.skipIf(!isJSDOM)('<Popover.Close />', () => {
     expect(screen.getByText('Content')).toBeVisible();
     expect(isElementOrAncestorInert(screen.getByTestId('outside'))).toBe(false);
   });
+
+  describeConformance(
+    (props) => <Popover.Close {...props} />,
+    () => ({
+      refInstanceof: window.HTMLButtonElement,
+      testRenderPropWith: 'button',
+      button: true,
+
+      render(node) {
+        return render(() => (
+          <Popover.Root open>
+            <Popover.Trigger>Trigger</Popover.Trigger>
+            <Popover.Portal>
+              <Popover.Positioner>
+                <Popover.Popup>{node()}</Popover.Popup>
+              </Popover.Positioner>
+            </Popover.Portal>
+          </Popover.Root>
+        ));
+      },
+    }),
+  );
 });

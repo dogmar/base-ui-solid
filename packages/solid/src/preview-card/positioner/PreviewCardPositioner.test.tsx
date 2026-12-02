@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { flush } from 'solid-js';
 import { render, screen } from '@solidjs/testing-library';
-import { isJSDOM } from '#test-utils';
+import { describeConformance, isJSDOM } from '#test-utils';
 import { PreviewCard } from '..';
 
 async function settle() {
@@ -78,4 +78,18 @@ describe.skipIf(!isJSDOM)('<PreviewCard.Positioner />', () => {
     expect(positioner).toHaveAttribute('hidden');
     expect(positioner).toHaveAttribute('data-closed');
   });
+
+  describeConformance(
+    (props) => <PreviewCard.Positioner {...props} />,
+    () => ({
+      refInstanceof: window.HTMLDivElement,
+      render(node) {
+        return render(() => (
+          <PreviewCard.Root open>
+            <PreviewCard.Portal>{node()}</PreviewCard.Portal>
+          </PreviewCard.Root>
+        ));
+      },
+    }),
+  );
 });

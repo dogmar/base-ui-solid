@@ -1,3 +1,4 @@
+import { createRenderer , describeConformance } from '#test-utils';
 import { describe, it, expect } from 'vitest';
 import { createSignal, flush } from 'solid-js';
 import { screen, render } from '@solidjs/testing-library';
@@ -116,5 +117,30 @@ describe('<Separator />', () => {
     const { container } = render(() => <Separator onClick={onClick} />);
     (container.firstElementChild as HTMLElement).click();
     expect(onClick).toHaveBeenCalledTimes(1);
+  });
+
+  describeConformance(
+    (props) => <Separator {...props} />,
+    () => ({
+      render,
+      refInstanceof: window.HTMLDivElement,
+    }),
+  );
+
+  const { render: renderUpstream } = createRenderer();
+  it('renders a div with the `separator` role', async () => {
+    await renderUpstream(() => <Separator />);
+    expect(screen.getByRole('separator')).toBeVisible();
+  });
+
+  describe('prop: orientation', () => {
+    it.each([{ orientation: 'horizontal' }, { orientation: 'vertical' }] as const)(
+      'sets aria-orientation="$orientation"',
+      async ({ orientation }) => {
+        await renderUpstream(() => <Separator orientation={orientation} />);
+
+        expect(screen.getByRole('separator')).toHaveAttribute('aria-orientation', orientation);
+      },
+    );
   });
 });

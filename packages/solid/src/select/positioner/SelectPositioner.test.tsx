@@ -1,3 +1,4 @@
+import { describeConformance } from '#test-utils';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { flush } from 'solid-js';
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
@@ -121,4 +122,18 @@ describe('<Select.Positioner />', () => {
 
     expect(screen.queryByTestId('positioner')).toBeNull();
   });
+
+  describeConformance(
+    (props) => <Select.Positioner {...props} />,
+    () => ({
+      refInstanceof: window.HTMLDivElement,
+      render(node) {
+        return render(() => (
+          <Select.Root open>
+            <Select.Portal>{node()}</Select.Portal>
+          </Select.Root>
+        ));
+      },
+    }),
+  );
 });

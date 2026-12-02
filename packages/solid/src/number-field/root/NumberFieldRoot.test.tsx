@@ -1,3 +1,5 @@
+import { hiddenInputSizeTests } from '#test-utils';
+import { createRenderer , act , isJSDOM , describeConformance } from '#test-utils';
 import { expect, vi, describe, it } from 'vitest';
 import { createSignal, flush, Show } from 'solid-js';
 import { render, screen, fireEvent, waitFor } from '@solidjs/testing-library';
@@ -1799,7 +1801,86 @@ describe('<NumberField />', () => {
         expect(screen.queryByTestId('error')?.textContent).toBe(withField ? 'test' : undefined);
       },
     );
-  });
+  
+
+    it('should include the input value in the form submission', async ({ skip }) => {
+      if (isJSDOM) {
+        // FormData is not available in JSDOM
+        skip();
+      }
+
+      let fieldValue = '';
+
+      await renderUpstream(() => (
+        <Form
+          onSubmit={(event) => {
+            event.preventDefault();
+            const formData = new FormData(event.currentTarget);
+            fieldValue = formData.get('test') as string;
+          }}
+        >
+          <Field.Root name="test">
+            <NumberFieldBase.Root defaultValue={undefined}>
+              <NumberFieldBase.Input />
+            </NumberFieldBase.Root>
+            <button type="submit">Submit</button>
+          </Field.Root>
+        </Form>
+      ));
+
+      const submitButton = screen.getByText('Submit');
+      await act(async () => submitButton.click());
+      expect(fieldValue).toBe('');
+
+      fireEvent.input(screen.getByRole('textbox'), { target: { value: '50' } });
+      await act(async () => submitButton.click());
+      expect(fieldValue).toBe('50');
+    });
+  
+
+    it.each([
+      { lockState: 'readOnly', ariaInvalid: 'true' },
+      { lockState: 'disabled', ariaInvalid: null },
+    ] as const)(
+      'ignores hidden-input autofill when $lockState inside Field',
+      async ({ lockState, ariaInvalid }) => {
+        const onValueChange = vi.fn();
+
+        await renderUpstream(() => (
+          <Form errors={{ quantity: 'test' }}>
+            <Field.Root name="quantity">
+              <NumberFieldBase.Root
+                defaultValue={1}
+                readOnly={lockState === 'readOnly'}
+                disabled={lockState === 'disabled'}
+                onValueChange={onValueChange}
+              >
+                <NumberFieldBase.Input />
+              </NumberFieldBase.Root>
+              <Field.Error data-testid="error" />
+            </Field.Root>
+          </Form>
+        ));
+
+        const input = screen.getByRole('textbox');
+        const hiddenInput = document.querySelector(
+          'input[type="number"][name="quantity"]',
+        ) as HTMLInputElement;
+
+        expect(hiddenInput).not.toBe(null);
+        expect(screen.getByTestId('error')).toHaveTextContent('test');
+        // A disabled control is not marked invalid.
+        expect(input.getAttribute('aria-invalid')).toBe(ariaInvalid);
+
+        fireEvent.input(hiddenInput, { target: { value: '42' } });
+
+        expect(onValueChange).not.toHaveBeenCalled();
+        expect(input).toHaveValue('1');
+        expect(screen.getByTestId('error')).toHaveTextContent('test');
+      },
+    );
+  
+});
 
   describe('Field', () => {
     describe('[data-focused] without a blur event', () => {
@@ -2158,7 +2239,7 @@ describe('<NumberField />', () => {
 
     // jsdom does not show a native validation popup, so this is safe here (the React suite
     // restricts it to jsdom for the same reason).
-    it('prevents form submission when the value does not match the step', () => {
+    it.skipIf(!isJSDOM)('prevents form submission when the value does not match the step', () => {
       const handleSubmit = vi.fn();
       render(() => (
         <form onSubmit={handleSubmit}>
@@ -2367,7 +2448,31 @@ describe('<NumberField />', () => {
         `external-description ${screen.getByTestId('description').id}`,
       );
     });
-  });
+  
+
+    it('[data-filled]', async () => {
+      await renderUpstream(() => (
+        <Field.Root>
+          <NumberFieldBase.Root>
+            <NumberFieldBase.Input data-testid="input" />
+          </NumberFieldBase.Root>
+        </Field.Root>
+      ));
+
+      const input = screen.getByTestId('input');
+
+      expect(input).not.toHaveAttribute('data-focused');
+
+      fireEvent.focus(input);
+
+      expect(input).toHaveAttribute('data-focused', '');
+
+      fireEvent.blur(input);
+
+      expect(input).not.toHaveAttribute('data-focused');
+    });
+  
+});
 
   describe('prop: inputMode', () => {
     it('should set the inputMode to numeric', () => {
@@ -2923,4 +3028,53 @@ describe('<NumberField />', () => {
       expect(input).toHaveValue(newExpectedValue);
     });
   });
+
+  describeConformance(
+    (props) => <NumberFieldBase.Root {...props} />,
+    () => ({
+      refInstanceof: window.HTMLDivElement,
+      render,
+    }),
+  );
+
+  const { render: renderUpstream } = createRenderer();
+  it.skipIf(isJSDOM)('blocks submission when step mismatch occurs with default step', async () => {
+    await renderUpstream(() => (
+      <form data-testid="form">
+        <NumberFieldBase.Root name="quantity" min={0}>
+          <NumberFieldBase.Group>
+            <NumberFieldBase.Input />
+          </NumberFieldBase.Group>
+        </NumberFieldBase.Root>
+        <button type="submit">Submit</button>
+      </form>
+    ));
+
+    const input = screen.getByRole('textbox');
+    fireEvent.input(input, { target: { value: '0.11' } });
+
+    const hiddenInput = document.querySelector(
+      'input[type="number"][name="quantity"]',
+    ) as HTMLInputElement;
+    expect(hiddenInput).not.toBe(null);
+    expect(hiddenInput.validity.stepMismatch).toBe(true);
+
+    const form = screen.getByTestId<HTMLFormElement>('form');
+    expect(form.checkValidity()).toBe(false);
+  });
+
+  
+
+  
+
+  
 });
+
+hiddenInputSizeTests({
+    render: createRenderer().render,
+    createComponent: (props) => (
+      <NumberFieldBase.Root {...props}>
+        <NumberFieldBase.Input />
+      </NumberFieldBase.Root>
+    ),
+  });

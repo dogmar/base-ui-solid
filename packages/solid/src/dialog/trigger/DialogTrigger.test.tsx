@@ -1,7 +1,7 @@
+import { createRenderer , describeConformance, isJSDOM } from '#test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flush } from 'solid-js';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
-import { isJSDOM } from '#test-utils';
 import { Dialog } from '..';
 
 async function settle() {
@@ -73,5 +73,51 @@ describe.skipIf(!isJSDOM)('<Dialog.Trigger />', () => {
 
       expect(screen.queryByTestId('popup')).toBeNull();
     });
-  });
+  
+
+    it('custom element', async () => {
+      const { user } = await renderUpstream(() => (
+        <Dialog.Root modal={false}>
+          <Dialog.Trigger disabled render="span" nativeButton={false} />
+          <Dialog.Portal>
+            <Dialog.Backdrop />
+            <Dialog.Popup>
+              <Dialog.Title>title text</Dialog.Title>
+            </Dialog.Popup>
+          </Dialog.Portal>
+        </Dialog.Root>
+      ));
+
+      const trigger = screen.getByRole('button');
+      expect(trigger).not.toHaveAttribute('disabled');
+      expect(trigger).toHaveAttribute('data-disabled');
+      expect(trigger).toHaveAttribute('aria-disabled', 'true');
+
+      await user.click(trigger);
+      expect(screen.queryByText('title text')).toBe(null);
+
+      await user.keyboard('[Tab]');
+      expect(document.activeElement).not.toBe(trigger);
+    });
+  
+});
+
+  describeConformance(
+    (props) => <Dialog.Trigger {...props} />,
+    () => ({
+      refInstanceof: window.HTMLButtonElement,
+      testRenderPropWith: 'button',
+      button: true,
+      render: (node) => {
+        return render(() => (
+          <Dialog.Root open modal={false}>
+            {node()}
+          </Dialog.Root>
+        ));
+      },
+    }),
+  );
+
+  const { render: renderUpstream } = createRenderer();
+  
 });

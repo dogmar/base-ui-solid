@@ -1,3 +1,4 @@
+import { isJSDOM , createRenderer , describeConformance } from '#test-utils';
 import { describe, beforeEach, afterEach, it, expect } from 'vitest';
 import { createSignal, flush } from 'solid-js';
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
@@ -581,6 +582,29 @@ describe('<Avatar.Image />', () => {
     flush();
 
     expect(screen.getByRole('img')).toHaveAttribute('src', 'https://example.com/cached-avatar.png');
+    expect(screen.queryByText('JD')).toBe(null);
+  });
+
+  describeConformance(
+    (props) => <Avatar.Image src="test.png" {...props} />,
+    () => ({
+      render: (node) => {
+        return render(() => <Avatar.Root>{node()}</Avatar.Root>);
+      },
+      refInstanceof: window.HTMLImageElement,
+    }),
+  );
+
+  const { render: renderUpstream } = createRenderer();
+  it.skipIf(!isJSDOM)('shows the image when only srcSet is provided', async () => {
+    await renderUpstream(() => (
+      <Avatar.Root>
+        <Avatar.Image data-testid="image" sizes="48px" srcset="avatar.png 1x" />
+        <Avatar.Fallback>JD</Avatar.Fallback>
+      </Avatar.Root>
+    ));
+
+    expect(screen.getByTestId('image')).toHaveAttribute('srcset', 'avatar.png 1x');
     expect(screen.queryByText('JD')).toBe(null);
   });
 });

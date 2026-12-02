@@ -1,3 +1,4 @@
+import { createRenderer , describeConformance } from '#test-utils';
 import { expect, describe, it } from 'vitest';
 import { flush } from 'solid-js';
 import { render, screen, within } from '@solidjs/testing-library';
@@ -93,4 +94,71 @@ describe('<Slider.Label />', () => {
       unrelatedControl.remove();
     }
   });
+
+  describeConformance(
+    (props) => <Slider.Label {...props} />,
+    () => ({
+      refInstanceof: window.HTMLDivElement,
+      render(node) {
+        return render(() => (
+          <Slider.Root defaultValue={50}>
+            {node()}
+            <Slider.Control>
+              <Slider.Thumb />
+            </Slider.Control>
+          </Slider.Root>
+        ));
+      },
+    }),
+  );
+
+  const { render: renderUpstream } = createRenderer();
+  describe('prop: render', () => {
+    // Deliberately skipped: the same-named upstream test is in ../../../../react/src/slider/label/SliderLabel.test.tsx.
+    // This label intentionally omits the component id prop. React can inspect an id on its
+    // JSX render element; Solid cannot inspect a render callback. Keep this case for upstream
+    // comparisons and revisit if Solid adds an explicit label-id override.
+    // eslint-disable-next-line vitest/no-disabled-tests -- Deliberate React-only case; see the explanation above.
+    it.skip('labels the thumb with the id of the render element', async () => {
+      await renderUpstream(() => (
+        <Slider.Root defaultValue={50}>
+          <Slider.Label render="div" id="custom">
+            Volume
+          </Slider.Label>
+          <Slider.Control>
+            <Slider.Thumb />
+          </Slider.Control>
+        </Slider.Root>
+      ));
+
+      expect(screen.getByText('Volume')).toHaveAttribute('id', 'custom');
+      expect(screen.getByRole('slider')).toHaveAttribute('aria-labelledby', 'custom');
+    });
+  
+
+    // Deliberately skipped: the same-named upstream test is in ../../../../react/src/slider/label/SliderLabel.test.tsx.
+    // React inspects render={<tag id={undefined} />} to suppress its generated id.
+    // Solid accepts tag names/functions, and undefined on the component requests the default id.
+    // Keep this case for upstream comparisons. Revisit if Solid adds an explicit way to suppress
+    // generated ids; a render callback must forward the supplied id and is not equivalent.
+    // eslint-disable-next-line vitest/no-disabled-tests -- Deliberate React-only case; see the explanation above.
+    it.skip('does not reference a missing id when the render element removes it', async () => {
+      await renderUpstream(() => (
+        <Slider.Root defaultValue={50}>
+          <Slider.Label render="div" id={undefined}>
+            Volume
+          </Slider.Label>
+          <Slider.Control>
+            <Slider.Thumb />
+          </Slider.Control>
+        </Slider.Root>
+      ));
+
+      expect(screen.getByText('Volume')).not.toHaveAttribute('id');
+      expect(screen.getByRole('slider')).not.toHaveAttribute('aria-labelledby');
+    });
+  
+});
+
+  
 });

@@ -1,3 +1,4 @@
+import { describeConformance } from '#test-utils';
 import { expect, describe, it } from 'vitest';
 import { flush } from 'solid-js';
 import { render, screen } from '@solidjs/testing-library';
@@ -73,4 +74,14 @@ describe('<Slider.Indicator />', () => {
     expect(indicator.style.position).toBe('absolute');
     expect(indicator.style.width).toBe('inherit');
   });
+
+  describeConformance(
+    (props) => <Slider.Indicator {...props} />,
+    () => ({
+      render: (node) => {
+        return render(() => <Slider.Root>{node()}</Slider.Root>);
+      },
+      refInstanceof: window.HTMLDivElement,
+    }),
+  );
 });

@@ -1,3 +1,4 @@
+import { describeConformance } from '#test-utils';
 import { expect, vi, afterEach, describe, it, beforeEach } from 'vitest';
 import { createSignal, flush, Show } from 'solid-js';
 import { render, screen, fireEvent } from '@solidjs/testing-library';
@@ -1075,4 +1076,16 @@ describe('<NumberField.Increment />', () => {
       });
     });
   });
+
+  describeConformance(
+    (props) => <NumberField.Increment {...props} />,
+    () => ({
+      refInstanceof: window.HTMLButtonElement,
+      testRenderPropWith: 'button',
+      button: true,
+      render(node) {
+        return render(() => <NumberField.Root>{node()}</NumberField.Root>);
+      },
+    }),
+  );
 });

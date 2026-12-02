@@ -1,3 +1,4 @@
+import { describeConformance } from '#test-utils';
 import { describe, beforeEach, it, expect } from 'vitest';
 import { createSignal, flush, Show } from 'solid-js';
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
@@ -895,4 +896,12 @@ describe('<Accordion.Root />', () => {
       expect(onValueChange.mock.calls[1][0]).toEqual(['two']);
     });
   });
+
+  describeConformance(
+    (props) => <Accordion.Root {...props} />,
+    () => ({
+      render,
+      refInstanceof: window.HTMLDivElement,
+    }),
+  );
 });

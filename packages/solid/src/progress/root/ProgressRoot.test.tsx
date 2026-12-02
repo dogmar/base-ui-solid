@@ -1,3 +1,4 @@
+import { describeConformance } from '#test-utils';
 import { describe, it, expect } from 'vitest';
 import { createSignal, flush } from 'solid-js';
 import { render, screen } from '@solidjs/testing-library';
@@ -395,4 +396,12 @@ describe('<Progress.Root />', () => {
       expect((called as unknown as HTMLElement).tagName).toBe('DIV');
     });
   });
+
+  describeConformance(
+    (props) => <Progress.Root value={50} {...props} />,
+    () => ({
+      render,
+      refInstanceof: window.HTMLDivElement,
+    }),
+  );
 });

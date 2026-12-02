@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flush } from 'solid-js';
 import { render, screen } from '@solidjs/testing-library';
-import { isJSDOM } from '#test-utils';
+import { describeConformance, isJSDOM } from '#test-utils';
 import { NavigationMenu } from '..';
 
 async function settle() {
@@ -58,4 +58,18 @@ describe.skipIf(!isJSDOM)('<NavigationMenu.Icon />', () => {
     expect(screen.getByTestId('icon-2')).not.toHaveAttribute('data-popup-open');
     expect(screen.getByTestId('icon-1')).toHaveAttribute('aria-hidden', 'true');
   });
+
+  describeConformance(
+    (props) => <NavigationMenu.Icon {...props} />,
+    () => ({
+      refInstanceof: window.HTMLSpanElement,
+      render(node) {
+        return render(() => (
+          <NavigationMenu.Root>
+            <NavigationMenu.Item>{node()}</NavigationMenu.Item>
+          </NavigationMenu.Root>
+        ));
+      },
+    }),
+  );
 });

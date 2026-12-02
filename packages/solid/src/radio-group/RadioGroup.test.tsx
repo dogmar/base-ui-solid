@@ -1,3 +1,4 @@
+import { isJSDOM , createRenderer , act , describeConformance } from '#test-utils';
 import { expect, vi, describe, it } from 'vitest';
 import { Show, createSignal, flush } from 'solid-js';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
@@ -211,7 +212,28 @@ describe('<RadioGroup />', () => {
       expect(group).not.toHaveAttribute('data-dirty');
       expect(group).not.toHaveAttribute('data-filled');
     });
-  });
+  
+
+    it('should report keyboard modifier event properties when calling onCheckedChange', async () => {
+      const handleChange = vi.fn((value, eventDetails) => eventDetails);
+
+      const { user } = await renderUpstream(() => (
+        <RadioGroup onValueChange={handleChange}>
+          <Radio.Root value="a" data-testid="item" />
+        </RadioGroup>
+      ));
+
+      const item = screen.getByTestId('item');
+
+      await user.keyboard('{Shift>}');
+      await user.click(item);
+      await user.keyboard('{/Shift}');
+
+      expect(handleChange.mock.calls.length).toBe(1);
+      expect(handleChange.mock.results[0]?.value.event.shiftKey).toBe(true);
+    });
+  
+});
 
   describe('prop: value', () => {
     it('controls the checked state', async () => {
@@ -967,7 +989,36 @@ describe('<RadioGroup />', () => {
       expect(changeSpy.mock.calls.length).toBe(2);
       expect(changeSpy.mock.results.at(-1)?.value).toBe('banana');
     });
-  });
+  
+
+    it('associates implicitly', async () => {
+      const changeSpy = vi.fn((newValue) => newValue);
+      await renderUpstream(() => (
+        <RadioGroup onValueChange={changeSpy}>
+          <label data-testid="label">
+            <Radio.Root value="apple" />
+            Apple
+          </label>
+
+          <label data-testid="label">
+            <Radio.Root value="banana" />
+            Banana
+          </label>
+        </RadioGroup>
+      ));
+
+      const [label1, label2] = screen.getAllByTestId('label');
+
+      fireEvent.click(label1);
+      expect(changeSpy.mock.calls.length).toBe(1);
+      expect(changeSpy.mock.results.at(-1)?.value).toBe('apple');
+
+      fireEvent.click(label2);
+      expect(changeSpy.mock.calls.length).toBe(2);
+      expect(changeSpy.mock.results.at(-1)?.value).toBe('banana');
+    });
+  
+});
 
   describe('Field', () => {
     describe('[data-focused] without a blur event', () => {
@@ -1330,8 +1381,153 @@ describe('<RadioGroup />', () => {
         expect(validate.mock.calls[0][0]).toBe('a');
         expect(group).toHaveAttribute('aria-invalid', 'true');
       });
+    
+
+      it('onSubmit', async () => {
+        const { user } = await renderUpstream(() => (
+          <Form>
+            <Field.Root
+              validate={(val) => {
+                if (val === 'a') {
+                  return 'custom error a';
+                }
+
+                if (val === 'c') {
+                  return 'custom error c';
+                }
+                return null;
+              }}
+            >
+              <RadioGroup>
+                <Radio.Root value="a" data-testid="item" />
+                <Radio.Root value="b" data-testid="item" />
+                <Radio.Root value="c" data-testid="item" />
+              </RadioGroup>
+            </Field.Root>
+            <button type="submit">submit</button>
+          </Form>
+        ));
+
+        const radioGroup = screen.getByRole('radiogroup');
+        const [radioA, radioB, radioC] = screen.getAllByTestId('item');
+        expect(radioGroup).not.toHaveAttribute('aria-invalid');
+
+        await user.click(radioA);
+        expect(radioA).toHaveAttribute('data-checked', '');
+        expect(radioGroup).not.toHaveAttribute('aria-invalid');
+
+        await user.click(radioC);
+        expect(radioC).toHaveAttribute('data-checked', '');
+        expect(radioGroup).not.toHaveAttribute('aria-invalid');
+
+        await user.click(screen.getByText('submit'));
+        expect(radioGroup).toHaveAttribute('aria-invalid');
+
+        await user.click(radioB);
+        expect(radioB).toHaveAttribute('data-checked', '');
+        expect(radioGroup).not.toHaveAttribute('aria-invalid');
+      });
+    
+});
+  
+
+    describe('Field.Root', () => {
+      it('should receive name prop from Field.Root', async () => {
+        await renderUpstream(() => (
+          <Field.Root name="field-radio">
+            <RadioGroup value="a">
+              <Field.Item>
+                <Radio.Root value="a" data-testid="radio" />
+              </Field.Item>
+            </RadioGroup>
+          </Field.Root>
+        ));
+
+        const radio = screen.getByTestId('radio');
+        const input = radio.nextElementSibling as HTMLInputElement;
+
+        expect(input).toHaveAttribute('name', 'field-radio');
+      });
     });
-  });
+  
+
+    describe('Field.Label', () => {
+      it('associates implicitly', async () => {
+        const changeSpy = vi.fn((newValue) => newValue);
+        await renderUpstream(() => (
+          <Field.Root name="options">
+            <RadioGroup onValueChange={changeSpy}>
+              <Field.Item>
+                <Field.Label data-testid="label">
+                  <Radio.Root value="apple" />
+                  Apple
+                </Field.Label>
+              </Field.Item>
+              <Field.Item>
+                <Field.Label data-testid="label">
+                  <Radio.Root value="banana" />
+                  Banana
+                </Field.Label>
+              </Field.Item>
+            </RadioGroup>
+          </Field.Root>
+        ));
+
+        const labels = screen.getAllByTestId('label');
+        expect(labels.length).toBe(2);
+        labels.forEach((label) => {
+          expect(label).toHaveAttribute('for');
+        });
+
+        fireEvent.click(screen.getByText('Apple'));
+        expect(changeSpy.mock.calls.length).toBe(1);
+        expect(changeSpy.mock.results.at(-1)?.value).toBe('apple');
+      });
+    });
+  
+
+    describe('Field.Description', () => {
+      it('links the group and individual radios', async () => {
+        await renderUpstream(() => (
+          <Field.Root name="apple">
+            <RadioGroup defaultValue={[]} aria-describedby="external-description">
+              <Field.Description data-testid="group-description">
+                Group description
+              </Field.Description>
+              <Field.Item>
+                <Field.Label>
+                  <Radio.Root value="fuji-apple" aria-describedby="radio-description" />
+                  Fuji
+                </Field.Label>
+              </Field.Item>
+            </RadioGroup>
+          </Field.Root>
+        ));
+
+        const groupDescription = screen.getByTestId('group-description');
+        const groupDescriptionId = groupDescription.getAttribute('id');
+        expect(groupDescriptionId).not.toBe(null);
+        expect(screen.getByRole('radiogroup').getAttribute('aria-describedby')).toContain(
+          groupDescriptionId,
+        );
+        expect(screen.getByRole('radio').getAttribute('aria-describedby')).toContain(
+          groupDescriptionId,
+        );
+        expect(screen.getByRole('radio')).toHaveAttribute(
+          'aria-describedby',
+          `radio-description ${groupDescriptionId}`,
+        );
+        expect(screen.getByRole('radiogroup')).toHaveAttribute(
+          'aria-describedby',
+          `external-description ${groupDescriptionId}`,
+        );
+      });
+    });
+  
+
+    
+  
+});
 
   describe('Form', () => {
     it('triggers native HTML validation on submit', async () => {
@@ -1506,4 +1702,137 @@ describe('<RadioGroup />', () => {
       expect(handleSubmit.mock.lastCall?.[0]).toEqual({ choice: null });
     });
   });
+
+  describeConformance(
+    (props) => <RadioGroup {...props} />,
+    () => ({
+      refInstanceof: window.HTMLDivElement,
+      render,
+    }),
+  );
+
+  const { render: renderUpstream } = createRenderer();
+  
+
+  it.skipIf(isJSDOM)(
+    'should return null when no radio is selected (matching native behavior)',
+    async () => {
+      await renderUpstream(() => (
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            const formData = new FormData(event.currentTarget);
+            expect(formData.get('test-group')).toBe(null);
+          }}
+        >
+          <RadioGroup name="test-group">
+            <Radio.Root value="option-a" />
+            <Radio.Root value="option-b" />
+          </RadioGroup>
+          <button type="submit">Submit</button>
+        </form>
+      ));
+
+      const submitButton = screen.getByRole('button');
+      submitButton.click();
+    },
+  );
+
+  it.skipIf(isJSDOM)('should return null in form data when no radio is selected', async () => {
+    await renderUpstream(() => (
+      <form data-testid="form">
+        <RadioGroup name="group">
+          <Radio.Root value="a" />
+          <Radio.Root value="b" />
+          <Radio.Root value="c" />
+        </RadioGroup>
+      </form>
+    ));
+
+    const form = screen.getByTestId('form') as HTMLFormElement;
+    const formData = new FormData(form);
+    expect(formData.get('group')).toBe(null);
+  });
+
+  it.skipIf(isJSDOM)('should include selected radio value in form data', async () => {
+    await renderUpstream(() => (
+      <form data-testid="form">
+        <RadioGroup name="group">
+          <Radio.Root value="a" data-testid="radio-a" />
+          <Radio.Root value="b" />
+          <Radio.Root value="c" />
+        </RadioGroup>
+      </form>
+    ));
+
+    const radio = screen.getByTestId('radio-a');
+    const form = screen.getByTestId('form') as HTMLFormElement;
+
+    await act(async () => {
+      radio.click();
+    });
+
+    const formData = new FormData(form);
+    expect(formData.get('group')).toBe('a');
+  });
+
+  describe('style hooks', () => {
+    it('should apply data-checked and data-unchecked to radio root and indicator', async () => {
+      await renderUpstream(() => (
+        <RadioGroup>
+          <Radio.Root value="a" data-testid="a">
+            <Radio.Indicator keepMounted data-testid="indicator-a" />
+          </Radio.Root>
+          <Radio.Root value="b" data-testid="b">
+            <Radio.Indicator keepMounted data-testid="indicator-b" />
+          </Radio.Root>
+        </RadioGroup>
+      ));
+
+      const a = screen.getByTestId('a');
+      const b = screen.getByTestId('b');
+      const indicatorA = screen.getByTestId('indicator-a');
+      const indicatorB = screen.getByTestId('indicator-b');
+
+      expect(a).toHaveAttribute('data-unchecked', '');
+      expect(indicatorA).toHaveAttribute('data-unchecked', '');
+
+      expect(b).toHaveAttribute('data-unchecked', '');
+      expect(indicatorB).toHaveAttribute('data-unchecked', '');
+
+      fireEvent.click(a);
+
+      expect(a).toHaveAttribute('data-checked', '');
+      expect(indicatorA).toHaveAttribute('data-checked', '');
+
+      expect(b).toHaveAttribute('data-unchecked', '');
+      expect(indicatorB).toHaveAttribute('data-unchecked', '');
+
+      fireEvent.click(b);
+
+      expect(a).toHaveAttribute('data-unchecked', '');
+      expect(indicatorA).toHaveAttribute('data-unchecked', '');
+
+      expect(b).toHaveAttribute('data-checked', '');
+      expect(indicatorB).toHaveAttribute('data-checked', '');
+
+      fireEvent.click(a);
+
+      expect(a).toHaveAttribute('data-checked', '');
+      expect(indicatorA).toHaveAttribute('data-checked', '');
+
+      expect(b).toHaveAttribute('data-unchecked', '');
+      expect(indicatorB).toHaveAttribute('data-unchecked', '');
+    });
+  });
+
+  
+
+  
+
+  
+
+  
+
+  
 });

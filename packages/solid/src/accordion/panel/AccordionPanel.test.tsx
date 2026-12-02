@@ -1,3 +1,4 @@
+import { describeConformance } from '#test-utils';
 import { describe, beforeEach, it, expect } from 'vitest';
 import { flush } from 'solid-js';
 import { render, screen } from '@solidjs/testing-library';
@@ -83,4 +84,17 @@ describe('<Accordion.Panel />', () => {
     expect(screen.getByText(PANEL_CONTENT).getAttribute('hidden')).toBe('until-found');
     expect(screen.queryByText('Overridden panel')).toBe(null);
   });
+
+  describeConformance(
+    (props) => <Accordion.Panel keepMounted {...props} />,
+    () => ({
+      render: (node) =>
+        render(() => (
+          <Accordion.Root>
+            <Accordion.Item>{node()}</Accordion.Item>
+          </Accordion.Root>
+        )),
+      refInstanceof: window.HTMLDivElement,
+    }),
+  );
 });

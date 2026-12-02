@@ -1,3 +1,4 @@
+import { createRenderer , act , describeConformance } from '#test-utils';
 import { describe, it, expect } from 'vitest';
 import { createSignal, flush, Show } from 'solid-js';
 import { render, screen, fireEvent } from '@solidjs/testing-library';
@@ -363,5 +364,92 @@ describe('<Field.Control />', () => {
     fireEvent.input(control, { target: { value: 'a' } });
     flush();
     expect(control).toHaveValue('a');
+  });
+
+  describeConformance(
+    (props) => <Field.Control {...props} />,
+    () => ({
+      refInstanceof: window.HTMLInputElement,
+      render(node) {
+        return render(() => <Field.Root>{node()}</Field.Root>);
+      },
+    }),
+  );
+
+  const { render: renderUpstream } = createRenderer();
+  it('sets filled state on mount when the control is prefilled', async () => {
+    await renderUpstream(() => (
+      <Field.Root data-testid="root">
+        <Field.Control defaultValue="foo" />
+      </Field.Root>
+    ));
+
+    expect(screen.getByTestId('root')).toHaveAttribute('data-filled', '');
+  });
+
+  it('does not set filled state on mount for an empty controlled value', async () => {
+    await renderUpstream(() => (
+      <Field.Root data-testid="root">
+        <Field.Control value="" onValueChange={() => {}} />
+      </Field.Root>
+    ));
+
+    expect(screen.getByTestId('root')).not.toHaveAttribute('data-filled');
+  });
+
+  it('sets filled state from a controlled value on a custom element', async () => {
+    await renderUpstream(() => (
+      <Field.Root data-testid="root">
+        <Field.Control value="value" onValueChange={() => {}} render="div" />
+      </Field.Root>
+    ));
+
+    expect(screen.getByTestId('root')).toHaveAttribute('data-filled', '');
+  });
+
+  it('does not validate when the change is canceled', async () => {
+    const validate = vi.fn(() => null);
+
+    await renderUpstream(() => (
+      <Field.Root validationMode="onChange" validate={validate}>
+        <Field.Control onValueChange={(value, details) => details.cancel()} />
+      </Field.Root>
+    ));
+
+    fireEvent.input(screen.getByRole('textbox'), { target: { value: 'a' } });
+
+    expect(validate).not.toHaveBeenCalled();
+  });
+
+  it('validates when Enter is pressed outside a form', async () => {
+    const validate = vi.fn(() => null);
+
+    await renderUpstream(() => (
+      <Field.Root validate={validate}>
+        <Field.Control defaultValue="a" />
+      </Field.Root>
+    ));
+
+    const control = screen.getByRole('textbox');
+    act(() => control.focus());
+    fireEvent.keyDown(control, { key: 'Enter' });
+
+    expect(validate).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a required error when a prefilled value is cleared', async () => {
+    await renderUpstream(() => (
+      <Field.Root validationMode="onChange">
+        <Field.Control data-testid="control" defaultValue="value" required />
+        <Field.Error match="valueMissing">Required</Field.Error>
+      </Field.Root>
+    ));
+
+    const control = screen.getByTestId('control');
+
+    fireEvent.input(control, { target: { value: '' } });
+
+    expect(control).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByText('Required')).toBeInTheDocument();
   });
 });

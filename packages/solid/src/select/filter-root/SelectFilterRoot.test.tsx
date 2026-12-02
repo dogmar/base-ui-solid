@@ -1,3 +1,4 @@
+import { isJSDOM , createRenderer } from '#test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flush, For } from 'solid-js';
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
@@ -113,7 +114,50 @@ describe('<Select.FilterProvider><Select.Root/></Select.FilterProvider>', () => 
       expect(screen.getByRole('listbox')).not.toBe(null);
       expect(screen.queryByRole('dialog')).toBe(null);
     });
-  });
+  
+
+    it('leaves a plain select nested inside the popup unfiltered', async () => {
+      await renderUpstream(() => (
+        <Select.FilterProvider>
+          <Select.Root defaultOpen>
+            <Select.Trigger>Country</Select.Trigger>
+            <Select.Portal>
+              <Select.Positioner>
+                <Select.Popup>
+                  <Select.Input aria-label="Filter countries" />
+                  <Select.Root defaultOpen>
+                    <Select.Trigger data-testid="nested-trigger">Sort</Select.Trigger>
+                    <Select.Portal>
+                      <Select.Positioner>
+                        <Select.Popup data-testid="nested-popup">
+                          <Select.List>
+                            <Select.Item value="name">Name</Select.Item>
+                          </Select.List>
+                        </Select.Popup>
+                      </Select.Positioner>
+                    </Select.Portal>
+                  </Select.Root>
+                  <Select.List>
+                    <Select.Item value="fr">France</Select.Item>
+                  </Select.List>
+                </Select.Popup>
+              </Select.Positioner>
+            </Select.Portal>
+          </Select.Root>
+        </Select.FilterProvider>
+      ));
+      expect(screen.getByRole('option', { name: 'France' })).not.toBe(null);
+
+      fireEvent.input(screen.getByRole('searchbox', { name: 'Filter countries' }), {
+        target: { value: 'zz' },
+      });
+      expect(screen.queryByRole('option', { name: 'France' })).toBe(null);
+      expect(screen.getByRole('option', { name: 'Name' })).not.toBe(null);
+      expect(screen.getByTestId('nested-popup')).not.toHaveAttribute('role', 'dialog');
+      expect(screen.getByTestId('nested-trigger')).toHaveAttribute('role', 'combobox');
+    });
+  
+});
 
   describe('filtering', () => {
     it('filters the options and shows the empty state', async () => {
@@ -205,7 +249,43 @@ describe('<Select.FilterProvider><Select.Root/></Select.FilterProvider>', () => 
         expect(optionNames()).toEqual(['Australia']);
       });
     });
-  });
+  
+
+    it('matches items on their label', async () => {
+      const { user } = await renderUpstream(() => (
+        <Select.FilterProvider>
+          <Select.Root defaultOpen>
+            <Select.Trigger>
+              <Select.Value />
+            </Select.Trigger>
+            <Select.Portal>
+              <Select.Positioner>
+                <Select.Popup>
+                  <Select.Input aria-label="Filter" />
+                  <Select.List>
+                    <Select.Item value="de" label="Deutschland">
+                      Germany
+                    </Select.Item>
+                    <Select.Item value="fr">France</Select.Item>
+                  </Select.List>
+                </Select.Popup>
+              </Select.Positioner>
+            </Select.Portal>
+          </Select.Root>
+        </Select.FilterProvider>
+      ));
+
+      const input = screen.getByRole('searchbox', { name: 'Filter' });
+      await waitFor(() => {
+        expect(input).toHaveFocus();
+      });
+      await user.keyboard('deut');
+      expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+        'Germany',
+      ]);
+    });
+  
+});
 
   describe('value retention', () => {
     it('keeps the selected label while the selected option is filtered out', async () => {
@@ -351,7 +431,53 @@ describe('<Select.FilterProvider><Select.Root/></Select.FilterProvider>', () => 
         expect(trigger).toHaveFocus();
       });
     });
-  });
+  
+
+    it.skipIf(isJSDOM)('scrolls the selected option into view on open', async () => {
+      const manyCountries = Array.from({ length: 60 }, (_, index) => ({
+        value: `c${index}`,
+        label: `Country ${index}`,
+      }));
+      const { user } = await renderUpstream(() => (
+        <Select.FilterProvider>
+          <Select.Root items={manyCountries} defaultValue="c50">
+            <Select.Trigger data-testid="trigger">
+              <Select.Value />
+            </Select.Trigger>
+            <Select.Portal>
+              <Select.Positioner>
+                <Select.Popup>
+                  <Select.Input aria-label="Filter countries" />
+                  <Select.List
+                    data-testid="list"
+                    style={{ 'max-height': '100px', overflow: 'auto' }}
+                  >
+                    {manyCountries.map((country) => (
+                      <Select.Item value={country.value} style={{ height: '20px' }}>
+                        <Select.ItemText>{country.label}</Select.ItemText>
+                      </Select.Item>
+                    ))}
+                  </Select.List>
+                </Select.Popup>
+              </Select.Positioner>
+            </Select.Portal>
+          </Select.Root>
+        </Select.FilterProvider>
+      ));
+      await user.click(screen.getByTestId('trigger'));
+
+      const selected = await screen.findByRole('option', { name: 'Country 50' });
+      const list = screen.getByTestId('list');
+      await waitFor(() => {
+        expect(list.scrollTop).toBeGreaterThan(0);
+      });
+      const listRect = list.getBoundingClientRect();
+      const selectedRect = selected.getBoundingClientRect();
+      expect(selectedRect.top).toBeGreaterThanOrEqual(listRect.top);
+      expect(selectedRect.bottom).toBeLessThanOrEqual(listRect.bottom);
+    });
+  
+});
 
   describe('prop: autoHighlight', () => {
     it('highlights the first match after typing', async () => {
@@ -408,7 +534,45 @@ describe('<Select.FilterProvider><Select.Root/></Select.FilterProvider>', () => 
         'true',
       );
     });
-  });
+  
+
+    it('keeps a toggled null item highlighted after the query clears', async () => {
+      const { user } = await renderUpstream(() => (
+        <Select.FilterProvider>
+          <Select.Root defaultOpen multiple>
+            <Select.Trigger />
+            <Select.Portal>
+              <Select.Positioner>
+                <Select.Popup>
+                  <Select.Input aria-label="Filter items" />
+                  <Select.List>
+                    <Select.Item value="a">Alpha</Select.Item>
+                    <Select.Item value={null}>Nothing</Select.Item>
+                    <Select.Item value="b">Beta</Select.Item>
+                  </Select.List>
+                </Select.Popup>
+              </Select.Positioner>
+            </Select.Portal>
+          </Select.Root>
+        </Select.FilterProvider>
+      ));
+      const input = screen.getByRole('searchbox', { name: 'Filter items' });
+      await waitFor(() => {
+        expect(input).toHaveFocus();
+      });
+
+      await user.keyboard('Nothing');
+      await user.keyboard('[ArrowDown][Enter]');
+      expect(input).toHaveValue('');
+      await waitFor(() => {
+        expect(input).toHaveAttribute(
+          'aria-activedescendant',
+          screen.getByRole('option', { name: 'Nothing' }).id,
+        );
+      });
+    });
+  
+});
 
   describe('query lifecycle', () => {
     it('clears the query when the popup closes', async () => {
@@ -458,6 +622,95 @@ describe('<Select.FilterProvider><Select.Root/></Select.FilterProvider>', () => 
         `Base UI: <Select.${name}> must be placed in a select wrapped in <Select.FilterProvider>.`,
       );
       errorSpy.mockRestore();
+    });
+  });
+
+  const { render: renderUpstream } = createRenderer();
+  it('resolves a function className on the list alongside scroll arrows', async () => {
+    await renderUpstream(() => (
+      <Select.FilterProvider>
+        <Select.Root defaultOpen>
+          <Select.Trigger />
+          <Select.Portal>
+            <Select.Positioner>
+              <Select.Popup>
+                <Select.ScrollUpArrow />
+                <Select.Input aria-label="Filter" />
+                <Select.List className={() => 'list-class'}>
+                  <Select.Item value="a">a</Select.Item>
+                </Select.List>
+              </Select.Popup>
+            </Select.Positioner>
+          </Select.Portal>
+        </Select.Root>
+      </Select.FilterProvider>
+    ));
+
+    const list = screen.getByRole('listbox');
+    await waitFor(() => {
+      expect(list.classList.length).toBe(2);
+    });
+    expect(list).toHaveClass('list-class');
+  });
+
+  
+
+  
+
+  
+
+  
+
+  describe('forms', () => {
+    it('serializes the value through itemToStringValue while the selected option is filtered out', async () => {
+      const items = [
+        { country: 'Canada', code: 'CA' },
+        { country: 'Australia', code: 'AU' },
+      ];
+      const { user } = await renderUpstream(() => (
+        <Select.FilterProvider>
+          <Select.Root
+            name="country"
+            defaultOpen
+            defaultValue={items[0]}
+            itemToStringLabel={(item) => item.country}
+            itemToStringValue={(item) => item.code}
+          >
+            <Select.Trigger>
+              <Select.Value data-testid="value" />
+            </Select.Trigger>
+            <Select.Portal>
+              <Select.Positioner>
+                <Select.Popup>
+                  <Select.Input aria-label="Filter" />
+                  <Select.List>
+                    {items.map((item) => (
+                      <Select.Item value={item}>{item.country}</Select.Item>
+                    ))}
+                  </Select.List>
+                </Select.Popup>
+              </Select.Positioner>
+            </Select.Portal>
+          </Select.Root>
+        </Select.FilterProvider>
+      ));
+
+      const hiddenInput = screen.getByRole('textbox', { hidden: true });
+      expect(hiddenInput).toHaveValue('CA');
+
+      const input = screen.getByRole('searchbox', { name: 'Filter' });
+      await waitFor(() => {
+        expect(input).toHaveFocus();
+      });
+      await user.keyboard('aus');
+      expect(screen.queryByRole('option', { name: 'Canada' })).toBe(null);
+      expect(hiddenInput).toHaveValue('CA');
+      expect(screen.getByTestId('value')).toHaveTextContent('Canada');
+
+      await user.click(screen.getByRole('option', { name: 'Australia' }));
+      await waitFor(() => {
+        expect(hiddenInput).toHaveValue('AU');
+      });
     });
   });
 });

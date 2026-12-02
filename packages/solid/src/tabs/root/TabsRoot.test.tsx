@@ -1,9 +1,9 @@
+import { isJSDOM , createRenderer , act , describeConformance } from '#test-utils';
+import { within , fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
 import { expect, vi, describe, it } from 'vitest';
 import { createSignal, flush, Show } from 'solid-js';
-import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
 import { DirectionProvider } from '../../direction-provider';
-import type { TextDirection } from '../../direction-provider';
 import { Tabs } from '..';
 
 async function settle() {
@@ -944,7 +944,44 @@ describe('<Tabs.Root />', () => {
       expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
       expect(tabs[1]).toHaveAttribute('aria-selected', 'false');
     });
-  });
+  
+
+    it.skipIf(isJSDOM)('should call onValueChange when clicking', async () => {
+      const handleChange = vi.fn();
+
+      await renderUpstream(() => (
+        <Tabs.Root value={0} onValueChange={handleChange}>
+          <Tabs.List>
+            <Tabs.Tab value={0} />
+            <Tabs.Tab value={1} />
+          </Tabs.List>
+        </Tabs.Root>
+      ));
+
+      fireEvent.click(screen.getAllByRole('tab')[1]);
+      expect(handleChange.mock.calls.length).toBe(1);
+      expect(handleChange.mock.calls[0][0]).toBe(1);
+      expect(handleChange.mock.calls[0][1].activationDirection).toBe('right');
+    });
+  
+
+    it('should not call onValueChange on non-main button clicks', async () => {
+      const handleChange = vi.fn();
+
+      const { user } = await renderUpstream(() => (
+        <Tabs.Root value={0} onValueChange={handleChange}>
+          <Tabs.List>
+            <Tabs.Tab value={0} />
+            <Tabs.Tab value={1} />
+          </Tabs.List>
+        </Tabs.Root>
+      ));
+
+      await user.pointer({ target: screen.getAllByRole('tab')[1], keys: '[MouseRight]' });
+      expect(handleChange.mock.calls.length).toBe(0);
+    });
+  
+});
 
   describe('prop: orientation', () => {
     it('does not add aria-orientation by default', async () => {
@@ -1027,327 +1064,336 @@ describe('<Tabs.Root />', () => {
   });
 
   describe('keyboard navigation when focus is on a tab', () => {
-    describe.each(
-      (
-        [
-          ['horizontal', 'ltr', 'ArrowLeft', 'ArrowRight'],
-          ['horizontal', 'rtl', 'ArrowRight', 'ArrowLeft'],
-          ['vertical', undefined, 'ArrowUp', 'ArrowDown'],
-        ] as Array<[Tabs.Root.Props['orientation'], TextDirection | undefined, string, string]>
-      ).map(([orientation, direction, previousItemKey, nextItemKey]) => ({
-        orientation,
-        direction,
-        previousItemKey,
-        nextItemKey,
-      })),
-    )(
-      'orientation=$orientation, direction=$direction, previousItemKey=$previousItemKey, nextItemKey=$nextItemKey',
+    const keyboardNavigationCases = [
+      {
+        name: 'horizontal ltr',
+        orientation: 'horizontal',
+        direction: 'ltr',
+        previousItemKey: 'ArrowLeft',
+        nextItemKey: 'ArrowRight',
+      },
+      {
+        name: 'horizontal rtl',
+        orientation: 'horizontal',
+        direction: 'rtl',
+        previousItemKey: 'ArrowRight',
+        nextItemKey: 'ArrowLeft',
+      },
+      {
+        name: 'vertical',
+        orientation: 'vertical',
+        direction: undefined,
+        previousItemKey: 'ArrowUp',
+        nextItemKey: 'ArrowDown',
+      },
+    ] as const;
+
+    describe.each(keyboardNavigationCases)(
+      'when focus is on a tab element in a $name tablist',
       ({ orientation, direction, previousItemKey, nextItemKey }) => {
-        describe(`when focus is on a tab element in a ${orientation} ${direction ?? ''} tablist`, () => {
-          function TestTabs(props: {
-            activateOnFocus: boolean;
-            value: number;
-            onValueChange?: (value: any, eventDetails: Tabs.Root.ChangeEventDetails) => void;
-            onKeyDown?: (event: KeyboardEvent) => void;
-            disabledTabValue?: number;
-          }) {
-            return (
-              <div dir={direction ?? 'ltr'}>
-                <DirectionProvider direction={direction ?? 'ltr'}>
-                  <Tabs.Root
-                    onValueChange={props.onValueChange}
-                    orientation={orientation}
-                    value={props.value}
-                  >
-                    <Tabs.List activateOnFocus={props.activateOnFocus} onKeyDown={props.onKeyDown}>
-                      <Tabs.Tab value={0} disabled={props.disabledTabValue === 0} />
-                      <Tabs.Tab value={1} disabled={props.disabledTabValue === 1} />
-                      <Tabs.Tab value={2} disabled={props.disabledTabValue === 2} />
-                    </Tabs.List>
-                  </Tabs.Root>
-                </DirectionProvider>
-              </div>
-            );
-          }
+        function TestTabs(props: {
+          activateOnFocus: boolean;
+          value: number;
+          onValueChange?: (value: any, eventDetails: Tabs.Root.ChangeEventDetails) => void;
+          onKeyDown?: (event: KeyboardEvent) => void;
+          disabledTabValue?: number;
+        }) {
+          return (
+            <div dir={direction ?? 'ltr'}>
+              <DirectionProvider direction={direction ?? 'ltr'}>
+                <Tabs.Root
+                  onValueChange={props.onValueChange}
+                  orientation={orientation}
+                  value={props.value}
+                >
+                  <Tabs.List activateOnFocus={props.activateOnFocus} onKeyDown={props.onKeyDown}>
+                    <Tabs.Tab value={0} disabled={props.disabledTabValue === 0} />
+                    <Tabs.Tab value={1} disabled={props.disabledTabValue === 1} />
+                    <Tabs.Tab value={2} disabled={props.disabledTabValue === 2} />
+                  </Tabs.List>
+                </Tabs.Root>
+              </DirectionProvider>
+            </div>
+          );
+        }
 
-          describe(previousItemKey, () => {
-            describe('with `activateOnFocus = false`', () => {
-              it('moves focus to the last tab without activating it if focus is on the first tab', async () => {
-                const handleChange = vi.fn();
-                const handleKeyDown = vi.fn();
+        describe(previousItemKey, () => {
+          describe('with `activateOnFocus = false`', () => {
+            it('moves focus to the last tab without activating it if focus is on the first tab', async () => {
+              const handleChange = vi.fn();
+              const handleKeyDown = vi.fn();
 
-                render(() => (
-                  <TestTabs
-                    activateOnFocus={false}
-                    value={0}
-                    onValueChange={handleChange}
-                    onKeyDown={handleKeyDown}
-                  />
-                ));
-                await settle();
+              render(() => (
+                <TestTabs
+                  activateOnFocus={false}
+                  value={0}
+                  onValueChange={handleChange}
+                  onKeyDown={handleKeyDown}
+                />
+              ));
+              await settle();
 
-                const [firstTab, , lastTab] = screen.getAllByRole('tab');
-                firstTab.focus();
-                await settle();
+              const [firstTab, , lastTab] = screen.getAllByRole('tab');
+              firstTab.focus();
+              await settle();
 
-                fireEvent.keyDown(firstTab, { key: previousItemKey });
-                await settle();
+              fireEvent.keyDown(firstTab, { key: previousItemKey });
+              await settle();
 
-                expect(lastTab).toHaveFocus();
-                expect(handleChange.mock.calls.length).toBe(0);
-                expect(handleKeyDown.mock.calls.length).toBe(1);
-                expect(handleKeyDown.mock.calls[0][0]).toHaveProperty('defaultPrevented', true);
-              });
-
-              it('moves focus to the previous tab without activating it', async () => {
-                const handleChange = vi.fn();
-                const handleKeyDown = vi.fn();
-
-                render(() => (
-                  <TestTabs
-                    activateOnFocus={false}
-                    value={1}
-                    onValueChange={handleChange}
-                    onKeyDown={handleKeyDown}
-                  />
-                ));
-                await settle();
-
-                const [firstTab, secondTab] = screen.getAllByRole('tab');
-                secondTab.focus();
-                await settle();
-
-                fireEvent.keyDown(secondTab, { key: previousItemKey });
-                await settle();
-
-                expect(firstTab).toHaveFocus();
-                expect(handleChange.mock.calls.length).toBe(0);
-                expect(handleKeyDown.mock.calls.length).toBe(1);
-                expect(handleKeyDown.mock.calls[0][0]).toHaveProperty('defaultPrevented', true);
-              });
-
-              it('moves focus to a disabled tab without activating it', async () => {
-                const handleKeyDown = vi.fn();
-
-                render(() => (
-                  <TestTabs
-                    activateOnFocus={false}
-                    value={2}
-                    onKeyDown={handleKeyDown}
-                    disabledTabValue={1}
-                  />
-                ));
-                await settle();
-
-                const [, disabledTab, lastTab] = screen.getAllByRole('tab');
-                lastTab.focus();
-                await settle();
-
-                fireEvent.keyDown(lastTab, { key: previousItemKey });
-                await settle();
-
-                expect(disabledTab).toHaveFocus();
-                expect(handleKeyDown.mock.calls.length).toBe(1);
-                expect(handleKeyDown.mock.calls[0][0]).toHaveProperty('defaultPrevented', true);
-              });
+              expect(lastTab).toHaveFocus();
+              expect(handleChange.mock.calls.length).toBe(0);
+              expect(handleKeyDown.mock.calls.length).toBe(1);
+              expect(handleKeyDown.mock.calls[0][0]).toHaveProperty('defaultPrevented', true);
             });
 
-            describe('with `activateOnFocus = true`', () => {
-              it('moves focus to the last tab while activating it if focus is on the first tab', async () => {
-                const handleChange = vi.fn();
-                const handleKeyDown = vi.fn();
+            it('moves focus to the previous tab without activating it', async () => {
+              const handleChange = vi.fn();
+              const handleKeyDown = vi.fn();
 
-                render(() => (
-                  <TestTabs
-                    activateOnFocus
-                    value={0}
-                    onValueChange={handleChange}
-                    onKeyDown={handleKeyDown}
-                  />
-                ));
-                await settle();
+              render(() => (
+                <TestTabs
+                  activateOnFocus={false}
+                  value={1}
+                  onValueChange={handleChange}
+                  onKeyDown={handleKeyDown}
+                />
+              ));
+              await settle();
 
-                const [firstTab, , lastTab] = screen.getAllByRole('tab');
-                firstTab.focus();
-                await settle();
+              const [firstTab, secondTab] = screen.getAllByRole('tab');
+              secondTab.focus();
+              await settle();
 
-                fireEvent.keyDown(firstTab, { key: previousItemKey });
-                await settle();
+              fireEvent.keyDown(secondTab, { key: previousItemKey });
+              await settle();
 
-                expect(lastTab).toHaveFocus();
-                expect(handleChange.mock.calls.length).toBe(1);
-                expect(handleChange.mock.calls[0][0]).toBe(2);
-                expect(handleKeyDown.mock.calls.length).toBe(1);
-                expect(handleKeyDown.mock.calls[0][0]).toHaveProperty('defaultPrevented', true);
-              });
+              expect(firstTab).toHaveFocus();
+              expect(handleChange.mock.calls.length).toBe(0);
+              expect(handleKeyDown.mock.calls.length).toBe(1);
+              expect(handleKeyDown.mock.calls[0][0]).toHaveProperty('defaultPrevented', true);
+            });
 
-              it('moves focus to the previous tab while activating it', async () => {
-                const handleChange = vi.fn();
-                const handleKeyDown = vi.fn();
+            it('moves focus to a disabled tab without activating it', async () => {
+              const handleKeyDown = vi.fn();
 
-                render(() => (
-                  <TestTabs
-                    activateOnFocus
-                    value={1}
-                    onValueChange={handleChange}
-                    onKeyDown={handleKeyDown}
-                  />
-                ));
-                await settle();
+              render(() => (
+                <TestTabs
+                  activateOnFocus={false}
+                  value={2}
+                  onKeyDown={handleKeyDown}
+                  disabledTabValue={1}
+                />
+              ));
+              await settle();
 
-                const [firstTab, secondTab] = screen.getAllByRole('tab');
-                secondTab.focus();
-                await settle();
+              const [, disabledTab, lastTab] = screen.getAllByRole('tab');
+              lastTab.focus();
+              await settle();
 
-                fireEvent.keyDown(secondTab, { key: previousItemKey });
-                await settle();
+              fireEvent.keyDown(lastTab, { key: previousItemKey });
+              await settle();
 
-                expect(firstTab).toHaveFocus();
-                expect(handleChange.mock.calls.length).toBe(1);
-                expect(handleChange.mock.calls[0][0]).toBe(0);
-                expect(handleKeyDown.mock.calls.length).toBe(1);
-                expect(handleKeyDown.mock.calls[0][0]).toHaveProperty('defaultPrevented', true);
-              });
-
-              it('moves focus to a disabled tab without activating it', async () => {
-                const handleChange = vi.fn();
-
-                render(() => (
-                  <TestTabs
-                    activateOnFocus
-                    value={2}
-                    onValueChange={handleChange}
-                    disabledTabValue={1}
-                  />
-                ));
-                await settle();
-
-                const [, disabledTab, lastTab] = screen.getAllByRole('tab');
-                lastTab.focus();
-                await settle();
-
-                fireEvent.keyDown(lastTab, { key: previousItemKey });
-                await settle();
-
-                expect(disabledTab).toHaveFocus();
-                expect(handleChange.mock.calls.length).toBe(0);
-              });
+              expect(disabledTab).toHaveFocus();
+              expect(handleKeyDown.mock.calls.length).toBe(1);
+              expect(handleKeyDown.mock.calls[0][0]).toHaveProperty('defaultPrevented', true);
             });
           });
 
-          describe(nextItemKey, () => {
-            describe('with `activateOnFocus = false`', () => {
-              it('moves focus to the first tab without activating it if focus is on the last tab', async () => {
-                const handleChange = vi.fn();
-                const handleKeyDown = vi.fn();
+          describe('with `activateOnFocus = true`', () => {
+            it('moves focus to the last tab while activating it if focus is on the first tab', async () => {
+              const handleChange = vi.fn();
+              const handleKeyDown = vi.fn();
 
-                render(() => (
-                  <TestTabs
-                    activateOnFocus={false}
-                    value={2}
-                    onValueChange={handleChange}
-                    onKeyDown={handleKeyDown}
-                  />
-                ));
-                await settle();
+              render(() => (
+                <TestTabs
+                  activateOnFocus
+                  value={0}
+                  onValueChange={handleChange}
+                  onKeyDown={handleKeyDown}
+                />
+              ));
+              await settle();
 
-                const [firstTab, , lastTab] = screen.getAllByRole('tab');
-                lastTab.focus();
-                await settle();
+              const [firstTab, , lastTab] = screen.getAllByRole('tab');
+              firstTab.focus();
+              await settle();
 
-                fireEvent.keyDown(lastTab, { key: nextItemKey });
-                await settle();
+              fireEvent.keyDown(firstTab, { key: previousItemKey });
+              await settle();
 
-                expect(firstTab).toHaveFocus();
-                expect(handleChange.mock.calls.length).toBe(0);
-                expect(handleKeyDown.mock.calls.length).toBe(1);
-                expect(handleKeyDown.mock.calls[0][0]).toHaveProperty('defaultPrevented', true);
-              });
-
-              it('moves focus to the next tab without activating it', async () => {
-                const handleChange = vi.fn();
-                const handleKeyDown = vi.fn();
-
-                render(() => (
-                  <TestTabs
-                    activateOnFocus={false}
-                    value={1}
-                    onValueChange={handleChange}
-                    onKeyDown={handleKeyDown}
-                  />
-                ));
-                await settle();
-
-                const [, secondTab, lastTab] = screen.getAllByRole('tab');
-                secondTab.focus();
-                await settle();
-
-                fireEvent.keyDown(secondTab, { key: nextItemKey });
-                await settle();
-
-                expect(lastTab).toHaveFocus();
-                expect(handleChange.mock.calls.length).toBe(0);
-                expect(handleKeyDown.mock.calls.length).toBe(1);
-                expect(handleKeyDown.mock.calls[0][0]).toHaveProperty('defaultPrevented', true);
-              });
+              expect(lastTab).toHaveFocus();
+              expect(handleChange.mock.calls.length).toBe(1);
+              expect(handleChange.mock.calls[0][0]).toBe(2);
+              expect(handleKeyDown.mock.calls.length).toBe(1);
+              expect(handleKeyDown.mock.calls[0][0]).toHaveProperty('defaultPrevented', true);
             });
 
-            describe('with `activateOnFocus = true`', () => {
-              it('moves focus to the first tab while activating it if focus is on the last tab', async () => {
-                const handleChange = vi.fn();
-                const handleKeyDown = vi.fn();
+            it('moves focus to the previous tab while activating it', async () => {
+              const handleChange = vi.fn();
+              const handleKeyDown = vi.fn();
 
-                render(() => (
-                  <TestTabs
-                    activateOnFocus
-                    value={2}
-                    onValueChange={handleChange}
-                    onKeyDown={handleKeyDown}
-                  />
-                ));
-                await settle();
+              render(() => (
+                <TestTabs
+                  activateOnFocus
+                  value={1}
+                  onValueChange={handleChange}
+                  onKeyDown={handleKeyDown}
+                />
+              ));
+              await settle();
 
-                const [firstTab, , lastTab] = screen.getAllByRole('tab');
-                lastTab.focus();
-                await settle();
+              const [firstTab, secondTab] = screen.getAllByRole('tab');
+              secondTab.focus();
+              await settle();
 
-                fireEvent.keyDown(lastTab, { key: nextItemKey });
-                await settle();
+              fireEvent.keyDown(secondTab, { key: previousItemKey });
+              await settle();
 
-                expect(firstTab).toHaveFocus();
-                expect(handleChange.mock.calls.length).toBe(1);
-                expect(handleChange.mock.calls[0][0]).toBe(0);
-                expect(handleKeyDown.mock.calls.length).toBe(1);
-                expect(handleKeyDown.mock.calls[0][0]).toHaveProperty('defaultPrevented', true);
-              });
+              expect(firstTab).toHaveFocus();
+              expect(handleChange.mock.calls.length).toBe(1);
+              expect(handleChange.mock.calls[0][0]).toBe(0);
+              expect(handleKeyDown.mock.calls.length).toBe(1);
+              expect(handleKeyDown.mock.calls[0][0]).toHaveProperty('defaultPrevented', true);
+            });
 
-              it('moves focus to the next tab while activating it', async () => {
-                const handleChange = vi.fn();
-                const handleKeyDown = vi.fn();
+            it('moves focus to a disabled tab without activating it', async () => {
+              const handleChange = vi.fn();
 
-                render(() => (
-                  <TestTabs
-                    activateOnFocus
-                    value={1}
-                    onValueChange={handleChange}
-                    onKeyDown={handleKeyDown}
-                  />
-                ));
-                await settle();
+              render(() => (
+                <TestTabs
+                  activateOnFocus
+                  value={2}
+                  onValueChange={handleChange}
+                  disabledTabValue={1}
+                />
+              ));
+              await settle();
 
-                const [, secondTab, lastTab] = screen.getAllByRole('tab');
-                secondTab.focus();
-                await settle();
+              const [, disabledTab, lastTab] = screen.getAllByRole('tab');
+              lastTab.focus();
+              await settle();
 
-                fireEvent.keyDown(secondTab, { key: nextItemKey });
-                await settle();
+              fireEvent.keyDown(lastTab, { key: previousItemKey });
+              await settle();
 
-                expect(lastTab).toHaveFocus();
-                expect(handleChange.mock.calls.length).toBe(1);
-                expect(handleChange.mock.calls[0][0]).toBe(2);
-                expect(handleKeyDown.mock.calls.length).toBe(1);
-                expect(handleKeyDown.mock.calls[0][0]).toHaveProperty('defaultPrevented', true);
-              });
+              expect(disabledTab).toHaveFocus();
+              expect(handleChange.mock.calls.length).toBe(0);
+            });
+          });
+        });
+
+        describe(nextItemKey, () => {
+          describe('with `activateOnFocus = false`', () => {
+            it('moves focus to the first tab without activating it if focus is on the last tab', async () => {
+              const handleChange = vi.fn();
+              const handleKeyDown = vi.fn();
+
+              render(() => (
+                <TestTabs
+                  activateOnFocus={false}
+                  value={2}
+                  onValueChange={handleChange}
+                  onKeyDown={handleKeyDown}
+                />
+              ));
+              await settle();
+
+              const [firstTab, , lastTab] = screen.getAllByRole('tab');
+              lastTab.focus();
+              await settle();
+
+              fireEvent.keyDown(lastTab, { key: nextItemKey });
+              await settle();
+
+              expect(firstTab).toHaveFocus();
+              expect(handleChange.mock.calls.length).toBe(0);
+              expect(handleKeyDown.mock.calls.length).toBe(1);
+              expect(handleKeyDown.mock.calls[0][0]).toHaveProperty('defaultPrevented', true);
+            });
+
+            it('moves focus to the next tab without activating it', async () => {
+              const handleChange = vi.fn();
+              const handleKeyDown = vi.fn();
+
+              render(() => (
+                <TestTabs
+                  activateOnFocus={false}
+                  value={1}
+                  onValueChange={handleChange}
+                  onKeyDown={handleKeyDown}
+                />
+              ));
+              await settle();
+
+              const [, secondTab, lastTab] = screen.getAllByRole('tab');
+              secondTab.focus();
+              await settle();
+
+              fireEvent.keyDown(secondTab, { key: nextItemKey });
+              await settle();
+
+              expect(lastTab).toHaveFocus();
+              expect(handleChange.mock.calls.length).toBe(0);
+              expect(handleKeyDown.mock.calls.length).toBe(1);
+              expect(handleKeyDown.mock.calls[0][0]).toHaveProperty('defaultPrevented', true);
+            });
+          });
+
+          describe('with `activateOnFocus = true`', () => {
+            it('moves focus to the first tab while activating it if focus is on the last tab', async () => {
+              const handleChange = vi.fn();
+              const handleKeyDown = vi.fn();
+
+              render(() => (
+                <TestTabs
+                  activateOnFocus
+                  value={2}
+                  onValueChange={handleChange}
+                  onKeyDown={handleKeyDown}
+                />
+              ));
+              await settle();
+
+              const [firstTab, , lastTab] = screen.getAllByRole('tab');
+              lastTab.focus();
+              await settle();
+
+              fireEvent.keyDown(lastTab, { key: nextItemKey });
+              await settle();
+
+              expect(firstTab).toHaveFocus();
+              expect(handleChange.mock.calls.length).toBe(1);
+              expect(handleChange.mock.calls[0][0]).toBe(0);
+              expect(handleKeyDown.mock.calls.length).toBe(1);
+              expect(handleKeyDown.mock.calls[0][0]).toHaveProperty('defaultPrevented', true);
+            });
+
+            it('moves focus to the next tab while activating it', async () => {
+              const handleChange = vi.fn();
+              const handleKeyDown = vi.fn();
+
+              render(() => (
+                <TestTabs
+                  activateOnFocus
+                  value={1}
+                  onValueChange={handleChange}
+                  onKeyDown={handleKeyDown}
+                />
+              ));
+              await settle();
+
+              const [, secondTab, lastTab] = screen.getAllByRole('tab');
+              secondTab.focus();
+              await settle();
+
+              fireEvent.keyDown(secondTab, { key: nextItemKey });
+              await settle();
+
+              expect(lastTab).toHaveFocus();
+              expect(handleChange.mock.calls.length).toBe(1);
+              expect(handleChange.mock.calls[0][0]).toBe(2);
+              expect(handleKeyDown.mock.calls.length).toBe(1);
+              expect(handleKeyDown.mock.calls[0][0]).toHaveProperty('defaultPrevented', true);
             });
           });
         });
@@ -1413,9 +1459,9 @@ describe('<Tabs.Root />', () => {
           expect(handleKeyDown.mock.calls[0][0]).toHaveProperty('defaultPrevented', true);
         });
 
-        it.each([false, true].map((activateOnFocusProp) => ({ activateOnFocusProp })))(
-          'when `activateOnFocus = $activateOnFocusProp`, moves focus to a disabled tab without activating it',
-          async ({ activateOnFocusProp }) => {
+        it.each([{ activateOnFocus: false }, { activateOnFocus: true }])(
+          'when `activateOnFocus = $activateOnFocus`, moves focus to a disabled tab without activating it',
+          async ({ activateOnFocus: activateOnFocusProp }) => {
             const handleChange = vi.fn();
             const handleKeyDown = vi.fn();
 
@@ -1503,9 +1549,9 @@ describe('<Tabs.Root />', () => {
           expect(handleKeyDown.mock.calls[0][0]).toHaveProperty('defaultPrevented', true);
         });
 
-        it.each([false, true].map((activateOnFocusProp) => ({ activateOnFocusProp })))(
-          'when `activateOnFocus = $activateOnFocusProp`, moves focus to a disabled tab without activating it',
-          async ({ activateOnFocusProp }) => {
+        it.each([{ activateOnFocus: false }, { activateOnFocus: true }])(
+          'when `activateOnFocus = $activateOnFocus`, moves focus to a disabled tab without activating it',
+          async ({ activateOnFocus: activateOnFocusProp }) => {
             const handleChange = vi.fn();
             const handleKeyDown = vi.fn();
 
@@ -1628,6 +1674,76 @@ describe('<Tabs.Root />', () => {
       expect(screen.getByTestId('list')).toHaveAttribute('data-orientation', 'vertical');
       expect(screen.getByRole('tab')).toHaveAttribute('data-orientation', 'vertical');
       expect(screen.getByTestId('panel-0')).toHaveAttribute('data-orientation', 'vertical');
+    });
+  });
+
+  describeConformance(
+    (props) => <Tabs.Root value={0} {...props} />,
+    () => ({
+      render,
+      refInstanceof: window.HTMLDivElement,
+    }),
+  );
+
+  const { render: renderUpstream } = createRenderer();
+  
+
+  
+
+  describe('nested tabs', () => {
+    it('keeps a nested root independent from the one hosting its panel', async () => {
+      const { user } = await renderUpstream(() => (
+        <Tabs.Root defaultValue="outer-1">
+          <Tabs.List data-testid="outer-list">
+            <Tabs.Tab value="outer-1">Outer 1</Tabs.Tab>
+            <Tabs.Tab value="outer-2">Outer 2</Tabs.Tab>
+          </Tabs.List>
+          <Tabs.Panel value="outer-1" data-testid="outer-panel-1">
+            <Tabs.Root defaultValue="inner-1">
+              <Tabs.List data-testid="inner-list">
+                <Tabs.Tab value="inner-1">Inner 1</Tabs.Tab>
+                <Tabs.Tab value="inner-2">Inner 2</Tabs.Tab>
+              </Tabs.List>
+              <Tabs.Panel value="inner-1">Inner panel 1</Tabs.Panel>
+              <Tabs.Panel value="inner-2">Inner panel 2</Tabs.Panel>
+            </Tabs.Root>
+          </Tabs.Panel>
+          <Tabs.Panel value="outer-2">Outer panel 2</Tabs.Panel>
+        </Tabs.Root>
+      ));
+
+      const [outerTab1, outerTab2] = within(screen.getByTestId('outer-list')).getAllByRole('tab');
+      const [innerTab1, innerTab2] = within(screen.getByTestId('inner-list')).getAllByRole('tab');
+
+      const outerPanel1 = screen.getByTestId('outer-panel-1');
+      const innerPanel1 = screen.getByText('Inner panel 1');
+
+      // Each root wires its own tabs and panels together.
+      expect(outerTab1).toHaveAttribute('aria-controls', outerPanel1.id);
+      expect(innerTab1).toHaveAttribute('aria-controls', innerPanel1.id);
+      expect(innerPanel1).toHaveAttribute('aria-labelledby', innerTab1.id);
+
+      // Arrow keys within the nested list stay within the nested list.
+      await act(async () => {
+        innerTab1.focus();
+      });
+      await user.keyboard('{ArrowRight}');
+
+      expect(innerTab2).toHaveFocus();
+      expect(innerTab2).toHaveAttribute('aria-selected', 'false');
+
+      await user.keyboard('{Enter}');
+
+      expect(innerTab2).toHaveAttribute('aria-selected', 'true');
+      expect(screen.getByText('Inner panel 2')).not.toHaveAttribute('hidden');
+      expect(outerTab1).toHaveAttribute('aria-selected', 'true');
+      expect(outerTab2).toHaveAttribute('aria-selected', 'false');
+
+      // Selecting an outer tab unmounts the nested root along with its panel.
+      await user.click(outerTab2);
+
+      expect(screen.queryByTestId('inner-list')).toBe(null);
+      expect(screen.getByText('Outer panel 2')).not.toHaveAttribute('hidden');
     });
   });
 });

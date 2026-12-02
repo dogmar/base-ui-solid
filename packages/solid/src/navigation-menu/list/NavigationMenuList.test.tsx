@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flush } from 'solid-js';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
-import { isJSDOM } from '#test-utils';
+import { describeConformance, isJSDOM } from '#test-utils';
 import { NavigationMenu } from '..';
 
 async function settle() {
@@ -73,4 +73,14 @@ describe.skipIf(!isJSDOM)('<NavigationMenu.List />', () => {
     expect(list.tagName).toBe('UL');
     expect(list).toHaveAttribute('data-open');
   });
+
+  describeConformance(
+    (props) => <NavigationMenu.List {...props} />,
+    () => ({
+      refInstanceof: window.HTMLUListElement,
+      render(node) {
+        return render(() => <NavigationMenu.Root>{node()}</NavigationMenu.Root>);
+      },
+    }),
+  );
 });

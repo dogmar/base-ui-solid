@@ -1,3 +1,4 @@
+import { createRenderer , describeConformance } from '#test-utils';
 import { expect, vi, describe, it } from 'vitest';
 import { flush } from 'solid-js';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
@@ -164,14 +165,10 @@ describe('<Tabs.Tab />', () => {
   });
 
   describe('keyboard activation', () => {
-    it.each(
-      (
-        [
-          ['Enter', '{Enter}'],
-          ['Space', ' '],
-        ] as const
-      ).map(([label, key]) => ({ label, key })),
-    )('activates the focused tab with $label when `activateOnFocus` is false', async ({ key }) => {
+    it.each([
+      ['Enter', '{Enter}'],
+      ['Space', ' '],
+    ])('activates the focused tab with %s when `activateOnFocus` is false', async (_label, key) => {
       render(() => (
         <Tabs.Root defaultValue={0}>
           <Tabs.List>
@@ -198,4 +195,64 @@ describe('<Tabs.Tab />', () => {
       expect(firstTab).toHaveAttribute('aria-selected', 'false');
     });
   });
+
+  describeConformance(
+    (props) => <Tabs.Tab value="1" {...props} />,
+    () => ({
+      refInstanceof: window.HTMLButtonElement,
+      testRenderPropWith: 'button',
+      button: true,
+      render: (node) =>
+        render(() => (
+          <Tabs.Root>
+            <Tabs.List>{node()}</Tabs.List>
+          </Tabs.Root>
+        )),
+    }),
+  );
+
+  const { render: renderUpstream } = createRenderer();
+  describe('prop: render', () => {
+    it('labels the panel with the id of the render element', async () => {
+      await renderUpstream(() => (
+        <Tabs.Root defaultValue="one">
+          <Tabs.List>
+            <Tabs.Tab value="one" render="button" id="custom">
+              Tab
+            </Tabs.Tab>
+          </Tabs.List>
+          <Tabs.Panel value="one">Panel</Tabs.Panel>
+        </Tabs.Root>
+      ));
+
+      expect(screen.getByRole('tab')).toHaveAttribute('id', 'custom');
+      expect(screen.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', 'custom');
+    });
+  
+
+    // Deliberately skipped: the same-named upstream test is in ../../../../react/src/tabs/tab/TabsTab.test.tsx.
+    // React inspects render={<tag id={undefined} />} to suppress its generated id.
+    // Solid accepts tag names/functions, and undefined on the component requests the default id.
+    // Keep this case for upstream comparisons. Revisit if Solid adds an explicit way to suppress
+    // generated ids; a render callback must forward the supplied id and is not equivalent.
+    // eslint-disable-next-line vitest/no-disabled-tests -- Deliberate React-only case; see the explanation above.
+    it.skip('does not reference a missing id when the render element removes it', async () => {
+      await renderUpstream(() => (
+        <Tabs.Root defaultValue="one">
+          <Tabs.List>
+            <Tabs.Tab value="one" render="button" id={undefined}>
+              Tab
+            </Tabs.Tab>
+          </Tabs.List>
+          <Tabs.Panel value="one">Panel</Tabs.Panel>
+        </Tabs.Root>
+      ));
+
+      expect(screen.getByRole('tab')).not.toHaveAttribute('id');
+      expect(screen.getByRole('tabpanel')).not.toHaveAttribute('aria-labelledby');
+    });
+  
+});
+
+  
 });

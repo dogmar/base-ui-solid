@@ -1,7 +1,7 @@
+import { createRenderer , describeConformance, isJSDOM } from '#test-utils';
 import { describe, expect, it, vi } from 'vitest';
 import { flush } from 'solid-js';
 import { render, screen } from '@solidjs/testing-library';
-import { isJSDOM } from '#test-utils';
 import { Tooltip } from '..';
 
 async function settle() {
@@ -67,6 +67,41 @@ describe.skipIf(!isJSDOM)('<Tooltip.Popup />', () => {
         .map((value) => String(value))
         .join('\n');
       expect(reported).toContain(
+        'Base UI: TooltipPositionerContext is missing. TooltipPositioner parts must be placed within <Tooltip.Positioner>.',
+      );
+    } finally {
+      errorSpy.mockRestore();
+    }
+  });
+
+  describeConformance(
+    (props) => <Tooltip.Popup {...props} />,
+    () => ({
+      refInstanceof: window.HTMLDivElement,
+      render(node) {
+        return render(() => (
+          <Tooltip.Root open>
+            <Tooltip.Portal>
+              <Tooltip.Positioner>{node()}</Tooltip.Positioner>
+            </Tooltip.Portal>
+          </Tooltip.Root>
+        ));
+      },
+    }),
+  );
+
+  const { render: renderUpstream } = createRenderer();
+  it('throws a descriptive error when rendered outside <Tooltip.Positioner>', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    try {
+      await expect(
+        renderUpstream(() => (
+          <Tooltip.Root open>
+            <Tooltip.Popup />
+          </Tooltip.Root>
+        )),
+      ).rejects.toThrow(
         'Base UI: TooltipPositionerContext is missing. TooltipPositioner parts must be placed within <Tooltip.Positioner>.',
       );
     } finally {

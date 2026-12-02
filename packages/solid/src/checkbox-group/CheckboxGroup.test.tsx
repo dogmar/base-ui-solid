@@ -1,3 +1,4 @@
+import { createRenderer , isJSDOM , describeConformance } from '#test-utils';
 import { describe, it, expect } from 'vitest';
 import { createSignal, flush, Show } from 'solid-js';
 import { render, screen, fireEvent, waitFor } from '@solidjs/testing-library';
@@ -939,9 +940,9 @@ describe('<CheckboxGroup />', () => {
       expect(new Set(ids).size).toBe(ids.length);
     }
 
-    it.each([false, true].map((nativeButton) => ({ nativeButton })))(
-      'keeps checkbox ids unique when the group shares one Field.Root (nativeButton=$nativeButton)',
-      async ({ nativeButton }) => {
+    it.each([false, true])(
+      'keeps checkbox ids unique when the group shares one Field.Root (nativeButton=%s)',
+      async (nativeButton) => {
         render(() => (
           <Field.Root name="apples">
             <Field.Label>Apples</Field.Label>
@@ -982,9 +983,9 @@ describe('<CheckboxGroup />', () => {
       },
     );
 
-    it.each([false, true].map((nativeButton) => ({ nativeButton })))(
-      'keeps ids unique without allValues in a shared Field.Root (nativeButton=$nativeButton)',
-      async ({ nativeButton }) => {
+    it.each([false, true])(
+      'keeps ids unique without allValues in a shared Field.Root (nativeButton=%s)',
+      async (nativeButton) => {
         render(() => (
           <Field.Root name="apples">
             <Field.Label>Apples</Field.Label>
@@ -1485,4 +1486,134 @@ describe('<CheckboxGroup />', () => {
       );
     });
   });
+
+  describeConformance(
+    (props) => <CheckboxGroup {...props} />,
+    () => ({
+      refInstanceof: window.HTMLDivElement,
+      render,
+    }),
+  );
+
+  const { render: renderUpstream } = createRenderer();
+  describe.skipIf(isJSDOM)('browser behavior', () => {
+    describe('Form', () => {
+      it('includes the checkbox group value in form submission', async () => {
+        await renderUpstream(() => (
+          <Form
+            onSubmit={(event) => {
+              event.preventDefault();
+              const formData = new FormData(event.currentTarget);
+              expect(formData.getAll('apple')).toEqual(['fuji-apple', 'gala-apple']);
+            }}
+          >
+            <Field.Root name="apple">
+              <CheckboxGroup defaultValue={['fuji-apple', 'gala-apple']}>
+                <Field.Item>
+                  <Checkbox.Root value="fuji-apple" data-testid="button-1" />
+                </Field.Item>
+                <Field.Item>
+                  <Checkbox.Root value="gala-apple" data-testid="button-2" />
+                </Field.Item>
+                <Field.Item>
+                  <Checkbox.Root value="granny-smith-apple" data-testid="button-3" />
+                </Field.Item>
+              </CheckboxGroup>
+            </Field.Root>
+            <button type="submit">Submit</button>
+          </Form>
+        ));
+
+        const submit = screen.getByRole('button');
+        fireEvent.click(submit);
+      });
+    
+
+      it('focuses the invalid checkbox when a later checkbox in the group fails validation', async () => {
+        const { user } = await renderUpstream(() => (
+          <Form>
+            <Field.Root name="group">
+              <CheckboxGroup defaultValue={['one']}>
+                <Field.Item>
+                  <Checkbox.Root value="one" data-testid="checkbox" />
+                </Field.Item>
+                <Field.Item>
+                  <Checkbox.Root value="two" data-testid="checkbox" required />
+                </Field.Item>
+              </CheckboxGroup>
+              <Field.Error match="valueMissing" data-testid="error">
+                required
+              </Field.Error>
+            </Field.Root>
+            <button type="submit">Submit</button>
+          </Form>
+        ));
+
+        const checkboxes = screen.getAllByTestId('checkbox');
+
+        await user.click(screen.getByText('Submit'));
+
+        expect(screen.getByTestId('error')).toHaveTextContent('required');
+        expect(checkboxes[1]).toHaveFocus();
+      });
+    
+
+      it('focuses a later invalid field when an inputless group is invalid without a control', async () => {
+        const { user } = await renderUpstream(() => (
+          <Form>
+            <Field.Root name="group" validate={() => 'Invalid group'}>
+              <CheckboxGroup value={[]} />
+            </Field.Root>
+            <Field.Root name="email">
+              <Field.Control required data-testid="email" />
+            </Field.Root>
+            <button type="submit">Submit</button>
+          </Form>
+        ));
+
+        await user.click(screen.getByText('Submit'));
+
+        // The group is invalid but has no focusable control, so focus must skip to the next invalid field.
+        expect(screen.getByTestId('email')).toHaveFocus();
+      });
+    
+
+      it('focuses a later invalid field when every checkbox in an invalid group is disabled', async () => {
+        const { user } = await renderUpstream(() => (
+          <Form>
+            <Field.Root name="group" validate={() => 'Invalid group'}>
+              <CheckboxGroup defaultValue={[]}>
+                <Checkbox.Root value="one" disabled />
+              </CheckboxGroup>
+            </Field.Root>
+            <Field.Root name="email">
+              <Field.Control required data-testid="email" />
+            </Field.Root>
+            <button type="submit">Submit</button>
+          </Form>
+        ));
+
+        await user.click(screen.getByText('Submit'));
+
+        expect(screen.getByTestId('email')).toHaveFocus();
+      });
+    
+});
+  
+
+    
+  
+
+    
+  
+
+    
+  
+});
+
+  
+
+  
+
+  
 });

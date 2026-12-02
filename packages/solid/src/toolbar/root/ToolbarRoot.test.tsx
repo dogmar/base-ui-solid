@@ -1,3 +1,4 @@
+import { describeConformance } from '#test-utils';
 import { expect, vi, describe, it } from 'vitest';
 import { flush } from 'solid-js';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
@@ -99,76 +100,74 @@ describe('<Toolbar.Root />', () => {
   });
 
   describe('keyboard navigation', () => {
-    describe.each(
-      (
-        [
-          ['ltr', 'horizontal', 'ArrowRight', 'ArrowLeft'],
-          ['ltr', 'vertical', 'ArrowDown', 'ArrowUp'],
-          ['rtl', 'horizontal', 'ArrowLeft', 'ArrowRight'],
-          ['rtl', 'vertical', 'ArrowDown', 'ArrowUp'],
-        ] as const
-      ).map((entry) => ({ entry })),
-    )('entry=$entry', ({ entry }) => {
-      const [direction, orientation, nextKey, prevKey] = entry;
-
-      describe(direction, () => {
-        it(`orientation: ${orientation}`, async () => {
-          render(() => (
-            <div dir={direction}>
-              <DirectionProvider direction={direction as TextDirection}>
-                <Toolbar.Root orientation={orientation as Orientation}>
+    it.each<{
+      direction: TextDirection;
+      orientation: Orientation;
+      nextKey: string;
+      prevKey: string;
+    }>([
+      { direction: 'ltr', orientation: 'horizontal', nextKey: 'ArrowRight', prevKey: 'ArrowLeft' },
+      { direction: 'ltr', orientation: 'vertical', nextKey: 'ArrowDown', prevKey: 'ArrowUp' },
+      { direction: 'rtl', orientation: 'horizontal', nextKey: 'ArrowLeft', prevKey: 'ArrowRight' },
+      { direction: 'rtl', orientation: 'vertical', nextKey: 'ArrowDown', prevKey: 'ArrowUp' },
+    ])(
+      '$direction, orientation: $orientation',
+      async ({ direction, orientation, nextKey, prevKey }) => {
+        render(() => (
+          <div dir={direction}>
+            <DirectionProvider direction={direction as TextDirection}>
+              <Toolbar.Root orientation={orientation as Orientation}>
+                <Toolbar.Button />
+                <Toolbar.Link href="https://base-ui.com">Link</Toolbar.Link>
+                <Toolbar.Group>
                   <Toolbar.Button />
-                  <Toolbar.Link href="https://base-ui.com">Link</Toolbar.Link>
-                  <Toolbar.Group>
-                    <Toolbar.Button />
-                    <Toolbar.Button />
-                  </Toolbar.Group>
-                  <Toolbar.Input value="" />
-                </Toolbar.Root>
-              </DirectionProvider>
-            </div>
-          ));
-          await flushEffects();
+                  <Toolbar.Button />
+                </Toolbar.Group>
+                <Toolbar.Input value="" />
+              </Toolbar.Root>
+            </DirectionProvider>
+          </div>
+        ));
+        await flushEffects();
 
-          const [button1, groupedButton1, groupedButton2] = screen.getAllByRole('button');
-          const link = screen.getByText('Link');
-          const input = screen.getByRole('textbox');
+        const [button1, groupedButton1, groupedButton2] = screen.getAllByRole('button');
+        const link = screen.getByText('Link');
+        const input = screen.getByRole('textbox');
 
-          button1.focus();
-          await flushMicrotasks();
-          expect(button1).toHaveFocus();
+        button1.focus();
+        await flushMicrotasks();
+        expect(button1).toHaveFocus();
 
-          fireEvent.keyDown(button1, { key: nextKey });
-          await flushMicrotasks();
-          expect(link).toHaveFocus();
+        fireEvent.keyDown(button1, { key: nextKey });
+        await flushMicrotasks();
+        expect(link).toHaveFocus();
 
-          fireEvent.keyDown(link, { key: nextKey });
-          await flushMicrotasks();
-          expect(groupedButton1).toHaveFocus();
+        fireEvent.keyDown(link, { key: nextKey });
+        await flushMicrotasks();
+        expect(groupedButton1).toHaveFocus();
 
-          fireEvent.keyDown(groupedButton1, { key: nextKey });
-          await flushMicrotasks();
-          expect(groupedButton2).toHaveFocus();
+        fireEvent.keyDown(groupedButton1, { key: nextKey });
+        await flushMicrotasks();
+        expect(groupedButton2).toHaveFocus();
 
-          fireEvent.keyDown(groupedButton2, { key: nextKey });
-          await flushMicrotasks();
-          expect(input).toHaveFocus();
+        fireEvent.keyDown(groupedButton2, { key: nextKey });
+        await flushMicrotasks();
+        expect(input).toHaveFocus();
 
-          // loop to the beginning
-          fireEvent.keyDown(input, { key: nextKey });
-          await flushMicrotasks();
-          expect(button1).toHaveFocus();
+        // loop to the beginning
+        fireEvent.keyDown(input, { key: nextKey });
+        await flushMicrotasks();
+        expect(button1).toHaveFocus();
 
-          fireEvent.keyDown(button1, { key: prevKey });
-          await flushMicrotasks();
-          expect(input).toHaveFocus();
+        fireEvent.keyDown(button1, { key: prevKey });
+        await flushMicrotasks();
+        expect(input).toHaveFocus();
 
-          fireEvent.keyDown(input, { key: prevKey });
-          await flushMicrotasks();
-          expect(groupedButton2).toHaveFocus();
-        });
-      });
-    });
+        fireEvent.keyDown(input, { key: prevKey });
+        await flushMicrotasks();
+        expect(groupedButton2).toHaveFocus();
+      },
+    );
 
     it('does not wrap focus when loopFocus is false', async () => {
       render(() => (
@@ -580,4 +579,12 @@ describe('<Toolbar.Root />', () => {
       expect(two).not.toHaveAttribute('tabindex', '0');
     });
   });
+
+  describeConformance(
+    (props) => <Toolbar.Root {...props} />,
+    () => ({
+      refInstanceof: window.HTMLDivElement,
+      render,
+    }),
+  );
 });

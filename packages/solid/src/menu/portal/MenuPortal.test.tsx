@@ -1,3 +1,4 @@
+import { describeConformance } from '#test-utils';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createSignal, flush } from 'solid-js';
 import { render, screen, waitFor } from '@solidjs/testing-library';
@@ -155,4 +156,14 @@ describe('<Menu.Portal />', () => {
       expect(container).toContainElement(popup);
     });
   });
+
+  describeConformance(
+    (props) => <Menu.Portal keepMounted {...props} />,
+    () => ({
+      refInstanceof: window.HTMLDivElement,
+      render(node) {
+        return render(() => <Menu.Root>{node()}</Menu.Root>);
+      },
+    }),
+  );
 });

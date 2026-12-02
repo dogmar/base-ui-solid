@@ -109,7 +109,7 @@ export function ComboboxPopup(componentProps: ComboboxPopup.Props): JSX.Element 
     get role() {
       return inputInsidePopup() ? 'dialog' : 'presentation';
     },
-    onFocus(event: FocusEvent) {
+    onFocusIn(event: FocusEvent) {
       const target = getTarget(event) as Element | null;
       if (
         untrack(openMethod) !== 'touch' &&
@@ -177,7 +177,7 @@ export function ComboboxPopup(componentProps: ComboboxPopup.Props): JSX.Element 
         <>
           {element}
           <Show when={focusManagerModal()}>
-            <ComboboxInternalDismissButton ref={store.context.endDismissRef} />
+            <ComboboxInternalDismissButton ref={(element) => { store.context.endDismissRef.current = element; }} />
           </Show>
         </>
       </FloatingFocusManager>

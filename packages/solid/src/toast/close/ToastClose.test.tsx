@@ -1,3 +1,4 @@
+import { describeConformance } from '#test-utils';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { flush } from 'solid-js';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
@@ -49,4 +50,22 @@ describe('<Toast.Close />', () => {
 
     expect(screen.queryByTestId('title')).toBe(null);
   });
+
+  describeConformance(
+    (props) => <Toast.Close {...props} />,
+    () => ({
+      refInstanceof: window.HTMLButtonElement,
+      testRenderPropWith: 'button',
+      button: true,
+      render(node) {
+        return render(() => (
+          <Toast.Provider>
+            <Toast.Viewport>
+              <Toast.Root toast={{ id: 'test', title: 'Toast title' }}>{node()}</Toast.Root>
+            </Toast.Viewport>
+          </Toast.Provider>
+        ));
+      },
+    }),
+  );
 });

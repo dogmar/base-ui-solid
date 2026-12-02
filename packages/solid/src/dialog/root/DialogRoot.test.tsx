@@ -1,3 +1,5 @@
+import { createRenderer } from '#test-utils';
+import { dialogRootSharedTests } from '#test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSignal, flush } from 'solid-js';
 import type { JSX } from '@solidjs/web';
@@ -498,3 +500,5 @@ describe.skipIf(!isJSDOM)('<Dialog.Root />', () => {
     });
   });
 });
+
+dialogRootSharedTests({ parts: Dialog, popupRole: 'dialog', render: createRenderer().render });

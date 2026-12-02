@@ -1,3 +1,4 @@
+import { describeConformance } from '#test-utils';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { flush } from 'solid-js';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
@@ -68,4 +69,22 @@ describe('<Select.List />', () => {
 
     expect(screen.getByTestId('list')).toHaveAttribute('aria-multiselectable', 'true');
   });
+
+  describeConformance(
+    (props) => <Select.List {...props} />,
+    () => ({
+      refInstanceof: window.HTMLDivElement,
+      render(node) {
+        return render(() => (
+          <Select.Root open>
+            <Select.Portal>
+              <Select.Positioner>
+                <Select.Popup>{node()}</Select.Popup>
+              </Select.Positioner>
+            </Select.Portal>
+          </Select.Root>
+        ));
+      },
+    }),
+  );
 });

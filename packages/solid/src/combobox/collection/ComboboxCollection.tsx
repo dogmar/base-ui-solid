@@ -1,4 +1,4 @@
-import { untrack, For } from 'solid-js';
+import { createMemo, untrack, For } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { useComboboxDerivedItemsContext } from '../root/ComboboxRootContext';
 import { useGroupCollectionContext } from './GroupCollectionContext';
@@ -22,7 +22,13 @@ export function ComboboxCollection(props: ComboboxCollection.Props): JSX.Element
   // Keyed by item identity so unrelated store writes don't re-create every item (an item whose
   // init effect writes back to the store would otherwise loop).
   return (
-    <For each={itemsToRender()}>{(item, index) => untrack(() => children(item, index()))}</For>
+    <For each={itemsToRender()}>{(item, index) => {
+      const child = createMemo(() => {
+        const currentIndex = index();
+        return untrack(() => children(item, currentIndex));
+      });
+      return <>{child()}</>;
+    }}</For>
   );
 }
 

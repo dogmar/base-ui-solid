@@ -1,3 +1,4 @@
+import { describeConformance } from '#test-utils';
 import { describe, it, expect } from 'vitest';
 import { createSignal, flush, Show } from 'solid-js';
 import { render, screen, waitFor } from '@solidjs/testing-library';
@@ -374,4 +375,12 @@ describe('<Collapsible.Root />', () => {
       expect(panel).toHaveStyle({ opacity: '1' });
     });
   });
+
+  describeConformance(
+    (props) => <Collapsible.Root {...props} />,
+    () => ({
+      render,
+      refInstanceof: window.HTMLDivElement,
+    }),
+  );
 });

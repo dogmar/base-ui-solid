@@ -1,3 +1,4 @@
+import { describeConformance } from '#test-utils';
 import { describe, it, expect } from 'vitest';
 import { createSignal, flush } from 'solid-js';
 import { render, screen } from '@solidjs/testing-library';
@@ -77,4 +78,14 @@ describe('<Meter.Value />', () => {
       expect(renderSpy.mock.lastCall?.[1]).toEqual(60);
     });
   });
+
+  describeConformance(
+    (props) => <Meter.Value {...props} />,
+    () => ({
+      render: (node) => {
+        return render(() => <Meter.Root value={30}>{node()}</Meter.Root>);
+      },
+      refInstanceof: window.HTMLSpanElement,
+    }),
+  );
 });

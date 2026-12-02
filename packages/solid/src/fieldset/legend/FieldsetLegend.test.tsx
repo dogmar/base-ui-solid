@@ -1,3 +1,4 @@
+import { createRenderer , describeConformance } from '#test-utils';
 import { describe, it, expect } from 'vitest';
 import { createSignal, flush, Show } from 'solid-js';
 import { render, screen } from '@solidjs/testing-library';
@@ -88,4 +89,53 @@ describe('<Fieldset.Legend />', () => {
       'Base UI: FieldsetRootContext is missing. Fieldset parts must be placed within <Fieldset.Root>.',
     );
   });
+
+  describeConformance(
+    (props) => <Fieldset.Legend {...props} />,
+    () => ({
+      refInstanceof: window.HTMLDivElement,
+      render(node) {
+        return render(() => <Fieldset.Root>{node()}</Fieldset.Root>);
+      },
+    }),
+  );
+
+  const { render: renderUpstream } = createRenderer();
+  describe('prop: render', () => {
+    it('labels the fieldset with the id of the render element', async () => {
+      await renderUpstream(() => (
+        <Fieldset.Root>
+          <Fieldset.Legend render="div" id="custom">
+            Legend
+          </Fieldset.Legend>
+        </Fieldset.Root>
+      ));
+
+      expect(screen.getByText('Legend')).toHaveAttribute('id', 'custom');
+      expect(screen.getByRole('group')).toHaveAttribute('aria-labelledby', 'custom');
+    });
+  
+
+    // Deliberately skipped: the same-named upstream test is in ../../../../react/src/fieldset/legend/FieldsetLegend.test.tsx.
+    // React inspects render={<tag id={undefined} />} to suppress its generated id.
+    // Solid accepts tag names/functions, and undefined on the component requests the default id.
+    // Keep this case for upstream comparisons. Revisit if Solid adds an explicit way to suppress
+    // generated ids; a render callback must forward the supplied id and is not equivalent.
+    // eslint-disable-next-line vitest/no-disabled-tests -- Deliberate React-only case; see the explanation above.
+    it.skip('does not reference a missing id when the render element removes it', async () => {
+      await renderUpstream(() => (
+        <Fieldset.Root>
+          <Fieldset.Legend render="div" id={undefined}>
+            Legend
+          </Fieldset.Legend>
+        </Fieldset.Root>
+      ));
+
+      expect(screen.getByText('Legend')).not.toHaveAttribute('id');
+      expect(screen.getByRole('group')).not.toHaveAttribute('aria-labelledby');
+    });
+  
+});
+
+  
 });

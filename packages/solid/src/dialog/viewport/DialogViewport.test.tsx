@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { flush } from 'solid-js';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
-import { isJSDOM } from '#test-utils';
+import { describeConformance, isJSDOM } from '#test-utils';
 import { Dialog } from '..';
 
 async function settle() {
@@ -58,4 +58,21 @@ describe.skipIf(!isJSDOM)('<Dialog.Viewport />', () => {
     expect(viewport).toHaveAttribute('hidden');
     expect(viewport).toHaveAttribute('data-closed');
   });
+
+  describeConformance(
+    (props) => <Dialog.Viewport {...props} />,
+    () => ({
+      refInstanceof: window.HTMLDivElement,
+      render: (node) => {
+        return render(() => (
+          <Dialog.Root open modal={false}>
+            <Dialog.Portal>
+              {node()}
+              <Dialog.Popup />
+            </Dialog.Portal>
+          </Dialog.Root>
+        ));
+      },
+    }),
+  );
 });

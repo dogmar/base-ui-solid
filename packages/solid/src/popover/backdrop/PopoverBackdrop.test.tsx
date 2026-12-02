@@ -1,7 +1,7 @@
+import { createRenderer , describeConformance, isJSDOM } from '#test-utils';
+import { waitFor , fireEvent, render, screen } from '@solidjs/testing-library';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createRenderEffect, flush } from 'solid-js';
-import { fireEvent, render, screen } from '@solidjs/testing-library';
-import { isJSDOM } from '#test-utils';
 import { Popover } from '..';
 
 async function settle() {
@@ -83,5 +83,56 @@ describe.skipIf(!isJSDOM)('<Popover.Backdrop />', () => {
     const backdrop = screen.getByTestId('backdrop');
     expect(backdrop).toHaveAttribute('data-closed');
     expect(backdrop).toHaveAttribute('hidden');
+  });
+
+  describeConformance(
+    (props) => <Popover.Backdrop {...props} />,
+    () => ({
+      refInstanceof: window.HTMLDivElement,
+      render(node) {
+        return render(() => <Popover.Root open>{node()}</Popover.Root>);
+      },
+    }),
+  );
+
+  const { render: renderUpstream } = createRenderer();
+  it('sets `pointer-events: none` style on backdrop if opened by hover', async () => {
+    const { user } = await renderUpstream(() => (
+      <Popover.Root>
+        <Popover.Trigger delay={0} openOnHover>
+          Open
+        </Popover.Trigger>
+        <Popover.Portal>
+          <Popover.Backdrop data-testid="backdrop" />
+          <Popover.Positioner>
+            <Popover.Popup />
+          </Popover.Positioner>
+        </Popover.Portal>
+      </Popover.Root>
+    ));
+
+    await user.hover(screen.getByText('Open'));
+
+    expect(screen.getByTestId('backdrop').style.pointerEvents).toBe('none');
+  });
+
+  it('does not set `pointer-events: none` style on backdrop if opened by click', async () => {
+    const { user } = await renderUpstream(() => (
+      <Popover.Root>
+        <Popover.Trigger openOnHover>Open</Popover.Trigger>
+        <Popover.Portal>
+          <Popover.Backdrop data-testid="backdrop" />
+          <Popover.Positioner>
+            <Popover.Popup />
+          </Popover.Positioner>
+        </Popover.Portal>
+      </Popover.Root>
+    ));
+
+    await user.click(screen.getByText('Open'));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('backdrop').style.pointerEvents).not.toBe('none');
+    });
   });
 });

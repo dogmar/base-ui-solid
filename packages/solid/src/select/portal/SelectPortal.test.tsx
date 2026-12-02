@@ -1,3 +1,4 @@
+import { describeConformance } from '#test-utils';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { flush } from 'solid-js';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
@@ -88,4 +89,14 @@ describe('<Select.Portal />', () => {
       container.remove();
     }
   });
+
+  describeConformance(
+    (props) => <Select.Portal {...props} />,
+    () => ({
+      refInstanceof: window.HTMLDivElement,
+      render(node) {
+        return render(() => <Select.Root open>{node()}</Select.Root>);
+      },
+    }),
+  );
 });

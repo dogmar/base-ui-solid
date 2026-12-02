@@ -1,3 +1,5 @@
+import { waitFor } from '@solidjs/testing-library';
+import { createRenderer , describeConformance } from '#test-utils';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { flush } from 'solid-js';
 import { render, screen } from '@solidjs/testing-library';
@@ -92,5 +94,57 @@ describe('<Combobox.Group />', () => {
     await flushMicrotasks();
 
     expect(screen.getAllByRole('option')).toHaveLength(2);
+  });
+
+  describeConformance(
+    (props) => <Combobox.Group {...props} />,
+    () => ({
+      refInstanceof: window.HTMLDivElement,
+      render(node) {
+        return render(() => <Combobox.Root open>{node()}</Combobox.Root>);
+      },
+    }),
+  );
+
+  const { render: renderUpstream } = createRenderer();
+  it('should render group with label', async () => {
+    await renderUpstream(() => (
+      <Combobox.Root open>
+        <Combobox.Input />
+        <Combobox.Portal>
+          <Combobox.Positioner><Combobox.Popup>
+            <Combobox.Group>
+              <Combobox.GroupLabel>Fruits</Combobox.GroupLabel>
+              <Combobox.Item value="apple">Apple</Combobox.Item>
+              <Combobox.Item value="banana">Banana</Combobox.Item>
+            </Combobox.Group>
+          </Combobox.Popup></Combobox.Positioner>
+        </Combobox.Portal>
+      </Combobox.Root>
+    ));
+
+    expect(screen.getByRole('group')).toHaveAttribute('aria-labelledby');
+    await waitFor(() => { expect(screen.getByText('Fruits')).toBeVisible(); });
+  });
+
+  it('should associate label with group', async () => {
+    await renderUpstream(() => (
+      <Combobox.Root open>
+        <Combobox.Input />
+        <Combobox.Portal>
+          <Combobox.Positioner>
+            <Combobox.Group>
+              <Combobox.GroupLabel>Vegetables</Combobox.GroupLabel>
+              <Combobox.Item value="carrot">Carrot</Combobox.Item>
+              <Combobox.Item value="lettuce">Lettuce</Combobox.Item>
+            </Combobox.Group>
+          </Combobox.Positioner>
+        </Combobox.Portal>
+      </Combobox.Root>
+    ));
+
+    const Group = screen.getByRole('group');
+    const label = screen.getByText('Vegetables');
+    expect(Group).toHaveAttribute('aria-labelledby', label.id);
   });
 });

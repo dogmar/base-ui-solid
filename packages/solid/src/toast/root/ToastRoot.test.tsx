@@ -1,3 +1,4 @@
+import { isJSDOM , createRenderer , act , describeConformance } from '#test-utils';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createSignal, flush, For, Show } from 'solid-js';
 import { Portal } from '@solidjs/web';
@@ -465,5 +466,42 @@ describe('<Toast.Root />', () => {
         expect(toastIndex).toBeGreaterThanOrEqual(0);
       });
     });
+  });
+
+  describeConformance(
+    (props) => <Toast.Root toast={toast} {...props} />,
+    () => ({
+      refInstanceof: window.HTMLDivElement,
+      render(node) {
+        return render(() => (
+          <Toast.Provider>
+            <Toast.Viewport>{node()}</Toast.Viewport>
+          </Toast.Provider>
+        ));
+      },
+    }),
+  );
+
+  const { render: renderUpstream } = createRenderer();
+  it.skipIf(isJSDOM)('closes when pressing escape', async () => {
+    const { user } = await renderUpstream(() => (
+      <Toast.Provider>
+        <Toast.Viewport>
+          <List />
+        </Toast.Viewport>
+        <Button />
+      </Toast.Provider>
+    ));
+
+    const button = screen.getByRole('button', { name: 'add' });
+
+    await act(async () => button.focus());
+    await user.click(button);
+
+    await user.keyboard('{F6}');
+    await user.keyboard('{Tab}');
+    await user.keyboard('{Escape}');
+
+    expect(screen.queryByTestId('root')).toBe(null);
   });
 });

@@ -1,8 +1,8 @@
+import { createRenderer , describeConformance, isJSDOM } from '#test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flush } from 'solid-js';
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
-import { isJSDOM } from '#test-utils';
 import { PreviewCard } from '..';
 
 async function settle() {
@@ -80,6 +80,29 @@ describe.skipIf(!isJSDOM)('<PreviewCard.Trigger />', () => {
 
     expect(screen.getByTestId('popup')).toBeInTheDocument();
     expect(screen.getByTestId('trigger')).toHaveAttribute('data-popup-open');
+  });
+
+  describeConformance(
+    (props) => <PreviewCard.Trigger {...props} />,
+    () => ({
+      refInstanceof: window.HTMLAnchorElement,
+      render(node) {
+        return render(() => <PreviewCard.Root open>{node()}</PreviewCard.Root>);
+      },
+    }),
+  );
+
+  const { render: renderUpstream } = createRenderer();
+  it('throws without PreviewCard.Root or a handle', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    try {
+      await expect(renderUpstream(() => <PreviewCard.Trigger />)).rejects.toThrow(
+        'Base UI: <PreviewCard.Trigger> must be either used within a <PreviewCard.Root> component or provided with a handle.',
+      );
+    } finally {
+      errorSpy.mockRestore();
+    }
   });
 });
 

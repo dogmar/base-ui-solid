@@ -1,4 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createAlertDialogHandle } from '../../alert-dialog/handle';
+import { createDialogHandle  } from '../../dialog/store/DialogHandle';
+import type {DialogHandle} from '../../dialog/store/DialogHandle';
 import type { BaseUIChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
 import { BasePopupHandle } from './popupHandle';
@@ -349,4 +352,25 @@ describe('BasePopupHandle', () => {
       expect(details.trigger).toBe(undefined);
     });
   });
+
+  it.each<{ component: string; createHandle: () => DialogHandle<number> }>([
+    { component: 'AlertDialog', createHandle: createAlertDialogHandle },
+    { component: 'Dialog', createHandle: createDialogHandle },
+  ])(
+    '$component handle ignores openWithPayload() with a warning while detached',
+    ({ createHandle }) => {
+      const consoleWarn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const handle = createHandle();
+
+      handle.openWithPayload(8);
+
+      expect(handle.isOpen).toBe(false);
+      expect(consoleWarn.mock.calls).toEqual([
+        [
+          'Base UI: DialogHandle.openWithPayload() was called while no root using this handle is mounted. ' +
+            'The call and its payload were ignored; mount a root with this handle before opening it imperatively.',
+        ],
+      ]);
+    },
+  );
 });
