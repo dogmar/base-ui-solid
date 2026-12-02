@@ -1,5 +1,5 @@
 import { createRenderEffect, createSignal, onCleanup, type Accessor } from 'solid-js';
-import { createOptionalContext, useOptionalContext } from '../solid-utils/optionalContext';
+import { createOptionalContext, useOptionalContext } from '../../solid-utils/optionalContext';
 
 interface ClosePartContextValue {
   register: () => () => void;

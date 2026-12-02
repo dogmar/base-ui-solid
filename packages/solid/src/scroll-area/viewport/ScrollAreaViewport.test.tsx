@@ -231,10 +231,12 @@ describe('<ScrollArea.Viewport />', () => {
       render(() => (
         <ScrollArea.Root>
           <ScrollArea.Viewport
-            ref={(node: HTMLDivElement) => {
-              Object.defineProperties(node, {
-                getAnimations: { configurable: true, value: undefined },
-              });
+            ref={(node: HTMLDivElement | null) => {
+              if (node) {
+                Object.defineProperties(node, {
+                  getAnimations: { configurable: true, value: undefined },
+                });
+              }
             }}
           />
         </ScrollArea.Root>
@@ -274,14 +276,16 @@ describe('<ScrollArea.Viewport />', () => {
         render(() => (
           <ScrollArea.Root data-testid="root">
             <ScrollArea.Viewport
-              ref={(node: HTMLDivElement) => {
-                Object.defineProperties(node, {
-                  clientHeight: { configurable: true, value: 100 },
-                  clientWidth: { configurable: true, value: 100 },
-                  scrollHeight: { configurable: true, value: 100 },
-                  scrollWidth: { configurable: true, get: () => scrollWidth },
-                  getAnimations: { configurable: true, value: getAnimations },
-                });
+              ref={(node: HTMLDivElement | null) => {
+                if (node) {
+                  Object.defineProperties(node, {
+                    clientHeight: { configurable: true, value: 100 },
+                    clientWidth: { configurable: true, value: 100 },
+                    scrollHeight: { configurable: true, value: 100 },
+                    scrollWidth: { configurable: true, get: () => scrollWidth },
+                    getAnimations: { configurable: true, value: getAnimations },
+                  });
+                }
               }}
             />
             <ScrollArea.Scrollbar orientation="horizontal" keepMounted>
