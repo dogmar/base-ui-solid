@@ -57,7 +57,7 @@ const NO_RESTRICTED_IMPORTS_PATHS_TOP_LEVEL_PACKAGES = [
 ];
 
 export default defineConfig(
-  globalIgnores(['./examples', './playground/vite-app/dist']),
+  globalIgnores(['./examples', './playground/vite-app/dist', './playground/solid-vite-app/dist']),
   baseConfig,
   // eslint-plugin-mdx loads `.remarkrc.mjs` itself, but ESLint doesn't know
   // that file is a config dependency, so `--cache` doesn't invalidate when
@@ -75,6 +75,31 @@ export default defineConfig(
     },
     rules: {
       'no-console': 'off',
+    },
+  },
+  {
+    name: 'Solid playground Vite app overrides',
+    files: ['playground/solid-vite-app/**/*.{ts,tsx}'],
+    languageOptions: {
+      parserOptions: {
+        project: ['./tsconfig.app.json', './tsconfig.node.json'],
+        tsconfigRootDir: path.join(dirname, 'playground', 'solid-vite-app'),
+      },
+    },
+    rules: {
+      'no-console': 'off',
+      // Solid reactive primitives and DOM attributes do not follow React's rules.
+      ...Object.fromEntries(
+        baseConfig.flatMap((entry) =>
+          Object.keys(entry.rules ?? {})
+            .filter((rule) => rule.startsWith('react-hooks/'))
+            .map((rule) => [rule, 'off']),
+        ),
+      ),
+      'react-hooks/exhaustive-deps': 'off',
+      'react/no-unknown-property': 'off',
+      'react/jsx-fragments': 'off',
+      'react/jsx-no-useless-fragment': 'off',
     },
   },
   {
