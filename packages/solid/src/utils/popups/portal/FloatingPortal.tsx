@@ -143,7 +143,8 @@ export function useFloatingPortalNode(
 
         if (containerRef.current !== resolvedContainer) {
           containerRef.current = resolvedContainer as HTMLElement | ShadowRoot;
-          setPortalNode(null);
+          // Don't clear `portalNode` here: the portal element is cached, so moving it into the
+          // new container never re-runs its ref, and clearing would never be undone.
           setContainerElement(resolvedContainer as HTMLElement | ShadowRoot);
         }
       }
