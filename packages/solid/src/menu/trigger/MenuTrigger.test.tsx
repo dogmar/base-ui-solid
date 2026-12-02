@@ -103,4 +103,32 @@ describe('<Menu.Trigger />', () => {
     expect(screen.queryByRole('menu')).not.toBeNull();
     expect(trigger).toHaveAttribute('aria-expanded', 'true');
   });
+
+  it('keeps focus on the trigger when its focus guards appear', async () => {
+    render(() => (
+      <Menu.Root>
+        <Menu.Trigger data-testid="trigger">Toggle</Menu.Trigger>
+        <Menu.Portal>
+          <Menu.Positioner>
+            <Menu.Popup initialFocus={false}>
+              <Menu.Item>1</Menu.Item>
+            </Menu.Popup>
+          </Menu.Positioner>
+        </Menu.Portal>
+      </Menu.Root>
+    ));
+    await flushMicrotasks();
+
+    const trigger = screen.getByTestId('trigger');
+    trigger.focus();
+    expect(trigger).toHaveFocus();
+    expect(document.querySelector('[data-base-ui-focus-guard]')).toBe(null);
+
+    fireEvent.click(trigger);
+    await flushMicrotasks();
+
+    expect(screen.queryByRole('menu')).not.toBeNull();
+    expect(trigger.previousElementSibling).toHaveAttribute('data-base-ui-focus-guard');
+    expect(trigger).toHaveFocus();
+  });
 });
