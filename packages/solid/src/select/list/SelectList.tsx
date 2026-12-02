@@ -8,13 +8,7 @@ import { styleDisableScrollbar } from '../../utils/styles';
 import { LIST_FUNCTIONAL_STYLES } from '../popup/utils';
 import { IsolateChildren } from '../../solid-utils/isolateChildren';
 
-/**
- * A container for the select items.
- * Renders a `<div>` element.
- *
- * Documentation: [Base UI Select](https://base-ui.com/react/components/select)
- */
-export function SelectList(componentProps: SelectList.Props): JSX.Element {
+export function SelectListPlain(componentProps: SelectList.Props): JSX.Element {
   const elementProps = omit(componentProps, 'render', 'className', 'class', 'style', 'ref');
 
   const store = useSelectRootContext();
@@ -60,6 +54,18 @@ export function SelectList(componentProps: SelectList.Props): JSX.Element {
   // Isolated so re-resolutions of surrounding insertion scopes cannot re-create
   // the list element (whose ref writes reactive state).
   return <IsolateChildren>{element}</IsolateChildren>;
+}
+
+/**
+ * A container for the select items.
+ * Renders a `<div>` element.
+ *
+ * Documentation: [Base UI Select](https://base-ui.com/react/components/select)
+ */
+export function SelectList(props: SelectList.Props): JSX.Element {
+  // Solid port note: the filterable select's injected `useSelectFilterImpl()?.List` is not ported
+  // yet (`Select.FilterProvider` is pending); a plain select always renders the plain list.
+  return <SelectListPlain {...props} />;
 }
 
 export interface SelectListProps extends BaseUIComponentProps<'div', SelectListState> {}
