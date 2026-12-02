@@ -584,6 +584,8 @@ export function MenuRootInternal<Payload = unknown>(
           // event delegation. This works well when Menu.Root is nested inside Menubar,
           // but with detached triggers we need to manually forward the event to the CompositeRoot.
           const relay = store.select('keyboardEventRelay');
+          // eslint-disable-next-line no-console
+          console.log('[debug popup keydown]', event.key, 'relay?', !!relay, 'stopped?', event.cancelBubble);
           if (relay && !event.cancelBubble) {
             relay(event);
           }
