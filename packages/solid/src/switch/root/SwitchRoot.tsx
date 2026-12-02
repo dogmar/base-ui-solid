@@ -26,6 +26,7 @@ import {
 import { REASONS } from '../../internals/reasons';
 import { useValueChanged } from '../../internals/useValueChanged';
 import { handleHiddenInputInvalid } from '../../internals/handleHiddenInputInvalid';
+import { resolveNativeButton } from '../../utils/resolveNativeButton';
 
 /**
  * Represents the switch itself.
@@ -73,7 +74,7 @@ export function SwitchRoot(componentProps: SwitchRoot.Props): JSX.Element {
 
   const readOnly = () => componentProps.readOnly ?? false;
   const required = () => componentProps.required ?? false;
-  const nativeButton = () => componentProps.nativeButton ?? false;
+  const nativeButton = () => resolveNativeButton(componentProps, false);
   const disabled = () => Boolean(fieldDisabled() || componentProps.disabled);
   const name = () => fieldName() ?? componentProps.name;
 

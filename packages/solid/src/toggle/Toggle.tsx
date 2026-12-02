@@ -13,6 +13,7 @@ import { applyRef, type Ref } from '../solid-utils/refs';
 import { createChangeEventDetails } from '../internals/createBaseUIEventDetails';
 import type { BaseUIChangeEventDetails } from '../internals/createBaseUIEventDetails';
 import { REASONS } from '../internals/reasons';
+import { resolveNativeButton } from '../utils/resolveNativeButton';
 
 /**
  * A two-state button that can be on or off.
@@ -44,7 +45,7 @@ export function Toggle<Value extends string>(componentProps: Toggle.Props<Value>
   const groupValue = () => groupContext?.value() ?? [];
 
   const disabled = () => (componentProps.disabled || groupContext?.disabled()) ?? false;
-  const nativeButton = () => componentProps.nativeButton ?? true;
+  const nativeButton = () => resolveNativeButton(componentProps, true);
 
   if (process.env.NODE_ENV !== 'production') {
     createEffect(

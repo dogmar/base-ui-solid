@@ -13,6 +13,7 @@ import { createChangeEventDetails } from '../../internals/createBaseUIEventDetai
 import { REASONS } from '../../internals/reasons';
 import { getHighlightReason } from '../../utils/getHighlightReason';
 import { triggerOpenStateMapping } from '../../utils/popups/popupStateMapping';
+import { resolveNativeButton } from '../../utils/resolveNativeButton';
 
 const stateAttributesMapping: StateAttributesMapping<ComboboxClearState> = {
   ...transitionStatusMapping,
@@ -65,7 +66,7 @@ export function ComboboxClear(componentProps: ComboboxClear.Props): JSX.Element 
 
   const { buttonRef, getButtonProps } = useButton({
     get native() {
-      return componentProps.nativeButton ?? true;
+      return resolveNativeButton(componentProps, true);
     },
     get disabled() {
       return disabled();

@@ -8,6 +8,7 @@ import type { BaseUIComponentProps, NativeButtonProps } from '../../internals/ty
 import { useButton } from '../../internals/use-button';
 import { useCollapsibleRootContext } from '../root/CollapsibleRootContext';
 import type { CollapsibleRootState } from '../root/CollapsibleRoot';
+import { resolveNativeButton } from '../../utils/resolveNativeButton';
 
 const stateAttributesMapping: StateAttributesMapping<CollapsibleRootState> = {
   ...triggerOpenStateMapping,
@@ -41,7 +42,7 @@ export function CollapsibleTrigger(componentProps: CollapsibleTrigger.Props): JS
       return disabled();
     },
     get native() {
-      return componentProps.nativeButton ?? true;
+      return resolveNativeButton(componentProps, true);
     },
   });
 

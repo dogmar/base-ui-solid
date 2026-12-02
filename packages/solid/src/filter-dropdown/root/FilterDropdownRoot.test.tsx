@@ -441,7 +441,7 @@ describe('<FilterDropdown.Clear />', () => {
             aria-label="Clear filter"
             disabled
             nativeButton={false}
-            render={<div />}
+            render={(props) => <div {...props} />}
           />
         </Popup>
       </ControlledFilterDropdownRoot>

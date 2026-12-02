@@ -63,8 +63,8 @@ describe('<Separator />', () => {
     expect(separator).toHaveAttribute('data-state-orientation', 'vertical');
   });
 
-  it('supports the render prop element form', () => {
-    const { container } = render(() => <Separator render={<hr class="base" />} />);
+  it('supports the render prop tag form', () => {
+    const { container } = render(() => <Separator render="hr" class="base" />);
     const separator = container.firstElementChild as HTMLElement;
     expect(separator.tagName).toBe('HR');
     expect(separator).toHaveAttribute('role', 'separator');
@@ -83,10 +83,10 @@ describe('<Separator />', () => {
     expect(separator).toHaveAttribute('aria-orientation', 'vertical');
   });
 
-  it('keeps render prop element form reactive', () => {
+  it('keeps render prop tag form reactive', () => {
     const [orientation, setOrientation] = createSignal<'horizontal' | 'vertical'>('horizontal');
     const { container } = render(() => (
-      <Separator orientation={orientation()} render={<hr class="base" />} />
+      <Separator orientation={orientation()} render="hr" class="base" />
     ));
     const separator = container.firstElementChild as HTMLElement;
     expect(separator).toHaveAttribute('aria-orientation', 'horizontal');

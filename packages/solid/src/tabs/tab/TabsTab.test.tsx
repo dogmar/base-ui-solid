@@ -20,10 +20,10 @@ describe('<Tabs.Tab />', () => {
       render(() => (
         <Tabs.Root defaultValue="overview">
           <Tabs.List>
-            <Tabs.Tab nativeButton={false} render={<a href="#overview" />} value="overview">
+            <Tabs.Tab nativeButton={false} render="a" href="#overview" value="overview">
               Overview
             </Tabs.Tab>
-            <Tabs.Tab nativeButton={false} render={<a href="#details" />} value="details">
+            <Tabs.Tab nativeButton={false} render="a" href="#details" value="details">
               Details
             </Tabs.Tab>
           </Tabs.List>

@@ -10,6 +10,7 @@ import { useAccordionItemContext } from '../item/AccordionItemContext';
 import { accordionStateAttributesMapping } from '../item/stateAttributesMapping';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { resolveRenderedId } from '../../internals/resolveRenderedId';
+import { resolveNativeButton } from '../../utils/resolveNativeButton';
 
 const stateAttributesMapping: StateAttributesMapping<AccordionItemState> = {
   ...accordionStateAttributesMapping,
@@ -44,7 +45,7 @@ export function AccordionTrigger(componentProps: AccordionTrigger.Props): JSX.El
       return disabled();
     },
     get native() {
-      return componentProps.nativeButton ?? true;
+      return resolveNativeButton(componentProps, true);
     },
   });
 

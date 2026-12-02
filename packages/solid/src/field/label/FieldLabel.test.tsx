@@ -199,7 +199,7 @@ describe('<Field.Label />', () => {
         const { unmount } = render(
           () => (
             <Field.Root>
-              <Field.Label nativeLabel={false} render={<div />}>
+              <Field.Label nativeLabel={false} render="div">
                 Name
               </Field.Label>
               <Field.Control />

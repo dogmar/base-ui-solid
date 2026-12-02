@@ -375,11 +375,11 @@ describe('<Slider.Thumb />', () => {
       expect(thumb.querySelector('[data-testid="child"]')).toBe(screen.getByTestId('child'));
     });
 
-    it('renders the nested input when using the element form render prop', async () => {
+    it('renders the nested input when using the tag form render prop', async () => {
       render(() => (
         <Slider.Root defaultValue={50}>
           <Slider.Control>
-            <Slider.Thumb render={<div data-testid="thumb" />}>
+            <Slider.Thumb render="div" data-testid="thumb">
               <span data-testid="child" />
             </Slider.Thumb>
           </Slider.Control>

@@ -75,7 +75,7 @@ export function useButton(parameters: UseButtonParameters = {}): UseButtonReturn
   }
 
   // handles a disabled composite button rendering another button, e.g.
-  // <Toolbar.Button disabled render={<Menu.Trigger />} />
+  // <Toolbar.Button disabled render={(props) => <Menu.Trigger {...props} />} />
   // the `disabled` prop needs to pass through 2 `useButton`s then finally
   // delete the `disabled` attribute from DOM
   const updateDisabled = () => {

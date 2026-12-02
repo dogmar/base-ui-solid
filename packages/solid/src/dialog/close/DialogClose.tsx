@@ -6,6 +6,7 @@ import type { BaseUIComponentProps, NativeButtonProps } from '../../internals/ty
 import { useButton } from '../../internals/use-button';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
+import { resolveNativeButton } from '../../utils/resolveNativeButton';
 
 /**
  * A button that closes the dialog.
@@ -34,7 +35,7 @@ export function DialogClose(componentProps: DialogClose.Props): JSX.Element {
       return disabled();
     },
     get native() {
-      return componentProps.nativeButton ?? true;
+      return resolveNativeButton(componentProps, true);
     },
   });
 

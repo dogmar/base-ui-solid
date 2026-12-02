@@ -5,6 +5,7 @@ import { useToastRootContext } from '../root/ToastRootContext';
 import { useToastProviderContext } from '../provider/ToastProviderContext';
 import { useButton } from '../../internals/use-button/useButton';
 import { useRenderElement } from '../../internals/useRenderElement';
+import { resolveNativeButton } from '../../utils/resolveNativeButton';
 
 /**
  * Closes the toast when clicked.
@@ -34,7 +35,7 @@ export function ToastClose(componentProps: ToastClose.Props): JSX.Element {
       return componentProps.disabled;
     },
     get native() {
-      return componentProps.nativeButton ?? true;
+      return resolveNativeButton(componentProps, true);
     },
   });
 

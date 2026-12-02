@@ -8,6 +8,7 @@ import { useToolbarRootContext } from '../root/ToolbarRootContext';
 import { useToolbarGroupContext } from '../group/ToolbarGroupContext';
 import { CompositeItem } from '../../internals/composite/item/CompositeItem';
 import { applyRef, type Ref } from '../../solid-utils/refs';
+import { resolveNativeButton } from '../../utils/resolveNativeButton';
 
 /**
  * A button that can be used as-is or as a trigger for other components.
@@ -56,7 +57,7 @@ export function ToolbarButton(componentProps: ToolbarButton.Props): JSX.Element 
       return focusableWhenDisabled();
     },
     get native() {
-      return componentProps.nativeButton;
+      return resolveNativeButton(componentProps, true);
     },
   });
 
@@ -77,19 +78,21 @@ export function ToolbarButton(componentProps: ToolbarButton.Props): JSX.Element 
     (el: HTMLElement | null) => applyRef(componentProps.ref, el),
   ];
 
-  // When a render prop is provided (typically another Base UI component
+  // When a render function is provided (typically another Base UI component
   // like Menu.Trigger), forward `disabled` so the rendered component can
-  // derive its own disabled state. For the default toolbar button, avoid
+  // derive its own disabled state. A `render` tag string renders a plain element, which gets no
+  // `disabled` attribute, as with the default button. For the default toolbar button, avoid
   // forwarding a `disabled` prop so focusable disabled buttons remain
   // hoverable for interactions like tooltips.
   // TODO: follow up after https://github.com/mui/base-ui/issues/1976#issuecomment-2916905663
-  const renderDisabledProps = untrack(() => componentProps.render)
-    ? {
-        get disabled() {
-          return disabled();
-        },
-      }
-    : EMPTY_OBJECT;
+  const renderDisabledProps =
+    typeof untrack(() => componentProps.render) === 'function'
+      ? {
+          get disabled() {
+            return disabled();
+          },
+        }
+      : EMPTY_OBJECT;
 
   return (
     <CompositeItem

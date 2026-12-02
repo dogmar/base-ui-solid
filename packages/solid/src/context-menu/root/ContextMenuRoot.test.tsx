@@ -278,7 +278,7 @@ describe('<ContextMenu.Root />', () => {
       const user = userEvent.setup();
       render(() => (
         <ContextMenu.Root>
-          <ContextMenu.Trigger render={<button type="button" />}>Surface</ContextMenu.Trigger>
+          <ContextMenu.Trigger render="button">Surface</ContextMenu.Trigger>
           <ContextMenu.Portal>
             <ContextMenu.Positioner>
               <ContextMenu.Popup>

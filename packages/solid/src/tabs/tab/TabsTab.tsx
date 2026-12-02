@@ -16,6 +16,7 @@ import { useTabsListContext } from '../list/TabsListContext';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
 import { activeElement, contains } from '../../base-utils/shadowDom';
+import { resolveNativeButton } from '../../utils/resolveNativeButton';
 
 /**
  * An individual interactive tab button that toggles the corresponding panel.
@@ -42,7 +43,7 @@ export function TabsTab(componentProps: TabsTab.Props): JSX.Element {
   const compositeRootContext = useCompositeRootContext();
 
   const disabled = () => componentProps.disabled ?? false;
-  const nativeButton = () => componentProps.nativeButton ?? true;
+  const nativeButton = () => resolveNativeButton(componentProps, true);
 
   const defaultId = useBaseUiId(() => componentProps.id as string | undefined);
   // Only the `id` prop participates: the Solid `resolveRenderedId` can't introspect a `render`
