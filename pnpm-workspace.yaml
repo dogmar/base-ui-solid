@@ -55,17 +55,6 @@ overrides:
   tar: '^7.5.24'
   # via @vitest/browser (GHSA-96hv-2xvq-fx4p)
   ws: '^8.23.0'
-  # solid-js@2.0.0-rc depends on its own subpackages with stable ranges (>=2.0.0 <3.0.0)
-  # that semver does not match against prerelease versions; pin the matching RCs.
-  'solid-js': '2.0.0-rc.4'
-  '@solidjs/web': '2.0.0-rc.4'
-  '@solidjs/signals': '2.0.0-rc.4'
-  # The 2.0.x stable compiler emits multi-source spreads as arrays, which the
-  # pinned rc.4 web runtime's `spread()` cannot consume (array props end up as
-  # numeric attributes); keep the compiler on the same RC as the runtime.
-  '@solidjs/compiler': '2.0.0-rc.4'
-  '@solidjs/babel-plugin': '2.0.0-rc.4'
-  '@solidjs/vite-plugin': '3.0.0-next.36'
 engineStrict: true
 updateNotifier: false
 autoDedupe: true
@@ -77,23 +66,14 @@ minimumReleaseAge: 4320
 minimumReleaseAgeExclude:
   - '@base-ui/*'
   - '@mui/internal-*'
-  # The SolidJS 2.0 port tracks upstream release candidates as they are published.
-  - 'solid-js'
-  - '@solidjs/*'
-  - 'vite-plugin-solid'
 # Drop exemptions from minimumReleaseAgeExclude once the lockfile stops resolving them,
 # so the security-update entries Renovate adds do not accumulate.
 minimumReleaseAgeExcludePrune: true
 trustPolicy: no-downgrade
-# The SolidJS 2.0 release candidates are currently published without provenance attestation,
-# which the no-downgrade policy would otherwise flag against older attested releases.
+# @solidjs/testing-library's 2.0-line prereleases are published without provenance attestation,
+# which the no-downgrade policy would otherwise flag against its older attested releases.
 trustPolicyExclude:
-  - 'solid-js'
-  - '@solidjs/*'
-  - 'babel-preset-solid'
-  - 'vite-plugin-solid'
-  - 'seroval'
-  - 'seroval-plugins'
+  - '@solidjs/testing-library'
 # Skip trust-policy checks for packages published more than 365 days ago.
 # Several widely-used legacy packages in the current dependency tree have releases that dropped
 # provenance attestation, triggering false-positive trust-downgrade errors. Packages that old have

@@ -1,7 +1,7 @@
 import type { Accessor } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import type { ComponentRenderFn, HTMLProps } from '../internals/types';
-import { useRenderElement } from '../internals/useRenderElement';
+import { useRenderElement, type UseRenderElementParameters } from '../internals/useRenderElement';
 import type { StateAttributesMapping } from '../internals/getStateAttributesProps';
 import type { RefInput } from '../solid-utils/refs';
 
@@ -14,7 +14,15 @@ export function useRender<
   State extends Record<string, unknown>,
   RenderedElementType extends Element,
 >(params: useRender.Parameters<State, RenderedElementType>): useRender.ReturnValue {
-  return useRenderElement(params.defaultTagName ?? 'div', params, params);
+  // The tag is only known at runtime and `props` is a loose bag (as in React), so
+  // its entries can't be checked against one element's attributes; `mergeProps`
+  // merges whatever keys it holds.
+  const elementParams = params as UseRenderElementParameters<
+    State,
+    RenderedElementType,
+    keyof JSX.IntrinsicElements
+  >;
+  return useRenderElement(params.defaultTagName ?? 'div', params, elementParams);
 }
 
 export type UseRenderRenderProp<State = Record<string, unknown>> =

@@ -12,6 +12,7 @@ import { useRenderElement } from '../../internals/useRenderElement';
 import { useBaseUiId } from '../../internals/useBaseUiId';
 import type {
   BaseUIComponentProps,
+  BaseUIElementProps,
   BaseUIEvent,
   NonNativeButtonProps,
 } from '../../internals/types';
@@ -352,7 +353,7 @@ export function CheckboxRoot(componentProps: CheckboxRoot.Props): JSX.Element {
 
   const stateAttributesMapping = getCheckboxStateAttributesMapping(state);
 
-  const rootProps = {
+  const rootProps: BaseUIElementProps<'span'> = {
     get id() {
       return rootId();
     },

@@ -4,7 +4,7 @@ import { warn } from '../../base-utils/warn';
 import { platform } from '../../base-utils/platform';
 import { stopEvent } from '../../utils/popups/event';
 import { useCompositeListItem } from '../../internals/composite/list/useCompositeListItem';
-import type { BaseUIComponentProps } from '../../internals/types';
+import type { BaseUIComponentProps, HTMLProps } from '../../internals/types';
 import { useDirection } from '../../internals/direction-context/DirectionContext';
 import { useSetFieldFocused } from '../../internals/field-root-context/useSetFieldFocused';
 import { useRenderElement } from '../../internals/useRenderElement';
@@ -163,7 +163,7 @@ export function OTPFieldInput(componentProps: OTPFieldInput.Props): JSX.Element 
     }
   }
 
-  const inputProps = {
+  const inputProps: HTMLProps = {
     get id() {
       return context.getInputId(index());
     },

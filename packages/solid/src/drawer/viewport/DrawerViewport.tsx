@@ -1077,7 +1077,7 @@ export function DrawerViewport(props: DrawerViewport.Props): JSX.Element {
     },
     // Drawer popups use drawer-specific nested state attributes.
     // Suppress DialogViewport's generic nested dialog attribute.
-    [DialogViewportDataAttributes.nestedDialogOpen as string]: undefined,
+    [DialogViewportDataAttributes.nestedDialogOpen]: undefined,
   });
 
   // Forwarded through a spread rather than individual JSX attributes: Solid's

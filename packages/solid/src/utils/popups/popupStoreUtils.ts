@@ -171,6 +171,28 @@ export function useTriggerDataForwarding<
   );
   void onCleanup(() => registerTrigger(null));
 
+  // Apply the trigger's data in the same store update that makes this trigger own the mounted
+  // popup. The popup subtree mounts during the following flush, before any effect callback runs,
+  // and some of it reads trigger data once at setup (a submenu's floating parent node id, for
+  // example), so the render effect below would land too late for those reads.
+  let appliedForMount = false;
+  const unsubscribe = store.subscribe(() => {
+    const mountedByThis = store.select('isMountedByTrigger', untrack(triggerId));
+    if (!mountedByThis) {
+      appliedForMount = false;
+      return;
+    }
+    if (appliedForMount) {
+      return;
+    }
+    appliedForMount = true;
+    store.update({
+      activeTriggerElement: triggerElementRef.current,
+      ...untrack(readStateUpdates),
+    } as Pick<Readonly<State>, Key | 'activeTriggerElement'>);
+  });
+  void onCleanup(unsubscribe);
+
   createRenderEffect(
     () => ({ mountedByThis: isMountedByThisTrigger(), updates: readStateUpdates() }),
     (current) => {

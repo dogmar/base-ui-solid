@@ -230,7 +230,7 @@ export function TabsTab(componentProps: TabsTab.Props): JSX.Element {
         onClick,
         onFocus,
         onPointerDown,
-        get [ACTIVE_COMPOSITE_ITEM as string]() {
+        get [ACTIVE_COMPOSITE_ITEM]() {
           return active() ? '' : undefined;
         },
       },

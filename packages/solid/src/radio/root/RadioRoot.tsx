@@ -150,7 +150,7 @@ export function RadioRoot<Value>(componentProps: RadioRoot.Props<Value>): JSX.El
     get 'aria-labelledby'() {
       return ariaLabelledBy();
     },
-    get [ACTIVE_COMPOSITE_ITEM as string]() {
+    get [ACTIVE_COMPOSITE_ITEM]() {
       return checked() ? '' : undefined;
     },
     get id() {

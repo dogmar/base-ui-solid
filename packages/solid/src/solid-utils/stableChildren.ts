@@ -24,8 +24,9 @@ function resolveDeep(value: unknown): unknown {
  *   helper was created so context providers resolve properly;
  * - reads the children getter in its own memo, isolated from element props. It
  *   re-runs only for signals the getter reads synchronously: a bare reactive
- *   child such as `{label()}` or `{open() ? <A /> : <B />}` compiles to a getter
- *   that reads the signal itself. Element and component children track nothing
+ *   child such as `{label()}`, `{arg.payload ?? 'none'}` or
+ *   `{open() ? <A /> : <B />}` compiles to a getter that reads the signal
+ *   itself. Element and component children track nothing
  *   at this level (components run untracked, and JSX puts dynamic parts in their
  *   own computations), so they are created once;
  * - wraps each top-level child in its own memo, so a reactive child (e.g. a

@@ -7,6 +7,7 @@ import type { BaseUIEvent, HTMLProps } from '../types';
 import { useFocusableWhenDisabled } from '../../utils/useFocusableWhenDisabled';
 import { dispatchClickWithModifiers } from '../../utils/dispatchClickWithModifiers';
 import type { RefCallback } from '../../solid-utils/refs';
+import { callEventHandler } from '../../solid-utils/callEventHandler';
 
 /**
  * Solid port of `useButton`. `parameters` should be a reactive object
@@ -116,11 +117,11 @@ export function useButton(parameters: UseButtonParameters = {}): UseButtonReturn
             event.preventDefault();
             return;
           }
-          externalOnClick?.(event);
+          callEventHandler(externalOnClick, event);
         },
         onMouseDown(event: MouseEvent) {
           if (!disabled()) {
-            externalOnMouseDown?.(event);
+            callEventHandler(externalOnMouseDown, event);
           }
         },
         onKeyDown(event: BaseUIEvent<KeyboardEvent>) {
@@ -129,7 +130,7 @@ export function useButton(parameters: UseButtonParameters = {}): UseButtonReturn
           }
 
           makeEventPreventable(event);
-          externalOnKeyDown?.(event);
+          callEventHandler(externalOnKeyDown, event);
           if (event.baseUIHandlerPrevented) {
             return;
           }
@@ -192,7 +193,7 @@ export function useButton(parameters: UseButtonParameters = {}): UseButtonReturn
           // calling preventDefault in keyUp on a <button> will not dispatch a click event if Space is pressed
           // https://codesandbox.io/p/sandbox/button-keyup-preventdefault-dn7f0
           makeEventPreventable(event);
-          externalOnKeyUp?.(event);
+          callEventHandler(externalOnKeyUp, event);
 
           if (
             event.target === event.currentTarget &&
@@ -227,7 +228,7 @@ export function useButton(parameters: UseButtonParameters = {}): UseButtonReturn
             event.preventDefault();
             return;
           }
-          externalOnPointerDown?.(event);
+          callEventHandler(externalOnPointerDown, event);
         },
       },
       isNativeButton() ? { type: 'button' } : { role: 'button' },
@@ -255,16 +256,11 @@ function isValidLinkElement(elem: Element | null): elem is HTMLAnchorElement {
   return isHTMLElement(elem) && elem.tagName === 'A' && Boolean((elem as HTMLAnchorElement).href);
 }
 
-interface GenericButtonProps extends Omit<HTMLProps, 'onClick'>, AdditionalButtonProps {
-  onClick?: ((event: Event) => void) | undefined;
-}
-
-interface AdditionalButtonProps extends Partial<{
-  'aria-disabled': boolean | 'true' | 'false';
-  disabled: boolean;
-  role: string;
-  tabIndex?: number | undefined;
-}> {}
+/**
+ * The props `getButtonProps` receives: the props merged so far, whose handlers
+ * may be functions or bound `[handler, data]` tuples.
+ */
+type GenericButtonProps = HTMLProps;
 
 export interface UseButtonParameters {
   /**
