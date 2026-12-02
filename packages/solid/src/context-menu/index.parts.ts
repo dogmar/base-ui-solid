@@ -1,11 +1,12 @@
 import type { JSX } from '@solidjs/web';
 import type { IntrinsicTag, PolymorphicTagProps } from '../internals/polymorphic';
+import { ContextMenuTrigger as ContextMenuTriggerImpl } from './trigger/ContextMenuTrigger';
+import { ContextMenuPositioner as ContextMenuPositionerImpl } from './positioner/ContextMenuPositioner';
 
 // Each part is re-exported through an overloaded wrapper so `render="tag"` re-types its
 // attributes for that tag (see `internals/polymorphic.ts`).
 
 export { ContextMenuRoot as Root } from './root/ContextMenuRoot';
-import { ContextMenuTrigger as ContextMenuTriggerImpl } from './trigger/ContextMenuTrigger';
 
 /**
  * An area that opens the menu on right click or long press.
@@ -25,21 +26,38 @@ export declare namespace Trigger {
   export import Props = ContextMenuTriggerImpl.Props;
 }
 
-export { MenuBackdrop as Backdrop } from '../menu/backdrop/MenuBackdrop';
-export { MenuPortal as Portal } from '../menu/portal/MenuPortal';
-export { ContextMenuPositioner as Positioner } from './positioner/ContextMenuPositioner';
-export { MenuPopup as Popup } from '../menu/popup/MenuPopup';
-export { MenuArrow as Arrow } from '../menu/arrow/MenuArrow';
-export { MenuGroup as Group } from '../menu/group/MenuGroup';
-export { MenuGroupLabel as GroupLabel } from '../menu/group-label/MenuGroupLabel';
-export { MenuItem as Item } from '../menu/item/MenuItem';
-export { MenuCheckboxItem as CheckboxItem } from '../menu/checkbox-item/MenuCheckboxItem';
-export { MenuCheckboxItemIndicator as CheckboxItemIndicator } from '../menu/checkbox-item-indicator/MenuCheckboxItemIndicator';
-export { MenuLinkItem as LinkItem } from '../menu/link-item/MenuLinkItem';
-export { MenuRadioGroup as RadioGroup } from '../menu/radio-group/MenuRadioGroup';
-export { MenuRadioItem as RadioItem } from '../menu/radio-item/MenuRadioItem';
-export { MenuRadioItemIndicator as RadioItemIndicator } from '../menu/radio-item-indicator/MenuRadioItemIndicator';
-export { MenuSubmenuRoot as SubmenuRoot } from '../menu/submenu-root/MenuSubmenuRoot';
-export { MenuSubmenuTrigger as SubmenuTrigger } from '../menu/submenu-trigger/MenuSubmenuTrigger';
+export { Backdrop } from '../menu/index.parts';
+export { Portal } from '../menu/index.parts';
 
-export { Separator } from '../separator/Separator';
+/**
+ * Positions the context menu popup against the pointer or a custom anchor.
+ * Renders a `<div>` element.
+ *
+ * Documentation: [Base UI Context Menu](https://base-ui.com/react/components/context-menu)
+ */
+export function Positioner(props: Parameters<typeof ContextMenuPositionerImpl>[0]): JSX.Element;
+export function Positioner<Tag extends IntrinsicTag>(
+  props: PolymorphicTagProps<Parameters<typeof ContextMenuPositionerImpl>[0], 'div', Tag>,
+): JSX.Element;
+export function Positioner(props: any): JSX.Element {
+  return ContextMenuPositionerImpl(props);
+}
+export declare namespace Positioner {
+  export import Props = ContextMenuPositionerImpl.Props;
+  export import State = ContextMenuPositionerImpl.State;
+}
+export { Popup } from '../menu/index.parts';
+export { Arrow } from '../menu/index.parts';
+export { Group } from '../menu/index.parts';
+export { GroupLabel } from '../menu/index.parts';
+export { Item } from '../menu/index.parts';
+export { CheckboxItem } from '../menu/index.parts';
+export { CheckboxItemIndicator } from '../menu/index.parts';
+export { LinkItem } from '../menu/index.parts';
+export { RadioGroup } from '../menu/index.parts';
+export { RadioItem } from '../menu/index.parts';
+export { RadioItemIndicator } from '../menu/index.parts';
+export { SubmenuRoot } from '../menu/index.parts';
+export { SubmenuTrigger } from '../menu/index.parts';
+
+export { Separator } from '../separator';
