@@ -14,6 +14,7 @@ import type { NumberFieldRoot, NumberFieldRootState } from './NumberFieldRoot';
 import { REASONS } from '../../internals/reasons';
 import { useNumberFieldRootContext } from './NumberFieldRootContext';
 import { stateAttributesMapping } from '../utils/stateAttributesMapping';
+import { resolveNativeButton } from '../../utils/resolveNativeButton';
 
 const SELECT_NONE_STYLE: JSX.CSSProperties = {
   '-webkit-user-select': 'none',
@@ -59,7 +60,7 @@ export function useNumberFieldStepperButton(
     onValueCommitted,
   } = useNumberFieldRootContext();
 
-  const nativeButton = () => componentProps.nativeButton ?? true;
+  const nativeButton = () => resolveNativeButton(componentProps, true);
 
   const isAtBoundary = () => {
     const value = state.value;

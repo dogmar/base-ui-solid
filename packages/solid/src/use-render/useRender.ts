@@ -26,7 +26,7 @@ export function useRender<
 }
 
 export type UseRenderRenderProp<State = Record<string, unknown>> =
-  JSX.Element | ComponentRenderFn<HTMLProps, State>;
+  keyof JSX.IntrinsicElements | ComponentRenderFn<HTMLProps, State>;
 
 export type UseRenderElementProps<ElementType extends keyof JSX.IntrinsicElements> =
   JSX.IntrinsicElements[ElementType];
@@ -40,14 +40,14 @@ export type UseRenderComponentProps<
    * Allows you to replace the component's HTML element
    * with a different tag, or compose it with another component.
    *
-   * Accepts a function that returns the element to render, or a DOM element.
+   * Accepts a tag name, a component, or a function that returns the element to render.
    */
-  render?: JSX.Element | ComponentRenderFn<RenderFunctionProps, State> | undefined;
+  render?: keyof JSX.IntrinsicElements | ComponentRenderFn<RenderFunctionProps, State> | undefined;
 };
 
 export interface UseRenderParameters<State, RenderedElementType extends Element> {
   /**
-   * The element or a function that returns one to override the default element.
+   * A tag name, a component, or a function that returns the element, overriding the default.
    */
   render?: UseRenderRenderProp<State> | undefined;
   /**

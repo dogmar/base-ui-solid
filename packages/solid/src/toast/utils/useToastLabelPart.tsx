@@ -36,23 +36,13 @@ export function useToastLabelPart(
   const setId = part === 'title' ? ctx.setTitleId : ctx.setDescriptionId;
 
   const renderProp = untrack(() => componentProps.render);
-  // Snapshot the render element's own children before `useRenderElement`
-  // replaces them, so a childless content fallback can restore them.
-  const renderOwnChildren: Node[] =
-    renderProp instanceof Element ? Array.from(renderProp.childNodes) : [];
 
   const content = () =>
     componentProps.children ?? (part === 'title' ? ctx.toast.title : ctx.toast.description);
 
   // A stable thunk handed to `useRenderElement`'s children entry; the engine
   // wraps it in a memo so content updates only re-create the label's children.
-  const children = (() => {
-    const value = content();
-    if (isRenderableNode(value)) {
-      return value;
-    }
-    return renderOwnChildren.length > 0 ? (renderOwnChildren as unknown as JSX.Element) : value;
-  }) as unknown as JSX.Element;
+  const children = (() => content()) as unknown as JSX.Element;
 
   const defaultId = useBaseUiId(() => componentProps.id as string | undefined);
   const id = () =>
@@ -64,14 +54,13 @@ export function useToastLabelPart(
     type: () => ctx.toast.type,
     setId,
     content,
-    renderOwnChildren,
     renderIsFunction: typeof renderProp === 'function',
   };
 }
 
 /**
- * Mounts the evaluated label element only when it carries renderable content (so a `render` prop's
- * own children count, while a childless styling-only `render` stays conditional), registering the
+ * Mounts the evaluated label element only when it carries renderable content (so children a
+ * `render` function adds count, while a styling-only `render` stays conditional), registering the
  * generated id with the root while the part renders.
  */
 export function useToastLabelElement(
@@ -80,7 +69,6 @@ export function useToastLabelElement(
   setId: Setter<string | undefined>,
   options: {
     content: Accessor<unknown>;
-    renderOwnChildren: Node[];
     renderIsFunction: boolean;
   },
 ): JSX.Element {
@@ -88,9 +76,6 @@ export function useToastLabelElement(
 
   const shouldRender = createMemo(() => {
     if (isRenderableNode(options.content())) {
-      return true;
-    }
-    if (options.renderOwnChildren.length > 0) {
       return true;
     }
     if (options.renderIsFunction) {

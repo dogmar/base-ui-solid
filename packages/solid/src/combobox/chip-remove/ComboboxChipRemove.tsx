@@ -10,6 +10,7 @@ import { createChangeEventDetails } from '../../internals/createBaseUIEventDetai
 import { REASONS } from '../../internals/reasons';
 import { getHighlightReason } from '../../utils/getHighlightReason';
 import { findItemIndex } from '../../internals/itemEquality';
+import { resolveNativeButton } from '../../utils/resolveNativeButton';
 
 /**
  * A button to remove a chip.
@@ -41,7 +42,7 @@ export function ComboboxChipRemove(componentProps: ComboboxChipRemove.Props): JS
 
   const { buttonRef, getButtonProps } = useButton({
     get native() {
-      return componentProps.nativeButton ?? true;
+      return resolveNativeButton(componentProps, true);
     },
     get disabled() {
       return disabled() || readOnly();

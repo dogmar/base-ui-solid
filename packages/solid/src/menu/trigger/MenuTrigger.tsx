@@ -42,6 +42,7 @@ import { getMenuTreeEvents } from '../utils/menuTreeEvents';
 import { createRef } from '../../solid-utils/refs';
 import { useTimeout } from '../../solid-utils/timers';
 import { createTextAnchor } from '../../solid-utils/textAnchor';
+import { resolveNativeButton } from '../../utils/resolveNativeButton';
 
 /**
  * A button that opens the menu.
@@ -150,7 +151,7 @@ function MenuTriggerImpl<Payload>(
       return disabled();
     },
     get native() {
-      return componentProps.nativeButton ?? true;
+      return resolveNativeButton(componentProps, true);
     },
   });
 

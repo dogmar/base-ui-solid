@@ -128,7 +128,7 @@ describe('<Toast.Action />', () => {
       <Toast.Provider>
         <Toast.Viewport>
           <Toast.Root toast={toast}>
-            <Toast.Action render={<button type="button">render prop action</button>} />
+            <Toast.Action render={(props) => <button {...props}>render prop action</button>} />
           </Toast.Root>
         </Toast.Viewport>
       </Toast.Provider>
@@ -143,7 +143,7 @@ describe('<Toast.Action />', () => {
       <Toast.Provider>
         <Toast.Viewport>
           <Toast.Root toast={toast}>
-            <Toast.Action render={<button type="button" data-testid="action-render" />} />
+            <Toast.Action render="button" data-testid="action-render" />
           </Toast.Root>
         </Toast.Viewport>
       </Toast.Provider>
@@ -158,7 +158,7 @@ describe('<Toast.Action />', () => {
       <Toast.Provider>
         <Toast.Viewport>
           <Toast.Root toast={{ id: 'test', actionProps: { children: 'Undo' } }}>
-            <Toast.Action render={<button type="button" />} />
+            <Toast.Action render="button" />
           </Toast.Root>
         </Toast.Viewport>
       </Toast.Provider>

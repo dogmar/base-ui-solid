@@ -26,6 +26,7 @@ import { useOpenMethodTriggerProps } from '../../utils/popups/interactions/useOp
 import { mergeProps } from '../../merge-props';
 import { createRef } from '../../solid-utils/refs';
 import { createTextAnchor } from '../../solid-utils/textAnchor';
+import { resolveNativeButton } from '../../utils/resolveNativeButton';
 
 /**
  * A button that opens the popover.
@@ -155,7 +156,7 @@ function PopoverTriggerImpl<Payload>(
       return disabled();
     },
     get native() {
-      return componentProps.nativeButton ?? true;
+      return resolveNativeButton(componentProps, true);
     },
   });
 

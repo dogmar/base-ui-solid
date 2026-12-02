@@ -138,7 +138,13 @@ describe('useToastLabelPart', () => {
 
     describe('prop: render', () => {
       it('renders content passed through the render prop', async () => {
-        await renderInRoot(() => <Part render={<div>render prop content</div>} />);
+        await renderInRoot(() => (
+          <Part
+            render={(props: JSX.HTMLAttributes<HTMLDivElement>) => (
+              <div {...props}>render prop content</div>
+            )}
+          />
+        ));
 
         expect(screen.getByText('render prop content')).toBeInTheDocument();
       });
@@ -154,7 +160,13 @@ describe('useToastLabelPart', () => {
       });
 
       it(`wires ${attribute} to a part rendered through the render prop`, async () => {
-        await renderInRoot(() => <Part render={<div>render prop content</div>} />);
+        await renderInRoot(() => (
+          <Part
+            render={(props: JSX.HTMLAttributes<HTMLDivElement>) => (
+              <div {...props}>render prop content</div>
+            )}
+          />
+        ));
 
         expect(screen.getByTestId('root')).toHaveAttribute(
           attribute,
@@ -163,7 +175,7 @@ describe('useToastLabelPart', () => {
       });
 
       it(`renders the toast ${field} through a childless render prop`, async () => {
-        await renderInRoot(() => <Part render={<div />} />, {
+        await renderInRoot(() => <Part render="div" />, {
           id: 'test',
           [field]: 'Toast content',
         });
@@ -172,7 +184,7 @@ describe('useToastLabelPart', () => {
       });
 
       it('does not render a childless render prop when there is no content', async () => {
-        await renderInRoot(() => <Part render={<div data-testid="part-render" />} />);
+        await renderInRoot(() => <Part render="div" data-testid="part-render" />);
 
         expect(screen.queryByTestId('part-render')).toBe(null);
         expect(screen.getByTestId('root')).not.toHaveAttribute(attribute);

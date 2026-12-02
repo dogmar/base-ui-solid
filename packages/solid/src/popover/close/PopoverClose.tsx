@@ -7,6 +7,7 @@ import { useButton } from '../../internals/use-button';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
 import { useClosePartRegistration } from '../utils/closePart';
+import { resolveNativeButton } from '../../utils/resolveNativeButton';
 
 /**
  * A button that closes the popover.
@@ -32,7 +33,7 @@ export function PopoverClose(componentProps: PopoverClose.Props): JSX.Element {
     },
     focusableWhenDisabled: false,
     get native() {
-      return componentProps.nativeButton ?? true;
+      return resolveNativeButton(componentProps, true);
     },
   });
 

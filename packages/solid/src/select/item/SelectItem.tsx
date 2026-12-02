@@ -19,6 +19,7 @@ import { mergeProps } from '../../merge-props';
 import { useSelectFilterImpl } from '../filter-root/SelectFilterContext';
 import { EMPTY_OBJECT } from '../../base-utils/empty';
 import { createRef } from '../../solid-utils/refs';
+import { resolveNativeButton } from '../../utils/resolveNativeButton';
 
 interface SelectItemPlainProps extends SelectItemProps {
   /** Set by the filter, which points the input's `aria-activedescendant` at the option. */
@@ -139,7 +140,7 @@ export function SelectItemPlain(componentProps: SelectItemPlainProps): JSX.Eleme
     },
     focusableWhenDisabled: true,
     get native() {
-      return componentProps.nativeButton ?? false;
+      return resolveNativeButton(componentProps, false);
     },
     composite: true,
   });

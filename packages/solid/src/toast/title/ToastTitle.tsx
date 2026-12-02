@@ -22,8 +22,10 @@ export function ToastTitle(componentProps: ToastTitle.Props): JSX.Element {
     'ref',
   );
 
-  const { id, children, type, setId, content, renderOwnChildren, renderIsFunction } =
-    useToastLabelPart(componentProps, 'title');
+  const { id, children, type, setId, content, renderIsFunction } = useToastLabelPart(
+    componentProps,
+    'title',
+  );
 
   const state: ToastTitleState = {
     get type() {
@@ -49,7 +51,6 @@ export function ToastTitle(componentProps: ToastTitle.Props): JSX.Element {
 
   return useToastLabelElement(element, id, setId, {
     content,
-    renderOwnChildren,
     renderIsFunction,
   });
 }

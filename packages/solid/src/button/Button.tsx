@@ -2,6 +2,7 @@ import { omit } from 'solid-js';
 import { useButton } from '../internals/use-button/useButton';
 import { useRenderElement } from '../internals/useRenderElement';
 import type { BaseUIComponentProps, NativeButtonProps } from '../internals/types';
+import { resolveNativeButton } from '../utils/resolveNativeButton';
 
 /**
  * A button component that can be used to trigger actions.
@@ -32,7 +33,7 @@ export function Button(componentProps: Button.Props) {
       return componentProps.focusableWhenDisabled ?? false;
     },
     get native() {
-      return componentProps.nativeButton ?? true;
+      return resolveNativeButton(componentProps, true);
     },
   });
 

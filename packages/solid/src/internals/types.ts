@@ -11,12 +11,9 @@ export type HTMLProps<T = any> = JSX.HTMLAttributes<T> & {
 };
 
 /**
- * Shape of the render prop: a function that takes props to be spread on the
- * element and the component's state and returns a Solid JSX element.
- *
- * Unlike React, Solid has no `cloneElement`, so the function form is the
- * canonical way to customize the rendered element. A plain DOM element is
- * also accepted; props are spread onto it directly.
+ * Shape of the render prop's function form: a function (or a component) that takes the props to
+ * spread on the element and the component's state, and returns a Solid JSX element. It is called
+ * once, like a component body.
  *
  * @template Props Props to be spread on the rendered element.
  * @template State Component's internal state.
@@ -73,7 +70,7 @@ export type StyleValue = JSX.CSSProperties | string;
 /**
  * Props shared by all Base UI components.
  * Contains `className` (string or callback taking the component's state as an argument)
- * and `render` (function or element to customize rendering).
+ * and `render` (a function or component to customize rendering; parts also accept a tag name).
  */
 export type BaseUIComponentProps<
   ElementType extends keyof JSX.IntrinsicElements,
@@ -96,9 +93,10 @@ export type BaseUIComponentProps<
    * Allows you to replace the component's HTML element
    * with a different tag, or compose it with another component.
    *
-   * Accepts a function that returns the element to render, or a DOM element.
+   * Accepts a tag name (`render="a"`), a component, or a function that receives the props to
+   * spread and the state, and returns the element to render.
    */
-  render?: JSX.Element | ComponentRenderFn<RenderFunctionProps, State> | undefined;
+  render?: ComponentRenderFn<RenderFunctionProps, State> | undefined;
   /**
    * Style applied to the element, or a function that
    * returns a style based on the component's state.

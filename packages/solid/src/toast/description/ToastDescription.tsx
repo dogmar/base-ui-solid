@@ -23,8 +23,10 @@ export function ToastDescription(componentProps: ToastDescription.Props): JSX.El
     'ref',
   );
 
-  const { id, children, type, setId, content, renderOwnChildren, renderIsFunction } =
-    useToastLabelPart(componentProps, 'description');
+  const { id, children, type, setId, content, renderIsFunction } = useToastLabelPart(
+    componentProps,
+    'description',
+  );
 
   const state: ToastDescriptionState = {
     get type() {
@@ -50,7 +52,6 @@ export function ToastDescription(componentProps: ToastDescription.Props): JSX.El
 
   return useToastLabelElement(element, id, setId, {
     content,
-    renderOwnChildren,
     renderIsFunction,
   });
 }
