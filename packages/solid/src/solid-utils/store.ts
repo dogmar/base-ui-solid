@@ -353,7 +353,7 @@ export class Store<
     if (typeof selector === 'function') {
       selectFn = selector;
     } else {
-      selectFn = this.selectors![selector] as ObserveSelector<State>;
+      selectFn = this.selectors![selector as string] as ObserveSelector<State>;
     }
 
     let prevValue = selectFn(this.currentState);
