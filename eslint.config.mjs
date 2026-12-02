@@ -75,6 +75,18 @@ export default defineConfig(
     },
     rules: {
       'no-console': 'off',
+      // Solid reactive primitives and DOM attributes do not follow React's rules.
+      ...Object.fromEntries(
+        baseConfig.flatMap((entry) =>
+          Object.keys(entry.rules ?? {})
+            .filter((rule) => rule.startsWith('react-hooks/'))
+            .map((rule) => [rule, 'off']),
+        ),
+      ),
+      'react-hooks/exhaustive-deps': 'off',
+      'react/no-unknown-property': 'off',
+      'react/jsx-fragments': 'off',
+      'react/jsx-no-useless-fragment': 'off',
     },
   },
   {

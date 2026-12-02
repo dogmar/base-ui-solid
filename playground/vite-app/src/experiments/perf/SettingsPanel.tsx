@@ -1,4 +1,5 @@
-import * as React from 'react';
+import { createSignal, createEffect } from 'solid-js';
+import type { Accessor, Setter } from 'solid-js';
 import styles from './perf.module.css';
 
 export interface Settings {
@@ -29,7 +30,7 @@ const settingRows: Array<{ key: keyof Settings; label: string }> = [
 
 interface SettingsPanelProps {
   settings: Settings;
-  onChange: React.Dispatch<React.SetStateAction<Settings>>;
+  onChange: Setter<Settings>;
 }
 
 function normalizeSettings(value: unknown): Settings {
@@ -71,36 +72,34 @@ function readStoredSettings(): Settings {
   }
 }
 
-export function usePersistedSettings(): [Settings, React.Dispatch<React.SetStateAction<Settings>>] {
-  const [settings, setSettings] = React.useState<Settings>(readStoredSettings);
+export function usePersistedSettings(): [Accessor<Settings>, Setter<Settings>] {
+  const [settings, setSettings] = createSignal<Settings>(readStoredSettings());
 
-  React.useEffect(() => {
+  createEffect(settings, (value) => {
     try {
-      window.localStorage.setItem(settingsStorageKey, JSON.stringify(settings));
+      window.localStorage.setItem(settingsStorageKey, JSON.stringify(value));
     } catch {
       // Ignore write failures (storage might be unavailable).
     }
-  }, [settings]);
+  });
 
   return [settings, setSettings];
 }
 
 export function SettingsPanel(props: SettingsPanelProps) {
-  const { settings, onChange } = props;
-
   return (
-    <fieldset className={styles.settingsPanel}>
-      <legend className={styles.settingsLegend}>Render components</legend>
-      <div className={styles.settingsGrid}>
+    <fieldset class={styles.settingsPanel}>
+      <legend class={styles.settingsLegend}>Render components</legend>
+      <div class={styles.settingsGrid}>
         {settingRows.map((row) => (
-          <label key={row.key} className={styles.settingsRow}>
+          <label class={styles.settingsRow}>
             <input
               type="checkbox"
-              className={styles.settingsCheckbox}
-              checked={settings[row.key]}
+              class={styles.settingsCheckbox}
+              checked={props.settings[row.key]}
               onChange={(event) => {
                 const nextChecked = event.currentTarget.checked;
-                onChange((prev) => ({
+                props.onChange((prev) => ({
                   ...prev,
                   [row.key]: nextChecked,
                 }));

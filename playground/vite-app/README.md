@@ -1,45 +1,58 @@
-# Base UI Vite playground
+# Base UI Solid playground
 
-A small Vite + React app used for local experimentation and performance benchmarks against the Base UI source in this repo.
+A browsable gallery and performance experiments for the local `packages/solid/src` implementations. Vite uses the Solid plugin, aliases `@base-ui/solid` to that source directory, and hot reloads local component edits.
 
-## Usage
+## Development
 
-### Dev mode
-
-```bash
-pnpm dev
-```
-
-### Production mode
+From the repository root:
 
 ```bash
-pnpm build
-pnpm serve
+pnpm i
+pnpm -C playground/vite-app dev
 ```
 
-### Profiling build
+Open the URL printed by Vite. The index links to every public component family. Each component example is ported from its React hero demo in `docs/src/app/(docs)/react/components`, importing the original CSS Module so styling stays in sync. Solid examples use DOM attribute names, signals, tag-string render props, and reactive render callbacks.
 
-This app supports a profiling build that aliases `react-dom/client` to `react-dom/profiling`.
-This enables React Performance Tracks in Chrome Developer Tools profiler.
+Radio shares the Radio group example. DirectionProvider, CSPProvider, mergeProps, and useRender share an interactive utility page. The `types` export is compile-time only and has no runtime demo.
+
+The interaction lab mounts its nested menu in the dialog popup via `Menu.Portal container`, keeping it within the modal accessibility boundary on the current Solid portal implementation. It adds controlled state, external state updates, a disabled button, and a menu inside a dialog. The component heroes supply uncontrolled inputs, forms, validation, submenus, tooltips, and other popup interactions. Try Tab/Shift+Tab, arrow keys, Enter/Space, and Escape, then check focus returns to the trigger. The form demo simulates validation locally; it does not send data to a server. The progress demo advances on demand for repeatable testing.
+
+## Production and export
 
 ```bash
-pnpm build:profile
-pnpm serve
+pnpm -C playground/vite-app build
+pnpm -C playground/vite-app serve
 ```
 
-## React Performance Tracks
+`PLAYGROUND_BASE` configures the URL prefix and `PLAYGROUND_OUT_DIR` configures the output directory (relative to this app, or absolute). Use the same base when building and previewing:
 
-React can annotate the browser Performance panel with scheduling, commit, and component timing tracks in development and profiling builds. To use it:
+```bash
+PLAYGROUND_BASE=/vite-playground/ pnpm -C playground/vite-app build
+PLAYGROUND_BASE=/vite-playground/ pnpm -C playground/vite-app serve
+```
 
-1. Install the React DevTools browser extension.
-2. Use the profiling build above (or `pnpm -C playground/vite-app dev`) and open the app in a Chromium-based browser.
-3. Open DevTools > Performance, start a recording, then interact with the app.
-4. Look for the React tracks in the timeline.
+Gallery routes use hashes, for example `/vite-playground/#/components/dialog`, so direct links and refreshes work on static hosts without SPA rewrite rules. Assets respect the configured base. Unknown hashes display a not-found page with a link to the index.
 
-Reference: https://react.dev/reference/dev-tools/react-performance-tracks
+`pnpm playground:build:export` builds directly to `docs/export/vite-playground` with the `/vite-playground/` base. `pnpm docs:build` includes this step. To preview that export directly:
 
-## Deployment
+```bash
+pnpm playground:build:export
+PLAYGROUND_BASE=/vite-playground/ PLAYGROUND_OUT_DIR=../../docs/export/vite-playground pnpm -C playground/vite-app serve
+```
 
-The playground is deployed alongside the main docs.
-`pnpm docs:build` in the repo root builds the playground and copies the output to the Next.js export directory.
-The playground is then available under `/vite-playground`.
+## Verification
+
+```bash
+pnpm -C playground/vite-app exec tsc -b
+pnpm -C playground/vite-app test
+```
+
+The Playwright suite builds and serves the production app under `/vite-playground/`, checks navigation and refreshes, and exercises representative pointer, keyboard, focus, and form interactions in Chromium. Install Chromium with `pnpm exec playwright install chromium` if needed.
+
+## Performance experiments and omissions
+
+The contained and detached trigger experiments retain the upstream 500 rows, 50 menu items, persisted component toggles, five warmup iterations, 10/20/50 measured iterations, and optional outlier filtering. Toggle mounts the examples; Run writes DOM-settle timings to the browser console. The harness flushes Solid updates and waits for a 32 ms mutation-free window. These are DOM-settle measurements, not component profiling, and should not be treated as directly comparable React commit timings.
+
+The Radix comparison is omitted because `radix-ui` is a React implementation. React's `react-dom/profiling` build and React Performance Tracks are also omitted. Equivalent Solid profiling is tracked in [#21](https://github.com/dogmar/base-ui-solid/issues/21).
+
+This gallery ports the component hero demos and the two applicable Vite playground experiments. The full React documentation demo collection and private Next.js experiments are not bundled. Framework-specific link examples use native anchors; the toolbar composes Solid render callbacks rather than React elements.

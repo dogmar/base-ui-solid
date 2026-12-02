@@ -1,7 +1,6 @@
 {
   "compilerOptions": {
     "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.app.tsbuildinfo",
-    "composite": true,
     "target": "ES2022",
     "useDefineForClassFields": true,
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
@@ -9,30 +8,21 @@
     "types": ["vite/client", "node"],
     "skipLibCheck": true,
     "paths": {
-      "@base-ui/react": ["../../packages/react/src/index.ts"],
-      "@base-ui/react/*": ["../../packages/react/src/*"],
-      "@base-ui/utils": ["../../packages/utils/src/index.ts"],
-      "@base-ui/utils/*": ["../../packages/utils/src/*"],
+      "@base-ui/solid": ["../../packages/solid/src/index.ts"],
+      "@base-ui/solid/*": ["../../packages/solid/src/*"],
       "docs/*": ["../../docs/*"]
     },
-
-    /* Bundler mode */
     "moduleResolution": "bundler",
     "allowImportingTsExtensions": true,
     "moduleDetection": "force",
     "noEmit": true,
-    "jsx": "react-jsx",
-
-    /* Linting */
+    "jsx": "preserve",
     "strict": true,
-    "noUnusedLocals": true,
-    "noUnusedParameters": true,
+    "noUnusedLocals": false,
+    "noUnusedParameters": false,
     "noFallthroughCasesInSwitch": true,
-    "noUncheckedSideEffectImports": true
+    "noUncheckedSideEffectImports": true,
+    "jsxImportSource": "@solidjs/web"
   },
-  "references": [
-    { "path": "../../packages/utils/tsconfig.build.json" },
-    { "path": "../../packages/react/tsconfig.build.json" }
-  ],
-  "include": ["src"]
+  "include": ["src", "../../packages/solid/src/**/*.d.ts"]
 }

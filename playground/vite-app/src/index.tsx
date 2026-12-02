@@ -1,74 +1,49 @@
-import * as React from 'react';
-import * as ReactDOM from 'react-dom/client';
-import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router';
+import { createSignal, onCleanup, Show } from 'solid-js';
+import { render, Dynamic } from '@solidjs/web';
 import { Home } from './Home';
 import { routes } from './routes';
 import './index.css';
 
-const baseUrl = import.meta.env.BASE_URL;
-const routerBase = baseUrl === '/' ? '' : baseUrl.replace(/\/$/, '');
+function App() {
+  const [path, setPath] = createSignal(location.hash.slice(1) || '/');
+  const navigate = () => setPath(location.hash.slice(1) || '/');
+  window.addEventListener('hashchange', navigate);
+  onCleanup(() => window.removeEventListener('hashchange', navigate));
+  const entry = () => routes.find((route) => route.path === path());
 
-ReactDOM.createRoot(document.getElementById('root')!).render(
-  <React.StrictMode>
-    <BrowserRouter basename={routerBase}>
-      <App />
-    </BrowserRouter>
-  </React.StrictMode>,
-);
-
-export function App() {
   return (
-    <div className="min-h-screen bg-gray-50 text-gray-900">
-      <header className="border-b border-gray-200">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-6 py-4">
-          <Link className="flex items-center gap-3 text-lg font-semibold" to="/">
-            <img
-              src={`${baseUrl}base-ui-logo.svg`}
-              alt="Base UI logo"
-              className="h-6 w-6 relative -top-0.5"
-            />
-            Base UI playground
-          </Link>
-        </div>
+    <div class="min-h-screen bg-gray-50 text-gray-900">
+      <header class="border-b border-gray-200">
+        <a
+          class="mx-auto flex max-w-5xl items-center gap-3 px-6 py-4 text-lg font-semibold"
+          href="#/"
+        >
+          <img src={`${import.meta.env.BASE_URL}base-ui-logo.svg`} alt="" width="24" height="24" />
+          Base UI Solid playground
+        </a>
       </header>
-      <main className="mx-auto max-w-5xl px-6 py-8">
-        <Routes>
-          <Route path="/" element={<Home />} />
-          {routes.map((entry) => {
-            if (entry.type === 'route') {
-              return <Route key={entry.path} path={entry.path} element={entry.element} />;
-            }
-
-            if (entry.type === 'redirect') {
-              return (
-                <Route
-                  key={entry.path}
-                  path={entry.path}
-                  element={<Navigate replace to={entry.to} />}
-                />
-              );
-            }
-
-            return null;
-          })}
-          <Route path="*" element={<NotFound />} />
-        </Routes>
+      <main class="mx-auto max-w-5xl space-y-6 px-6 py-8">
+        <Show when={path() !== '/'} fallback={<Home />}>
+          <a href="#/" class="underline">
+            All components
+          </a>
+          <Show when={entry()} keyed fallback={<h1>Not found</h1>}>
+            {(route) => (
+              <>
+                <h1 class="text-2xl font-semibold">{route.label}</h1>
+                <p>
+                  Try pointer and keyboard interaction: Tab, arrow keys, Enter, Space, and Escape.
+                </p>
+                <div class="demo">
+                  <Dynamic component={route.component} />
+                </div>
+              </>
+            )}
+          </Show>
+        </Show>
       </main>
     </div>
   );
 }
 
-function NotFound() {
-  return (
-    <div className="space-y-3">
-      <h1 className="text-2xl font-semibold">Not found</h1>
-      <p className="text-sm text-gray-700">
-        This page doesn&apos;t exist.{' '}
-        <Link to="/" className="hover:underline">
-          Go home
-        </Link>
-        .
-      </p>
-    </div>
-  );
-}
+render(() => <App />, document.getElementById('root')!);

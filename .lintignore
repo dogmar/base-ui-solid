@@ -17,3 +17,6 @@ routeTree.gen.ts
 /CLAUDE.md
 /test/benchmark/src/__bench__
 .benchmark
+
+/playground/vite-app/dist
+/playground/vite-app/test-results
