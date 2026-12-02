@@ -176,9 +176,7 @@ describe('<Popover.Root />', () => {
 
   // Solid replaces the trigger's store-bound scope on attachment, so React's single ref call
   // expectation is inapplicable. The replacement must remain the final consumer ref value.
-  it.todo(
-    'does not detach the consumer ref when the handle attaches to a root (React stable host identity)',
-  );
+  it.todo('does not detach the consumer ref when the handle attaches to a root');
 
   it('retains the replacement consumer ref when the handle attaches to a root', async () => {
     const handle = Popover.createHandle();

@@ -17,7 +17,7 @@ describe('resolveRenderedAriaLabel', () => {
   });
   // Deliberately omitted: "reads a server-created render element's aria-label".
   // React.lazy Server Component payload inspection has no Solid counterpart.
-  it('ignores a render tag that does not set an aria-label', () => {
+  it('ignores a render element that does not set an aria-label', () => {
     expect(resolveRenderedAriaLabel({ 'aria-label': 'Prop', render: 'span' })).toBe('Prop');
   });
   it('cannot see an aria-label applied by a render function', () => {

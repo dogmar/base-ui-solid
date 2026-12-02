@@ -6,6 +6,7 @@ import { flush } from 'solid-js';
 
 import { fireEvent, render, screen } from '@solidjs/testing-library';
 
+import { createHydrationContainer } from '../../../test/hydration/createContainer';
 import { NavigationMenu } from '..';
 
 async function settle() {
@@ -30,6 +31,20 @@ describe('<NavigationMenu.Content />', () => {
 
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  describe('server-side rendering', () => {
+    it('keeps the content mounted (hidden) in the DOM when keepMounted is true', () => {
+      const container = createHydrationContainer('KeptNavigationMenuContent');
+      const content = container.querySelector('[data-testid="content-1"]');
+      expect(content).toHaveAttribute('hidden');
+    });
+
+    it('does not keep the content mounted in the DOM when keepMounted is false', () => {
+      const container = createHydrationContainer('NavigationMenuContent');
+      expect(container.querySelector('button')).toHaveTextContent('Item 1');
+      expect(container.querySelector('[data-testid="content-1"]')).toBeNull();
+    });
   });
 
   it('keeps the content mounted (hidden) when keepMounted is true', async () => {

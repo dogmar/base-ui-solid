@@ -515,7 +515,10 @@ These planned differences don't, so an upstream sync should expect hunks there n
     factories inside their required providers; do not construct a trigger or submenu in a local
     JSX variable before its root exists. Use reactive JSX branches instead of an early return
     reading a signal, and `For` where upstream keys preserve item identity. A mechanical import
-    or syntax conversion is only a first pass. Preserve upstream assertions, check their
+    or syntax conversion is only a first pass. Copy the React test title and enclosing suite
+    names exactly, including capitalization and parameter placeholders. When a Solid test has
+    a different title, compare its setup and assertions before renaming it. Give additional
+    Solid-specific cases their own descriptive names. Preserve upstream assertions, check their
     starting state, and record exact named omissions for React-only protocols. Filtered-out
     Solid children are disposed rather than inspectable virtual nodes: use a reactive `label`
     for matching text that must change while its item is unmounted.

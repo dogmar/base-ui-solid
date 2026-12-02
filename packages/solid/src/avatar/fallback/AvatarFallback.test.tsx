@@ -1,4 +1,4 @@
-import { describeConformance } from '#test-utils';
+import { createRenderer, describeConformance, isJSDOM } from '#test-utils';
 import type { Mock } from 'vitest';
 import { describe, beforeEach, afterEach, it, expect } from 'vitest';
 import { Show, createSignal, flush } from 'solid-js';
@@ -232,6 +232,43 @@ describe('<Avatar.Fallback />', () => {
     });
     await waitFor(() => {
       expect(screen.getByTestId('fallback')).not.toBe(null);
+    });
+  });
+
+  describe.skipIf(isJSDOM)('regression', () => {
+    const { render: renderAvatar } = createRenderer();
+
+    it('keeps only one of image or fallback mounted when switching to image', async () => {
+      globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
+      mockLoadingStatus((src) => (src ? 'loaded' : 'error'));
+
+      function Test() {
+        const [showImage, setShowImage] = createSignal(false, { ownedWrite: true });
+
+        return (
+          <div>
+            <style>{`
+              @keyframes test-exit { to { opacity: 0; } }
+              .animation-test-fallback[data-ending-style] { animation: test-exit 2s; }
+            `}</style>
+            <button onClick={() => setShowImage(true)}>Show image</button>
+            <Avatar.Root>
+              <Avatar.Image data-testid="image" src={showImage() ? 'avatar.png' : undefined} />
+              <Avatar.Fallback class="animation-test-fallback" data-testid="fallback">
+                AC
+              </Avatar.Fallback>
+            </Avatar.Root>
+          </div>
+        );
+      }
+
+      const { user } = await renderAvatar(() => <Test />);
+      expect(screen.queryByTestId('image')).toBe(null);
+      expect(screen.getByTestId('fallback')).toBeVisible();
+
+      await user.click(screen.getByRole('button', { name: 'Show image' }));
+      expect(await screen.findByTestId('image')).toBeInTheDocument();
+      expect(screen.queryByTestId('fallback')).toBe(null);
     });
   });
 

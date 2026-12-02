@@ -228,9 +228,7 @@ describe('useAnimationsFinished', () => {
   });
 
   // React.Profiler commit counts have no Solid counterpart; batching is covered by observable completion cases below.
-  it.todo(
-    'batches opted-in callbacks that finish in the same microtask into a single commit (React.Profiler)',
-  );
+  it.todo('batches opted-in callbacks that finish in the same microtask into a single commit');
 
   it('skips a callback whose signal aborts while the batch is flushing', async () => {
     const animationsDisabled = globalThis.BASE_UI_ANIMATIONS_DISABLED;

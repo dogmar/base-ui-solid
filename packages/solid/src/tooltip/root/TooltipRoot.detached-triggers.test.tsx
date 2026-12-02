@@ -43,9 +43,7 @@ describe('<Tooltip.Root />', () => {
   const { render } = createRenderer();
 
   // React selective Suspense hydration and thrown-promise gating are not supported by this Solid renderer.
-  it.todo(
-    'keeps a default-open root open until its detached trigger hydrates (React Suspense hydration)',
-  );
+  it.todo('keeps a default-open root open until its detached trigger hydrates');
 
   it('keeps an open root open when ownership moves to a trigger that has not hydrated', async () => {
     const handle = Tooltip.createHandle();

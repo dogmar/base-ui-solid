@@ -21,7 +21,7 @@ describe('resolveRenderedId', () => {
   // Solid callbacks are opaque; use id="" directly to suppress the generated id.
   // Deliberately omitted: "reads a server-created render element's id".
   // React.lazy Server Component payload inspection has no Solid counterpart.
-  it('ignores a render tag that does not set an id', () => {
+  it('ignores a render element that does not set an id', () => {
     expect(resolveRenderedId({ id: 'explicit', render: 'div' }, 'fallback')).toBe('explicit');
   });
   it('cannot see an id applied by a render function', () => {

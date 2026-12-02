@@ -221,9 +221,7 @@ describe('filtered Menu items', () => {
 
     // React can inspect new children without mounting them. Solid's filtered-out
     // items retain their last rendered text; provide label for dynamic hidden text.
-    it.todo(
-      'matches the new children of an item that changed while it was filtered out (React child inspection)',
-    );
+    it.todo('matches the new children of an item that changed while it was filtered out');
 
     it('matches an explicit label changed while the item was filtered out', async () => {
       function Test(props: { value: string; label: string }) {
@@ -288,9 +286,7 @@ describe('filtered Menu items', () => {
 
     // Solid render callbacks cannot be inspected while unmounted; a reactive label
     // supplies the text until the item renders again.
-    it.todo(
-      'matches a render element whose text changed while the item was filtered out (React element inspection)',
-    );
+    it.todo('matches a render element whose text changed while the item was filtered out');
 
     it('matches a rendered tag whose explicit label changed while filtered out', async () => {
       function Test(props: { value: string; name: string }) {

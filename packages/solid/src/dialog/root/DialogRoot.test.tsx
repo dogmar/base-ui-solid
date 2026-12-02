@@ -97,11 +97,11 @@ describe('<Dialog.Root />', () => {
   });
 
   describe.each([
-    ['contained trigger', ContainedTriggerDialog],
-    ['detached trigger', DetachedTriggerDialog],
-  ] as Array<[string, (props: TestDialogProps) => JSX.Element]>)(
-    'when using %s',
-    (_name, TestDialog) => {
+    { name: 'contained triggers', Component: ContainedTriggerDialog },
+    { name: 'detached triggers', Component: DetachedTriggerDialog },
+  ] satisfies Array<{ name: string; Component: (props: TestDialogProps) => JSX.Element }>)(
+    'when using $name',
+    ({ Component: TestDialog }) => {
       describe('uncontrolled open', () => {
         it('opens on trigger click and closes on close press', async () => {
           render(() => <TestDialog />);
@@ -258,7 +258,7 @@ describe('<Dialog.Root />', () => {
       });
 
       describe('prop: modal', () => {
-        it('renders an internal backdrop when `true`', async () => {
+        it('should render an internal backdrop when `true`', async () => {
           render(() => <TestDialog rootProps={{ modal: true }} />);
           await settle();
 
@@ -268,7 +268,7 @@ describe('<Dialog.Root />', () => {
           expect(getInternalBackdrop()).not.toBeNull();
         });
 
-        it('does not render an internal backdrop when `false`', async () => {
+        it('should not render an internal backdrop when `false`', async () => {
           render(() => <TestDialog rootProps={{ modal: false }} />);
           await settle();
 

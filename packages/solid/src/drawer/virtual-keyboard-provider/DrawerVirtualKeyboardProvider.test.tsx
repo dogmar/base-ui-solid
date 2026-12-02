@@ -3385,7 +3385,7 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
     }
   });
 
-  it.skipIf(isJSDOM)('focuses a contenteditable element on touchend', async () => {
+  it.skipIf(isJSDOM)('focuses a contentEditable element on touchend', async () => {
     await render(() => (
       <Drawer.Root open modal={false}>
         <Drawer.VirtualKeyboardProvider>
@@ -3428,7 +3428,7 @@ describe('<Drawer.VirtualKeyboardProvider />', () => {
   });
 
   it.skipIf(isJSDOM)(
-    'focuses the editing host when tapping a nested element inside a contenteditable',
+    'focuses the editing host when tapping a nested element inside a contentEditable',
     async () => {
       await render(() => (
         <Drawer.Root open modal={false}>

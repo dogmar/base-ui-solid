@@ -368,7 +368,7 @@ describe('<CompositeList />', () => {
       expect(elementsRef.current).toEqual([tracked]);
     });
 
-    it('excludes items detached outside the framework from the registry', async () => {
+    it('excludes items detached outside React from the registry', async () => {
       const elementsRef = {
         current: [] as Array<HTMLElement | null>,
       };
@@ -413,7 +413,7 @@ describe('<CompositeList />', () => {
       ]);
     });
 
-    it('updates indexes when a leaf item moves outside the framework', async () => {
+    it('updates indexes when a leaf item moves outside React', async () => {
       const elementsRef = {
         current: [] as Array<HTMLElement | null>,
       };
