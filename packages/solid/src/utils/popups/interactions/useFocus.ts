@@ -74,7 +74,7 @@ export function useFocus(store: PopupInteractionStore, props: UseFocusProps = {}
           isHTMLElement(currentDomReference) &&
           currentDomReference === activeElement(ownerDocument(currentDomReference))
         ) {
-          blockFocus = true;
+          blockFocus = false;
           blockedReference = currentDomReference;
         }
       }
@@ -107,7 +107,7 @@ export function useFocus(store: PopupInteractionStore, props: UseFocusProps = {}
           const referenceElement = store.select('anchorElement');
           if (isElement(referenceElement)) {
             blockedReference = referenceElement;
-            blockFocus = true;
+            blockFocus = false;
           }
         }
       }

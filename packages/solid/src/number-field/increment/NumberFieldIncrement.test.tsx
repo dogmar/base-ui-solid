@@ -859,6 +859,36 @@ describe('<NumberField.Increment />', () => {
     expect(input).toHaveValue('2');
   });
 
+  it('always increments on quick touch (touchend before click, before TOUCH_TIMEOUT)', () => {
+    render(() => (
+      <NumberField.Root defaultValue={0}>
+        <NumberField.Increment />
+        <NumberField.Input />
+      </NumberField.Root>
+    ));
+
+    const button = screen.getByRole('button');
+    const input = screen.getByRole('textbox');
+
+    fireEvent.touchStart(button);
+    fireEvent.mouseEnter(button);
+    fireEvent.pointerDown(button, { pointerType: 'touch' });
+    fireEvent.touchEnd(button);
+    fireEvent.click(button, { detail: 1 });
+    flush();
+
+    expect(input).toHaveValue('1');
+
+    fireEvent.touchStart(button);
+    // No mouseenter occurs after the first focus
+    fireEvent.pointerDown(button, { pointerType: 'touch' });
+    fireEvent.touchEnd(button);
+    fireEvent.click(button, { detail: 1 });
+    flush();
+
+    expect(input).toHaveValue('2');
+  });
+
   describe('prop: snapOnStep', () => {
     it('does not emit a snapped intermediate when committing dirty text before a step', () => {
       const onValueChange = vi.fn();

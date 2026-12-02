@@ -5,6 +5,7 @@ import { fireEvent, render, screen } from '@solidjs/testing-library';
 import { isJSDOM } from '#test-utils';
 import { Toast } from '.';
 import { List } from './utils/test-utils';
+import type { ToastObject } from './useToastManager';
 
 async function settle() {
   flush();

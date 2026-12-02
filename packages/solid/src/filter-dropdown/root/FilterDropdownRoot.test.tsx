@@ -169,7 +169,7 @@ describe('<FilterDropdown.Root />', () => {
     const user = userEvent.setup();
     render(() => (
       <TestFilterDropdownRoot open value="">
-        <Popup data-testid="popup" tabIndex={-1}>
+        <Popup data-testid="popup" tabindex={-1}>
           <FilterDropdownInput aria-label="Filter countries" />
           <List>
             <div role="menuitem">Canada</div>
