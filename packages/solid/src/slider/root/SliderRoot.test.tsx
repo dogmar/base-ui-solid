@@ -68,11 +68,35 @@ function TestRangeSlider(props: SliderRoot.Props) {
 }
 
 describe('<Slider.Root />', () => {
+  const pointerCaptureMethods = [
+    'setPointerCapture',
+    'hasPointerCapture',
+    'releasePointerCapture',
+  ] as const;
+  const pointerCaptureDescriptors = pointerCaptureMethods.map((method) =>
+    Object.getOwnPropertyDescriptor(Element.prototype, method),
+  );
+
   beforeAll(() => {
-    // jsdom implements PointerEvent but not the pointer capture methods on
-    // Element, so the slider's capture calls would throw without this.
-    // Mirrors the React suite's setup.
-    (window as any).PointerEvent = window.MouseEvent;
+    // Synthetic pointer events have no active pointer to capture. Preserve PointerEvent so
+    // gesture tests still exercise their pointerType and pointerId.
+    pointerCaptureMethods.forEach((method) => {
+      Object.defineProperty(Element.prototype, method, {
+        configurable: true,
+        value: vi.fn(() => false),
+      });
+    });
+  });
+
+  afterAll(() => {
+    pointerCaptureMethods.forEach((method, index) => {
+      const descriptor = pointerCaptureDescriptors[index];
+      if (descriptor) {
+        Object.defineProperty(Element.prototype, method, descriptor);
+      } else {
+        Reflect.deleteProperty(Element.prototype, method);
+      }
+    });
   });
 
   it('warns when max is not greater than min', async () => {
@@ -385,15 +409,6 @@ describe('<Slider.Root />', () => {
 
   describe('prop: onValueCommitted', () => {
     describe('touch gestures', () => {
-      // jsdom doesn't implement pointer capture.
-      function mockPointerCapture(control: HTMLElement) {
-        Object.defineProperties(control, {
-          setPointerCapture: { configurable: true, value: vi.fn() },
-          hasPointerCapture: { configurable: true, value: () => false },
-          releasePointerCapture: { configurable: true, value: vi.fn() },
-        });
-      }
-
       it.each([{ pointerType: 'touch' }, { pointerType: 'pen' }])(
         'commits a $pointerType track tap',
         async ({ pointerType }) => {
@@ -417,7 +432,6 @@ describe('<Slider.Root />', () => {
           vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(
             getHorizontalSliderRect,
           );
-          mockPointerCapture(sliderControl);
 
           const touches = createTouches([{ identifier: 1, clientX: 50, clientY: 0 }]);
 
@@ -455,7 +469,6 @@ describe('<Slider.Root />', () => {
         vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(
           getHorizontalSliderRect,
         );
-        mockPointerCapture(sliderControl);
 
         fireEvent.pointerDown(sliderControl, {
           pointerType: 'touch',
@@ -514,7 +527,6 @@ describe('<Slider.Root />', () => {
           vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(
             getHorizontalSliderRect,
           );
-          mockPointerCapture(sliderControl);
 
           fireEvent.pointerDown(sliderControl, {
             pointerType,
@@ -578,14 +590,12 @@ describe('<Slider.Root />', () => {
           vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(
             getHorizontalSliderRect,
           );
-          mockPointerCapture(sliderControl);
           vi.spyOn(thumb, 'getBoundingClientRect').mockImplementation(
             () => new DOMRect(95, 0, 10, 10),
           );
 
           const touches = createTouches([{ identifier: 1, clientX: 100, clientY: 0 }]);
 
-          (globalThis as any).__dbg = [];
           fireEvent.pointerDown(thumb, {
             pointerType,
             pointerId: 1,
@@ -597,8 +607,7 @@ describe('<Slider.Root />', () => {
           fireEvent.touchEnd(document.body, touches);
           await settle();
 
-          expect((globalThis as any).__dbg).toEqual([]);
-          expect(handleValueChange.mock.calls.map((c) => [c[0], c[1].reason, c[1].event.type])).toEqual([]);
+          expect(handleValueChange.mock.calls.length).toBe(0);
         },
       );
     });
