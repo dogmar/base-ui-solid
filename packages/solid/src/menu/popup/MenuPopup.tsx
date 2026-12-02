@@ -173,7 +173,9 @@ export function MenuPopup(componentProps: MenuPopup.Props): JSX.Element {
     },
     // `menu` is implicitly vertical, so only the non-default value needs to be rendered.
     get 'aria-orientation'() {
-      return !listElement() && orientation === 'horizontal' ? ('horizontal' as const) : undefined;
+      return !listElement() && rootContext.orientation === 'horizontal'
+        ? ('horizontal' as const)
+        : undefined;
     },
     get 'aria-labelledby'() {
       return listElement() ? undefined : ariaLabelledBy();

@@ -1,6 +1,6 @@
 import { createRenderEffect, omit, untrack } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import { useSelectRootContext, useSelectRootPropsContext } from '../root/SelectRootContext';
+import { useSelectRootContext } from '../root/SelectRootContext';
 import { useCompositeListItem } from '../../internals/composite/list/useCompositeListItem';
 import type { BaseUIComponentProps, HTMLProps, NonNativeButtonProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
@@ -8,19 +8,23 @@ import { SelectItemContext } from './SelectItemContext';
 import { useButton } from '../../internals/use-button';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
-import { compareItemEquality, removeItem } from '../../internals/itemEquality';
-import { isVirtualClick } from '../../floating-ui-react/utils/event';
+import {
+  compareItemEquality,
+  removeItem,
+  resolveSelectedIndex,
+} from '../../internals/itemEquality';
+import { isVirtualClick } from '../../utils/popups/event';
+import { dispatchClickWithModifiers } from '../../utils/dispatchClickWithModifiers';
 import { mergeProps } from '../../merge-props';
 import { createRef } from '../../solid-utils/refs';
 import { IsolateChildren } from '../../solid-utils/isolateChildren';
 
-/**
- * An individual option in the select popup.
- * Renders a `<div>` element.
- *
- * Documentation: [Base UI Select](https://base-ui.com/react/components/select)
- */
-export function SelectItem(componentProps: SelectItem.Props): JSX.Element {
+interface SelectItemPlainProps extends SelectItemProps {
+  /** Set by the filter, which points the input's `aria-activedescendant` at the option. */
+  id?: string | undefined;
+}
+
+export function SelectItemPlain(componentProps: SelectItemPlainProps): JSX.Element {
   const elementProps = omit(
     componentProps,
     'render',
@@ -46,13 +50,12 @@ export function SelectItem(componentProps: SelectItem.Props): JSX.Element {
   });
 
   const store = useSelectRootContext();
-  const rootProps = useSelectRootPropsContext();
-  const disabled = () => rootProps.disabled() || (componentProps.disabled ?? false);
+  const itemRoot = store.useState('itemRoot');
+  const disabled = () => itemRoot().disabled || (componentProps.disabled ?? false);
   const highlighted = store.useState('isActive', listItem.index);
-  const open = store.useState('open');
+  const activeWhileOpen = store.useState('isActiveWhileOpen', listItem.index);
   const selected = store.useState('isSelected', itemValue);
   const selectedByFocus = store.useState('isSelectedByFocus', listItem.index);
-  const isItemEqualToValue = store.useState('isItemEqualToValue');
 
   const index = listItem.index;
 
@@ -63,6 +66,10 @@ export function SelectItem(componentProps: SelectItem.Props): JSX.Element {
     (current) => {
       const values = store.context.valuesRef.current;
       values[current.index] = current.itemValue;
+      // Filtering can move this item into the highlighted index.
+      if (current.index === store.state.activeIndex) {
+        store.context.syncHighlight();
+      }
 
       return () => {
         delete values[current.index];
@@ -73,31 +80,44 @@ export function SelectItem(componentProps: SelectItem.Props): JSX.Element {
   createRenderEffect(
     () => ({
       index: index(),
-      multiple: rootProps.multiple(),
-      isItemEqualToValue: isItemEqualToValue(),
+      multiple: itemRoot().multiple,
+      isItemEqualToValue: itemRoot().isItemEqualToValue,
       itemValue: itemValue(),
     }),
     (current) => {
-      const selectedValue = store.state.value;
+      const selectedValue = store.state.selectedValue;
 
-      let selectedCandidate = selectedValue;
+      const currentIndex = store.state.selectedIndex;
+      let nextIndex = currentIndex;
+      let claims: boolean;
       if (current.multiple && Array.isArray(selectedValue)) {
-        // Compare against the last selected item, or `undefined` when nothing is selected — never
-        // the raw array, which a custom `isItemEqualToValue` isn't expected to receive.
-        selectedCandidate =
-          selectedValue.length > 0 ? selectedValue[selectedValue.length - 1] : undefined;
-      }
-
-      if (
-        selectedCandidate !== undefined &&
-        compareItemEquality(current.itemValue, selectedCandidate, current.isItemEqualToValue)
-      ) {
-        store.set('selectedIndex', current.index);
-        // Make sure SelectPopup can measure the selected item on first open.
-        // SelectItemText can still update this ref later when focus moves.
-        if (textRef.current) {
-          store.context.selectedItemTextRef.current = textRef.current;
+        // The claiming item also owns the text ref that aligns the popup.
+        nextIndex = resolveSelectedIndex(
+          current.index,
+          current.itemValue,
+          store.context.valuesRef.current,
+          selectedValue,
+          current.isItemEqualToValue,
+          currentIndex,
+        );
+        claims = nextIndex === current.index;
+        if (current.index === currentIndex && !claims) {
+          store.context.selectedItemTextRef.current = null;
         }
+      } else {
+        claims =
+          selectedValue !== undefined &&
+          compareItemEquality(current.itemValue, selectedValue, current.isItemEqualToValue);
+        if (claims) {
+          nextIndex = current.index;
+        }
+      }
+      store.set('selectedIndex', nextIndex);
+
+      // Make sure SelectPopup can measure the selected item on first open.
+      // SelectItemText can still update this ref later when focus moves.
+      if (claims && textRef.current) {
+        store.context.selectedItemTextRef.current = textRef.current;
       }
     },
   );
@@ -129,25 +149,28 @@ export function SelectItem(componentProps: SelectItem.Props): JSX.Element {
   };
 
   function commitSelection(event: MouseEvent | KeyboardEvent | PointerEvent) {
+    const root = untrack(itemRoot);
     // A forced-open select (`open`/`defaultOpen`) can still receive item activations even
     // when the root is disabled or read-only, so guard the commit here too.
-    if (untrack(() => rootProps.disabled()) || untrack(() => rootProps.readOnly())) {
+    if (root.disabled || root.readOnly) {
       return;
     }
 
-    const selectedValue = store.state.value;
-    if (untrack(() => rootProps.multiple())) {
+    const selectedValue = store.state.selectedValue;
+    if (root.multiple) {
       const currentValue = Array.isArray(selectedValue) ? selectedValue : [];
       const nextValue = untrack(selected)
-        ? removeItem(currentValue, untrack(itemValue), untrack(isItemEqualToValue))
+        ? removeItem(currentValue, untrack(itemValue), root.isItemEqualToValue)
         : [...currentValue, untrack(itemValue)];
-      store.context.setValue(nextValue, createChangeEventDetails(REASONS.itemPress, event));
+      store.context.setValue(nextValue, createChangeEventDetails(REASONS.itemPress, event), {
+        value: untrack(itemValue),
+      });
     } else {
       store.context.setValue(
         untrack(itemValue),
         createChangeEventDetails(REASONS.itemPress, event),
       );
-      store.context.setOpen(false, createChangeEventDetails(REASONS.itemPress, event));
+      store.setOpen(false, createChangeEventDetails(REASONS.itemPress, event));
     }
   }
 
@@ -161,7 +184,7 @@ export function SelectItem(componentProps: SelectItem.Props): JSX.Element {
       return selected() ? 'true' : 'false';
     },
     get tabindex() {
-      return open() && highlighted() ? 0 : -1;
+      return activeWhileOpen() ? 0 : -1;
     },
     onKeyDown(event: KeyboardEvent) {
       store.set('activeIndex', untrack(index));
@@ -184,9 +207,13 @@ export function SelectItem(componentProps: SelectItem.Props): JSX.Element {
         (clickPointerType !== undefined || untrack(highlighted));
       // With alignItemWithTrigger, opening can place an item under the cursor. Real mouse
       // clicks must start on the item, while virtual clicks represent explicit keyboard or
-      // assistive technology activation.
+      // assistive technology activation. A filterable popup never covers the trigger, and a
+      // screen reader cursor (Safari VoiceOver) presses options without highlighting them.
       const isInvalidMouseClick =
-        isMouseClick && !isVirtualMouseClick && !allowMouseSelectionRef.current;
+        !store.context.filterable &&
+        isMouseClick &&
+        !isVirtualMouseClick &&
+        !allowMouseSelectionRef.current;
 
       allowMouseSelectionRef.current = false;
 
@@ -214,7 +241,7 @@ export function SelectItem(componentProps: SelectItem.Props): JSX.Element {
       allowMouseSelectionRef.current = true;
       resetDragMovement();
     },
-    onMouseUp() {
+    onMouseUp(event: MouseEvent) {
       resetDragMovement();
 
       if (untrack(disabled) || pointerTypeRef.current === 'touch') {
@@ -236,7 +263,16 @@ export function SelectItem(componentProps: SelectItem.Props): JSX.Element {
       }
 
       allowMouseSelectionRef.current = true;
-      itemRef.current?.click();
+      // Drag selection has no mousedown on the item. Focus it before the synthetic click so
+      // arrow-key navigation continues from the selected item.
+      if (!store.context.filterable) {
+        itemRef.current?.focus({ preventScroll: true });
+      }
+      // `detail: 1` and `pointerType: 'mouse'` mark this as a mouse-gesture click, so the
+      // close isn't treated as a keyboard activation.
+      if (itemRef.current) {
+        dispatchClickWithModifiers(itemRef.current, event, { detail: 1, pointerType: 'mouse' });
+      }
       allowMouseSelectionRef.current = false;
     },
   };
@@ -255,7 +291,7 @@ export function SelectItem(componentProps: SelectItem.Props): JSX.Element {
           ref: [buttonRef, listItem.ref, itemRef],
           state,
           props: [
-            (merged) => mergeProps(merged, rootProps.itemProps()),
+            (merged) => mergeProps(merged, itemRoot().props),
             defaultProps,
             elementProps,
             getButtonProps,
@@ -264,6 +300,18 @@ export function SelectItem(componentProps: SelectItem.Props): JSX.Element {
       </IsolateChildren>
     </SelectItemContext>
   );
+}
+
+/**
+ * An individual option in the select popup.
+ * Renders a `<div>` element.
+ *
+ * Documentation: [Base UI Select](https://base-ui.com/react/components/select)
+ */
+export function SelectItem(props: SelectItem.Props): JSX.Element {
+  // Solid port note: the filterable select's injected `useSelectFilterImpl()?.Item` is not
+  // ported yet (`Select.FilterProvider` is pending); a plain select always renders the plain item.
+  return <SelectItemPlain {...props} />;
 }
 
 export interface SelectItemState {
@@ -295,7 +343,7 @@ export interface SelectItemProps
    */
   disabled?: boolean | undefined;
   /**
-   * Specifies the text label to use when the item is matched during keyboard text navigation.
+   * Overrides the text used for keyboard text navigation and filtering inside `Select.FilterProvider`.
    *
    * Defaults to the item text content if not provided.
    */
