@@ -42,6 +42,7 @@ import { getMenuTreeEvents } from '../utils/menuTreeEvents';
 import { createRef } from '../../solid-utils/refs';
 import { useTimeout } from '../../solid-utils/timers';
 import { IsolateChildren } from '../../solid-utils/isolateChildren';
+import { createTextAnchor } from '../../solid-utils/textAnchor';
 
 /**
  * A button that opens the menu.
@@ -354,8 +355,8 @@ function MenuTriggerImpl<Payload>(
   // Both guards toggle in the same update, and Solid's array reconciliation replaces (detaches and
   // re-inserts) a lone node between two changed nodes, so a focused trigger would lose focus
   // (PORTING.md rule 45). Identity-stable empty text nodes around the trigger keep it in place.
-  const triggerStartAnchor = document.createTextNode('');
-  const triggerEndAnchor = document.createTextNode('');
+  const triggerStartAnchor = createTextAnchor();
+  const triggerEndAnchor = createTextAnchor();
 
   return (
     <IsolateChildren>

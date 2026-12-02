@@ -6,7 +6,7 @@ import {
   untrack,
   type Accessor,
 } from 'solid-js';
-import { Portal, type JSX } from '@solidjs/web';
+import { isServer, Portal, type JSX } from '@solidjs/web';
 import { isNode } from '@floating-ui/utils/dom';
 import { addEventListener } from '../../../base-utils/addEventListener';
 import { mergeCleanups } from '../../../base-utils/mergeCleanups';
@@ -114,6 +114,13 @@ export function useFloatingPortalNode(
       parentPortalNode: portalContext?.portalNode() ?? null,
     }),
     ({ containerProp, parentPortalNode }) => {
+      // React runs this in `useIsoLayoutEffect`, which never runs on the server. Solid render
+      // effects do, so skip resolving there: the container stays `null` and the portal renders
+      // nothing until the client resolves it.
+      if (isServer) {
+        return undefined;
+      }
+
       const clear = () => {
         if (containerRef.current) {
           containerRef.current = null;

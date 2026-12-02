@@ -26,6 +26,7 @@ import { useOpenMethodTriggerProps } from '../../utils/popups/interactions/useOp
 import { mergeProps } from '../../merge-props';
 import { createRef } from '../../solid-utils/refs';
 import { IsolateChildren } from '../../solid-utils/isolateChildren';
+import { createTextAnchor } from '../../solid-utils/textAnchor';
 
 /**
  * A button that opens the popover.
@@ -216,8 +217,8 @@ function PopoverTriggerImpl<Payload>(
   // reconciliation replaces (detaches and re-inserts) a lone node between two changed nodes, so a
   // focused trigger would lose focus (PORTING.md rule 45). Identity-stable empty text nodes around
   // the trigger keep it in place while the guards toggle.
-  const triggerStartAnchor = document.createTextNode('');
-  const triggerEndAnchor = document.createTextNode('');
+  const triggerStartAnchor = createTextAnchor();
+  const triggerEndAnchor = createTextAnchor();
 
   return (
     <>

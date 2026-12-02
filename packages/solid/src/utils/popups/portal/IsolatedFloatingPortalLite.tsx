@@ -1,6 +1,6 @@
 /* eslint-disable react/jsx-fragments */
 import { createRenderEffect, createSignal, omit, Show, untrack } from 'solid-js';
-import { Portal, type JSX } from '@solidjs/web';
+import { isServer, Portal, type JSX } from '@solidjs/web';
 import { type BaseUIComponentProps, type HTMLProps } from '../../../internals/types';
 import {
   useRenderElement,
@@ -73,6 +73,12 @@ export function IsolatedFloatingPortalLite(
       parentPortalNode: portalContext?.portalNode() ?? null,
     }),
     ({ containerProp, parentPortalNode }) => {
+      // React resolves the container in `useIsoLayoutEffect`, which never runs on the server.
+      // Solid render effects do, so skip it there and render nothing until the client.
+      if (isServer) {
+        return;
+      }
+
       const clear = () => {
         if (containerRef.current) {
           containerRef.current = null;

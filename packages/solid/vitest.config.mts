@@ -22,7 +22,8 @@ export default defineConfig({
         url: 'http://localhost',
       },
     },
-    exclude: ['node_modules', 'build', '**/*.spec.*'],
+    // `*.ssr.test.*` files run under `vitest.ssr.config.mts` (server build, no DOM).
+    exclude: ['node_modules', 'build', '**/*.spec.*', '**/*.ssr.test.*'],
     setupFiles: ['./test/setupVitest.ts'],
     env: {
       VITEST: 'true',
