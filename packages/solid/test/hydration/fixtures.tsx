@@ -1,3 +1,6 @@
+import { Form } from '@base-ui/solid/form';
+import { Field } from '@base-ui/solid/field';
+import { Input } from '@base-ui/solid/input';
 import { Menu } from '@base-ui/solid/menu';
 import { Slider } from '@base-ui/solid/slider';
 import { createRenderEffect, createSignal } from 'solid-js';
@@ -148,5 +151,74 @@ export function EmptyFilterMenu() {
         </Menu.Portal>
       </Menu.Root>
     </Menu.FilterProvider>
+  );
+}
+
+export function AutocompleteForm1() {
+  return (
+    <Form>
+      <Field.Root name="search">
+        <Autocomplete.Root items={['alpha', 'alpine']} inline>
+          <Autocomplete.Input data-testid="input" />
+          <Autocomplete.List>
+            {(item) => <Autocomplete.Item value={item}>{item}</Autocomplete.Item>}
+          </Autocomplete.List>
+        </Autocomplete.Root>
+      </Field.Root>
+      <button type="submit">Submit</button>
+    </Form>
+  );
+}
+
+export function AutocompleteForm2() {
+  return (
+    <Form>
+      <Field.Root name="search">
+        <Autocomplete.Root items={['alpha', 'alpine']}>
+          <Autocomplete.InputGroup>
+            <Autocomplete.Input data-testid="input" />
+            <Autocomplete.Trigger>Open</Autocomplete.Trigger>
+          </Autocomplete.InputGroup>
+          <Autocomplete.Portal>
+            <Autocomplete.Positioner>
+              <Autocomplete.Popup>
+                <Autocomplete.List>
+                  {(item) => <Autocomplete.Item value={item}>{item}</Autocomplete.Item>}
+                </Autocomplete.List>
+              </Autocomplete.Popup>
+            </Autocomplete.Positioner>
+          </Autocomplete.Portal>
+        </Autocomplete.Root>
+      </Field.Root>
+      <button type="submit">Submit</button>
+    </Form>
+  );
+}
+
+export function AutocompleteForm3() {
+  return (
+    <Form>
+      <Field.Root name="search">
+        <Autocomplete.Root items={['alpha', 'alpine']} defaultValue="alpha">
+          <Autocomplete.Trigger>
+            <Autocomplete.Value />
+          </Autocomplete.Trigger>
+          <Autocomplete.Portal>
+            <Autocomplete.Positioner>
+              <Autocomplete.Popup>
+                <Autocomplete.Input
+                  render={(props) => <Input {...(props as Input.Props)} />}
+                  data-testid="input"
+                />
+                <Autocomplete.List>
+                  {(item) => <Autocomplete.Item value={item}>{item}</Autocomplete.Item>}
+                </Autocomplete.List>
+              </Autocomplete.Popup>
+            </Autocomplete.Positioner>
+          </Autocomplete.Portal>
+        </Autocomplete.Root>
+      </Field.Root>
+      <button type="submit">Submit</button>
+    </Form>
   );
 }

@@ -1,6 +1,6 @@
 import { createComponent } from 'solid-js';
 import { renderToString, generateHydrationScript } from '@solidjs/web';
-import {
+import { AutocompleteForm1, AutocompleteForm2, AutocompleteForm3 ,
   EmptyFilterMenu,
   SliderLabel,
   HydrationProbe,
@@ -16,6 +16,9 @@ import {
 
 export function renderFixtures() {
   return {
+    AutocompleteForm1: renderToString(() => createComponent(AutocompleteForm1, {})),
+    AutocompleteForm2: renderToString(() => createComponent(AutocompleteForm2, {})),
+    AutocompleteForm3: renderToString(() => createComponent(AutocompleteForm3, {})),
     EmptyFilterMenu: renderToString(() => createComponent(EmptyFilterMenu, {})),
     SliderLabel: renderToString(() => createComponent(SliderLabel, {})),
     HydrationProbe: renderToString(() => createComponent(HydrationProbe, {})),

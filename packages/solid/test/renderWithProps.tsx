@@ -15,7 +15,13 @@ export async function renderWithProps<P extends object>(
     ...result,
     setProps: (next: Partial<P>) =>
       act(async () => {
-        setProps((previous) => ({ ...previous, ...next }));
+        // Keep children getters lazy so they execute under the component's provider.
+        setProps((previous) =>
+          Object.defineProperties({} as P, {
+            ...Object.getOwnPropertyDescriptors(previous),
+            ...Object.getOwnPropertyDescriptors(next),
+          }),
+        );
       }),
   };
 }

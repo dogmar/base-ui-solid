@@ -63,13 +63,22 @@ export function AutocompleteRoot<ItemValue>(props: AutocompleteRoot.Props<ItemVa
       ownedWrite: true,
     },
   );
-  const [inlineInputValue, setInlineInputValue] = createSignal<string>('', { ownedWrite: true });
+  const [inlineInputValue, setInlineInputValueState] = createSignal<string>('', {
+    ownedWrite: true,
+  });
+
+  // A controlled update can arrive before a queued completion is visible in the signal.
+  let pendingInlineInputValue = '';
+  function setInlineInputValue(value: string) {
+    pendingInlineInputValue = value;
+    setInlineInputValueState(value);
+  }
 
   createEffect(
     () => ({ value: props.value, isControlled: isControlled(), enableInline: enableInline() }),
     (current) => {
       // Skip no-op updates so bursts of controlled updates don't churn the signal.
-      if ((current.isControlled || !current.enableInline) && untrack(inlineInputValue) !== '') {
+      if ((current.isControlled || !current.enableInline) && pendingInlineInputValue !== '') {
         setInlineInputValue('');
       }
     },

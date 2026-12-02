@@ -54,3 +54,5 @@ export * from './useTestInteractions';
 export { isScrollLocked } from './scrollLock';
 
 export { filterablePopupConformanceTests } from './filterablePopupConformanceTests';
+
+export { createFormDataSpy } from './formData';

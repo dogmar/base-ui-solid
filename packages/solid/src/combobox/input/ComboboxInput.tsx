@@ -481,25 +481,26 @@ export function ComboboxInput(componentProps: ComboboxInput.Props): JSX.Element 
     },
   };
 
-  const element = useRenderElement('input', componentProps, {
-    state,
-    ref: [store.context.inputRef, setInputElement],
-    props: [
-      (merged) => mergeProps(merged as HTMLProps, inputProps(), triggerProps()),
-      defaultProps,
-      elementProps,
-      (merged) =>
-        hasPositionerParent
-          ? (merged as HTMLProps)
-          : validation.getValidationProps(disabled(), merged as HTMLProps),
-    ],
-    stateAttributesMapping: triggerStateAttributesMapping,
-  });
+  const renderInput = () =>
+    useRenderElement('input', componentProps, {
+      state,
+      ref: [store.context.inputRef, setInputElement],
+      props: [
+        (merged) => mergeProps(merged as HTMLProps, inputProps(), triggerProps()),
+        defaultProps,
+        elementProps,
+        (merged) =>
+          hasPositionerParent
+            ? (merged as HTMLProps)
+            : validation.getValidationProps(disabled(), merged as HTMLProps),
+      ],
+      stateAttributesMapping: triggerStateAttributesMapping,
+    });
 
   const renderedInput = hasPositionerParent ? (
-    <FieldRootContext value={DEFAULT_FIELD_ROOT_CONTEXT}>{element}</FieldRootContext>
+    <FieldRootContext value={DEFAULT_FIELD_ROOT_CONTEXT}>{renderInput()}</FieldRootContext>
   ) : (
-    element
+    renderInput()
   );
 
   // Isolated so re-resolutions of surrounding insertion scopes cannot re-create
