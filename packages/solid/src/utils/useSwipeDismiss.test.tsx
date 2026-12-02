@@ -86,6 +86,71 @@ function releaseAt(el: Element, x: number, y: number) {
   });
 }
 
+// `timeStamp` is required: `fireEvent` drops it (it is read-only and not part of
+// `PointerEventInit`), so the event would be stamped off the runner's clock and release velocity
+// would depend on how long the runner took between calls. Mirrors React's `firePointer` from
+// `#test-utils`, which the Solid `#test-utils` does not provide.
+type PointerInit = PointerEventInit & { timeStamp: number };
+
+function firePointerEvent(
+  type: 'pointerDown' | 'pointerMove' | 'pointerUp',
+  element: Element,
+  init: PointerInit,
+) {
+  const { timeStamp, ...eventInit } = init;
+  if (!(timeStamp > 0)) {
+    // `getValidTimeStamp` in `useSwipeDismiss` rejects anything <= 0.
+    throw new Error(`firePointer: timeStamp must be greater than 0, received ${timeStamp}.`);
+  }
+  const event = createEvent[type](element, eventInit);
+  Object.defineProperty(event, 'timeStamp', { value: timeStamp });
+  return fireEvent(element, event);
+}
+
+const firePointer = {
+  down: (element: Element, init: PointerInit) => firePointerEvent('pointerDown', element, init),
+  move: (element: Element, init: PointerInit) => firePointerEvent('pointerMove', element, init),
+  up: (element: Element, init: PointerInit) => firePointerEvent('pointerUp', element, init),
+};
+
+function pressAtTime(el: Element, y: number, timeStamp: number, pointerId = 1) {
+  firePointer.down(el, {
+    button: 0,
+    buttons: 1,
+    pointerId,
+    clientX: 0,
+    clientY: y,
+    bubbles: true,
+    pointerType: 'mouse',
+    movementX: 0,
+    movementY: 0,
+    timeStamp,
+  });
+}
+
+function moveAtTime(el: Element, y: number, movementY: number, timeStamp: number) {
+  firePointer.move(el, {
+    pointerId: 1,
+    buttons: 1,
+    clientX: 0,
+    clientY: y,
+    bubbles: true,
+    movementX: 0,
+    movementY,
+    timeStamp,
+  });
+}
+
+function releaseAtTime(el: Element, y: number, timeStamp: number, pointerId = 1) {
+  firePointer.up(el, {
+    pointerId,
+    clientX: 0,
+    clientY: y,
+    bubbles: true,
+    timeStamp,
+  });
+}
+
 describe.skipIf(!isJSDOM)('useSwipeDismiss', () => {
   describe('getDisplacement', () => {
     it('maps deltas onto the given direction', () => {
