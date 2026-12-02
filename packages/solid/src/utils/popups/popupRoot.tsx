@@ -212,12 +212,18 @@ function usePopupRootOpenState<StoreT extends PopupRootStore>(
   store.useControlledProp('openProp', () => props.open);
 
   store.useContextCallback('onOpenChange', () => props.onOpenChange);
-  store.useContextCallback('onOpenChangeComplete', () => props.onOpenChangeComplete);
 
   const openState = store.useState('open');
   // The store receives a controlled `open` prop in a render effect, a step after the Root renders
   // with it, so the transitions read the prop itself.
-  return () => !disabled() && (props.open ?? openState());
+  const open = () => !disabled() && (props.open ?? openState());
+  store.context.onOpenChangeComplete = (nextOpen) => {
+    // A child may finish its enter effect after a controlled Root closed in the same flush.
+    if (nextOpen === untrack(open)) {
+      props.onOpenChangeComplete?.(nextOpen);
+    }
+  };
+  return open;
 }
 
 /**

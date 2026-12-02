@@ -4,6 +4,10 @@ import {
   CheckboxSharedField,
   CheckboxFieldItem,
   CheckboxFieldGroup,
+  SelectAriaInput,
+  ComboboxAriaInput,
+  ComboboxAriaTrigger,
+  ComboboxLabel,
   OtpSlots,
   AutocompleteForm1,
   AutocompleteForm2,
@@ -38,6 +42,10 @@ export function renderFixtures() {
   }
   return {
     ...checkboxFixtures,
+    ComboboxLabel: renderToString(() => createComponent(ComboboxLabel, {})),
+    ComboboxAriaTrigger: renderToString(() => createComponent(ComboboxAriaTrigger, {})),
+    ComboboxAriaInput: renderToString(() => createComponent(ComboboxAriaInput, {})),
+    SelectAriaInput: renderToString(() => createComponent(SelectAriaInput, {})),
     OtpAlphanumeric: renderToString(() =>
       createComponent(OtpSlots, { name: 'otp', required: true, validationType: 'alphanumeric' }),
     ),

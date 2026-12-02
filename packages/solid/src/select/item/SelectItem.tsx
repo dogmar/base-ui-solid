@@ -116,6 +116,12 @@ export function SelectItemPlain(componentProps: SelectItemPlainProps): JSX.Eleme
           compareItemEquality(current.itemValue, selectedValue, current.isItemEqualToValue);
         if (claims) {
           nextIndex = current.index;
+        } else if (currentIndex === current.index) {
+          // An index-keyed option can keep its DOM node while its value changes.
+          nextIndex = null;
+          if (store.context.selectedItemTextRef.current === textRef.current) {
+            store.context.selectedItemTextRef.current = null;
+          }
         }
       }
       store.set('selectedIndex', nextIndex);

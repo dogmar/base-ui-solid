@@ -1,5 +1,6 @@
-import { createSignal } from 'solid-js';
+import { createStore } from 'solid-js';
 import type { Component } from 'solid-js';
+import { createView } from '../src/internals/propsChain';
 import type { createRenderer } from './createRenderer';
 import { act } from './wait';
 
@@ -9,19 +10,24 @@ export async function renderWithProps<P extends object>(
   Component: Component<P>,
   initialProps: P,
 ) {
-  const [props, setProps] = createSignal(() => initialProps);
-  const result = await render(() => <Component {...props()} />);
+  // Track each prop separately. Reading children must not remount its subtree when a
+  // sibling prop changes, and a JSX getter must execute under the component's provider.
+  function readers(props: Partial<P>) {
+    return Object.fromEntries(Object.keys(props).map((key) => [key, () => props[key as keyof P]]));
+  }
+  const [read, update] = createStore(readers(initialProps));
+  const props = createView({
+    keys: () => new Set(Object.keys(read)),
+    get: (key) => read[key]?.(),
+  }) as P;
+  const result = await render(() => <Component {...props} />);
   return {
     ...result,
     setProps: (next: Partial<P>) =>
       act(async () => {
-        // Keep children getters lazy so they execute under the component's provider.
-        setProps((previous) =>
-          Object.defineProperties({} as P, {
-            ...Object.getOwnPropertyDescriptors(previous),
-            ...Object.getOwnPropertyDescriptors(next),
-          }),
-        );
+        update((draft) => {
+          Object.assign(draft, readers(next));
+        });
       }),
   };
 }

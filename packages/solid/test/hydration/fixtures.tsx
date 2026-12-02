@@ -1,3 +1,4 @@
+import { Select } from '@base-ui/solid/select';
 import { CheckboxGroup } from '@base-ui/solid/checkbox-group';
 import { Checkbox } from '@base-ui/solid/checkbox';
 import { OTPField } from '@base-ui/solid/otp-field';
@@ -298,5 +299,48 @@ export function CheckboxFieldGroup(props: { nativeButton: boolean }) {
         </Field.Item>
       </CheckboxGroup>
     </Field.Root>
+  );
+}
+
+export function SelectAriaInput() {
+  return (
+    <Select.Root>
+      <Select.Label data-testid="label">Font</Select.Label>
+      <Select.Trigger data-testid="trigger">
+        <Select.Value />
+      </Select.Trigger>
+    </Select.Root>
+  );
+}
+
+export function ComboboxAriaInput() {
+  return (
+    <Combobox.Root>
+      <Combobox.Input data-testid="input" />
+      <Combobox.Portal>
+        <Combobox.Positioner />
+      </Combobox.Portal>
+    </Combobox.Root>
+  );
+}
+
+export function ComboboxAriaTrigger() {
+  return (
+    <Combobox.Root>
+      <Combobox.Trigger data-testid="trigger" />
+      <Combobox.Portal>
+        <Combobox.Positioner />
+      </Combobox.Portal>
+    </Combobox.Root>
+  );
+}
+
+export function ComboboxLabel() {
+  return (
+    <Combobox.Root inline>
+      <Combobox.Label data-testid="label">Food</Combobox.Label>
+      <Combobox.Trigger data-testid="trigger">Open</Combobox.Trigger>
+      <Combobox.Input data-testid="input" />
+    </Combobox.Root>
   );
 }

@@ -941,6 +941,7 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): JSX.Elem
       const returnFocusValueOrFn = props.returnFocus ?? true;
       const closeType = closeTypeRef.current;
 
+      const wasOpen = store.select('open');
       const job = { cancelled: false };
       pendingReturnFocusRef.current = job;
 
@@ -948,7 +949,7 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): JSX.Elem
         if (pendingReturnFocusRef.current === job) {
           pendingReturnFocusRef.current = null;
         }
-        if (job.cancelled) {
+        if (job.cancelled || (!wasOpen && store.select('open'))) {
           preventReturnFocusRef.current = false;
           return;
         }

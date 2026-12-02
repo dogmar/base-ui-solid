@@ -1418,8 +1418,19 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     validation.change(untrack(inputValue));
   }
 
-  useValueChanged(query, handleQueryChanged);
-  useValueChanged(open, handleOpenChanged);
+  // A controlled reopen can also release the closing query. Apply the query change
+  // first so reopening can clear the filter for a value mirrored from the selection.
+  useValueChanged(
+    () => ({ query: query(), open: open() }),
+    (previous) => {
+      if (untrack(query) !== previous.query) {
+        handleQueryChanged();
+      }
+      if (untrack(open) !== previous.open) {
+        handleOpenChanged();
+      }
+    },
+  );
   useValueChanged(selectedValue, handleSelectedValueChanged);
   useValueChanged(selectedLabelString, syncInputAfterItemsOrLabelChange);
   useValueChanged(items, syncInputAfterItemsOrLabelChange);
