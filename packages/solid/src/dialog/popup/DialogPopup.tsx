@@ -1,7 +1,7 @@
 import { omit, untrack } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { InteractionType } from '../../base-utils/useEnhancedClickHandler';
-import { FloatingFocusManager } from '../../floating-ui-react';
+import { FloatingFocusManager } from '../../utils/popups/focus/FloatingFocusManager';
 import { useDialogRootContext } from '../root/DialogRootContext';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { type BaseUIComponentProps } from '../../internals/types';
@@ -9,7 +9,10 @@ import { type TransitionStatus } from '../../internals/useTransitionStatus';
 import { useDialogPortalContext } from '../portal/DialogPortalContext';
 import { useOpenChangeComplete } from '../../internals/useOpenChangeComplete';
 import { COMPOSITE_KEYS } from '../../internals/composite/composite';
-import { FOCUSABLE_POPUP_PROPS, createDefaultInitialFocus } from '../../utils/legacy-popups';
+import {
+  FOCUSABLE_POPUP_PROPS,
+  createDefaultInitialFocus,
+} from '../../utils/popups/popupStoreUtils';
 import * as DialogPopupCssVars from './DialogPopupCssVars';
 import { dialogStateAttributesMapping } from '../utils/stateAttributesMapping';
 import { mergeProps } from '../../merge-props';
@@ -32,6 +35,7 @@ export function DialogPopup(componentProps: DialogPopup.Props): JSX.Element {
     'ref',
     'finalFocus',
     'initialFocus',
+    'id',
   );
 
   const store = useDialogRootContext();
@@ -48,8 +52,7 @@ export function DialogPopup(componentProps: DialogPopup.Props): JSX.Element {
   const titleElementId = store.useState('titleElementId');
   const transitionStatus = store.useState('transitionStatus');
   const role = store.useState('role');
-  const floatingRootContext = store.state.floatingRootContext;
-  const floatingId = floatingRootContext.useState('floatingId');
+  const defaultPopupId = store.useState('defaultPopupId');
 
   useDialogPortalContext();
 
@@ -94,7 +97,7 @@ export function DialogPopup(componentProps: DialogPopup.Props): JSX.Element {
       (merged) => mergeProps(merged, rootPopupProps()),
       {
         get id() {
-          return floatingId();
+          return componentProps.id ?? defaultPopupId();
         },
         get 'aria-labelledby'() {
           return titleElementId();
@@ -129,7 +132,7 @@ export function DialogPopup(componentProps: DialogPopup.Props): JSX.Element {
   return (
     <IsolateChildren>
       <FloatingFocusManager
-        context={floatingRootContext}
+        store={store}
         openInteractionType={openMethod()}
         disabled={!mounted()}
         closeOnFocusOut={!disablePointerDismissal()}
