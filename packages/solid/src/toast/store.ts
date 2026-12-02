@@ -431,9 +431,7 @@ export class ToastStore extends Store<State, {}, typeof selectors> {
     // Clear the F6 origin so later visits don't restore stale focus. Keep it if focus couldn't
     // leave: clearing it unmounts the focus guards, and a focused guard would drop focus without
     // a blur, leaving the viewport `focused`.
-    if (restored) {
-      this.set('prevFocusElement', null);
-    }
+
     return restored;
   }
 

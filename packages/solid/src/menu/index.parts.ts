@@ -20,6 +20,10 @@ export { Separator } from '../separator/Separator';
 export { MenuSubmenuTrigger as SubmenuTrigger } from './submenu-trigger/MenuSubmenuTrigger';
 export { MenuHandle as Handle, createMenuHandle as createHandle } from './store/MenuHandle';
 
-// Filtering (`FilterProvider`, `Input`, `Clear`, `Empty`, `useFilter`) is not ported to the Solid
-// package yet; only the plain `List` part is available.
+// Filtering. The provider is the only part that bundles the filter implementation.
+export { MenuFilterProvider as FilterProvider } from './filter-provider/MenuFilterProvider';
+export { MenuInput as Input } from './input/MenuInput';
 export { MenuList as List } from './list/MenuList';
+export { MenuClear as Clear } from './clear/MenuClear';
+export { MenuEmpty as Empty } from './empty/MenuEmpty';
+export { getFilter as useFilter } from '../internals/filter';
