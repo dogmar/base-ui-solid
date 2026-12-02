@@ -1,7 +1,7 @@
 /* eslint-disable react/jsx-fragments */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flush } from 'solid-js';
-import type { JSX } from '@solidjs/web';
+import { Portal, type JSX } from '@solidjs/web';
 import { render, screen } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
 import { Combobox } from '..';
@@ -124,5 +124,38 @@ describe('<Combobox.Chips />', () => {
     await flushMicrotasks();
 
     expect(onValueChange).not.toHaveBeenCalled();
+  });
+
+  it('does not focus the input when pressing content in a nested portal', async () => {
+    const user = userEvent.setup();
+    render(() => (
+      <Combobox.Root items={['apple']} multiple>
+        <Combobox.Chips>
+          <Combobox.Input data-testid="input" />
+          <Portal mount={document.body}>
+            <div data-testid="portal" />
+          </Portal>
+        </Combobox.Chips>
+        <Combobox.Portal>
+          <Combobox.Positioner>
+            <Combobox.Popup>
+              <Combobox.List>
+                <Combobox.Item value="apple">apple</Combobox.Item>
+              </Combobox.List>
+            </Combobox.Popup>
+          </Combobox.Positioner>
+        </Combobox.Portal>
+      </Combobox.Root>
+    ));
+    await flushMicrotasks();
+
+    const input = screen.getByTestId('input');
+    expect(input).not.toHaveFocus();
+
+    await user.pointer({ keys: '[MouseLeft]', target: screen.getByTestId('portal') });
+    await flushMicrotasks();
+
+    expect(input).not.toHaveFocus();
+    expect(screen.queryByRole('listbox')).toBe(null);
   });
 });
