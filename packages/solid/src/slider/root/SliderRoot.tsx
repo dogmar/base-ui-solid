@@ -4,23 +4,23 @@ import { ownerDocument } from '../../base-utils/owner';
 import { warn } from '../../base-utils/warn';
 import { clamp } from '../../base-utils/clamp';
 import { areArraysEqual } from '../../base-utils/areArraysEqual';
+import { activeElement, contains } from '../../base-utils/shadowDom';
 import { useControlled } from '../../solid-utils/useControlled';
 import { createRef } from '../../solid-utils/refs';
 import type { BaseUIComponentProps, Orientation } from '../../internals/types';
 import {
   createChangeEventDetails,
   createGenericEventDetails,
-  type BaseUIChangeEventDetails,
-  type BaseUIGenericEventDetails,
+} from '../../internals/createBaseUIEventDetails';
+import type {
+  BaseUIChangeEventDetails,
+  BaseUIGenericEventDetails,
 } from '../../internals/createBaseUIEventDetails';
 import { useValueChanged } from '../../internals/useValueChanged';
 import { useBaseUiId } from '../../internals/useBaseUiId';
 import { useRenderElement } from '../../internals/useRenderElement';
-import { activeElement, contains } from '../../floating-ui-react/utils/element';
-import {
-  CompositeList,
-  type CompositeMetadata,
-} from '../../internals/composite/list/CompositeList';
+import { CompositeList } from '../../internals/composite/list/CompositeList';
+import type { CompositeMetadata } from '../../internals/composite/list/CompositeList';
 import type { FieldRootState } from '../../field/root/FieldRoot';
 import { useFieldRootContext } from '../../internals/field-root-context/FieldRootContext';
 import { useRegisterFieldControl } from '../../internals/field-register-control/useRegisterFieldControl';
@@ -374,6 +374,7 @@ export function SliderRoot<Value extends number | readonly number[]>(
     handleInputChange,
     indicatorPosition,
     inset: () => thumbAlignment() !== 'center',
+    isArrayValue: range,
     labelId: ariaLabelledby,
     rootLabelId: defaultLabelId,
     largeStep,

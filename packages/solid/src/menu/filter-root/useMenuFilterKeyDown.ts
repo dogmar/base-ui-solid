@@ -94,7 +94,6 @@ export function useMenuFilterKeyDown(hasValue: () => boolean) {
       }
       case 'activate':
         event.preventDefault();
-        dispatchClickWithModifiers(activeItem!, event);
         break;
       case 'block':
         stopEvent(event);
