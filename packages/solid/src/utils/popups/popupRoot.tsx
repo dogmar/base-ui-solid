@@ -75,7 +75,11 @@ export interface UsePopupRootOptions {
  * The popup store members a popup Root relies on.
  */
 type PopupRootStore = Store<
-  Readonly<PopupStoreState<unknown>>,
+  // `any`, not `Readonly<PopupStoreState<unknown>>`: the Solid `Store` tracks its state through
+  // private function-typed properties, which make it invariant in `State`, so a store with a
+  // richer state shape would never satisfy the constraint (React's `Store` is method-based and
+  // therefore bivariant). The helpers regain precision through `StoreT` inference per call site.
+  any,
   PopupStoreContext<never>,
   PopupStoreSelectors
 > & {

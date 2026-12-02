@@ -4,18 +4,22 @@ import { isElementDisabled } from '../../base-utils/isElementDisabled';
 import { warn } from '../../base-utils/warn';
 import { EMPTY_OBJECT } from '../../base-utils/empty';
 import { platform } from '../../base-utils/platform';
-import { safePolygon, useClick, useHoverReferenceInteraction } from '../../floating-ui-react';
+import { getTarget } from '../../base-utils/shadowDom';
+import { safePolygon } from '../../utils/popups/interactions/safePolygon';
+import { useClick } from '../../utils/popups/interactions/useClick';
+import { useHoverTriggerInteraction } from '../../utils/popups/interactions/useHoverTriggerInteraction';
 import type { BaseUIComponentProps, HTMLProps, NonNativeButtonProps } from '../../internals/types';
 import { useMenuRootContext } from '../root/MenuRootContext';
 import { useBaseUiId } from '../../internals/useBaseUiId';
-import { triggerOpenStateMapping } from '../../utils/popupStateMapping';
+import { triggerOpenStateMapping } from '../../utils/popups/popupStateMapping';
 import { useCompositeListItem } from '../../internals/composite/list/useCompositeListItem';
 import { useMenuItem } from '../item/useMenuItem';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { useMenuPositionerContext } from '../positioner/MenuPositionerContext';
-import { useTriggerRegistration } from '../../utils/legacy-popups';
+import { useTriggerRegistration } from '../../utils/popups/popupStoreUtils';
 import { useMenuSubmenuRootContext } from '../submenu-root/MenuSubmenuRootContext';
 import { REASONS } from '../../internals/reasons';
+import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { mergeProps } from '../../merge-props';
 import { createRef } from '../../solid-utils/refs';
 import { IsolateChildren } from '../../solid-utils/isolateChildren';
@@ -27,6 +31,9 @@ const VOICE_OVER_EXPANDED_PROPS = { 'aria-expanded': undefined };
  * Renders a `<div>` element.
  *
  * Documentation: [Base UI Menu](https://base-ui.com/react/components/menu)
+ *
+ * Solid port note: the Solid package has no Menu filtering yet, so the plain implementation is
+ * the component (React routes through `useMenuFilterItem()`).
  */
 export function MenuSubmenuTrigger(componentProps: MenuSubmenuTrigger.Props): JSX.Element {
   const elementProps = omit(
@@ -49,10 +56,17 @@ export function MenuSubmenuTrigger(componentProps: MenuSubmenuTrigger.Props): JS
   const delay = () => componentProps.delay ?? 100;
   const closeDelay = () => componentProps.closeDelay ?? 0;
 
-  const submenuRootContext = useMenuSubmenuRootContext();
-  if (!submenuRootContext?.parentMenu) {
+  const context = useMenuRootContext(true);
+  if (context?.parent.type !== 'menu') {
     throw new Error('Base UI: <Menu.SubmenuTrigger> must be placed in <Menu.SubmenuRoot>.');
   }
+
+  // Throws when the trigger isn't rendered inside a parent menu's positioner.
+  useMenuPositionerContext();
+  const submenuRootContext = useMenuSubmenuRootContext();
+
+  const { store, parentVirtualFocus } = context;
+  const parentMenuStore = context.parent.store;
 
   const listItem = useCompositeListItem({
     guess: true,
@@ -60,23 +74,26 @@ export function MenuSubmenuTrigger(componentProps: MenuSubmenuTrigger.Props): JS
       return componentProps.label;
     },
   });
-  const menuPositionerContext = useMenuPositionerContext();
-
-  const { store } = useMenuRootContext();
-
   const thisTriggerId = useBaseUiId(() => componentProps.id as string | undefined);
+
   const open = store.useState('open');
-  const floatingRootContext = store.state.floatingRootContext;
-  const floatingTreeRoot = untrack(() => store.select('floatingTreeRoot'));
+  const focusReturnedThroughGuardRef = { current: false };
+  const positionerElement = store.useState('positionerElement');
   const popupId = store.useState('triggerPopupId', thisTriggerId);
 
   const baseRegisterTrigger = useTriggerRegistration(thisTriggerId, store);
+
   // Stable, so the merged ref on the rendered element keeps its identity for the trigger's whole
   // lifetime; the latest `closeDelay` is read when it runs.
   const registerTrigger = (element: Element | null) => {
     baseRegisterTrigger(element);
 
-    if (element !== null && store.select('open') && store.select('activeTriggerId') == null) {
+    const activeTriggerElement = store.select('activeTriggerElement');
+    if (
+      element !== null &&
+      store.select('open') &&
+      (activeTriggerElement === element || store.select('activeTriggerId') == null)
+    ) {
       store.update({
         activeTriggerId: untrack(thisTriggerId) ?? null,
         activeTriggerElement: element,
@@ -86,6 +103,7 @@ export function MenuSubmenuTrigger(componentProps: MenuSubmenuTrigger.Props): JS
   };
 
   const triggerElementRef = createRef<HTMLElement>();
+
   const handleTriggerElementRef = (el: HTMLElement | null) => {
     triggerElementRef.current = el;
     store.set('activeTriggerElement', el);
@@ -101,11 +119,36 @@ export function MenuSubmenuTrigger(componentProps: MenuSubmenuTrigger.Props): JS
   );
   void onCleanup(() => registerTrigger(null));
 
+  createRenderEffect(
+    () => ({ open: open(), positionerElement: positionerElement() }),
+    (current) => {
+      if (!current.open || !current.positionerElement) {
+        return undefined;
+      }
+
+      function handleGuardFocusOut(event: FocusEvent) {
+        if (getTarget(event) === store.context.beforeContentFocusGuardRef.current) {
+          focusReturnedThroughGuardRef.current = event.relatedTarget === triggerElementRef.current;
+        }
+      }
+
+      // Observe focus leaving the guard inside its positioner. When the portal is in a shadow
+      // root, the trigger's focus event can report the shadow host as `relatedTarget`, not the
+      // guard.
+      const { positionerElement: currentPositioner } = current;
+      currentPositioner.addEventListener('focusout', handleGuardFocusOut, true);
+      return () => {
+        focusReturnedThroughGuardRef.current = false;
+        currentPositioner.removeEventListener('focusout', handleGuardFocusOut, true);
+      };
+    },
+  );
+
   store.useSyncedValue('closeDelay', closeDelay);
 
-  const parentMenuStore = submenuRootContext.parentMenu;
   const rootDisabled = store.useState('disabled');
   const parentDisabled = parentMenuStore.useState('disabled');
+
   const disabled = () => (componentProps.disabled ?? false) || rootDisabled() || parentDisabled();
 
   if (process.env.NODE_ENV !== 'production') {
@@ -127,12 +170,14 @@ export function MenuSubmenuTrigger(componentProps: MenuSubmenuTrigger.Props): JS
 
   const itemMetadata = {
     type: 'submenu-trigger' as const,
-    setActive() {
+    setActive(event: MouseEvent) {
       if (parentMenuStore.select('highlightItemOnHover')) {
-        parentMenuStore.set('activeIndex', untrack(listItem.index));
+        parentMenuStore.setActiveIndex(untrack(listItem.index), REASONS.pointer, event);
       }
     },
   };
+
+  const parentNodeId = parentMenuStore.useState('popupNodeId');
 
   const { getItemProps, itemRef } = useMenuItem({
     closeOnClick: false,
@@ -152,13 +197,13 @@ export function MenuSubmenuTrigger(componentProps: MenuSubmenuTrigger.Props): JS
     },
     itemMetadata,
     get nodeId() {
-      return menuPositionerContext.context.nodeId();
+      return parentNodeId();
     },
   });
 
   const hoverEnabled = store.useState('hoverEnabled');
 
-  const hoverProps = useHoverReferenceInteraction(floatingRootContext, {
+  const hoverProps = useHoverTriggerInteraction(store, {
     get enabled() {
       return hoverEnabled() && openOnHover() && !disabled();
     },
@@ -167,37 +212,37 @@ export function MenuSubmenuTrigger(componentProps: MenuSubmenuTrigger.Props): JS
     move: true,
     restMs: () => delay(),
     delay: () => ({ open: delay(), close: closeDelay() }),
-    shouldOpen() {
-      if (untrack(delay) > 0) {
-        return parentMenuStore.select('allowMouseEnter');
-      }
-      return true;
+    get shouldOpen() {
+      return delay() > 0 ? () => parentMenuStore.select('allowMouseEnter') : undefined;
     },
     triggerElementRef,
-    externalTree: floatingTreeRoot,
-    isClosing: () => store.select('transitionStatus') === 'ending',
     // Chrome can drop the trigger's `mouseleave` during a fast pointer sweep,
     // leaving a stale submenu open (see #5152) — cancel from `mouseout` too.
     guardStaleOpen: true,
   });
 
-  const click = useClick(floatingRootContext, {
+  const click = useClick(store, {
     get enabled() {
       return !disabled();
     },
     event: 'mousedown',
-    get toggle() {
-      return !openOnHover();
-    },
+    // Without toggling, TalkBack users cannot close the submenu to reach the next parent menu
+    // item: moving the virtual cursor outside does not close it, and moving forward again
+    // re-enters the still-open submenu. Keep toggling enabled so activating its trigger closes it.
+    // Toggling applies to touch and keyboard activation. In hover mode, mouse presses are
+    // ignored and the first activation after hover-opening keeps the submenu open.
+    toggle: true,
     get ignoreMouse() {
       return openOnHover();
     },
-    stickIfOpen: false,
+    get stickIfOpen() {
+      return openOnHover();
+    },
   });
 
   const localInteractionProps = click.reference ?? EMPTY_OBJECT;
 
-  const rootTriggerProps = store.useState('triggerProps', true);
+  const rootTriggerProps = store.useState('triggerProps', () => true);
   const rootTriggerPropsWithoutId = (): HTMLProps => {
     const { id: unusedId, ...rest } = rootTriggerProps();
     return rest;
@@ -223,13 +268,20 @@ export function MenuSubmenuTrigger(componentProps: MenuSubmenuTrigger.Props): JS
     lastOpenChangeReason() === REASONS.listNavigation || openMethod() === 'keyboard';
   const shouldOmitExpanded = () => open() && openedByKeyboard() && platform.screenReader.voiceOver;
 
+  // MenuFilterSubmenuRoot overrides the generic trigger handler because entry and exit
+  // depend on both the parent and child menu orientations.
+  const submenuKeyDownProps = submenuRootContext?.onTriggerKeyDown
+    ? { onKeyDown: submenuRootContext.onTriggerKeyDown }
+    : undefined;
+
   const element = useRenderElement('div', componentProps, {
     state,
     stateAttributesMapping: triggerOpenStateMapping,
     props: [
       localInteractionProps,
-      hoverProps,
+      hoverProps ?? EMPTY_OBJECT,
       (merged) => mergeProps(merged, rootTriggerPropsWithoutId()),
+      submenuKeyDownProps,
       (merged) => mergeProps(merged, itemProps()),
       // Opening a submenu changes the trigger's expanded state while the trigger still holds
       // focus, and VoiceOver announces that state change instead of the submenu item that focus
@@ -241,16 +293,28 @@ export function MenuSubmenuTrigger(componentProps: MenuSubmenuTrigger.Props): JS
         get 'aria-controls'() {
           return popupId();
         },
+        // A virtually focused parent keeps real focus on its input, so the trigger must stay out
+        // of the tab order.
         get tabindex() {
-          return open() || highlighted() ? 0 : -1;
+          return parentVirtualFocus || !(open() || highlighted()) ? -1 : 0;
+        },
+        onFocus(event: FocusEvent) {
+          // Close when focus returns through the submenu's guard to its trigger. This also lets
+          // screen reader users move past the trigger in the parent menu. Direct focus from a
+          // submenu item, such as on hover, leaves the submenu open.
+          if (store.select('open') && focusReturnedThroughGuardRef.current) {
+            focusReturnedThroughGuardRef.current = false;
+            store.setOpen(false, createChangeEventDetails(REASONS.focusOut, event));
+          }
         },
         onBlur() {
           if (untrack(highlighted)) {
-            parentMenuStore.set('activeIndex', null);
+            parentMenuStore.setActiveIndex(null, REASONS.none);
           }
         },
       },
       elementProps,
+      // `getItemProps` stays last so `useButton` keeps gating consumer handlers while disabled.
       getItemProps,
     ],
     ref: [listItem.ref, itemRef, registerTrigger, handleTriggerElementRef],
@@ -280,7 +344,8 @@ export interface MenuSubmenuTriggerProps
   extends NonNativeButtonProps, BaseUIComponentProps<'div', MenuSubmenuTriggerState> {
   onClick?: BaseUIComponentProps<'div', MenuSubmenuTriggerState>['onClick'] | undefined;
   /**
-   * Overrides the text label to use when the item is matched during keyboard text navigation.
+   * Overrides the text used for keyboard text navigation and filtering.
+   * Falls back to the rendered text when not provided.
    */
   label?: string | undefined;
   /**
@@ -309,6 +374,7 @@ export interface MenuSubmenuTriggerProps
   closeDelay?: number | undefined;
   /**
    * Whether the menu should also open when the trigger is hovered.
+   * @default true
    */
   openOnHover?: boolean | undefined;
 }
