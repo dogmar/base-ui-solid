@@ -1,7 +1,7 @@
 import type { JSX } from '@solidjs/web';
 import { ComboboxInputGroup } from '../../combobox/input-group/ComboboxInputGroup';
 import type { FieldRoot } from '../../field/root/FieldRoot';
-import type { Side } from '../../internals/legacyUseAnchorPositioning';
+import type { Side } from '../../internals/useAnchorPositioning';
 import type { BaseUIComponentProps } from '../../internals/types';
 
 /**

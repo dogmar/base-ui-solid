@@ -1,5 +1,5 @@
 /* eslint-disable react/jsx-fragments */
-import { createRenderEffect, createSignal, omit, untrack, Show } from 'solid-js';
+import { createRenderEffect, createSignal, flush, omit, untrack, Show } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { platform } from '../../base-utils/platform';
 import { BaseUIComponentProps, HTMLProps } from '../../internals/types';
