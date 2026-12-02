@@ -1,7 +1,7 @@
 import { omit, Show } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import { FloatingPortal } from '../../floating-ui-react';
-import { type BaseUIComponentProps } from '../../internals/types';
+import { FloatingPortal } from '../../utils/popups/portal/FloatingPortal';
+import type { BaseUIComponentProps } from '../../internals/types';
 import { useSelectRootContext } from '../root/SelectRootContext';
 import type { RefObject } from '../../solid-utils/refs';
 
@@ -17,7 +17,7 @@ export function SelectPortal(portalProps: SelectPortal.Props): JSX.Element {
 
   const store = useSelectRootContext();
   const mounted = store.useState('mounted');
-  const forceMount = store.useState('forceMount');
+  const forceMount = store.useState('forceMounted');
 
   const shouldRender = () => mounted() || forceMount();
 

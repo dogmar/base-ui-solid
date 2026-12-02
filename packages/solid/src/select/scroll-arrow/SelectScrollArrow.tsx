@@ -3,7 +3,7 @@ import type { JSX } from '@solidjs/web';
 import type { BaseUIComponentProps, HTMLProps } from '../../internals/types';
 import { useSelectRootContext } from '../root/SelectRootContext';
 import { useSelectPositionerContext } from '../positioner/SelectPositionerContext';
-import { Side } from '../../internals/legacyUseAnchorPositioning';
+import { Side } from '../../internals/useAnchorPositioning';
 import { type TransitionStatus, useTransitionStatus } from '../../internals/useTransitionStatus';
 import { useOpenChangeComplete } from '../../internals/useOpenChangeComplete';
 import { useRenderElement } from '../../internals/useRenderElement';

@@ -15,8 +15,8 @@ import {
   useSelectRootContext,
   useSelectRootPropsContext,
 } from '../root/SelectRootContext';
-import { popupStateMapping } from '../../utils/popupStateMapping';
-import type { Side, Align } from '../../internals/legacyUseAnchorPositioning';
+import { popupStateMapping } from '../../utils/popups/popupStateMapping';
+import type { Side, Align } from '../../internals/useAnchorPositioning';
 import type { StateAttributesMapping } from '../../internals/getStateAttributesProps';
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
 import { useSelectPositionerContext } from '../positioner/SelectPositionerContext';
