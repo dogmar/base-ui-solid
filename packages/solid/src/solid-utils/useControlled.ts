@@ -48,10 +48,12 @@ export function useControlled<T = unknown>({
   state = 'value',
 }: UseControlledProps<T>): [Accessor<T | undefined>, ControlledSetter<T | undefined>] {
   const isControlled = untrack(controlled) !== undefined;
-  // Base UI never stores function values in controlled state, so the initial
-  // value can't be mistaken for a compute function.
+  // `createSignal` treats a function initial value as a compute function (a writable
+  // memo). Some components accept arbitrary user values (e.g. a Tabs value can be a
+  // function), so wrap a function default in a constant compute that returns it as-is.
   const [valueState, setValue] = createSignal<T | undefined>(
-    defaultProp as Exclude<T, Function> | undefined,
+    (typeof defaultProp === 'function' ? () => defaultProp : defaultProp) as
+      Exclude<T, Function> | undefined,
     { ownedWrite: true },
   );
 

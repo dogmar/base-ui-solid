@@ -94,7 +94,7 @@ export function mergePropsN(props: InputProps[]): HTMLProps {
 function createInitialMergedProps(inputProps: InputProps) {
   if (isPropsGetter(inputProps)) {
     // Getter-returned handlers intentionally keep their existing semantics.
-    return { ...resolvePropsGetter(inputProps, EMPTY_PROPS) };
+    return { ...inputProps(EMPTY_PROPS as HTMLProps) };
   }
 
   return copyInitialProps(inputProps);
@@ -102,7 +102,7 @@ function createInitialMergedProps(inputProps: InputProps) {
 
 function mergeInto(merged: Record<string, any>, inputProps: InputProps) {
   if (isPropsGetter(inputProps)) {
-    return resolvePropsGetter(inputProps, merged as HTMLProps);
+    return inputProps(merged as HTMLProps);
   }
   return mutablyMergeInto(merged, inputProps);
 }
@@ -184,14 +184,6 @@ function isEventHandler(key: string, value: unknown) {
 
 function isPropsGetter(inputProps: InputProps): inputProps is (props: HTMLProps) => HTMLProps {
   return typeof inputProps === 'function';
-}
-
-function resolvePropsGetter(inputProps: InputProps, previousProps: HTMLProps) {
-  if (isPropsGetter(inputProps)) {
-    return inputProps(previousProps);
-  }
-
-  return inputProps ?? (EMPTY_PROPS as HTMLProps);
 }
 
 function mergeEventHandlers(ourHandler: Function | undefined, theirHandler: Function | undefined) {

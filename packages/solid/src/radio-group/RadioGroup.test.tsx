@@ -320,6 +320,43 @@ describe('<RadioGroup />', () => {
     });
   });
 
+  describe('prop: disabled (tab order)', () => {
+    it('is not a tab stop when the whole group is disabled', async () => {
+      const user = userEvent.setup();
+      render(() => (
+        <div>
+          <button type="button">Before</button>
+          <RadioGroup disabled>
+            <Radio.Root value="a" data-testid="a" />
+            <Radio.Root value="b" data-testid="b" />
+          </RadioGroup>
+          <button type="button">After</button>
+        </div>
+      ));
+      await flushMicrotasks();
+
+      expect(screen.getByTestId('a')).toHaveAttribute('tabindex', '-1');
+      expect(screen.getByTestId('b')).toHaveAttribute('tabindex', '-1');
+
+      await user.tab();
+      expect(screen.getByRole('button', { name: 'Before' })).toHaveFocus();
+
+      await user.tab();
+      expect(screen.getByRole('button', { name: 'After' })).toHaveFocus();
+    });
+
+    it('lets a tabIndex prop override the disabled group tab index', async () => {
+      render(() => (
+        <RadioGroup disabled>
+          <Radio.Root value="a" tabIndex={0} data-testid="a" />
+        </RadioGroup>
+      ));
+      await flushMicrotasks();
+
+      expect(screen.getByTestId('a')).toHaveAttribute('tabindex', '0');
+    });
+  });
+
   describe('prop: readOnly', () => {
     it('should have the `aria-readonly` attribute', async () => {
       render(() => <RadioGroup readOnly />);
@@ -536,6 +573,146 @@ describe('<RadioGroup />', () => {
 
       expect(groupInputRef.current).toBe(null);
     });
+
+    it('transfers the current input when the object inputRef changes', async () => {
+      const oldRef: { current: HTMLInputElement | null } = { current: null };
+      const newRef: { current: HTMLInputElement | null } = { current: null };
+      const [inputRef, setInputRef] = createSignal<
+        { current: HTMLInputElement | null } | undefined
+      >(oldRef);
+
+      const { unmount } = render(() => (
+        <RadioGroup defaultValue="b" inputRef={inputRef()}>
+          <Radio.Root value="a" />
+          <Radio.Root value="b" />
+        </RadioGroup>
+      ));
+      await flushMicrotasks();
+
+      const input = oldRef.current;
+      expect(input).toHaveAttribute('value', 'b');
+
+      setInputRef(newRef);
+      await flushMicrotasks();
+
+      expect(oldRef.current).toBe(null);
+      expect(newRef.current).toBe(input);
+
+      setInputRef(undefined);
+      await flushMicrotasks();
+      expect(newRef.current).toBe(null);
+
+      setInputRef(newRef);
+      await flushMicrotasks();
+      expect(newRef.current).toBe(input);
+
+      unmount();
+      expect(newRef.current).toBe(null);
+    });
+
+    it.each([{ returnsCleanup: false }, { returnsCleanup: true }])(
+      'detaches the previous callback inputRef when it changes (cleanup: $returnsCleanup)',
+      async ({ returnsCleanup }) => {
+        const cleanup = vi.fn();
+        const oldRef = vi.fn((input: HTMLInputElement | null) =>
+          input && returnsCleanup ? cleanup : undefined,
+        );
+        const newRef = vi.fn();
+        // Wrapped in an object: a function passed to `createSignal` is a compute function.
+        const [refs, setRefs] = createSignal<{
+          inputRef: (input: HTMLInputElement | null) => unknown;
+        }>({ inputRef: oldRef });
+
+        render(() => (
+          <RadioGroup
+            defaultValue="a"
+            inputRef={refs().inputRef as (input: HTMLInputElement | null) => void}
+          >
+            <Radio.Root value="a" />
+          </RadioGroup>
+        ));
+        await flushMicrotasks();
+
+        const input = oldRef.mock.lastCall?.[0];
+        expect(input).toHaveAttribute('value', 'a');
+        oldRef.mockClear();
+        cleanup.mockClear();
+
+        setRefs({ inputRef: newRef });
+        await flushMicrotasks();
+
+        expect(newRef).toHaveBeenLastCalledWith(input);
+        expect(cleanup).toHaveBeenCalledTimes(returnsCleanup ? 1 : 0);
+        expect(oldRef.mock.calls).toEqual(returnsCleanup ? [] : [[null]]);
+      },
+    );
+
+    it('cleans up inputRef bindings when selecting, clearing, and unmounting', async () => {
+      const bindings = new Set<{ input: HTMLInputElement }>();
+      const inputRef = (input: HTMLInputElement | null) => {
+        if (!input) {
+          return undefined;
+        }
+        const binding = { input };
+        bindings.add(binding);
+        return () => {
+          bindings.delete(binding);
+        };
+      };
+      const [value, setValue] = createSignal<string | null>('a');
+
+      const { unmount } = render(() => (
+        <>
+          <RadioGroup value={value()} onValueChange={setValue} inputRef={inputRef}>
+            <Radio.Root value="a" data-testid="radio-a" />
+            <Radio.Root value="b" data-testid="radio-b" />
+          </RadioGroup>
+          <button type="button" onClick={() => setValue(null)}>
+            Clear
+          </button>
+        </>
+      ));
+      await flushMicrotasks();
+
+      const inputA = screen.getByTestId('radio-a').nextElementSibling;
+      const inputB = screen.getByTestId('radio-b').nextElementSibling;
+      expect(Array.from(bindings, (binding) => binding.input)).toEqual([inputA]);
+
+      fireEvent.click(screen.getByTestId('radio-b'));
+      await flushMicrotasks();
+      expect(Array.from(bindings, (binding) => binding.input)).toEqual([inputB]);
+
+      fireEvent.click(screen.getByText('Clear'));
+      await flushMicrotasks();
+      expect(Array.from(bindings, (binding) => binding.input)).toEqual([inputA]);
+
+      unmount();
+      expect(bindings.size).toBe(0);
+    });
+
+    it('detaches inputRef when an initially disabled radio is enabled and then unmounted', async () => {
+      const groupInputRef: { current: HTMLInputElement | null } = { current: null };
+      const [disabled, setDisabled] = createSignal(true);
+      const [mounted, setMounted] = createSignal(true);
+
+      render(() => (
+        <RadioGroup inputRef={groupInputRef}>
+          <Show when={mounted()}>
+            <Radio.Root value="a" disabled={disabled()} />
+          </Show>
+        </RadioGroup>
+      ));
+      await flushMicrotasks();
+      expect(groupInputRef.current).toBe(null);
+
+      setDisabled(false);
+      await flushMicrotasks();
+      expect(groupInputRef.current).toHaveAttribute('value', 'a');
+
+      setMounted(false);
+      await flushMicrotasks();
+      expect(groupInputRef.current).toBe(null);
+    });
   });
 
   it('should automatically select radio upon navigation', async () => {
@@ -570,6 +747,52 @@ describe('<RadioGroup />', () => {
   });
 
   describe('should manage arrow key navigation', () => {
+    it.each([
+      { scenario: 'metaKey' },
+      { scenario: 'ctrlKey' },
+      { scenario: 'altKey' },
+      { scenario: 'single' },
+    ])('does not select on refocus after an ignored arrow ($scenario)', async ({ scenario }) => {
+      const user = userEvent.setup();
+      const onValueChange = vi.fn();
+
+      render(() => (
+        <>
+          <RadioGroup onValueChange={onValueChange}>
+            <Radio.Root value="a" aria-label="A" />
+            <Radio.Root value="b" aria-label="B" disabled={scenario === 'single'} />
+          </RadioGroup>
+          <button>Outside</button>
+        </>
+      ));
+      await flushMicrotasks();
+
+      const radio = screen.getByRole('radio', { name: 'A' });
+
+      radio.focus();
+      await flushMicrotasks();
+
+      fireEvent.keyDown(radio, {
+        key: 'ArrowDown',
+        ...(scenario === 'single' ? {} : { [scenario]: true }),
+      });
+      await flushMicrotasks();
+
+      expect(radio).toHaveFocus();
+      expect(radio).toHaveAttribute('aria-checked', 'false');
+
+      await user.tab();
+
+      expect(screen.getByRole('button', { name: 'Outside' })).toHaveFocus();
+
+      await user.tab({ shift: true });
+      await flushMicrotasks();
+
+      expect(radio).toHaveFocus();
+      expect(radio).toHaveAttribute('aria-checked', 'false');
+      expect(onValueChange).not.toHaveBeenCalled();
+    });
+
     it('ltr', async () => {
       render(() => (
         <DirectionProvider direction={'ltr' as TextDirection}>
@@ -746,6 +969,237 @@ describe('<RadioGroup />', () => {
   });
 
   describe('Field', () => {
+    describe('[data-focused] without a blur event', () => {
+      it('is removed when the focused group becomes disabled', async () => {
+        const [disabled, setDisabled] = createSignal(false);
+        render(() => (
+          <Field.Root data-testid="field">
+            <RadioGroup data-testid="first" disabled={disabled()}>
+              <Radio.Root value="a" data-testid="first-radio" />
+            </RadioGroup>
+          </Field.Root>
+        ));
+        await flushMicrotasks();
+
+        screen.getByTestId('first-radio').focus();
+        await flushMicrotasks();
+
+        expect(screen.getByTestId('field')).toHaveAttribute('data-focused', '');
+
+        setDisabled(true);
+        await flushMicrotasks();
+
+        expect(screen.getByTestId('field')).not.toHaveAttribute('data-focused');
+      });
+
+      it('is removed when the focused group unmounts', async () => {
+        const [mounted, setMounted] = createSignal(true);
+        render(() => (
+          <Field.Root data-testid="field">
+            <Show when={mounted()}>
+              <RadioGroup data-testid="first">
+                <Radio.Root value="a" data-testid="first-radio" />
+              </RadioGroup>
+            </Show>
+          </Field.Root>
+        ));
+        await flushMicrotasks();
+
+        screen.getByTestId('first-radio').focus();
+        await flushMicrotasks();
+
+        expect(screen.getByTestId('field')).toHaveAttribute('data-focused', '');
+
+        setMounted(false);
+        await flushMicrotasks();
+
+        expect(screen.getByTestId('field')).not.toHaveAttribute('data-focused');
+      });
+
+      it('is kept when a previously focused radio unmounts after focus moves to a sibling', async () => {
+        const [firstMounted, setFirstMounted] = createSignal(true);
+        render(() => (
+          <Field.Root data-testid="field">
+            <RadioGroup>
+              <Show when={firstMounted()}>
+                <Radio.Root value="a" data-testid="first-radio" />
+              </Show>
+              <Radio.Root value="b" data-testid="second-radio" />
+            </RadioGroup>
+          </Field.Root>
+        ));
+        await flushMicrotasks();
+
+        const first = screen.getByTestId('first-radio');
+        const second = screen.getByTestId('second-radio');
+
+        first.focus();
+        await flushMicrotasks();
+        second.focus();
+        await flushMicrotasks();
+
+        expect(second).toHaveFocus();
+        expect(screen.getByTestId('field')).toHaveAttribute('data-focused', '');
+
+        setFirstMounted(false);
+        await flushMicrotasks();
+
+        expect(second).toHaveFocus();
+        expect(screen.getByTestId('field')).toHaveAttribute('data-focused', '');
+      });
+
+      it('is removed when the focused radio unmounts but its group remains', async () => {
+        const [firstMounted, setFirstMounted] = createSignal(true);
+        render(() => (
+          <Field.Root data-testid="field">
+            <RadioGroup>
+              <Show when={firstMounted()}>
+                <Radio.Root value="a" data-testid="first-radio" />
+              </Show>
+              <Radio.Root value="b" />
+            </RadioGroup>
+          </Field.Root>
+        ));
+        await flushMicrotasks();
+
+        screen.getByTestId('first-radio').focus();
+        await flushMicrotasks();
+        expect(screen.getByTestId('field')).toHaveAttribute('data-focused', '');
+
+        setFirstMounted(false);
+        await flushMicrotasks();
+
+        expect(screen.getByTestId('field')).not.toHaveAttribute('data-focused');
+      });
+
+      it('is not acquired when focus lands on a disabled radio', async () => {
+        render(() => (
+          <Field.Root data-testid="field">
+            <RadioGroup>
+              <Radio.Root value="a" disabled data-testid="disabled-radio" />
+              <Radio.Root value="b" />
+            </RadioGroup>
+          </Field.Root>
+        ));
+        await flushMicrotasks();
+
+        screen.getByTestId('disabled-radio').focus();
+        await flushMicrotasks();
+
+        expect(screen.getByTestId('disabled-radio')).toHaveFocus();
+        expect(screen.getByTestId('field')).not.toHaveAttribute('data-focused');
+      });
+
+      it('is not reacquired when a radio disabled while focused is refocused', async () => {
+        const [firstDisabled, setFirstDisabled] = createSignal(false);
+        render(() => (
+          <Field.Root data-testid="field">
+            <RadioGroup>
+              <Radio.Root value="a" disabled={firstDisabled()} data-testid="first-radio" />
+              <Radio.Root value="b" />
+            </RadioGroup>
+          </Field.Root>
+        ));
+        await flushMicrotasks();
+
+        const first = screen.getByTestId('first-radio');
+
+        first.focus();
+        await flushMicrotasks();
+        expect(screen.getByTestId('field')).toHaveAttribute('data-focused', '');
+
+        setFirstDisabled(true);
+        await flushMicrotasks();
+        expect(screen.getByTestId('field')).not.toHaveAttribute('data-focused');
+
+        first.blur();
+        await flushMicrotasks();
+        first.focus();
+        await flushMicrotasks();
+
+        expect(first).toHaveFocus();
+        expect(screen.getByTestId('field')).not.toHaveAttribute('data-focused');
+      });
+
+      it('is reacquired when a radio that kept focus while disabled is re-enabled', async () => {
+        const [firstDisabled, setFirstDisabled] = createSignal(false);
+        render(() => (
+          <Field.Root data-testid="field">
+            <RadioGroup>
+              <Radio.Root value="a" disabled={firstDisabled()} data-testid="first-radio" />
+              <Radio.Root value="b" />
+            </RadioGroup>
+          </Field.Root>
+        ));
+        await flushMicrotasks();
+
+        const first = screen.getByTestId('first-radio');
+
+        first.focus();
+        await flushMicrotasks();
+
+        setFirstDisabled(true);
+        await flushMicrotasks();
+        expect(first).toHaveFocus();
+        expect(screen.getByTestId('field')).not.toHaveAttribute('data-focused');
+
+        setFirstDisabled(false);
+        await flushMicrotasks();
+        expect(screen.getByTestId('field')).toHaveAttribute('data-focused', '');
+      });
+
+      it('is not acquired when a radio inherits disabled from Field.Item', async () => {
+        render(() => (
+          <Field.Root data-testid="field">
+            <RadioGroup>
+              <Field.Item disabled>
+                <Radio.Root value="a" data-testid="disabled-radio" />
+              </Field.Item>
+              <Field.Item>
+                <Radio.Root value="b" />
+              </Field.Item>
+            </RadioGroup>
+          </Field.Root>
+        ));
+        await flushMicrotasks();
+
+        screen.getByTestId('disabled-radio').focus();
+        await flushMicrotasks();
+
+        expect(screen.getByTestId('field')).not.toHaveAttribute('data-focused');
+      });
+
+      it('is reacquired when an arrow key moves focus from a disabled radio to an enabled sibling', async () => {
+        const [firstDisabled, setFirstDisabled] = createSignal(false);
+        render(() => (
+          <Field.Root data-testid="field">
+            <RadioGroup>
+              <Radio.Root value="a" disabled={firstDisabled()} data-testid="first-radio" />
+              <Radio.Root value="b" data-testid="second-radio" />
+            </RadioGroup>
+          </Field.Root>
+        ));
+        await flushMicrotasks();
+
+        const first = screen.getByTestId('first-radio');
+        const second = screen.getByTestId('second-radio');
+
+        first.focus();
+        await flushMicrotasks();
+        expect(screen.getByTestId('field')).toHaveAttribute('data-focused', '');
+
+        setFirstDisabled(true);
+        await flushMicrotasks();
+        expect(screen.getByTestId('field')).not.toHaveAttribute('data-focused');
+
+        fireEvent.keyDown(first, { key: 'ArrowDown' });
+        await flushMicrotasks();
+
+        expect(second).toHaveFocus();
+        expect(screen.getByTestId('field')).toHaveAttribute('data-focused', '');
+      });
+    });
+
     it('passes the `name` prop to the radio input', async () => {
       render(() => (
         <Field.Root name="test" data-testid="field">

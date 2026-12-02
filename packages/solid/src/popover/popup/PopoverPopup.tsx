@@ -1,8 +1,9 @@
 import { omit, untrack } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { isHTMLElement } from '@floating-ui/utils/dom';
-import { InteractionType } from '../../base-utils/useEnhancedClickHandler';
-import { FloatingFocusManager, useHoverFloatingInteraction } from '../../floating-ui-react';
+import type { InteractionType } from '../../base-utils/useEnhancedClickHandler';
+import { FloatingFocusManager } from '../../utils/popups/focus/FloatingFocusManager';
+import { useHoverPopupInteraction } from '../../utils/popups/interactions/useHoverPopupInteraction';
 import { usePopoverRootContext } from '../root/PopoverRootContext';
 import { usePopoverPositionerContext } from '../positioner/PopoverPositionerContext';
 import type { Side, Align } from '../../internals/useAnchorPositioning';
@@ -16,7 +17,10 @@ import { COMPOSITE_KEYS } from '../../internals/composite/composite';
 import { useToolbarRootContext } from '../../toolbar/root/ToolbarRootContext';
 import { getDisabledMountTransitionStyles } from '../../internals/getDisabledMountTransitionStyles';
 import { ClosePartContext, useClosePartCount } from '../utils/closePart';
-import { FOCUSABLE_POPUP_PROPS, createDefaultInitialFocus } from '../../utils/legacy-popups';
+import {
+  FOCUSABLE_POPUP_PROPS,
+  createDefaultInitialFocus,
+} from '../../utils/popups/popupStoreUtils';
 import { mergeProps } from '../../merge-props';
 import { IsolateChildren } from '../../solid-utils/isolateChildren';
 import type { RefObject } from '../../solid-utils/refs';
@@ -37,6 +41,7 @@ export function PopoverPopup(componentProps: PopoverPopup.Props): JSX.Element {
     'ref',
     'initialFocus',
     'finalFocus',
+    'id',
   );
 
   const store = usePopoverRootContext();
@@ -56,8 +61,7 @@ export function PopoverPopup(componentProps: PopoverPopup.Props): JSX.Element {
   const mounted = store.useState('mounted');
   const openReason = store.useState('openChangeReason');
   const activeTriggerElement = store.useState('activeTriggerElement');
-  const floatingContext = store.state.floatingRootContext;
-  const floatingId = floatingContext.useState('floatingId');
+  const defaultPopupId = store.useState('defaultPopupId');
   const disabled = store.useState('disabled');
   const openOnHover = store.useState('openOnHover');
   const closeDelay = store.useState('closeDelay');
@@ -74,7 +78,7 @@ export function PopoverPopup(componentProps: PopoverPopup.Props): JSX.Element {
     },
   });
 
-  useHoverFloatingInteraction(floatingContext, {
+  useHoverPopupInteraction(store, {
     get enabled() {
       return openOnHover() && !disabled();
     },
@@ -117,7 +121,7 @@ export function PopoverPopup(componentProps: PopoverPopup.Props): JSX.Element {
       (merged) => mergeProps(merged, popupProps()),
       {
         get id() {
-          return floatingId();
+          return (componentProps.id as string | undefined) ?? defaultPopupId();
         },
         role: 'dialog' as const,
         ...FOCUSABLE_POPUP_PROPS,
@@ -146,13 +150,14 @@ export function PopoverPopup(componentProps: PopoverPopup.Props): JSX.Element {
   return (
     <IsolateChildren>
       <FloatingFocusManager
-        context={floatingContext}
+        store={store}
         openInteractionType={openMethod()}
         modal={focusManagerModal()}
         disabled={!mounted() || openReason() === REASONS.triggerHover}
         initialFocus={resolvedInitialFocus()}
         returnFocus={componentProps.finalFocus}
         restoreFocus="popup"
+        getInsideElements={() => [store.context.beforeTriggerFocusGuardRef.current]}
         previousFocusableElement={
           isHTMLElement(activeTriggerElement())
             ? (activeTriggerElement() as HTMLElement)

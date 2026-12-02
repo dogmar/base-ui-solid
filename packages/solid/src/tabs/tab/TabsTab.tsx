@@ -2,6 +2,7 @@ import { createEffect, omit } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { ownerDocument } from '../../base-utils/owner';
 import { useBaseUiId } from '../../internals/useBaseUiId';
+import { resolveRenderedId } from '../../internals/resolveRenderedId';
 import { useRenderElement } from '../../internals/useRenderElement';
 import type { BaseUIComponentProps, NativeButtonProps } from '../../internals/types';
 import { useButton } from '../../internals/use-button/useButton';
@@ -43,7 +44,11 @@ export function TabsTab(componentProps: TabsTab.Props): JSX.Element {
   const disabled = () => componentProps.disabled ?? false;
   const nativeButton = () => componentProps.nativeButton ?? true;
 
-  const id = useBaseUiId(() => componentProps.id as string | undefined);
+  const defaultId = useBaseUiId(() => componentProps.id as string | undefined);
+  // Only the `id` prop participates: the Solid `resolveRenderedId` can't introspect a `render`
+  // element ahead of render (PORTING.md rule 26), so `render` isn't read here.
+  const id = () =>
+    resolveRenderedId({ id: componentProps.id as string | undefined }, defaultId()) || undefined;
 
   const {
     compositeProps,

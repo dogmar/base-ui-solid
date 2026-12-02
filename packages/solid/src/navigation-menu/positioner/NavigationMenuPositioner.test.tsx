@@ -5,6 +5,22 @@ import { render, screen } from '@solidjs/testing-library';
 import { isJSDOM } from '#test-utils';
 import { NavigationMenu } from '..';
 
+const useAnchorPositioningSpy = vi.hoisted(() => vi.fn());
+
+vi.mock('../../internals/useAnchorPositioning', async () => {
+  const actual = await vi.importActual<typeof import('../../internals/useAnchorPositioning')>(
+    '../../internals/useAnchorPositioning',
+  );
+
+  return {
+    ...actual,
+    useAnchorPositioning: ((...args: Parameters<typeof actual.useAnchorPositioning>) => {
+      useAnchorPositioningSpy(...args);
+      return actual.useAnchorPositioning(...args);
+    }) satisfies typeof actual.useAnchorPositioning,
+  };
+});
+
 async function settle() {
   flush();
   await Promise.resolve();
@@ -16,6 +32,22 @@ async function settle() {
 describe.skipIf(!isJSDOM)('<NavigationMenu.Positioner />', () => {
   beforeEach(() => {
     (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = true;
+    useAnchorPositioningSpy.mockClear();
+  });
+
+  it('uses the layout viewport', async () => {
+    render(() => (
+      <NavigationMenu.Root value="test">
+        <NavigationMenu.Portal>
+          <NavigationMenu.Positioner />
+        </NavigationMenu.Portal>
+      </NavigationMenu.Root>
+    ));
+    await settle();
+
+    expect(useAnchorPositioningSpy.mock.lastCall?.[0].shift).toEqual({
+      rootBoundary: 'layoutViewport',
+    });
   });
 
   it('throws a descriptive error when rendered outside <NavigationMenu.Portal>', () => {

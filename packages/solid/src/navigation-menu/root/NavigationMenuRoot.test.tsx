@@ -176,6 +176,33 @@ describe.skipIf(!isJSDOM)('<NavigationMenu.Root />', () => {
       expect(screen.queryByTestId('popup-1')).toBe(null);
     });
 
+    it('returns focus to the trigger when closing with Escape from inside the popup', async () => {
+      render(() => (
+        <div>
+          <button data-testid="first" />
+          <TestNavigationMenu />
+          <button data-testid="last" />
+        </div>
+      ));
+      await settle();
+      const trigger = screen.getByTestId('trigger-1');
+
+      fireEvent.click(trigger);
+      await settle();
+      expect(screen.queryByTestId('popup-1')).not.toBe(null);
+
+      const link = screen.getByRole('link', { name: 'Link 1' });
+      link.focus();
+      await settle();
+      expect(link).toHaveFocus();
+
+      fireEvent.keyDown(link, { key: 'Escape' });
+      await tick(100);
+
+      expect(screen.queryByTestId('popup-1')).toBe(null);
+      expect(trigger).toHaveFocus();
+    });
+
     it('switches viewport content when activating another item', async () => {
       render(() => <TestNavigationMenu />);
       await settle();
@@ -200,6 +227,24 @@ describe.skipIf(!isJSDOM)('<NavigationMenu.Root />', () => {
   });
 
   describe('patient click threshold', () => {
+    it('stays open if hovered then clicked within the patient threshold', async () => {
+      render(() => <TestNavigationMenu />);
+      await settle();
+      const trigger = screen.getByTestId('trigger-1');
+
+      hoverTrigger(trigger);
+      await tick(OPEN_DELAY);
+
+      expect(screen.queryByTestId('popup-1')).not.toBe(null);
+      expect(trigger).toHaveAttribute('aria-expanded', 'true');
+
+      fireEvent.click(trigger);
+      await settle();
+
+      expect(screen.queryByTestId('popup-1')).not.toBe(null);
+      expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    });
+
     it('closes if hovered then clicked after the patient threshold', async () => {
       render(() => <TestNavigationMenu />);
       await settle();
@@ -429,26 +474,248 @@ describe.skipIf(!isJSDOM)('<NavigationMenu.Root />', () => {
   });
 
   describe('prop: actionsRef', () => {
-    it('exposes an unmount action and defers unmounting until it is called', async () => {
+    function preventUnmountOnClose(
+      value: unknown,
+      details: NavigationMenuRoot.ChangeEventDetails,
+    ) {
+      if (value == null) {
+        details.preventUnmountOnClose();
+      }
+    }
+
+    function closeCalls(onOpenChangeComplete: ReturnType<typeof vi.fn>) {
+      return onOpenChangeComplete.mock.calls.filter(([open]) => !open);
+    }
+
+    it('automatically unmounts with an actions ref and completes closing once', async () => {
       const actionsRef: { current: NavigationMenuRoot.Actions | null } = { current: null };
-      render(() => <TestNavigationMenu actionsRef={actionsRef} />);
+      const onOpenChangeComplete = vi.fn();
+      const [value, setValue] = createSignal<string | null>('item-1');
+
+      render(() => (
+        <TestNavigationMenu
+          value={value()}
+          actionsRef={actionsRef}
+          onOpenChangeComplete={onOpenChangeComplete}
+        />
+      ));
+      await settle();
+
+      expect(actionsRef.current?.unmount).toBeTypeOf('function');
+      expect(screen.queryByTestId('popup-root')).not.toBe(null);
+
+      setValue(null);
+      await tick(100);
+
+      expect(screen.queryByTestId('popup-root')).toBe(null);
+      expect(closeCalls(onOpenChangeComplete)).toHaveLength(1);
+
+      // Calling the action after the automatic unmount must not repeat the completion.
+      actionsRef.current?.unmount();
+      await settle();
+      expect(closeCalls(onOpenChangeComplete)).toHaveLength(1);
+    });
+
+    it('keeps the popup mounted until the unmount action completes closing', async () => {
+      const actionsRef: { current: NavigationMenuRoot.Actions | null } = { current: null };
+      const onOpenChangeComplete = vi.fn();
+      const [value, setValue] = createSignal<string | null>('item-1');
+
+      render(() => (
+        <TestNavigationMenu
+          value={value()}
+          actionsRef={actionsRef}
+          onOpenChangeComplete={onOpenChangeComplete}
+          onValueChange={preventUnmountOnClose}
+        />
+      ));
+      await settle();
+      expect(screen.queryByTestId('popup-root')).not.toBe(null);
+
+      // The controlled close never runs `onValueChange`, so it doesn't opt out on its own.
+      actionsRef.current?.close();
+      await tick(100);
+      expect(screen.queryByTestId('popup-root')).not.toBe(null);
+
+      setValue(null);
+      await tick(100);
+      expect(screen.queryByTestId('popup-root')).not.toBe(null);
+      expect(onOpenChangeComplete).not.toHaveBeenCalledWith(false);
+
+      actionsRef.current?.unmount();
+      await settle();
+
+      expect(screen.queryByTestId('popup-root')).toBe(null);
+      expect(closeCalls(onOpenChangeComplete)).toHaveLength(1);
+    });
+
+    it('closes through the `close` action so `onValueChange` can opt out', async () => {
+      const actionsRef: { current: NavigationMenuRoot.Actions | null } = { current: null };
+      const onValueChange = vi.fn();
+
+      render(() => (
+        <TestNavigationMenu
+          defaultValue="item-1"
+          actionsRef={actionsRef}
+          onValueChange={onValueChange}
+        />
+      ));
+      await settle();
+      expect(screen.getByTestId('trigger-1')).toHaveAttribute('aria-expanded', 'true');
+
+      actionsRef.current?.close();
+      await settle();
+
+      expect(onValueChange).toHaveBeenCalledTimes(1);
+      expect(onValueChange.mock.calls[0][0]).toBe(null);
+      expect(onValueChange.mock.calls[0][1].reason).toBe(REASONS.imperativeAction);
+      expect(screen.getByTestId('trigger-1')).toHaveAttribute('aria-expanded', 'false');
+    });
+
+    it('keeps the opt-out when the `close` action is called again while closed', async () => {
+      const actionsRef: { current: NavigationMenuRoot.Actions | null } = { current: null };
+      const onOpenChangeComplete = vi.fn();
+
+      render(() => (
+        <TestNavigationMenu
+          defaultValue="item-1"
+          actionsRef={actionsRef}
+          onOpenChangeComplete={onOpenChangeComplete}
+          onValueChange={preventUnmountOnClose}
+        />
+      ));
+      await settle();
+
+      actionsRef.current?.close();
+      await settle();
+      actionsRef.current?.close();
+      await tick(100);
+
+      expect(screen.queryByTestId('popup-root')).not.toBe(null);
+      expect(onOpenChangeComplete).not.toHaveBeenCalledWith(false);
+
+      actionsRef.current?.unmount();
+      await settle();
+      expect(screen.queryByTestId('popup-root')).toBe(null);
+      expect(closeCalls(onOpenChangeComplete)).toHaveLength(1);
+    });
+
+    it('keeps the opt-out when focus leaves the trigger during a manual exit', async () => {
+      const actionsRef: { current: NavigationMenuRoot.Actions | null } = { current: null };
+      const onOpenChangeComplete = vi.fn();
+
+      render(() => (
+        <div>
+          <TestNavigationMenu
+            defaultValue="item-1"
+            actionsRef={actionsRef}
+            onOpenChangeComplete={onOpenChangeComplete}
+            onValueChange={preventUnmountOnClose}
+          />
+          <button data-testid="outside">Outside</button>
+        </div>
+      ));
       await settle();
 
       const trigger = screen.getByTestId('trigger-1');
-
-      fireEvent.click(trigger);
+      trigger.focus();
       await settle();
-      expect(screen.queryByTestId('popup-1')).not.toBe(null);
-      expect(actionsRef.current).not.toBe(null);
-
-      fireEvent.keyDown(trigger, { key: 'Escape' });
-      await tick(100);
-
-      // With `actionsRef` provided, the popup stays mounted until `unmount` is called.
+      actionsRef.current?.close();
+      await settle();
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
       expect(screen.queryByTestId('popup-root')).not.toBe(null);
 
-      actionsRef.current?.unmount();
+      // The trigger's blur requests another close while the popup is still exiting.
+      const outside = screen.getByTestId('outside');
+      fireEvent.focusOut(trigger, { relatedTarget: outside });
+      outside.focus();
       await tick(100);
+
+      expect(screen.queryByTestId('popup-root')).not.toBe(null);
+      expect(onOpenChangeComplete).not.toHaveBeenCalledWith(false);
+
+      actionsRef.current?.unmount();
+      await settle();
+      expect(screen.queryByTestId('popup-root')).toBe(null);
+      expect(closeCalls(onOpenChangeComplete)).toHaveLength(1);
+    });
+
+    it('ignores `unmount` while the popup is open', async () => {
+      const actionsRef: { current: NavigationMenuRoot.Actions | null } = { current: null };
+      const onOpenChangeComplete = vi.fn();
+
+      render(() => (
+        <TestNavigationMenu
+          defaultValue="item-1"
+          actionsRef={actionsRef}
+          onOpenChangeComplete={onOpenChangeComplete}
+        />
+      ));
+      await settle();
+      const popup = screen.getByTestId('popup-root');
+
+      actionsRef.current?.unmount();
+      await settle();
+
+      expect(screen.getByTestId('popup-root')).toBe(popup);
+      expect(onOpenChangeComplete).not.toHaveBeenCalledWith(false);
+      expect(screen.getByTestId('trigger-1')).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    it('still unmounts on a later close after `unmount` was called while open', async () => {
+      const actionsRef: { current: NavigationMenuRoot.Actions | null } = { current: null };
+      const onOpenChangeComplete = vi.fn();
+      const [value, setValue] = createSignal<string | null>('item-1');
+
+      render(() => (
+        <TestNavigationMenu
+          value={value()}
+          actionsRef={actionsRef}
+          onOpenChangeComplete={onOpenChangeComplete}
+        />
+      ));
+      await settle();
+
+      // A stale exit-animation callback can call `unmount()` after a quick reopen.
+      actionsRef.current?.unmount();
+      await settle();
+      expect(screen.queryByTestId('popup-root')).not.toBe(null);
+
+      setValue(null);
+      await tick(100);
+
+      expect(screen.queryByTestId('popup-root')).toBe(null);
+      expect(onOpenChangeComplete).toHaveBeenLastCalledWith(false);
+    });
+
+    it('unmounts immediately when called while the popup is closing', async () => {
+      (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = false;
+      const actionsRef: { current: NavigationMenuRoot.Actions | null } = { current: null };
+      const [value, setValue] = createSignal<string | null>('item-1');
+
+      render(() => (
+        <TestNavigationMenu
+          value={value()}
+          actionsRef={actionsRef}
+          onValueChange={preventUnmountOnClose}
+        />
+      ));
+      await settle();
+
+      const popupRoot = screen.getByTestId('popup-root');
+      // A closing animation that never finishes on its own.
+      Object.defineProperty(popupRoot, 'getAnimations', {
+        value: () => [{ finished: new Promise(() => {}), playState: 'running' }],
+        configurable: true,
+      });
+
+      setValue(null);
+      await tick(100);
+
+      expect(popupRoot).toHaveAttribute('data-ending-style');
+
+      actionsRef.current?.unmount();
+      await settle();
 
       expect(screen.queryByTestId('popup-root')).toBe(null);
     });

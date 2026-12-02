@@ -55,6 +55,57 @@ export function getDisplacement(direction: SwipeDirection, deltaX: number, delta
   }
 }
 
+export function applyDirectionalDamping(
+  deltaX: number,
+  deltaY: number,
+  directions: readonly SwipeDirection[],
+) {
+  const dampAxis = (delta: number, negative: SwipeDirection, positive: SwipeDirection) =>
+    (delta < 0 && !directions.includes(negative)) || (delta > 0 && !directions.includes(positive))
+      ? Math.sign(delta) * Math.abs(delta) ** 0.5
+      : delta;
+
+  return {
+    x: dampAxis(deltaX, 'left', 'right'),
+    y: dampAxis(deltaY, 'up', 'down'),
+  };
+}
+
+export function updateSwipeCancelBaseline(
+  baseline: { x: number; y: number },
+  position: { x: number; y: number },
+  movement: { x: number; y: number },
+) {
+  const clampAxis = (pos: number, base: number, move: number) =>
+    (move < 0 && pos > base) || (move > 0 && pos < base) ? pos : base;
+
+  return {
+    x: clampAxis(position.x, baseline.x, movement.x),
+    y: clampAxis(position.y, baseline.y, movement.y),
+  };
+}
+
+export function shouldCancelReverseSwipe(
+  directions: readonly SwipeDirection[],
+  maxDisplacement: number,
+  currentDisplacement: number,
+) {
+  return (
+    !(directions.includes('left') && directions.includes('right')) &&
+    !(directions.includes('up') && directions.includes('down')) &&
+    maxDisplacement - currentDisplacement >= REVERSE_CANCEL_THRESHOLD
+  );
+}
+
+export function getDismissDirection(
+  directions: readonly SwipeDirection[],
+  deltaX: number,
+  deltaY: number,
+  threshold: number,
+): SwipeDirection | undefined {
+  return directions.find((direction) => getDisplacement(direction, deltaX, deltaY) > threshold);
+}
+
 function getValidTimeStamp(timeStamp: number): number | null {
   return Number.isFinite(timeStamp) && timeStamp > 0 ? timeStamp : null;
 }

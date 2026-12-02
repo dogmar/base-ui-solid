@@ -106,6 +106,10 @@ export function RadioGroup<Value>(componentProps: RadioGroup.Props<Value>): JSX.
   // even when the forwarded input itself is unchanged.
   let lastAppliedInputRef = untrack(() => componentProps.inputRef);
 
+  // Detaches whatever the last forwarding attached, mirroring `useMergedRefs`: a callback ref's
+  // returned cleanup runs instead of a `null` call.
+  let inputRefCleanup: (() => void) | null = null;
+
   function setInputRef(hiddenInput: HTMLInputElement | null) {
     const inputRefProp = untrack(() => componentProps.inputRef);
     if (groupInputRef.current === hiddenInput && lastAppliedInputRef === inputRefProp) {
@@ -114,7 +118,25 @@ export function RadioGroup<Value>(componentProps: RadioGroup.Props<Value>): JSX.
 
     lastAppliedInputRef = inputRefProp;
     groupInputRef.current = hiddenInput;
-    applyRef(inputRefProp, hiddenInput);
+
+    if (inputRefCleanup) {
+      const cleanup = inputRefCleanup;
+      inputRefCleanup = null;
+      cleanup();
+    }
+
+    if (hiddenInput == null || inputRefProp == null) {
+      return;
+    }
+
+    const result: unknown =
+      typeof inputRefProp === 'function'
+        ? (inputRefProp as (instance: HTMLInputElement) => unknown)(hiddenInput)
+        : applyRef(inputRefProp, hiddenInput);
+    inputRefCleanup =
+      typeof result === 'function'
+        ? (result as () => void)
+        : () => applyRef(inputRefProp, null);
   }
 
   createRenderEffect(

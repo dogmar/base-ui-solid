@@ -9,8 +9,8 @@ import type { TransitionStatus } from '../../internals/useTransitionStatus';
 import { useOpenChangeComplete } from '../../internals/useOpenChangeComplete';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { getDisabledMountTransitionStyles } from '../../internals/getDisabledMountTransitionStyles';
-import { useHoverFloatingInteraction } from '../../floating-ui-react';
-import { FOCUSABLE_POPUP_PROPS } from '../../utils/legacy-popups';
+import { useHoverPopupInteraction } from '../../utils/popups/interactions/useHoverPopupInteraction';
+import { FOCUSABLE_POPUP_PROPS } from '../../utils/popups/popupStoreUtils';
 import { mergeProps } from '../../merge-props';
 import { IsolateChildren } from '../../solid-utils/isolateChildren';
 
@@ -31,7 +31,6 @@ export function PreviewCardPopup(componentProps: PreviewCardPopup.Props): JSX.El
   const transitionStatus = store.useState('transitionStatus');
   const popupProps = store.useState('popupProps');
   const closeDelay = store.useState('closeDelay');
-  const floatingContext = store.state.floatingRootContext;
 
   useOpenChangeComplete({
     get open() {
@@ -45,7 +44,7 @@ export function PreviewCardPopup(componentProps: PreviewCardPopup.Props): JSX.El
     },
   });
 
-  useHoverFloatingInteraction(floatingContext, {
+  useHoverPopupInteraction(store, {
     get closeDelay() {
       return closeDelay();
     },

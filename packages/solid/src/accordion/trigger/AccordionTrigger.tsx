@@ -49,11 +49,11 @@ export function AccordionTrigger(componentProps: AccordionTrigger.Props): JSX.El
   });
 
   const { defaultTriggerId, state, setTriggerId } = useAccordionItemContext();
+  // The Solid `resolveRenderedId` ignores `render` (its element can't be introspected ahead of
+  // render, PORTING.md rule 26), so the prop isn't read here: a `render` getter would create a
+  // fresh element on every access.
   const id = () =>
-    resolveRenderedId(
-      { id: componentProps.id || undefined, render: componentProps.render },
-      defaultTriggerId(),
-    ) || undefined;
+    resolveRenderedId({ id: componentProps.id || undefined }, defaultTriggerId()) || undefined;
   // `null` tells the panel that the rendered element has no id.
   const registeredId = () => {
     const resolved = id();

@@ -1,10 +1,10 @@
 import { createMemo, createSignal, omit } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import { formatNumber } from '../../base-utils/formatNumber';
 import { clamp } from '../../base-utils/clamp';
 import { visuallyHidden } from '../../solid-utils/visuallyHidden';
 import { MeterRootContext } from './MeterRootContext';
-import { BaseUIComponentProps, HTMLProps } from '../../internals/types';
+import type { BaseUIComponentProps, HTMLProps } from '../../internals/types';
+import { formatRangeValue } from '../../utils/formatRangeValue';
 import { valueToPercent } from '../../utils/valueToPercent';
 import { useRenderElement } from '../../internals/useRenderElement';
 
@@ -48,15 +48,20 @@ export function MeterRoot(componentProps: MeterRoot.Props): JSX.Element {
     // Format the clamped value so visible and accessible text stay in sync with `aria-valuenow`
     // and the indicator fill. The raw value remains available as the second `getAriaValueText`
     // argument.
-    const formattedValue = componentProps.format
-      ? formatNumber(clampedValue, componentProps.locale, componentProps.format)
-      : formatNumber(percentageValue / 100, componentProps.locale, { style: 'percent' });
+    const formattedValue = formatRangeValue(
+      clampedValue,
+      percentageValue,
+      componentProps.locale,
+      componentProps.format,
+    );
 
     return { percentageValue, clampedValue, formattedValue };
   });
 
   const contextValue: MeterRootContext = {
-    formattedValue: () => derived().formattedValue,
+    clampedValue: () => derived().clampedValue,
+    format: () => componentProps.format,
+    locale: () => componentProps.locale,
     percentageValue: () => derived().percentageValue,
     setLabelId,
     value: () => componentProps.value,

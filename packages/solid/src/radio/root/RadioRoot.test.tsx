@@ -4,6 +4,7 @@ import { fireEvent, render, screen } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
 import { Radio } from '../../radio';
 import { RadioGroup } from '../../radio-group';
+import { Field } from '../../field';
 
 async function flushMicrotasks() {
   flush();
@@ -202,6 +203,35 @@ describe('<Radio.Root />', () => {
       const input = screen.getByTestId('radio').nextElementSibling as HTMLInputElement;
       expect(input).toHaveAttribute('disabled');
     });
+
+    it('does not acquire the field focused state when focused programmatically', async () => {
+      render(() => (
+        <Field.Root data-testid="field">
+          <Radio.Root value="a" disabled data-testid="radio" />
+        </Field.Root>
+      ));
+      await flushMicrotasks();
+
+      const radio = screen.getByTestId('radio');
+      radio.focus();
+      await flushMicrotasks();
+
+      expect(radio).toHaveFocus();
+      expect(screen.getByTestId('field')).not.toHaveAttribute('data-focused');
+    });
+
+    it('keeps the tab stop on a checked radio that is disabled', async () => {
+      render(() => (
+        <RadioGroup defaultValue="a">
+          <Radio.Root value="a" disabled data-testid="a" />
+          <Radio.Root value="b" data-testid="b" />
+        </RadioGroup>
+      ));
+      await flushMicrotasks();
+
+      expect(screen.getByTestId('a')).toHaveAttribute('tabindex', '0');
+      expect(screen.getByTestId('b')).toHaveAttribute('tabindex', '-1');
+    });
   });
 
   describe('prop: required', () => {
@@ -237,6 +267,57 @@ describe('<Radio.Root />', () => {
       await flushMicrotasks();
 
       expect(radio).toHaveAttribute('aria-checked', 'false');
+    });
+
+    it('acquires the field focused state on focus', async () => {
+      render(() => (
+        <Field.Root data-testid="field">
+          <Radio.Root value="a" readOnly data-testid="radio" />
+        </Field.Root>
+      ));
+      await flushMicrotasks();
+
+      screen.getByTestId('radio').focus();
+      await flushMicrotasks();
+
+      expect(screen.getByTestId('field')).toHaveAttribute('data-focused', '');
+    });
+  });
+
+  it('prefers `aria-label` over an associated label', async () => {
+    render(() => (
+      <RadioGroup>
+        <label>
+          <Radio.Root value="a" aria-label="Apple" />
+          Apple
+        </label>
+      </RadioGroup>
+    ));
+    await flushMicrotasks();
+
+    const radio = screen.getByRole('radio');
+    expect(radio).not.toHaveAttribute('aria-labelledby');
+    expect(radio).toHaveAccessibleName('Apple');
+  });
+
+  describe('hidden input', () => {
+    it('grows to a 1px box when reported invalid', async () => {
+      const { container } = render(() => (
+        <RadioGroup required>
+          <Radio.Root value="a" />
+        </RadioGroup>
+      ));
+      await flushMicrotasks();
+
+      const input = container.querySelector<HTMLInputElement>('input[aria-hidden]')!;
+      // Unnamed radios are never missing a value, so fail the way Field validation does.
+      input.setCustomValidity('Invalid');
+      expect(input.style.width).not.toBe('1px');
+
+      input.reportValidity();
+
+      expect(input.style.width).toBe('1px');
+      expect(input.style.height).toBe('1px');
     });
   });
 });

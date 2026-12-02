@@ -1,8 +1,6 @@
 import type { JSX } from '@solidjs/web';
-import {
-  DirectionContext,
-  type TextDirection,
-} from '../internals/direction-context/DirectionContext';
+import { DirectionContext } from '../internals/direction-context/DirectionContext';
+import type { TextDirection } from '../internals/direction-context/DirectionContext';
 
 /**
  * Enables RTL behavior for Base UI components.

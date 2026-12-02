@@ -105,7 +105,7 @@ export function FilterDropdownInput(componentProps: FilterDropdownInputHostProps
 
   return useRenderElement('input', componentProps, {
     state,
-    ref: [context.focusOwnerRef as any],
+    ref: [context.focusOwnerRef],
     props: [
       () => (componentProps.navigationProps ?? EMPTY_OBJECT) as HTMLProps,
       {
@@ -203,7 +203,7 @@ export function FilterDropdownInput(componentProps: FilterDropdownInputHostProps
         // out of any surrounding form, so it's never submitted and Enter never submits that form.
         form: NO_FORM_ID,
       },
-    ] as any,
+    ],
   });
 }
 

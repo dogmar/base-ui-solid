@@ -1,7 +1,8 @@
-import { omit } from 'solid-js';
+import { createMemo, omit } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
+import { formatRangeValue } from '../../utils/formatRangeValue';
 import { useProgressRootContext } from '../root/ProgressRootContext';
 import type { ProgressRootState } from '../root/ProgressRoot';
 import { progressStateAttributesMapping } from '../root/stateAttributesMapping';
@@ -23,12 +24,22 @@ export function ProgressValue(componentProps: ProgressValue.Props): JSX.Element 
   );
 
   const context = useProgressRootContext();
+  // Upstream resolves the format locale here (`useFormatLocale`) for SSR hydration; the Solid
+  // port has no hydration pass, so the locale prop is used as-is.
+  const formattedValue = createMemo(() =>
+    formatRangeValue(
+      context.clampedValue(),
+      context.percentageValue(),
+      context.locale(),
+      context.format(),
+    ),
+  );
 
   // Follow `status` rather than re-deriving it: a non-finite `value` is also indeterminate, and
   // has no formatted text to show.
   const indeterminate = () => context.state.status === 'indeterminate';
-  const formattedValueArg = () => (indeterminate() ? 'indeterminate' : context.formattedValue());
-  const formattedValueDisplay = () => (indeterminate() ? null : context.formattedValue());
+  const formattedValueArg = () => (indeterminate() ? 'indeterminate' : formattedValue());
+  const formattedValueDisplay = () => (indeterminate() ? null : formattedValue());
 
   return useRenderElement('span', componentProps, {
     state: context.state,

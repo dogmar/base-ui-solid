@@ -1,7 +1,7 @@
 import { omit, Show } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import { FloatingPortal } from '../../floating-ui-react';
-import { type BaseUIComponentProps } from '../../internals/types';
+import { FloatingPortal } from '../../utils/popups/portal/FloatingPortal';
+import type { BaseUIComponentProps } from '../../internals/types';
 import { usePopoverRootContext } from '../root/PopoverRootContext';
 import { PopoverPortalContext } from './PopoverPortalContext';
 import type { RefObject } from '../../solid-utils/refs';
