@@ -291,9 +291,21 @@ describe('<Menu.Root /> without a trigger', () => {
       await user.keyboard('{Escape}');
       await flushMicrotasks();
       await waitFor(() => expect(screen.queryByRole('menuitem', { name: 'Nested' })).toBeNull());
+      // eslint-disable-next-line no-console
+      console.log('[debug before escape2]', {
+        anchor: (menuStore!.select('anchorElement') as HTMLElement | null)?.textContent,
+        activeTriggerId: menuStore!.state.activeTriggerId,
+        activeTriggerEl: (menuStore!.state.activeTriggerElement as HTMLElement | null)?.textContent,
+        openedWithoutTrigger: menuStore!.state.openedWithoutTrigger,
+        active: (document.activeElement as HTMLElement | null)?.textContent,
+      });
       await user.keyboard('{Escape}');
       await flushMicrotasks();
       await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+      // eslint-disable-next-line no-console
+      console.log('[debug after escape2]', {
+        active: (document.activeElement as HTMLElement | null)?.tagName,
+      });
       await waitFor(() => expect(trigger).toHaveFocus());
     },
   );
