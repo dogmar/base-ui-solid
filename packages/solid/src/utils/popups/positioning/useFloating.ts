@@ -194,7 +194,7 @@ function usePosition(
   const floatingRef = createRef<HTMLElement>();
 
   let isMounted = true;
-  onCleanup(() => {
+  void onCleanup(() => {
     isMounted = false;
   });
 

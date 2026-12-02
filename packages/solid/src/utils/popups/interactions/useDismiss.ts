@@ -325,7 +325,7 @@ export function useDismiss(
     }
   }
   events.on('openChange', handleOpenChange);
-  onCleanup(() => {
+  void onCleanup(() => {
     events.off('openChange', handleOpenChange);
   });
 

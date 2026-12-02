@@ -70,7 +70,7 @@ export function useClick(store: PopupInteractionStore, props: UseClickProps = {}
   let pointerType: 'mouse' | 'pen' | 'touch' | 'virtual' | undefined;
   const frame = AnimationFrame.create();
   const touchOpenTimeout = Timeout.create();
-  onCleanup(() => {
+  void onCleanup(() => {
     frame.cancel();
     touchOpenTimeout.clear();
   });

@@ -1034,7 +1034,7 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): JSX.Elem
       focusManagerStateSynced = true;
     },
   );
-  onCleanup(() => {
+  void onCleanup(() => {
     if (focusManagerStateSynced) {
       portalContext?.setFocusManagerState(null);
       focusManagerStateSynced = false;

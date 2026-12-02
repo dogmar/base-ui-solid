@@ -234,7 +234,7 @@ export function useClientPoint(
   );
 
   // Clear virtual cursor references when the hook unmounts. Enabled flips are handled above.
-  onCleanup(() => {
+  void onCleanup(() => {
     store.set('anchorOverride', null);
   });
 

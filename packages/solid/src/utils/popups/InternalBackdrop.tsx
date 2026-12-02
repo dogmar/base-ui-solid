@@ -20,7 +20,7 @@ export function InternalBackdrop(props: InternalBackdrop.Props): JSX.Element {
   const setRef = (el: HTMLDivElement | null) => {
     applyRef(props.ref, el);
   };
-  onCleanup(() => setRef(null));
+  void onCleanup(() => setRef(null));
 
   return (
     <div

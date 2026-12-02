@@ -233,6 +233,11 @@ If a port needs another pure module from `packages/utils/src`, vendor it into
 34. Debugging an un-interruptible vitest hang: it's a synchronous reactive
     loop. Monkeypatch `document.createElement` with a counter+throw in a
     scratch test to find the churning effect's stack.
+35. A cached JSX element (e.g. a portal node resolved once and moved between
+    containers) runs its `ref` only on first realization. Never write `null`
+    into a signal that only that ref can restore (React can, because remounting
+    re-runs the ref): on a container change, keep the stale element signal and
+    let the same element be re-inserted. See `useFloatingPortalNode`.
 
 ## Exemplars
 

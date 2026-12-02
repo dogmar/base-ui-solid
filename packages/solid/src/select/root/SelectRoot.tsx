@@ -89,7 +89,7 @@ export function SelectRoot<Value, Multiple extends boolean | undefined = false>(
   const [value, setValueUnwrapped] = useControlled<any>({
     controlled: () => props.value,
     default: untrack(() =>
-      multiple() ? (props.defaultValue ?? null ?? EMPTY_ARRAY) : (props.defaultValue ?? null),
+      multiple() ? (props.defaultValue ?? EMPTY_ARRAY) : (props.defaultValue ?? null),
     ),
     name: 'Select',
     state: 'value',
