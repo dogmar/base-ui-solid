@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Portal unmount after a caught error</title>
+  </head>
+  <body>
+    <p>
+      A component inside <code>&lt;Portal&gt;</code> throws, and an
+      <code>&lt;Errored&gt;</code>
+      boundary outside the portal catches it. Then the tree is disposed.
+    </p>
+    <div id="app"></div>
+    <pre id="result"></pre>
+    <script type="module" src="/src/index.tsx"></script>
+  </body>
+</html>
