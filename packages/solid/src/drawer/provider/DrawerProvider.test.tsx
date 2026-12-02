@@ -1,8 +1,30 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { flush } from 'solid-js';
+import type { JSX } from '@solidjs/web';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
 import { isJSDOM } from '#test-utils';
 import { Drawer } from '..';
+import { useDrawerProviderContext } from './DrawerProviderContext';
+
+// Test files don't load Node types.
+interface NodeProcess {
+  getBuiltinModule(id: 'node:v8'): { setFlagsFromString: (flags: string) => void };
+  getBuiltinModule(id: 'node:vm'): { runInNewContext: (code: string) => () => void };
+}
+
+async function collectGarbage() {
+  const nodeProcess = process as unknown as NodeProcess;
+  nodeProcess.getBuiltinModule('node:v8').setFlagsFromString('--expose-gc');
+  const gc = nodeProcess.getBuiltinModule('node:vm').runInNewContext('gc');
+
+  for (let i = 0; i < 3; i += 1) {
+    // eslint-disable-next-line no-await-in-loop
+    await new Promise((resolve) => {
+      setTimeout(resolve);
+    });
+    gc();
+  }
+}
 
 async function settle() {
   flush();
@@ -64,5 +86,44 @@ describe.skipIf(!isJSDOM)('<Drawer.Provider />', () => {
     await settle();
 
     expect(indent).toHaveAttribute('data-inactive');
+  });
+
+  // Forcing GC needs V8 access through Node, so this only runs in jsdom.
+  it.skipIf(!isJSDOM)('releases closed drawers once they are removed', async () => {
+    const drawerRefs: WeakRef<object>[] = [];
+
+    function RegisterClosedDrawers(): JSX.Element {
+      const context = useDrawerProviderContext()!;
+      return (
+        <button
+          type="button"
+          onClick={() => {
+            for (let i = 0; i < 10; i += 1) {
+              const drawer = {};
+              drawerRefs.push(new WeakRef(drawer));
+              context.setDrawerOpen(drawer, false);
+              context.removeDrawer(drawer);
+            }
+          }}
+        >
+          Register closed drawers
+        </button>
+      );
+    }
+
+    render(() => (
+      <Drawer.Provider>
+        <RegisterClosedDrawers />
+      </Drawer.Provider>
+    ));
+    await settle();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Register closed drawers' }));
+    await settle();
+    expect(drawerRefs).toHaveLength(10);
+
+    await collectGarbage();
+
+    expect(drawerRefs.filter((ref) => ref.deref() !== undefined)).toHaveLength(0);
   });
 });
