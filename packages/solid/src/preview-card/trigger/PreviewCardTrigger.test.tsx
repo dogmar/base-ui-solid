@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flush } from 'solid-js';
-import { fireEvent, render, screen } from '@solidjs/testing-library';
+import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
+import userEvent from '@testing-library/user-event';
 import { isJSDOM } from '#test-utils';
 import { PreviewCard } from '..';
 
@@ -81,3 +82,55 @@ describe.skipIf(!isJSDOM)('<PreviewCard.Trigger />', () => {
     expect(screen.getByTestId('trigger')).toHaveAttribute('data-popup-open');
   });
 });
+
+describe.skipIf(!isJSDOM)('<PreviewCard.Trigger /> with real timers', () => {
+  beforeEach(() => {
+    (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = true;
+  });
+
+  it('stays closed when focus returns to the trigger after leaving the window, once the card has unmounted', async () => {
+    const user = userEvent.setup();
+    render(() => (
+      <PreviewCard.Root>
+        <PreviewCard.Trigger href="#" delay={0}>
+          Trigger
+        </PreviewCard.Trigger>
+        <PreviewCard.Portal>
+          <PreviewCard.Positioner>
+            <PreviewCard.Popup data-testid="popup">Content</PreviewCard.Popup>
+          </PreviewCard.Positioner>
+        </PreviewCard.Portal>
+      </PreviewCard.Root>
+    ));
+    await settle();
+    const trigger = screen.getByRole('link', { name: 'Trigger' });
+
+    await user.keyboard('[Tab]');
+    expect(trigger).toHaveFocus();
+    await waitFor(() => {
+      expect(screen.queryByTestId('popup')).not.toBe(null);
+    });
+
+    await user.keyboard('[Escape]');
+    await waitFor(() => {
+      expect(screen.queryByTestId('popup')).toBe(null);
+    });
+
+    // Leaving the window blurs the trigger, then the window, while the trigger stays the active
+    // element; coming back focuses the window, then the trigger. The focus hook listens with
+    // `focusin`/`focusout` semantics (PORTING.md rule 10a).
+    fireEvent.blur(trigger);
+    fireEvent.focusOut(trigger);
+    fireEvent.blur(window);
+    fireEvent.focus(window);
+    fireEvent.focus(trigger);
+    fireEvent.focusIn(trigger);
+    await new Promise((resolve) => {
+      setTimeout(resolve, 50);
+    });
+    await settle();
+
+    expect(screen.queryByTestId('popup')).toBe(null);
+  });
+});
+

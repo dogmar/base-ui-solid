@@ -1,4 +1,4 @@
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
 import { flush } from 'solid-js';
 import { render, screen, fireEvent } from '@solidjs/testing-library';
 import { NumberField } from '../index';
@@ -101,6 +101,71 @@ describe('<NumberField.ScrubArea />', () => {
       flush();
 
       expect(root).not.toHaveAttribute('data-scrubbing');
+    });
+  });
+  it('keeps a selection the consumer sets in onFocus when a mouse press focuses the input', async () => {
+    render(() => (
+      <NumberField.Root defaultValue={100}>
+        <NumberField.Input
+          onFocus={(event) => (event.currentTarget as HTMLInputElement).select()}
+        />
+        <NumberField.ScrubArea data-testid="scrub-area" />
+      </NumberField.Root>
+    ));
+
+    const input = screen.getByRole<HTMLInputElement>('textbox');
+
+    screen
+      .getByTestId('scrub-area')
+      .dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'mouse' }));
+    flush();
+    await Promise.resolve();
+    flush();
+
+    expect(input).toHaveFocus();
+    expect(input.selectionStart).toBe(0);
+    expect(input.selectionEnd).toBe(input.value.length);
+  });
+
+  describe('click without scrubbing', () => {
+    async function pressAndRelease(scrubArea: HTMLElement, nativeClick: boolean) {
+      scrubArea.dispatchEvent(
+        new PointerEvent('pointerdown', { bubbles: true, pointerType: 'mouse' }),
+      );
+      flush();
+      await Promise.resolve();
+      flush();
+
+      window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerType: 'mouse' }));
+      if (nativeClick) {
+        // The native click arrives after pointerup in the same task.
+        fireEvent.click(scrubArea);
+      }
+      // The synthesized click is deferred by one task (20ms in Firefox).
+      await new Promise((resolve) => {
+        setTimeout(resolve, 50);
+      });
+      flush();
+    }
+
+    it.each([
+      { name: 'the native click arrives', nativeClick: true },
+      { name: 'no native click arrives', nativeClick: false },
+    ])('fires onClick once when $name', async ({ nativeClick }) => {
+      const handleClick = vi.fn();
+
+      render(() => (
+        <NumberField.Root defaultValue={0}>
+          <NumberField.ScrubArea data-testid="scrub-area" onClick={handleClick}>
+            <NumberField.ScrubAreaCursor />
+          </NumberField.ScrubArea>
+          <NumberField.Input />
+        </NumberField.Root>
+      ));
+
+      await pressAndRelease(screen.getByTestId('scrub-area'), nativeClick);
+
+      expect(handleClick).toHaveBeenCalledTimes(1);
     });
   });
 });

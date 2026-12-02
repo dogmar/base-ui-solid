@@ -17,7 +17,7 @@ export function MenuFilterGroup(props: MenuGroupProps): JSX.Element {
 
   return (
     <FilterDropdownGroupContext value={context}>
-      <MenuGroupPlain {...props} hidden={hidden() || props.hidden || undefined} />
+      <MenuGroupPlain {...props} hidden={props.hidden} />
     </FilterDropdownGroupContext>
   );
 }
