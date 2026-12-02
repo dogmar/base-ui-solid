@@ -4,6 +4,10 @@ import {
   CheckboxSharedField,
   CheckboxFieldItem,
   CheckboxFieldGroup,
+  FocusedFieldControl,
+  FieldMissingLabel,
+  FieldSwapControl,
+  FieldRemoveLabel,
   CompositeListItems,
   SelectAriaInput,
   ComboboxAriaInput,
@@ -43,6 +47,10 @@ export function renderFixtures() {
   }
   return {
     ...checkboxFixtures,
+    FocusedFieldControl: renderToString(() => createComponent(FocusedFieldControl, {})),
+    FieldRemoveLabel: renderToString(() => createComponent(FieldRemoveLabel, {})),
+    FieldSwapControl: renderToString(() => createComponent(FieldSwapControl, {})),
+    FieldMissingLabel: renderToString(() => createComponent(FieldMissingLabel, {})),
     CompositeListItems: renderToString(() => createComponent(CompositeListItems, {})),
     ComboboxLabel: renderToString(() => createComponent(ComboboxLabel, {})),
     ComboboxAriaTrigger: renderToString(() => createComponent(ComboboxAriaTrigger, {})),

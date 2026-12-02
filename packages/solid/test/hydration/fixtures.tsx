@@ -361,3 +361,74 @@ export function CompositeListItems(props: {
     </CompositeList>
   );
 }
+
+export function FieldMissingLabel() {
+  return (
+    <Field.Root>
+      <Select.Root>
+        <Select.Trigger data-testid="trigger">
+          <Select.Value placeholder="Pick one" />
+        </Select.Trigger>
+      </Select.Root>
+    </Field.Root>
+  );
+}
+
+export function FieldSwapControl() {
+  const [showSelect, setShowSelect] = createSignal(false, { ownedWrite: true });
+
+  return (
+    <>
+      <Field.Root>
+        <Field.Label nativeLabel={false} render="div" data-testid="label">
+          Label
+        </Field.Label>
+        {showSelect() ? (
+          <Select.Root>
+            <Select.Trigger data-testid="trigger">
+              <Select.Value placeholder="Pick one" />
+            </Select.Trigger>
+          </Select.Root>
+        ) : (
+          <Checkbox.Root data-testid="checkbox" />
+        )}
+      </Field.Root>
+      <button type="button" onClick={() => setShowSelect((prev) => !prev)}>
+        Toggle
+      </button>
+    </>
+  );
+}
+
+export function FieldRemoveLabel() {
+  const [showLabel, setShowLabel] = createSignal(true, { ownedWrite: true });
+
+  return (
+    <>
+      <Field.Root>
+        {showLabel() ? (
+          <Field.Label nativeLabel={false} render="div" data-testid="label">
+            Label
+          </Field.Label>
+        ) : null}
+        <Select.Root>
+          <Select.Trigger data-testid="trigger">
+            <Select.Value placeholder="Pick one" />
+          </Select.Trigger>
+        </Select.Root>
+      </Field.Root>
+      <button type="button" onClick={() => setShowLabel(false)}>
+        Remove Label
+      </button>
+    </>
+  );
+}
+
+export function FocusedFieldControl() {
+  return (
+    <Field.Root data-testid="root">
+      <Field.Label data-testid="label">Name</Field.Label>
+      <Field.Control autofocus />
+    </Field.Root>
+  );
+}

@@ -1,4 +1,4 @@
-import { createRenderEffect, untrack } from 'solid-js';
+import { createEffect, untrack } from 'solid-js';
 import type { Accessor } from 'solid-js';
 import type { RefObject } from '../../solid-utils/refs';
 import { useFieldRootContext } from './FieldRootContext';
@@ -31,7 +31,7 @@ export function useSetFieldFocused(
   // Re-run when `disabled` changes so a focused control releases the field even when the browser
   // does not fire `blur`. The setup reclaims focus that no focus event reported: a control
   // focused before hydration, or an `aria-disabled` control re-enabled while it kept focus.
-  createRenderEffect(
+  createEffect(
     () => disabled(),
     () => {
       const el = focusTargetRef.current;

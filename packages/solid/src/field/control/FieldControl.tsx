@@ -181,7 +181,6 @@ export function FieldControl(componentProps: FieldControl.Props): JSX.Element {
       return name();
     },
     ref(element: HTMLInputElement | null) {
-      validation.inputRef.current = element;
       applyDefaultValue(
         element,
         untrack(() => componentProps.defaultValue),
@@ -206,7 +205,7 @@ export function FieldControl(componentProps: FieldControl.Props): JSX.Element {
   }
 
   return useRenderElement('input', componentProps, {
-    ref: [componentProps.ref, inputRef],
+    ref: [componentProps.ref, inputRef, validation.inputRef],
     state,
     props: [
       defaultProps,

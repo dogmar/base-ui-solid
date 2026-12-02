@@ -136,6 +136,11 @@ as the acceptance test for those decisions.
     read, so a ref callback must not read such props directly: resolve the prop
     through a component-body `createMemo` and read that (untracked) in the
     callback — see `beforeContentFocusGuardRef` in `FloatingFocusManager`.
+    14c. **Keep list registration separate from DOM ref attachment.** CompositeList writes its
+    ordered elements and labels into caller-supplied arrays. Track which ref objects the caller
+    supplies in an effect. When they change, clear the old refs and populate the replacements,
+    even when every item stayed mounted. Keyboard handlers read the current arrays at event time.
+    Publish a map change only when the item map changes.
 15. Choose an effect by the phase its work requires, not just the React hook's name.
     `createRenderEffect(compute, apply)` suits store synchronization needed by descendants.
     Use `createEffect(compute, apply)` for work requiring mounted DOM, including measuring a
@@ -502,6 +507,10 @@ These planned differences don't, so an upstream sync should expect hunks there n
     side effects inside their callbacks instead of conditionally omitting the primitive.
     Label registration must not write mounted label state on the server. Verify with actual
     server-generated HTML and hydration, not a client-only render called an SSR test.
+    For focus regressions, focus the server-rendered control before hydration and assert that
+    the same node still has focus afterward. Run registration that reads client state and
+    focus detection that needs attached refs in a post-render effect. A render effect can
+    cause Solid to replay the computation that created the control during hydration.
 57. **Translate test fixtures with the same ownership rules as library components.** Keep JSX
     factories inside their required providers; do not construct a trigger or submenu in a local
     JSX variable before its root exists. Use reactive JSX branches instead of an early return

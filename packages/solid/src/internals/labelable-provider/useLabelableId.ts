@@ -1,4 +1,4 @@
-import { createRenderEffect, onCleanup } from 'solid-js';
+import { createEffect, onCleanup } from 'solid-js';
 import type { Accessor } from 'solid-js';
 import { NOOP } from '../noop';
 import { useBaseUiId } from '../useBaseUiId';
@@ -31,7 +31,9 @@ export function useLabelableId(
     registerControlId(controlSource, undefined);
   };
 
-  createRenderEffect(
+  // Register after the outgoing control is disposed so an id-less replacement can
+  // claim the provider fallback before the browser paints.
+  createEffect(
     () => ({ id: id(), enabled: enabled(), defaultId: defaultId() }),
     (current) => {
       if (!current.enabled || registerControlId === NOOP) {
