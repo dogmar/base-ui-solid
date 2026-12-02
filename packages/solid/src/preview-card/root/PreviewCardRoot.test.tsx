@@ -769,4 +769,3 @@ describe.skipIf(!isJSDOM)('<PreviewCard.Root /> with real timers', () => {
     });
   });
 });
-

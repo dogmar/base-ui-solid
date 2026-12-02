@@ -133,4 +133,3 @@ describe.skipIf(!isJSDOM)('<PreviewCard.Trigger /> with real timers', () => {
     expect(screen.queryByTestId('popup')).toBe(null);
   });
 });
-

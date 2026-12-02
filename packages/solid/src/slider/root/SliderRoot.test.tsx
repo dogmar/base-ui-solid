@@ -17,7 +17,7 @@ import {
 import type { Orientation } from '../../internals/types';
 import { Slider } from '../index';
 import type { SliderRoot } from './SliderRoot';
-import { getHorizontalSliderRect } from '../utils/test-utils';
+import { createTouches, getHorizontalSliderRect } from '../utils/test-utils';
 
 // The React suite also covers pointer dragging, touch interactions, and
 // thumb-position layout in Chromium-only tests (`it.skipIf(isJSDOM)`); jsdom
@@ -384,6 +384,223 @@ describe('<Slider.Root />', () => {
   });
 
   describe('prop: onValueCommitted', () => {
+    describe('touch gestures', () => {
+      // jsdom doesn't implement pointer capture.
+      function mockPointerCapture(control: HTMLElement) {
+        Object.defineProperties(control, {
+          setPointerCapture: { configurable: true, value: vi.fn() },
+          hasPointerCapture: { configurable: true, value: () => false },
+          releasePointerCapture: { configurable: true, value: vi.fn() },
+        });
+      }
+
+      it.each([{ pointerType: 'touch' }, { pointerType: 'pen' }])(
+        'commits a $pointerType track tap',
+        async ({ pointerType }) => {
+          const handleValueCommitted = vi.fn();
+          const [value, setValue] = createSignal(0);
+
+          render(() => (
+            <Slider.Root
+              value={value()}
+              onValueChange={(next) => setValue(next as number)}
+              onValueCommitted={handleValueCommitted}
+            >
+              <Slider.Control data-testid="control">
+                <Slider.Thumb />
+              </Slider.Control>
+            </Slider.Root>
+          ));
+          await settle();
+
+          const sliderControl = screen.getByTestId('control');
+          vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(
+            getHorizontalSliderRect,
+          );
+          mockPointerCapture(sliderControl);
+
+          const touches = createTouches([{ identifier: 1, clientX: 50, clientY: 0 }]);
+
+          // Browsers fire pointer events before the compatibility touch events, including for
+          // Apple Pencil.
+          fireEvent.pointerDown(sliderControl, {
+            pointerType,
+            pointerId: 1,
+            buttons: 1,
+            clientX: 50,
+          });
+          fireEvent.touchStart(sliderControl, touches);
+          fireEvent.pointerUp(sliderControl, { pointerType, pointerId: 1, clientX: 50 });
+          fireEvent.touchEnd(document.body, touches);
+          await settle();
+
+          expect(handleValueCommitted.mock.calls.length).toBe(1);
+          expect(handleValueCommitted.mock.calls[0][0]).toBe(50);
+        },
+      );
+
+      it('keeps tracking a touch drag with touch listeners after the browser cancels the pointer', async () => {
+        const handleValueCommitted = vi.fn();
+
+        render(() => (
+          <Slider.Root defaultValue={0} onValueCommitted={handleValueCommitted}>
+            <Slider.Control data-testid="control">
+              <Slider.Thumb />
+            </Slider.Control>
+          </Slider.Root>
+        ));
+        await settle();
+
+        const sliderControl = screen.getByTestId('control');
+        vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(
+          getHorizontalSliderRect,
+        );
+        mockPointerCapture(sliderControl);
+
+        fireEvent.pointerDown(sliderControl, {
+          pointerType: 'touch',
+          pointerId: 1,
+          buttons: 1,
+          clientX: 50,
+        });
+        fireEvent.touchStart(
+          sliderControl,
+          createTouches([{ identifier: 1, clientX: 50, clientY: 0 }]),
+        );
+        // Without `touch-action: none`, the browser cancels the pointer once it starts panning.
+        fireEvent.pointerCancel(sliderControl, { pointerType: 'touch', pointerId: 1 });
+        fireEvent.touchMove(
+          document.body,
+          createTouches([{ identifier: 1, clientX: 70, clientY: 0 }]),
+        );
+        fireEvent.touchEnd(
+          document.body,
+          createTouches([{ identifier: 1, clientX: 70, clientY: 0 }]),
+        );
+        await settle();
+
+        expect(handleValueCommitted.mock.calls.length).toBe(1);
+        expect(handleValueCommitted.mock.calls[0][0]).toBe(70);
+      });
+
+      it.each([{ pointerType: 'mouse' }, { pointerType: 'pen' }, { pointerType: 'touch' }])(
+        'handles a touch press normally after a cancelled $pointerType gesture',
+        async ({ pointerType }) => {
+          const handleValueChange = vi.fn();
+          const handleValueCommitted = vi.fn();
+          let preventPointerDown = false;
+
+          render(() => (
+            <Slider.Root
+              defaultValue={0}
+              onValueChange={handleValueChange}
+              onValueCommitted={handleValueCommitted}
+            >
+              <Slider.Control
+                data-testid="control"
+                onPointerDown={(event) => {
+                  if (preventPointerDown) {
+                    event.preventDefault();
+                  }
+                }}
+              >
+                <Slider.Thumb />
+              </Slider.Control>
+            </Slider.Root>
+          ));
+          await settle();
+
+          const sliderControl = screen.getByTestId('control');
+          vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(
+            getHorizontalSliderRect,
+          );
+          mockPointerCapture(sliderControl);
+
+          fireEvent.pointerDown(sliderControl, {
+            pointerType,
+            pointerId: 1,
+            buttons: 1,
+            clientX: 50,
+          });
+          if (pointerType === 'touch') {
+            fireEvent.touchStart(
+              sliderControl,
+              createTouches([{ identifier: 1, clientX: 50, clientY: 0 }]),
+            );
+          }
+          expect(handleValueChange.mock.calls.at(-1)?.[0]).toBe(50);
+          fireEvent.pointerCancel(sliderControl, { pointerType, pointerId: 1 });
+          if (pointerType === 'touch') {
+            fireEvent.touchCancel(document.body);
+          }
+          await settle();
+
+          handleValueCommitted.mockClear();
+
+          // Harness only: a prevented pointerdown still resets the flag but leaves the press to
+          // the touch handler.
+          preventPointerDown = true;
+          fireEvent.pointerDown(sliderControl, {
+            pointerType: 'touch',
+            pointerId: 2,
+            buttons: 1,
+            clientX: 30,
+          });
+          const touches = createTouches([{ identifier: 2, clientX: 30, clientY: 0 }]);
+          fireEvent.touchStart(sliderControl, touches);
+          expect(handleValueChange.mock.calls.at(-1)?.[0]).toBe(30);
+
+          fireEvent.pointerUp(sliderControl, { pointerType: 'touch', pointerId: 2, clientX: 30 });
+          fireEvent.touchEnd(document.body, touches);
+          await settle();
+          expect(handleValueCommitted.mock.calls.length).toBe(1);
+          expect(handleValueCommitted.mock.calls[0][0]).toBe(30);
+        },
+      );
+
+      it.each([{ pointerType: 'touch' }, { pointerType: 'pen' }])(
+        'does not change the value on a $pointerType tap on the thumb',
+        async ({ pointerType }) => {
+          const handleValueChange = vi.fn();
+
+          render(() => (
+            <Slider.Root defaultValue={100} step={3} onValueChange={handleValueChange}>
+              <Slider.Control data-testid="control">
+                <Slider.Thumb data-testid="thumb" />
+              </Slider.Control>
+            </Slider.Root>
+          ));
+          await settle();
+
+          const sliderControl = screen.getByTestId('control');
+          const thumb = screen.getByTestId('thumb');
+
+          vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(
+            getHorizontalSliderRect,
+          );
+          mockPointerCapture(sliderControl);
+          vi.spyOn(thumb, 'getBoundingClientRect').mockImplementation(
+            () => new DOMRect(95, 0, 10, 10),
+          );
+
+          const touches = createTouches([{ identifier: 1, clientX: 100, clientY: 0 }]);
+
+          fireEvent.pointerDown(thumb, {
+            pointerType,
+            pointerId: 1,
+            buttons: 1,
+            clientX: 100,
+          });
+          fireEvent.touchStart(thumb, touches);
+          fireEvent.pointerUp(thumb, { pointerType, pointerId: 1, clientX: 100 });
+          fireEvent.touchEnd(document.body, touches);
+          await settle();
+
+          expect(handleValueChange.mock.calls.length).toBe(0);
+        },
+      );
+    });
+
     it('single value', async () => {
       const handleValueCommitted = vi.fn((newValue: number, eventDetails: any) => ({
         newValue,

@@ -598,17 +598,14 @@ export function SliderThumb(componentProps: SliderThumb.Props): JSX.Element {
   });
 
   // The thumb's own `disabled` prop is reflected in its state, not only the slider's.
-  const thumbState = Object.defineProperties(
-    {} as SliderRootState,
-    {
-      ...Object.getOwnPropertyDescriptors(state),
-      disabled: {
-        enumerable: true,
-        configurable: true,
-        get: () => disabled(),
-      },
+  const thumbState = Object.defineProperties({} as SliderRootState, {
+    ...Object.getOwnPropertyDescriptors(state),
+    disabled: {
+      enumerable: true,
+      configurable: true,
+      get: () => disabled(),
     },
-  );
+  });
 
   return useRenderElement('div', componentProps, {
     state: thumbState,
