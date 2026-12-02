@@ -129,7 +129,7 @@ export function SelectPositioner(componentProps: SelectPositioner.Props): JSX.El
       return componentProps.arrowPadding;
     },
     get collisionBoundary() {
-      return componentProps.collisionBoundary ?? 'clipping-ancestors';
+      return componentProps.collisionBoundary;
     },
     get collisionPadding() {
       return componentProps.collisionPadding;
@@ -165,6 +165,9 @@ export function SelectPositioner(componentProps: SelectPositioner.Props): JSX.El
     get anchorHidden() {
       return positioning.anchorHidden();
     },
+    get instant() {
+      return instantType();
+    },
   };
 
   createRenderEffect(
@@ -186,11 +189,18 @@ export function SelectPositioner(componentProps: SelectPositioner.Props): JSX.El
     const prevSize = prevMapSizeRef.current;
     prevMapSizeRef.current = map.size;
 
-    const eventDetails = createChangeEventDetails(REASONS.none);
-    const currentValue = untrack(value);
-    const equalityComparer = untrack(isItemEqualToValue);
+    // Filtering unmounts options without removing them from the select: the value stays, and
+    // `Select.Value` resolves its label from `items` rather than from a mounted option.
+    if (filterable) {
+      return;
+    }
 
-    if (prevSize !== 0 && !store.state.multiple && currentValue !== null) {
+    const currentValue = untrack(selection.value);
+    const multiple = untrack(selection.multiple);
+    const equalityComparer = store.context.isItemEqualToValue;
+    const eventDetails = createChangeEventDetails(REASONS.none);
+
+    if (prevSize !== 0 && !multiple && currentValue != null) {
       const selectedValueIndex = findItemIndex(
         store.context.valuesRef.current,
         currentValue,
@@ -212,7 +222,7 @@ export function SelectPositioner(componentProps: SelectPositioner.Props): JSX.El
       }
     }
 
-    if (prevSize !== 0 && store.state.multiple && Array.isArray(currentValue)) {
+    if (prevSize !== 0 && multiple && Array.isArray(currentValue)) {
       const nextValue = currentValue.filter(
         (selectedItemValue) =>
           findItemIndex(store.context.valuesRef.current, selectedItemValue, equalityComparer) !==
@@ -299,12 +309,17 @@ export interface SelectPositionerState {
    * Whether the anchor element is hidden.
    */
   anchorHidden: boolean;
+  /**
+   * Whether CSS transitions should be disabled.
+   */
+  instant: 'click' | 'dismiss' | undefined;
 }
 
 export interface SelectPositionerProps
   extends UseAnchorPositioningSharedParameters, BaseUIComponentProps<'div', SelectPositionerState> {
   /**
    * Whether the positioner overlaps the trigger so the selected item's text is aligned with the trigger's value text. This only applies to mouse input and is automatically disabled if there is not enough space.
+   * Ignored in a filterable select.
    * @default true
    */
   alignItemWithTrigger?: boolean | undefined;
