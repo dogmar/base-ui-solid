@@ -1,4 +1,4 @@
-import { createEffect, createRenderEffect, omit, onCleanup, untrack } from 'solid-js';
+import { createEffect, createRenderEffect, omit, onCleanup, Show, untrack } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { isElementDisabled } from '../../base-utils/isElementDisabled';
 import { warn } from '../../base-utils/warn';
@@ -23,21 +23,26 @@ import { createChangeEventDetails } from '../../internals/createBaseUIEventDetai
 import { mergeProps } from '../../merge-props';
 import { createRef } from '../../solid-utils/refs';
 import { IsolateChildren } from '../../solid-utils/isolateChildren';
+import { useMenuFilterItem } from '../filter-root/MenuFilterContext';
 
 const VOICE_OVER_EXPANDED_PROPS = { 'aria-expanded': undefined };
 
+interface MenuSubmenuTriggerPlainProps extends MenuSubmenuTrigger.Props {
+  /**
+   * Props a filterable menu adds under the consumer's.
+   * Solid port note: React merges these into the component props with `mergeProps`, which would
+   * snapshot reactive Solid props, so they are passed separately.
+   */
+  filterProps?: HTMLProps | undefined;
+}
+
 /**
- * A menu item that opens a submenu.
- * Renders a `<div>` element.
- *
- * Documentation: [Base UI Menu](https://base-ui.com/react/components/menu)
- *
- * Solid port note: the Solid package has no Menu filtering yet, so the plain implementation is
- * the component (React routes through `useMenuFilterItem()`).
+ * @internal
  */
-export function MenuSubmenuTrigger(componentProps: MenuSubmenuTrigger.Props): JSX.Element {
+export function MenuSubmenuTriggerPlain(componentProps: MenuSubmenuTriggerPlainProps): JSX.Element {
   const elementProps = omit(
     componentProps,
+    'filterProps',
     'render',
     'className',
     'class',
@@ -313,6 +318,7 @@ export function MenuSubmenuTrigger(componentProps: MenuSubmenuTrigger.Props): JS
           }
         },
       },
+      componentProps.filterProps,
       elementProps,
       // `getItemProps` stays last so `useButton` keeps gating consumer handlers while disabled.
       getItemProps,
@@ -323,6 +329,31 @@ export function MenuSubmenuTrigger(componentProps: MenuSubmenuTrigger.Props): JS
   // Isolated so re-resolutions of surrounding insertion scopes cannot re-create the trigger
   // element, which would churn trigger registration.
   return <IsolateChildren>{element}</IsolateChildren>;
+}
+
+/**
+ * A menu item that opens a submenu.
+ * Renders a `<div>` element.
+ *
+ * Documentation: [Base UI Menu](https://base-ui.com/react/components/menu)
+ */
+export function MenuSubmenuTrigger(componentProps: MenuSubmenuTrigger.Props): JSX.Element {
+  const filterItem = useMenuFilterItem(componentProps, 'submenu-trigger');
+
+  if (filterItem === null) {
+    return <MenuSubmenuTriggerPlain {...componentProps} />;
+  }
+
+  const plainProps = omit(componentProps, 'ref');
+  return (
+    <Show when={filterItem.visible()}>
+      <MenuSubmenuTriggerPlain
+        {...plainProps}
+        filterProps={filterItem.props}
+        ref={filterItem.ref}
+      />
+    </Show>
+  );
 }
 
 export interface MenuSubmenuTriggerState {

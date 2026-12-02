@@ -131,7 +131,8 @@ function useFilterTriggerProps(hasValue: () => boolean): HTMLProps {
     onPointerDown(event: PointerEvent) {
       store.context.virtualPress = isVirtualPointerEvent(event);
     },
-    onKeyDown(event: BaseUIEvent<KeyboardEvent>) {
+    onKeyDown(keyboardEvent: KeyboardEvent) {
+      const event = keyboardEvent as BaseUIEvent<KeyboardEvent>;
       const focusOwner = store.context.virtualFocusRef?.current;
       if (!store.select('open') || !focusOwner || isInMenubar) {
         return;
@@ -149,5 +150,5 @@ function useFilterTriggerProps(hasValue: () => boolean): HTMLProps {
         focusOwner.focus({ preventScroll: true });
       }
     },
-  } as HTMLProps;
+  };
 }

@@ -1,5 +1,6 @@
-import { omit, untrack } from 'solid-js';
+import { omit, Show, untrack } from 'solid-js';
 import type { JSX } from '@solidjs/web';
+import { useMenuFilterItem } from '../filter-root/MenuFilterContext';
 import { NOOP } from '../../base-utils/empty';
 import { MenuCheckboxItemContext } from './MenuCheckboxItemContext';
 import { REGULAR_ITEM, useMenuItem } from '../item/useMenuItem';
@@ -16,12 +17,9 @@ import { useControlled } from '../../solid-utils/useControlled';
 import { mergeProps } from '../../merge-props';
 
 /**
- * A menu item that toggles a setting on or off.
- * Renders a `<div>` element.
- *
- * Documentation: [Base UI Menu](https://base-ui.com/react/components/menu)
+ * @internal
  */
-export function MenuCheckboxItem(componentProps: MenuCheckboxItem.Props): JSX.Element {
+export function MenuCheckboxItemPlain(componentProps: MenuCheckboxItem.Props): JSX.Element {
   const elementProps = omit(
     componentProps,
     'render',
@@ -130,6 +128,50 @@ export function MenuCheckboxItem(componentProps: MenuCheckboxItem.Props): JSX.El
         ref: [itemRef, listItem.ref],
       })}
     </MenuCheckboxItemContext>
+  );
+}
+
+/**
+ * A menu item that toggles a setting on or off.
+ * Renders a `<div>` element.
+ *
+ * Documentation: [Base UI Menu](https://base-ui.com/react/components/menu)
+ */
+export function MenuCheckboxItem(componentProps: MenuCheckboxItem.Props): JSX.Element {
+  const filterItem = useMenuFilterItem(componentProps);
+
+  if (filterItem === null) {
+    return <MenuCheckboxItemPlain {...componentProps} />;
+  }
+
+  // Owned above the element so an uncontrolled item keeps its state while a filter hides it.
+  const [checked, setChecked] = useControlled<boolean>({
+    controlled: () => componentProps.checked,
+    default: untrack(() => componentProps.defaultChecked ?? false),
+    name: 'MenuCheckboxItem',
+    state: 'checked',
+  });
+
+  function handleCheckedChange(
+    nextChecked: boolean,
+    eventDetails: MenuCheckboxItem.ChangeEventDetails,
+  ) {
+    untrack(() => componentProps.onCheckedChange)?.(nextChecked, eventDetails);
+    if (!eventDetails.isCanceled) {
+      setChecked(nextChecked);
+    }
+  }
+
+  const plainProps = omit(componentProps, 'ref', 'checked', 'defaultChecked', 'onCheckedChange');
+  return (
+    <Show when={filterItem.visible()}>
+      <MenuCheckboxItemPlain
+        {...plainProps}
+        checked={checked()}
+        onCheckedChange={handleCheckedChange}
+        ref={filterItem.ref}
+      />
+    </Show>
   );
 }
 

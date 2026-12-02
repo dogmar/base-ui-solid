@@ -1,6 +1,6 @@
 /* eslint-disable react/jsx-fragments */
 import { describe, expect, it, vi } from 'vitest';
-import { createSignal, flush, omit, type ComponentProps } from 'solid-js';
+import { createSignal, flush, omit } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { Portal } from '@solidjs/web';
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
@@ -19,7 +19,7 @@ import { FilterDropdownEmpty } from '../empty/FilterDropdownEmpty';
 import { useFilterDropdownItem } from '../item/useFilterDropdownItem';
 
 // Menu-shaped hosts for testing the filter engine without a floating popup or navigation.
-function Popup(props: ComponentProps<'div'>) {
+function Popup(props: JSX.HTMLAttributes<HTMLDivElement>) {
   const otherProps = omit(props, 'id', 'children');
   const id = useBaseUiId(() => props.id as string | undefined);
   const context = useFilterDropdownRootContext();

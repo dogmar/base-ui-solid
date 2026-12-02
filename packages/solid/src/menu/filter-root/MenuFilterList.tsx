@@ -130,5 +130,10 @@ export function MenuFilterList(componentProps: MenuList.Props): JSX.Element {
     onKeyDown: handleKeyDown,
   };
 
-  return <FilterDropdownList {...componentProps} internalProps={internalProps} />;
+  return (
+    <FilterDropdownList
+      {...(componentProps as FilterDropdownList.Props)}
+      internalProps={internalProps}
+    />
+  );
 }

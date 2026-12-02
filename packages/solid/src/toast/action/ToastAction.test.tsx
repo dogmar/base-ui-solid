@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flush } from 'solid-js';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
 import { Toast } from '..';
@@ -29,6 +29,47 @@ describe('<Toast.Action />', () => {
   };
 
   it('performs an action when clicked', async () => {
+    const onClick = vi.fn();
+
+    function AddButton() {
+      const { add } = Toast.useToastManager();
+      return (
+        <button
+          type="button"
+          onClick={() =>
+            add({
+              title: 'title',
+              actionProps: {
+                children: 'action',
+                onClick,
+              },
+            })
+          }
+        >
+          add
+        </button>
+      );
+    }
+
+    render(() => (
+      <Toast.Provider>
+        <Toast.Viewport>
+          <List />
+        </Toast.Viewport>
+        <AddButton />
+      </Toast.Provider>
+    ));
+    await settle();
+
+    await click(screen.getByRole('button', { name: 'add' }));
+    expect(onClick).not.toHaveBeenCalled();
+
+    await click(screen.getByTestId('action'));
+
+    expect(onClick).toHaveBeenCalledTimes(1);
+  });
+
+  it('forwards actionProps to the button', async () => {
     render(() => (
       <Toast.Provider>
         <Toast.Viewport>
