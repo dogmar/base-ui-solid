@@ -4,6 +4,7 @@
   "private": true,
   "author": "MUI Team",
   "description": "Base UI Solid is a library of headless ('unstyled') SolidJS components with an API surface identical to @base-ui/react.",
+  "license": "MIT",
   "keywords": [
     "solid",
     "solidjs",

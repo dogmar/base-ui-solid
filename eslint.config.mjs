@@ -286,6 +286,14 @@ export default defineConfig(
   },
   baseSpecRules,
   {
+    name: 'Base UI Solid publishing metadata',
+    files: ['packages/solid/package.json'],
+    rules: {
+      // This package is private only during development; keep its license for publication.
+      'package-json/restrict-private-properties': ['error', { blockedProperties: ['files'] }],
+    },
+  },
+  {
     name: 'Base UI Solid',
     files: ['packages/solid/**/*.{ts,tsx,mts}'],
     rules: {
