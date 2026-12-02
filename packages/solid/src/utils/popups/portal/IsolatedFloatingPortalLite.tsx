@@ -1,5 +1,5 @@
 /* eslint-disable react/jsx-fragments */
-import { createRenderEffect, createSignal, omit, Show, untrack } from 'solid-js';
+import { createRenderEffect, createSignal, omit, Show } from 'solid-js';
 import { isServer, Portal, type JSX } from '@solidjs/web';
 import { type BaseUIComponentProps, type HTMLProps } from '../../../internals/types';
 import {
@@ -7,8 +7,8 @@ import {
   type UseRenderElementComponentProps,
 } from '../../../internals/useRenderElement';
 import { useBaseUiId } from '../../../internals/useBaseUiId';
-import { createRef, type RefObject } from '../../../solid-utils/refs';
 import { IsolateChildren } from '../../../solid-utils/isolateChildren';
+import { createRef, type RefObject } from '../../../solid-utils/refs';
 import { usePortalContext } from './FloatingPortal';
 
 type PortalContainer = HTMLElement | ShadowRoot | RefObject<HTMLElement | ShadowRoot | null> | null;
@@ -20,19 +20,16 @@ function isNode(value: unknown): value is Node {
 }
 
 /**
- * A fork of the committed `FloatingPortalLite` whose portal element render
- * thunk is wrapped in `IsolateChildren`.
+ * A fork of the committed `FloatingPortalLite` whose portalled children are wrapped in
+ * `IsolateChildren`.
  *
- * The committed `useFloatingPortalNode` hands `useRenderElement`'s bare render
- * thunk to `<Portal>`, whose insertion effect resolves it directly. A render
- * thunk builds a fresh element (and a fresh set of owned computations) on
- * every call, so once anything invalidates that insertion effect it disposes
- * the computations it tracked on the previous run and re-creates them —
- * re-triggering itself indefinitely. Isolating the thunk in its own memo makes
- * re-resolutions return the cached element and breaks the cycle.
+ * The portal element itself needs no wrapper: `useRenderElement` returns a memo that creates the
+ * element once, so `<Portal>`'s insertion effect re-reads it instead of re-creating it. The
+ * children are evaluated lazily inside `IsolateChildren`, so a part rendered outside its required
+ * context (e.g. `Tooltip.Popup` without `Tooltip.Positioner`) reports its error through the
+ * reactive system instead of throwing out of the caller's `render`.
  *
- * Used by popup components in place of `FloatingPortalLite` until the
- * committed helper gains the same isolation.
+ * Used by popup components in place of `FloatingPortalLite`.
  * @internal
  */
 export function IsolatedFloatingPortalLite(
@@ -127,13 +124,10 @@ export function IsolatedFloatingPortalLite(
     },
   );
 
-  // Resolved once and cached, so the `Portal` insertion effect never re-creates it.
-  const isolatedPortalElement = untrack(() => <IsolateChildren>{portalElement}</IsolateChildren>);
-
   return (
     <>
       <Show when={containerElement()}>
-        {(container) => <Portal mount={container() as HTMLElement}>{isolatedPortalElement}</Portal>}
+        {(container) => <Portal mount={container() as HTMLElement}>{portalElement}</Portal>}
       </Show>
       <Show when={portalNode()}>
         {(node) => (
