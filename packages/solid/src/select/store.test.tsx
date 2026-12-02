@@ -30,9 +30,10 @@ describe('select store synchronization', () => {
     const storeRef: { current: SelectStore | null } = { current: null };
     const [id, setId] = createSignal('first');
     const [modal, setModal] = createSignal(true);
+    const [disabled, setDisabled] = createSignal(false);
 
     render(() => (
-      <Select.Root id={id()} modal={modal()}>
+      <Select.Root id={id()} modal={modal()} disabled={disabled()}>
         <StoreProbe storeRef={storeRef} />
         <Select.Trigger />
       </Select.Root>
@@ -40,14 +41,15 @@ describe('select store synchronization', () => {
     await flushMicrotasks();
 
     const store = storeRef.current!;
-    const snapshots: Array<{ id: string | undefined; modal: boolean }> = [];
+    const snapshots: Array<{ id: string | undefined; modal: boolean; disabled: boolean }> = [];
     const unsubscribe = store.subscribe((state) => {
-      snapshots.push({ id: state.id, modal: state.modal });
+      snapshots.push({ id: state.id, modal: state.modal, disabled: state.disabled });
     });
 
     try {
       setId('second');
       setModal(false);
+      setDisabled(true);
       await flushMicrotasks();
     } finally {
       unsubscribe();
@@ -55,7 +57,11 @@ describe('select store synchronization', () => {
 
     expect(snapshots.some((snapshot) => snapshot.id === 'second' && snapshot.modal)).toBe(false);
     expect(snapshots.some((snapshot) => snapshot.id === 'first' && !snapshot.modal)).toBe(false);
-    expect(snapshots).toContainEqual({ id: 'second', modal: false });
+    expect(snapshots.some((snapshot) => snapshot.id === 'second' && !snapshot.disabled)).toBe(
+      false,
+    );
+    expect(snapshots.some((snapshot) => snapshot.id === 'first' && snapshot.disabled)).toBe(false);
+    expect(snapshots).toContainEqual({ id: 'second', modal: false, disabled: true });
   });
 
   it('provides setOpen to a descendant ref callback on the first render', async () => {
@@ -70,7 +76,7 @@ describe('select store synchronization', () => {
           ref={(element) => {
             if (element && !invoked) {
               invoked = true;
-              store.context.setOpen(true, createChangeEventDetails(REASONS.none));
+              store.setOpen(true, createChangeEventDetails(REASONS.none));
             }
           }}
         />

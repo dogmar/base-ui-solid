@@ -19,3 +19,7 @@ export { MenuViewport as Viewport } from './viewport/MenuViewport';
 export { Separator } from '../separator/Separator';
 export { MenuSubmenuTrigger as SubmenuTrigger } from './submenu-trigger/MenuSubmenuTrigger';
 export { MenuHandle as Handle, createMenuHandle as createHandle } from './store/MenuHandle';
+
+// Filtering (`FilterProvider`, `Input`, `Clear`, `Empty`, `useFilter`) is not ported to the Solid
+// package yet; only the plain `List` part is available.
+export { MenuList as List } from './list/MenuList';

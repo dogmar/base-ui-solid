@@ -47,12 +47,14 @@ export type ValuePopupState = PopupStoreState<unknown> & {
  * Non-reactive values common to popups that pick a value from a list of items.
  */
 export type ValuePopupContext<ChangeEventDetails> = PopupStoreContext<ChangeEventDetails> & {
+  // Solid port note: these refs always hold their arrays (never `null`), matching the React
+  // `useRef([])` initialization, so they are typed with a non-null `current`.
   /** Item elements in list order. */
-  readonly listRef: RefObject<Array<HTMLElement | null>>;
+  readonly listRef: RefObject<Array<HTMLElement | null>> & { current: Array<HTMLElement | null> };
   /** Item text labels in list order, used for typeahead. */
-  readonly labelsRef: RefObject<Array<string | null>>;
+  readonly labelsRef: RefObject<Array<string | null>> & { current: Array<string | null> };
   /** Item values in list order. */
-  readonly valuesRef: RefObject<Array<any>>;
+  readonly valuesRef: RefObject<Array<any>> & { current: Array<any> };
 };
 
 type S = ValuePopupState;
@@ -81,7 +83,10 @@ export const valuePopupSelectors = {
   popupSide: (state: S) => state.popupSide,
   // The popup anchors to the element the Root keeps in `anchorElement` rather than to the element
   // that opened it.
-  anchor: (state: S) => state.anchorOverride ?? state.anchorElement,
+  // Solid port note: the parameter is the base popup state (both fields live there), so the
+  // subclass stores stay assignable to `PopupRootStore`, whose selector properties are compared
+  // with strict function-type contravariance.
+  anchor: (state: PopupStoreState<unknown>) => state.anchorOverride ?? state.anchorElement,
 
   disabled: (state: S) => state.disabled,
   readOnly: (state: S) => state.readOnly,

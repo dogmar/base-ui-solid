@@ -3,7 +3,7 @@ import { flush } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
 import { isJSDOM } from '#test-utils';
-import { Drawer } from '..';
+import { Drawer, DrawerCloseDataAttributes, DrawerTriggerDataAttributes } from '..';
 import { useDrawerRootContext } from './DrawerRootContext';
 import { REASONS } from '../../internals/reasons';
 
@@ -123,6 +123,28 @@ describe.skipIf(!isJSDOM)('<Drawer.Root />', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Trigger 2' }));
     await settle();
     expect(screen.getByTestId('payload').textContent).toBe('2');
+  });
+
+  it('exposes the attributes rendered by borrowed trigger and close parts', async () => {
+    render(() => (
+      <Drawer.Root modal={false}>
+        <Drawer.Trigger>Open</Drawer.Trigger>
+        <Drawer.Trigger disabled>Disabled</Drawer.Trigger>
+        <Drawer.Close disabled>Close</Drawer.Close>
+      </Drawer.Root>
+    ));
+    await settle();
+
+    const disabledTrigger = screen.getByRole('button', { name: 'Disabled' });
+    expect(disabledTrigger).toHaveAttribute(DrawerTriggerDataAttributes.disabled);
+
+    const closeButton = screen.getByRole('button', { name: 'Close' });
+    expect(closeButton).toHaveAttribute(DrawerCloseDataAttributes.disabled);
+
+    const trigger = screen.getByRole('button', { name: 'Open' });
+    fireEvent.click(trigger);
+    await settle();
+    expect(trigger).toHaveAttribute(DrawerTriggerDataAttributes.popupOpen);
   });
 
   it('synchronizes trigger aria-controls with the popup id', async () => {
