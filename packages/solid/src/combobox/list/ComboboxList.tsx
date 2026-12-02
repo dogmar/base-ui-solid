@@ -55,29 +55,7 @@ export function ComboboxList(componentProps: ComboboxList.Props): JSX.Element {
     },
   };
 
-  const floatingId = floatingRootContext.useState('floatingId');
-
-  // Capture-phase listeners (`onKeyDownCapture`/`onPointerMoveCapture` in React) so the
-  // keyboard/pointer flag is current before the item and list bubble handlers run.
-  const captureListenersRef = (el: HTMLElement | null) => {
-    if (!el) {
-      return;
-    }
-    el.addEventListener(
-      'keydown',
-      () => {
-        store.context.keyboardActiveRef.current = true;
-      },
-      true,
-    );
-    el.addEventListener(
-      'pointermove',
-      () => {
-        store.context.keyboardActiveRef.current = false;
-      },
-      true,
-    );
-  };
+  const defaultPopupId = store.useState('defaultPopupId');
 
   const defaultProps: HTMLProps = {
     // Support "closed template" API: if children is a function, implicitly wrap it
@@ -101,7 +79,7 @@ export function ComboboxList(componentProps: ComboboxList.Props): JSX.Element {
     },
     tabindex: -1,
     get id() {
-      return floatingId();
+      return defaultPopupId();
     },
     get role() {
       return grid() ? 'grid' : 'listbox';
@@ -140,7 +118,6 @@ export function ComboboxList(componentProps: ComboboxList.Props): JSX.Element {
       state,
       ref: [
         setListElement,
-        captureListenersRef,
         hasPositionerContext ? null : setPositionerElement,
       ],
       props: [(merged) => mergeProps(merged, listProps()), defaultProps, elementProps],
