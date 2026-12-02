@@ -8,9 +8,10 @@ import {
   type Accessor,
 } from 'solid-js';
 import type { JSX } from '@solidjs/web';
+import { clamp } from '../../base-utils/clamp';
 import { warn } from '../../base-utils/warn';
 import { ownerDocument } from '../../base-utils/owner';
-import { contains } from '../../floating-ui-react/utils/element';
+import { activeElement, contains } from '../../base-utils/shadowDom';
 import { CompositeList } from '../../internals/composite/list/CompositeList';
 import { useFieldRootContext } from '../../internals/field-root-context/FieldRootContext';
 import { useRegisterFieldControl } from '../../internals/field-register-control/useRegisterFieldControl';
@@ -25,21 +26,24 @@ import type { BaseUIComponentProps } from '../../internals/types';
 import {
   createChangeEventDetails,
   createGenericEventDetails,
-  type BaseUIChangeEventDetails,
-  type BaseUIGenericEventDetails,
+} from '../../internals/createBaseUIEventDetails';
+import type {
+  BaseUIChangeEventDetails,
+  BaseUIGenericEventDetails,
 } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
+import { handleHiddenInputInvalid } from '../../internals/handleHiddenInputInvalid';
 import { useControlled } from '../../solid-utils/useControlled';
 import { createRef } from '../../solid-utils/refs';
-import { visuallyHidden, visuallyHiddenInput } from '../../solid-utils/visuallyHidden';
+import { visuallyHiddenInput, visuallyHiddenInputPinned } from '../../solid-utils/visuallyHidden';
 import { OTPFieldRootContext } from './OTPFieldRootContext';
 import { rootStateAttributesMapping } from '../utils/stateAttributesMapping';
 import {
   getOTPValidationConfig,
   normalizeOTPValue,
   normalizeOTPValueWithDetails,
-  type OTPValidationType,
 } from '../utils/otp';
+import type { OTPValidationType } from '../utils/otp';
 
 /**
  * Groups all OTP field parts and manages their state.
@@ -87,7 +91,7 @@ export function OTPFieldRoot(componentProps: OTPFieldRoot.Props): JSX.Element {
     state: fieldState,
     validation,
     validationMode,
-    setFocused,
+    setFocused: setFieldFocused,
     setTouched,
   } = useFieldRootContext();
   const { clearErrors } = useFormContext();
@@ -112,6 +116,7 @@ export function OTPFieldRoot(componentProps: OTPFieldRoot.Props): JSX.Element {
 
   const rootRef = createRef<HTMLDivElement>();
   const inputRefs: { current: Array<HTMLElement | null> } = { current: [] };
+  let hiddenInputElement: HTMLInputElement | null = null;
   let pendingFocus: { index: number; value: string } | null = null;
   let pendingCompleteValue: {
     value: string;
@@ -192,7 +197,7 @@ export function OTPFieldRoot(componentProps: OTPFieldRoot.Props): JSX.Element {
   );
 
   function focusInput(index: number) {
-    const targetIndex = Math.min(Math.max(index, 0), Math.max(inputRefs.current.length - 1, 0));
+    const targetIndex = clamp(index, 0, Math.max(inputRefs.current.length - 1, 0));
     const target = inputRefs.current[targetIndex] as HTMLInputElement | null | undefined;
     target?.focus();
     target?.select();
@@ -203,10 +208,11 @@ export function OTPFieldRoot(componentProps: OTPFieldRoot.Props): JSX.Element {
   }
 
   function requestSubmit() {
-    // The hidden validation input only renders for a valid `length`, but the slots always do,
-    // so fall back to the owning form of the first slot.
+    // Not `validation.inputRef`: outside a Field, every control shares it.
+    // The hidden input only renders for a valid `length` and the slots may be portaled,
+    // so prefer the hidden input's form before falling back to the first slot.
     let formElement =
-      validation.inputRef.current?.form ??
+      hiddenInputElement?.form ??
       (inputRefs.current[0] as HTMLInputElement | null | undefined)?.form ??
       null;
 
@@ -247,6 +253,20 @@ export function OTPFieldRoot(componentProps: OTPFieldRoot.Props): JSX.Element {
       if (currentPendingFocus.value === currentValue) {
         focusInput(currentPendingFocus.index);
       }
+    }
+
+    // When the value shrinks externally, move focus off slots past the first empty one so typing
+    // and Backspace keep working.
+    const focusedElement = activeElement(ownerDocument(rootRef.current));
+
+    if (
+      focusedElement &&
+      inputRefs.current.indexOf(focusedElement as HTMLElement) > currentValue.length
+    ) {
+      focusInput(currentValue.length);
+      // Slots may not have their updated indexes yet when leading slots unmount, so sync the
+      // tab stop with the redirect target directly.
+      setFocusedIndex(currentValue.length);
     }
 
     const currentPendingCompleteValue = pendingCompleteValue;
@@ -321,8 +341,6 @@ export function OTPFieldRoot(componentProps: OTPFieldRoot.Props): JSX.Element {
     }
 
     setFocusedIndex(index);
-    setFocusedState(true);
-    setFocused(true);
     (event.currentTarget as HTMLInputElement).select();
   }
 
@@ -333,7 +351,7 @@ export function OTPFieldRoot(componentProps: OTPFieldRoot.Props): JSX.Element {
 
     setTouched(true);
     setFocusedState(false);
-    setFocused(false);
+    setFieldFocused(false);
 
     if (untrack(validationMode) === 'onBlur') {
       validation.commit(untrack(value));
@@ -405,6 +423,7 @@ export function OTPFieldRoot(componentProps: OTPFieldRoot.Props): JSX.Element {
     readOnly,
     required,
     normalizeValue: () => componentProps.normalizeValue,
+    setFocused: setFocusedState,
     setValue,
     state,
     validationType,
@@ -446,6 +465,7 @@ export function OTPFieldRoot(componentProps: OTPFieldRoot.Props): JSX.Element {
             {...hiddenInputValidationProps()}
             ref={(element: HTMLInputElement | null) => {
               validation.inputRef.current = element;
+              hiddenInputElement = element;
             }}
             type="text"
             id={id() && name() == null ? `${id()}-hidden-input` : undefined}
@@ -462,7 +482,8 @@ export function OTPFieldRoot(componentProps: OTPFieldRoot.Props): JSX.Element {
             required={required()}
             aria-hidden="true"
             tabindex={-1}
-            style={name() ? visuallyHiddenInput : visuallyHidden}
+            style={name() ? visuallyHiddenInput : visuallyHiddenInputPinned}
+            onInvalid={handleHiddenInputInvalid}
             onFocus={() => {
               focusInput(0);
             }}

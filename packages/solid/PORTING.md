@@ -302,3 +302,11 @@ Study these before porting anything:
     resolving the trigger's parent only while `mounted`). React never sees this because its emit
     effect captures render-phase values from the commit where `mounted` was still true. See the
     `nodeOpenChange` emit in `MenuPositioner`, which remembers the open session's parent node id.
+44. **Never pass a user-supplied value as `createSignal`'s initial value unwrapped.** Solid 2.0
+    treats a function initial value as a compute function (a writable memo) and stores its
+    *result*, so a function-typed default (e.g. `<Tabs.Root defaultValue={fn}>`) is called instead
+    of stored. React's `useState` has the same trap and upstream guards it with
+    `setValue(() => value)`; in Solid the initial value needs the guard too. `useControlled`
+    wraps a function default in a constant compute (`() => defaultProp`); do the same in any
+    hand-rolled signal seeded from arbitrary user data, and keep committing such values through
+    the updater form.

@@ -1,10 +1,12 @@
-import { createEffect, omit, untrack } from 'solid-js';
+import { createEffect, createSignal, omit, untrack } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { warn } from '../../base-utils/warn';
-import { stopEvent } from '../../floating-ui-react/utils/event';
+import { platform } from '../../base-utils/platform';
+import { stopEvent } from '../../utils/popups/event';
 import { useCompositeListItem } from '../../internals/composite/list/useCompositeListItem';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useDirection } from '../../internals/direction-context/DirectionContext';
+import { useSetFieldFocused } from '../../internals/field-root-context/useSetFieldFocused';
 import { useRenderElement } from '../../internals/useRenderElement';
 import {
   createChangeEventDetails,
@@ -39,7 +41,16 @@ export function OTPFieldInput(componentProps: OTPFieldInput.Props): JSX.Element 
 
   const { ref: listItemRef, index } = useCompositeListItem({ guess: true });
   const inputRef = createRef<HTMLInputElement>();
+  const setFocused = useSetFieldFocused(context.disabled, inputRef, context.setFocused);
   const direction = useDirection();
+
+  // While an IME composition is active, Safari exposes the in-progress text through the input
+  // event as an accumulating string (`d`, then `dd`, then `ddd`). Committing those intermediate
+  // values would treat them as bulk input and fill too many slots, so the text is only buffered
+  // here and committed once on `compositionend`.
+  const [composingValue, setComposingValue] = createSignal<string | null>(null, {
+    ownedWrite: true,
+  });
 
   const slotValue = () => context.value()[index()] ?? '';
   const inputState = getOTPFieldInputState(context.state, slotValue, index);
@@ -74,7 +85,75 @@ export function OTPFieldInput(componentProps: OTPFieldInput.Props): JSX.Element 
   // re-applies the new slot value on flush. (React relies on its controlled
   // input restoration instead.)
   function restoreDomValue(inputElement: HTMLInputElement) {
-    inputElement.value = untrack(slotValue);
+    inputElement.value = untrack(() => composingValue() ?? slotValue());
+  }
+
+  function commitValue(
+    inputElement: HTMLInputElement,
+    rawValue: string,
+    reason: typeof REASONS.inputChange | typeof REASONS.inputPaste,
+    event: Event,
+  ) {
+    const currentIndex = untrack(index);
+    const currentValue = untrack(context.value);
+    const currentSlotValue = untrack(slotValue);
+    const currentLength = untrack(context.length);
+    const currentValidationType = untrack(context.validationType);
+    const currentNormalizeValue = untrack(context.normalizeValue);
+
+    const [nextDigits, didRejectCharacters] = normalizeOTPValueWithDetails(
+      rawValue,
+      currentLength,
+      currentValidationType,
+      currentNormalizeValue,
+    );
+
+    if (didRejectCharacters) {
+      context.reportValueInvalid(rawValue, createGenericEventDetails(reason, event));
+    }
+
+    if (nextDigits === '') {
+      // Typed input edits the slot in place: clear it, or restore its character when every
+      // typed character was rejected. An empty or fully rejected paste changes nothing.
+      if (reason === REASONS.inputChange) {
+        if (rawValue === '') {
+          context.setValue(
+            removeOTPCharacter(currentValue, currentIndex),
+            createChangeEventDetails(REASONS.inputClear, event),
+          );
+          restoreDomValue(inputElement);
+        } else if (currentSlotValue !== '') {
+          inputElement.value = currentSlotValue;
+          inputElement.select();
+        } else {
+          restoreDomValue(inputElement);
+        }
+      }
+      return;
+    }
+
+    const committedValue = context.setValue(
+      replaceOTPValue(
+        currentValue,
+        currentIndex,
+        nextDigits,
+        currentLength,
+        currentValidationType,
+        currentNormalizeValue,
+      ),
+      createChangeEventDetails(reason, event),
+    );
+
+    if (committedValue != null) {
+      context.queueFocusInput(
+        Math.min(currentIndex + nextDigits.length, currentLength - 1),
+        committedValue,
+      );
+    }
+
+    if (reason === REASONS.inputChange) {
+      restoreDomValue(inputElement);
+    }
   }
 
   const inputProps = {
@@ -82,7 +161,7 @@ export function OTPFieldInput(componentProps: OTPFieldInput.Props): JSX.Element 
       return context.getInputId(index());
     },
     get value() {
-      return slotValue();
+      return composingValue() ?? slotValue();
     },
     get type() {
       return context.mask() ? 'password' : 'text';
@@ -142,6 +221,7 @@ export function OTPFieldInput(componentProps: OTPFieldInput.Props): JSX.Element 
         return;
       }
 
+      setFocused(true);
       context.handleInputFocus(untrack(index), event);
     },
     onBlur(event: FocusEvent) {
@@ -149,7 +229,28 @@ export function OTPFieldInput(componentProps: OTPFieldInput.Props): JSX.Element 
         return;
       }
 
+      // Focus moving to a sibling slot stays inside the root; `handleInputBlur` clears the
+      // focused state only when focus leaves the root, so slot-to-slot moves don't churn it.
       context.handleInputBlur(event);
+    },
+    onCompositionStart() {
+      // Some Android keyboards report all text as always-composing, so Android keeps
+      // committing through the input event.
+      if (!platform.os.android) {
+        setComposingValue(untrack(slotValue));
+      }
+    },
+    onCompositionEnd(event: CompositionEvent) {
+      if (untrack(composingValue) == null) {
+        return;
+      }
+
+      setComposingValue(null);
+
+      if (!untrack(context.disabled) && !untrack(context.readOnly)) {
+        const inputElement = event.currentTarget as HTMLInputElement;
+        commitValue(inputElement, inputElement.value, REASONS.inputChange, event);
+      }
     },
     onInput(event: Event) {
       const inputElement = event.currentTarget as HTMLInputElement;
@@ -160,64 +261,17 @@ export function OTPFieldInput(componentProps: OTPFieldInput.Props): JSX.Element 
         return;
       }
 
-      const rawValue = inputElement.value;
-      const currentIndex = untrack(index);
-      const currentValue = untrack(context.value);
-      const currentSlotValue = untrack(slotValue);
-      const currentLength = untrack(context.length);
-      const currentValidationType = untrack(context.validationType);
-      const currentNormalizeValue = untrack(context.normalizeValue);
-
-      const [nextDigits, didRejectCharacters] = normalizeOTPValueWithDetails(
-        rawValue,
-        currentLength,
-        currentValidationType,
-        currentNormalizeValue,
-      );
-
-      if (didRejectCharacters) {
-        context.reportValueInvalid(rawValue, createGenericEventDetails(REASONS.inputChange, event));
-      }
-
-      if (nextDigits === '') {
-        if (rawValue === '') {
-          context.setValue(
-            removeOTPCharacter(currentValue, currentIndex),
-            createChangeEventDetails(REASONS.inputClear, event),
-          );
-          restoreDomValue(inputElement);
-        } else if (currentSlotValue !== '') {
-          inputElement.value = currentSlotValue;
-          inputElement.select();
-        } else {
-          restoreDomValue(inputElement);
-        }
+      if (untrack(composingValue) != null) {
+        setComposingValue(inputElement.value);
         return;
       }
 
-      const nextValue = replaceOTPValue(
-        currentValue,
-        currentIndex,
-        nextDigits,
-        currentLength,
-        currentValidationType,
-        currentNormalizeValue,
-      );
-
-      const committedValue = context.setValue(
-        nextValue,
-        createChangeEventDetails(REASONS.inputChange, event),
-      );
-
-      if (committedValue != null) {
-        const nextInput = Math.min(currentIndex + nextDigits.length, currentLength - 1);
-        context.queueFocusInput(nextInput, committedValue);
-      }
-
-      restoreDomValue(inputElement);
+      commitValue(inputElement, inputElement.value, REASONS.inputChange, event);
     },
     onKeyDown(event: KeyboardEvent) {
-      if (event.defaultPrevented || untrack(context.disabled)) {
+      // Browsers deliver real key names (such as `Backspace`) for keydowns inside a composition.
+      // The IME owns editing until `compositionend`, so OTP commands must not run on them.
+      if (event.defaultPrevented || untrack(context.disabled) || untrack(composingValue) != null) {
         return;
       }
 
@@ -328,44 +382,7 @@ export function OTPFieldInput(componentProps: OTPFieldInput.Props): JSX.Element 
       }
 
       event.preventDefault();
-
-      const currentIndex = untrack(index);
-      const currentValue = untrack(context.value);
-      const currentLength = untrack(context.length);
-      const currentValidationType = untrack(context.validationType);
-      const currentNormalizeValue = untrack(context.normalizeValue);
-
-      const [nextDigits, didRejectCharacters] = normalizeOTPValueWithDetails(
-        rawValue,
-        currentLength,
-        currentValidationType,
-        currentNormalizeValue,
-      );
-
-      if (didRejectCharacters) {
-        context.reportValueInvalid(rawValue, createGenericEventDetails(REASONS.inputPaste, event));
-      }
-
-      if (nextDigits === '') {
-        return;
-      }
-
-      const committedValue = context.setValue(
-        replaceOTPValue(
-          currentValue,
-          currentIndex,
-          nextDigits,
-          currentLength,
-          currentValidationType,
-          currentNormalizeValue,
-        ),
-        createChangeEventDetails(REASONS.inputPaste, event),
-      );
-
-      if (committedValue != null) {
-        const nextInput = Math.min(currentIndex + nextDigits.length, currentLength - 1);
-        context.queueFocusInput(nextInput, committedValue);
-      }
+      commitValue(event.currentTarget as HTMLInputElement, rawValue, REASONS.inputPaste, event);
     },
   };
 
