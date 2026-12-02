@@ -338,3 +338,18 @@ Study these before porting anything:
     `RadioRoot`). Likewise, never `{ ...state, disabled }` a getter-based state object: spreading
     evaluates the getters once; override through `Object.getOwnPropertyDescriptors` instead
     (see `SliderThumb`).
+49. **A context "reset" provider must provide `null`, never `undefined`.** Solid 2.0's
+    `useContext` throws `ContextNotFoundError` when the resolved value is `undefined`, even under
+    a real provider, so React's `<Ctx.Provider value={null}>` resets (which shadow an enclosing
+    provider, e.g. `MenuFilterProviderContext` below the root that consumed it, or
+    `FilterDropdownGroupContext` inside a nested list) become `createOptionalContext<T | null>()`
+    with `value={null}`, and the reader maps `null` back with `?? undefined`.
+50. **Host props that React merges into a child's component props go through a separate internal
+    prop.** React wrappers do `mergeProps(hostProps, props)` and render the plain part with the
+    result; in Solid that snapshot evaluates the consumer's getters (and `children`) once. Give the
+    plain part an internal prop (`filterProps`, `hostProps`, `internalProps`) and merge it inside
+    its `useRenderElement` props list with a props-getter entry
+    (`(merged) => mergeProps(merged, componentProps.filterProps ?? EMPTY_OBJECT)`) at the position
+    React's merge implies (just before `elementProps`, so consumer handlers still run first). A
+    value React forces over the consumer's (e.g. `role="dialog"`) goes in a getter entry after
+    `elementProps`.

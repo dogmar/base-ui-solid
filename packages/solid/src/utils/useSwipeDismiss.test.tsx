@@ -114,6 +114,19 @@ function moveAtTime(el: Element, y: number, movementY: number, timeStamp: number
   });
 }
 
+function moveRightAtTime(el: Element, x: number, movementX: number, timeStamp: number) {
+  firePointer.move(el, {
+    pointerId: 1,
+    buttons: 1,
+    clientX: x,
+    clientY: 0,
+    bubbles: true,
+    movementX,
+    movementY: 0,
+    timeStamp,
+  });
+}
+
 function releaseAtTime(el: Element, y: number, timeStamp: number, pointerId = 1) {
   firePointer.up(el, {
     pointerId,
@@ -373,6 +386,146 @@ describe.skipIf(!isJSDOM)('useSwipeDismiss', () => {
 
     expect(onSwipingChange).toHaveBeenLastCalledWith(false);
     expect((el as HTMLElement).style.getPropertyValue('--y')).toBe('0px');
+  });
+
+  it('provides swipe velocity on release', async () => {
+    const onRelease = vi.fn();
+
+    vi.useFakeTimers();
+    try {
+      render(() => <SwipeBox options={{ directions: ['right'], onRelease }} />);
+      await settle();
+      const el = screen.getByTestId('el');
+
+      firePointer.down(el, {
+        button: 0,
+        buttons: 1,
+        pointerId: 1,
+        clientX: 0,
+        clientY: 0,
+        bubbles: true,
+        pointerType: 'mouse',
+        movementX: 0,
+        movementY: 0,
+        timeStamp: 1000,
+      });
+      await settle();
+
+      moveRightAtTime(el, 0, 0, 1100);
+      await settle();
+      moveRightAtTime(el, 50, 50, 1200);
+      await settle();
+
+      firePointer.up(el, {
+        pointerId: 1,
+        clientX: 50,
+        clientY: 0,
+        bubbles: true,
+        timeStamp: 1300,
+      });
+      await settle();
+
+      // 50px over the 200ms between the first move (the drag origin) and the release.
+      const details = onRelease.mock.calls[0]?.[0];
+      expect(details?.velocityX).toBeCloseTo(0.25, 2);
+      expect(details?.velocityY).toBeCloseTo(0, 2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('provides release velocity from the latest swipe movement', async () => {
+    const onRelease = vi.fn();
+
+    vi.useFakeTimers();
+    try {
+      render(() => <SwipeBox options={{ directions: ['right'], onRelease }} />);
+      await settle();
+      const el = screen.getByTestId('el');
+
+      firePointer.down(el, {
+        button: 0,
+        buttons: 1,
+        pointerId: 1,
+        clientX: 0,
+        clientY: 0,
+        bubbles: true,
+        pointerType: 'mouse',
+        movementX: 0,
+        movementY: 0,
+        timeStamp: 1000,
+      });
+      await settle();
+
+      moveRightAtTime(el, 0, 0, 1100);
+      await settle();
+      moveRightAtTime(el, 50, 50, 1200);
+      await settle();
+      moveRightAtTime(el, 70, 20, 1216);
+      await settle();
+
+      firePointer.up(el, {
+        pointerId: 1,
+        clientX: 70,
+        clientY: 0,
+        bubbles: true,
+        timeStamp: 1224,
+      });
+      await settle();
+
+      // 20px over the 16ms of the latest movement.
+      const details = onRelease.mock.calls[0]?.[0];
+      expect(details?.releaseVelocityX).toBeCloseTo(1.25, 2);
+      expect(details?.releaseVelocityY).toBeCloseTo(0, 2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('clamps short swipe durations when computing velocity', async () => {
+    const onRelease = vi.fn();
+
+    vi.useFakeTimers();
+    try {
+      render(() => <SwipeBox options={{ directions: ['right'], onRelease }} />);
+      await settle();
+      const el = screen.getByTestId('el');
+
+      firePointer.down(el, {
+        button: 0,
+        buttons: 1,
+        pointerId: 1,
+        clientX: 0,
+        clientY: 0,
+        bubbles: true,
+        pointerType: 'mouse',
+        movementX: 0,
+        movementY: 0,
+        timeStamp: 1000,
+      });
+      await settle();
+
+      moveRightAtTime(el, 0, 0, 1005);
+      await settle();
+      moveRightAtTime(el, 30, 30, 1010);
+      await settle();
+
+      firePointer.up(el, {
+        pointerId: 1,
+        clientX: 30,
+        clientY: 0,
+        bubbles: true,
+        timeStamp: 1015,
+      });
+      await settle();
+
+      // The 10ms gesture (first move to release) is clamped to 50ms: 30px / 50ms.
+      const details = onRelease.mock.calls[0]?.[0];
+      expect(details?.velocityX).toBeCloseTo(0.6, 2);
+      expect(details?.velocityY).toBeCloseTo(0, 2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it.each([
