@@ -1,4 +1,4 @@
-import { createRenderEffect, onCleanup } from 'solid-js';
+import { createRenderEffect, createSignal, onCleanup } from 'solid-js';
 import { vi } from 'vitest';
 import { Store } from '../src/solid-utils/store';
 import { createRef } from '../src/solid-utils/refs';
@@ -16,6 +16,7 @@ import {
   useTriggerDataForwarding,
   useTriggerRegistration,
 } from '../src/utils/popups/popupStoreUtils';
+import { useFloatingRootStore } from '../src/utils/popups/floating-root/useFloatingRootStore';
 import type { BaseUIChangeEventDetails } from '../src/internals/createBaseUIEventDetails';
 
 export type TestPopupStore = Store<
@@ -108,4 +109,39 @@ export function TestForwardedTrigger(props: {
   });
 
   return null;
+}
+
+/**
+ * A `useFloating`-shaped harness over `useFloatingRootStore` for interaction hook tests:
+ * `refs.setReference`/`refs.setFloating` write the anchor and positioner elements into the store.
+ */
+export function useTestInteractionStore(options: {
+  open?: boolean;
+  onOpenChange?: (open: boolean, eventDetails: BaseUIChangeEventDetails<string>) => void;
+}) {
+  const [anchor, setAnchor] = createSignal<Element | null>(null, { ownedWrite: true });
+  const [positioner, setPositioner] = createSignal<HTMLElement | null>(null, { ownedWrite: true });
+
+  const store = useFloatingRootStore({
+    get open() {
+      return options.open ?? false;
+    },
+    onOpenChange: (open, eventDetails) => options.onOpenChange?.(open, eventDetails),
+    elements: {
+      get anchor() {
+        return anchor();
+      },
+      get positionerElement() {
+        return positioner();
+      },
+    },
+  });
+
+  return {
+    store,
+    refs: {
+      setReference: (node: Element | null) => setAnchor(node),
+      setFloating: (node: HTMLElement | null) => setPositioner(node),
+    },
+  };
 }
