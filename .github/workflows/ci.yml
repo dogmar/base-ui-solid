@@ -15,6 +15,9 @@ jobs:
   # Builds and publishes pull request package previews.
   package-preview:
     name: Package Preview
+    # Skipped on forks: publishing requires the pkg-pr-new GitHub App,
+    # which is only installed on the upstream repository.
+    if: github.repository == 'mui/base-ui'
     runs-on: ubuntu-latest
     permissions:
       contents: read

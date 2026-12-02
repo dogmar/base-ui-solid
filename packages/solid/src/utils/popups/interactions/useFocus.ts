@@ -129,6 +129,14 @@ export function useFocus(store: PopupInteractionStore, props: UseFocusProps = {}
       resetBlockedFocus();
     },
     onFocusIn(event: FocusEvent) {
+      // The rendered element can keep these handlers for a moment after `enabled` flips off
+      // (the DOM updates in a later flush), while React re-renders without them before any
+      // deferred focus moves run. Re-check lazily so a disabled hook never acts — e.g. focus
+      // returning to a menubar trigger right after an outside press closed its menu.
+      if (!enabled()) {
+        return;
+      }
+
       const focusTarget = event.currentTarget as Element;
 
       if (blockFocus) {
@@ -187,6 +195,10 @@ export function useFocus(store: PopupInteractionStore, props: UseFocusProps = {}
       });
     },
     onFocusOut(event: FocusEvent) {
+      if (!enabled()) {
+        return;
+      }
+
       resetBlockedFocus();
 
       const relatedTarget = event.relatedTarget;
