@@ -26,7 +26,7 @@ export function ComboboxInternalDismissButton(props: {
   };
 
   function handleDismiss(event: Event) {
-    store.context.setOpen(
+    store.setOpen(
       false,
       createChangeEventDetails(
         REASONS.closePress,
