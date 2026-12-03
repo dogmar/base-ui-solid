@@ -8,7 +8,8 @@
     "serve": "vite preview",
     "test": "playwright test",
     "build:profile": "cross-env SOLID_PROFILING=1 pnpm run build",
-    "compare": "node scripts/compare.mjs"
+    "compare": "node scripts/compare.mjs",
+    "profile": "node scripts/profile.mjs"
   },
   "dependencies": {
     "solid-js": "^2.0.4",
