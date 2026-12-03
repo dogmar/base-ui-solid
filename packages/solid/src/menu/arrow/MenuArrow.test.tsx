@@ -1,3 +1,4 @@
+import { describeConformance } from '#test-utils';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { flush } from 'solid-js';
 import { render, screen } from '@solidjs/testing-library';
@@ -38,4 +39,22 @@ describe('<Menu.Arrow />', () => {
     expect(arrow).toHaveAttribute('data-side');
     expect(arrow).toHaveAttribute('data-align');
   });
+
+  describeConformance(
+    (props) => <Menu.Arrow {...props} />,
+    () => ({
+      refInstanceof: window.HTMLDivElement,
+      render(node) {
+        return render(() => (
+          <Menu.Root open>
+            <Menu.Portal>
+              <Menu.Positioner>
+                <Menu.Popup>{node()}</Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+        ));
+      },
+    }),
+  );
 });

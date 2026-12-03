@@ -1,5 +1,6 @@
 import { omit } from 'solid-js';
-import { createRef, type RefObject } from '../../solid-utils/refs';
+import { createRef } from '../../solid-utils/refs';
+import type { RefObject } from '../../solid-utils/refs';
 import type { MenuFilterRootProps } from './MenuFilterRoot';
 import type { MenuFilterDropdownProps } from './MenuFilterDropdown';
 

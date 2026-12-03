@@ -32,7 +32,7 @@ function wrapItem(item: unknown): () => unknown {
  * Isolates each child (recursively through arrays) in its own memo, so a
  * reactive child only re-creates itself.
  *
- * The children structure is evaluated once (untracked), lazily on first read; reactivity inside
+ * The children getter is tracked so a bare condition can mount and unmount; reactivity inside
  * each child is preserved through its per-child memo. `useRenderElement` creates its element
  * once inside a memo, so parts and providers no longer need this. It remains around
  * `IsolatedFloatingPortalLite`'s portalled children, where the lazy evaluation makes a part
@@ -40,10 +40,10 @@ function wrapItem(item: unknown): () => unknown {
  * throwing out of the caller's `render`.
  */
 export function IsolateChildren(props: { children: JSX.Element }): JSX.Element {
-  const items = untrack(() => {
+  const items = createMemo(() => {
     const raw = props.children as unknown;
     const list = Array.isArray(raw) ? raw : [raw];
-    return list.map(wrapItem);
+    return untrack(() => list.map(wrapItem));
   });
-  return (() => items.map((read) => read())) as unknown as JSX.Element;
+  return (() => items().map((read) => read())) as unknown as JSX.Element;
 }

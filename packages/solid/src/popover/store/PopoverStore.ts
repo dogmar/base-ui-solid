@@ -18,7 +18,8 @@ import {
 } from '../../utils/popups/store';
 import { PATIENT_CLICK_THRESHOLD } from '../../internals/constants';
 import type { AdaptiveOriginMiddleware } from '../../utils/popups/positioning/adaptiveOriginConstants';
-import { createRef, type RefObject } from '../../solid-utils/refs';
+import { createRef } from '../../solid-utils/refs';
+import type { RefObject } from '../../solid-utils/refs';
 
 export type State<Payload> = PopupStoreState<Payload> & {
   disabled: boolean;

@@ -1,9 +1,22 @@
+import { Toolbar } from '@base-ui/solid/toolbar';
+import {
+  createRenderer,
+  isJSDOM,
+  resetBrowserPointer,
+  captureRenderError,
+  describeConformance,
+} from '#test-utils';
+
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
 import { createSignal, flush } from 'solid-js';
+
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
+
 import userEvent from '@testing-library/user-event';
-import { isJSDOM } from '#test-utils';
+
 import { Tooltip } from '..';
+
 import type { TooltipRoot } from '../root/TooltipRoot';
 
 async function settle() {
@@ -14,12 +27,12 @@ async function settle() {
   flush();
 }
 
-describe.skipIf(!isJSDOM)('<Tooltip.Trigger />', () => {
-  it('throws a descriptive error when rendered without a root or a handle', () => {
+describe('<Tooltip.Trigger />', () => {
+  it('throws a descriptive error when rendered without a root or a handle', async () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     try {
-      expect(() => render(() => <Tooltip.Trigger>Trigger</Tooltip.Trigger>)).toThrow(
+      expect(await captureRenderError(() => <Tooltip.Trigger>Trigger</Tooltip.Trigger>)).toThrow(
         'Base UI: <Tooltip.Trigger> must be either used within a <Tooltip.Root> component or provided with a handle.',
       );
     } finally {
@@ -214,4 +227,60 @@ describe.skipIf(!isJSDOM)('<Tooltip.Trigger />', () => {
       expect(onOpenChange).not.toHaveBeenCalled();
     });
   });
+
+  describeConformance(
+    (props) => <Tooltip.Trigger {...props} />,
+    () => ({
+      refInstanceof: window.HTMLButtonElement,
+      render(node) {
+        return render(() => <Tooltip.Root>{node()}</Tooltip.Root>);
+      },
+    }),
+  );
+
+  // Tests here hover triggers with the real pointer and leave it resting on one, which the next
+  // render would put a fresh trigger under, opening the tooltip before the test interacts.
+  beforeEach(resetBrowserPointer);
+
+  const { render: renderUpstream } = createRenderer();
+
+  it.skipIf(isJSDOM)(
+    'opens on delayed hover when rendered as a disabled toolbar button',
+    async () => {
+      const { user } = await renderUpstream(() => (
+        <Toolbar.Root>
+          <Tooltip.Root>
+            <Tooltip.Trigger
+              delay={20}
+              render={(props) => (
+                <Toolbar.Button
+                  {...(props as Toolbar.Button.Props)}
+                  disabled
+                  data-testid="trigger"
+                />
+              )}
+            >
+              Push
+            </Tooltip.Trigger>
+            <Tooltip.Portal>
+              <Tooltip.Positioner>
+                <Tooltip.Popup data-testid="popup">Nothing to push</Tooltip.Popup>
+              </Tooltip.Positioner>
+            </Tooltip.Portal>
+          </Tooltip.Root>
+        </Toolbar.Root>
+      ));
+
+      const trigger = screen.getByTestId('trigger');
+
+      expect(trigger).not.toHaveAttribute('disabled');
+      expect(trigger).toHaveAttribute('aria-disabled', 'true');
+
+      await user.hover(trigger);
+
+      await waitFor(() => {
+        expect(screen.getByTestId('popup')).not.toBe(null);
+      });
+    },
+  );
 });

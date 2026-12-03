@@ -1,4 +1,11 @@
-import { expect } from 'vitest';
+import {
+  renderWithProps,
+  act,
+  flushMicrotasks,
+  createRenderer,
+  describeConformance,
+} from '#test-utils';
+import { expect, describe, it } from 'vitest';
 import { createSignal, flush, Show } from 'solid-js';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
 import { Tabs } from '..';
@@ -14,6 +21,7 @@ async function settle() {
 }
 
 describe('<Tabs.List />', () => {
+  const { render: renderUpstream } = createRenderer();
   describe('accessibility attributes', () => {
     it('sets the aria-selected attribute on the active tab', async () => {
       render(() => (
@@ -223,6 +231,66 @@ describe('<Tabs.List />', () => {
 
       expect([unselectedTab.tabIndex, selectedTab.tabIndex]).toEqual([-1, 0]);
     });
+
+    it('moves the tab stop off a hidden successor when the highlighted tab is removed', async () => {
+      function TestComponent(props: { showMiddleTab: boolean }) {
+        return (
+          <Tabs.Root defaultValue={0}>
+            <Tabs.List>
+              <Tabs.Tab value={0}>Tab 0</Tabs.Tab>
+              {props.showMiddleTab && <Tabs.Tab value={1}>Tab 1</Tabs.Tab>}
+              <Tabs.Tab value={2} hidden>
+                Tab 2
+              </Tabs.Tab>
+              <Tabs.Tab value={3}>Tab 3</Tabs.Tab>
+            </Tabs.List>
+          </Tabs.Root>
+        );
+      }
+
+      const { setProps } = await renderWithProps(renderUpstream, TestComponent, {
+        showMiddleTab: true,
+      });
+
+      const selectedTab = screen.getByText('Tab 0');
+      await act(async () => selectedTab.focus());
+      fireEvent.keyDown(selectedTab, { key: 'ArrowRight' });
+      await flushMicrotasks();
+
+      await setProps({ showMiddleTab: false });
+
+      const tabs = screen.getAllByRole('tab', { hidden: true });
+      expect(tabs.map((tab) => tab.tabIndex)).toEqual([0, -1, -1]);
+    });
+
+    it('keeps tracking a successor through subsequent removals', async () => {
+      function TestComponent(props: { showFirstTab: boolean; showSelectedTab: boolean }) {
+        return (
+          <Tabs.Root value={1}>
+            <Tabs.List>
+              {props.showFirstTab && <Tabs.Tab value={0}>Tab 0</Tabs.Tab>}
+              {props.showSelectedTab && <Tabs.Tab value={1}>Tab 1</Tabs.Tab>}
+              <Tabs.Tab value={2}>Tab 2</Tabs.Tab>
+              <Tabs.Tab value={3}>Tab 3</Tabs.Tab>
+            </Tabs.List>
+          </Tabs.Root>
+        );
+      }
+
+      const { setProps } = await renderWithProps(renderUpstream, TestComponent, {
+        showFirstTab: true,
+        showSelectedTab: true,
+      });
+
+      await setProps({ showFirstTab: true, showSelectedTab: false });
+
+      expect(screen.getByText('Tab 2')).toHaveAttribute('tabindex', '0');
+
+      await setProps({ showFirstTab: false, showSelectedTab: false });
+
+      expect(screen.getByText('Tab 2')).toHaveAttribute('tabindex', '0');
+      expect(screen.getByText('Tab 3')).toHaveAttribute('tabindex', '-1');
+    });
   });
 
   it('can be named via `aria-label`', async () => {
@@ -253,4 +321,12 @@ describe('<Tabs.List />', () => {
 
     expect(screen.getByRole('tablist')).toHaveAccessibleName('complex name');
   });
+
+  describeConformance(
+    (props) => <Tabs.List {...props} />,
+    () => ({
+      render: (node) => render(() => <Tabs.Root>{node()}</Tabs.Root>),
+      refInstanceof: window.HTMLDivElement,
+    }),
+  );
 });

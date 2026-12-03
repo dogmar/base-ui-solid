@@ -1,7 +1,8 @@
 import { flush } from 'solid-js';
 import { EMPTY_OBJECT } from '../../base-utils/empty';
 import { Store } from '../../solid-utils/store';
-import { createRef, type RefObject } from '../../solid-utils/refs';
+import { createRef } from '../../solid-utils/refs';
+import type { RefObject } from '../../solid-utils/refs';
 import { createEventEmitter } from './createEventEmitter';
 import { dispatchOpenChange } from './floating-root/dispatchOpenChange';
 import type { PopupEventMap, PopupEvents, PopupInteractionContext, ReferenceType } from './types';

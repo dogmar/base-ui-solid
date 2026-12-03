@@ -1,11 +1,27 @@
-import { expect, vi } from 'vitest';
-import { Show, createSignal, flush } from 'solid-js';
+import { Portal } from '@solidjs/web';
+
+import { renderWithProps, isJSDOM, createRenderer, act, describeConformance } from '#test-utils';
+
+import { Fieldset } from '@base-ui/solid/fieldset';
+
+import { expect, vi, describe, it } from 'vitest';
+
+import { Show, createSignal, createEffect, flush } from 'solid-js';
+
 import { fireEvent, render, screen } from '@solidjs/testing-library';
+
 import userEvent from '@testing-library/user-event';
+import { createRef } from '../solid-utils/refs';
+
 import { Radio } from '../radio';
+
 import { Field } from '../field';
+
 import { Form } from '../form';
-import { DirectionProvider, type TextDirection } from '../direction-provider';
+
+import { DirectionProvider } from '../direction-provider';
+import type { TextDirection } from '../direction-provider';
+
 import { RadioGroup } from '.';
 
 async function flushMicrotasks() {
@@ -17,6 +33,7 @@ async function flushMicrotasks() {
 }
 
 describe('<RadioGroup />', () => {
+  const { render: renderUpstream } = createRenderer();
   it('renders a `radiogroup`', async () => {
     render(() => <RadioGroup aria-label="My Radio Group" />);
     await flushMicrotasks();
@@ -209,6 +226,25 @@ describe('<RadioGroup />', () => {
       expect(inputs[1]?.checked).toBe(false);
       expect(group).not.toHaveAttribute('data-dirty');
       expect(group).not.toHaveAttribute('data-filled');
+    });
+
+    it('should report keyboard modifier event properties when calling onCheckedChange', async () => {
+      const handleChange = vi.fn((value, eventDetails) => eventDetails);
+
+      const { user } = await renderUpstream(() => (
+        <RadioGroup onValueChange={handleChange}>
+          <Radio.Root value="a" data-testid="item" />
+        </RadioGroup>
+      ));
+
+      const item = screen.getByTestId('item');
+
+      await user.keyboard('{Shift>}');
+      await user.click(item);
+      await user.keyboard('{/Shift}');
+
+      expect(handleChange.mock.calls.length).toBe(1);
+      expect(handleChange.mock.results[0]?.value.event.shiftKey).toBe(true);
     });
   });
 
@@ -610,9 +646,9 @@ describe('<RadioGroup />', () => {
       expect(newRef.current).toBe(null);
     });
 
-    it.each([{ returnsCleanup: false }, { returnsCleanup: true }])(
-      'detaches the previous callback inputRef when it changes (cleanup: $returnsCleanup)',
-      async ({ returnsCleanup }) => {
+    it.each([false, true])(
+      'detaches the previous callback inputRef when it changes (cleanup: %s)',
+      async (returnsCleanup) => {
         const cleanup = vi.fn();
         const oldRef = vi.fn((input: HTMLInputElement | null) =>
           input && returnsCleanup ? cleanup : undefined,
@@ -903,6 +939,158 @@ describe('<RadioGroup />', () => {
       await flushMicrotasks();
       expect(c).toHaveFocus();
     });
+
+    it.each(['metaKey', 'ctrlKey', 'altKey', 'single'])(
+      'does not select on refocus after an ignored arrow (%s)',
+      async (scenario) => {
+        const onValueChange = vi.fn();
+
+        const { user } = await renderUpstream(() => (
+          <>
+            <RadioGroup onValueChange={onValueChange}>
+              <Radio.Root value="a" aria-label="A" />
+              <Radio.Root value="b" aria-label="B" disabled={scenario === 'single'} />
+            </RadioGroup>
+            <button>Outside</button>
+          </>
+        ));
+
+        const radio = screen.getByRole('radio', { name: 'A' });
+
+        act(() => radio.focus());
+
+        fireEvent.keyDown(radio, {
+          key: 'ArrowDown',
+          ...(scenario === 'single' ? {} : { [scenario]: true }),
+        });
+
+        expect(radio).toHaveFocus();
+        expect(radio).toHaveAttribute('aria-checked', 'false');
+
+        await user.tab();
+
+        expect(screen.getByRole('button', { name: 'Outside' })).toHaveFocus();
+
+        await user.tab({ shift: true });
+
+        expect(radio).toHaveFocus();
+        expect(radio).toHaveAttribute('aria-checked', 'false');
+        expect(onValueChange).not.toHaveBeenCalled();
+      },
+    );
+
+    describe.each([
+      { direction: 'ltr', horizontalNextKey: 'ArrowRight', horizontalPrevKey: 'ArrowLeft' },
+      { direction: 'rtl', horizontalNextKey: 'ArrowLeft', horizontalPrevKey: 'ArrowRight' },
+    ] satisfies Array<{
+      direction: TextDirection;
+      horizontalNextKey: string;
+      horizontalPrevKey: string;
+    }>)('direction: $direction', ({ direction, horizontalNextKey, horizontalPrevKey }) => {
+      it.skipIf(isJSDOM && direction === 'rtl')('moves focus with arrow keys and Tab', async () => {
+        const { user } = await renderUpstream(() => (
+          <DirectionProvider direction={direction}>
+            <button data-testid="before" />
+            <RadioGroup>
+              <Radio.Root value="a" data-testid="a" />
+              <Radio.Root value="b" data-testid="b" />
+              <Radio.Root value="c" data-testid="c" />
+            </RadioGroup>
+            <button data-testid="after" />
+          </DirectionProvider>
+        ));
+
+        const a = screen.getByTestId('a');
+        const b = screen.getByTestId('b');
+        const c = screen.getByTestId('c');
+        const after = screen.getByTestId('after');
+
+        act(() => {
+          a.focus();
+        });
+
+        expect(a).toHaveFocus();
+
+        await user.keyboard('{ArrowDown}');
+
+        expect(b).toHaveFocus();
+
+        await user.keyboard('{ArrowDown}');
+
+        expect(c).toHaveFocus();
+
+        await user.keyboard('{ArrowDown}');
+
+        expect(a).toHaveFocus();
+
+        await user.keyboard('{ArrowUp}');
+
+        expect(c).toHaveFocus();
+
+        await user.keyboard('{ArrowUp}');
+
+        expect(b).toHaveFocus();
+
+        await user.keyboard('{ArrowUp}');
+
+        expect(a).toHaveFocus();
+
+        await user.keyboard(`{${horizontalPrevKey}}`);
+
+        expect(c).toHaveFocus();
+
+        await user.keyboard(`{${horizontalNextKey}}`);
+
+        expect(a).toHaveFocus();
+
+        await user.tab();
+
+        expect(after).toHaveFocus();
+
+        await user.tab({ shift: true });
+
+        expect(a).toHaveFocus();
+
+        await user.keyboard(`{${horizontalPrevKey}}`);
+
+        expect(c).toHaveFocus();
+
+        await user.tab({ shift: true });
+        await user.tab();
+
+        expect(c).toHaveFocus();
+      });
+
+      describe('modifier keys', () => {
+        it.skipIf(isJSDOM && direction === 'rtl')(
+          'when Shift is pressed arrow keys move focus normally',
+          async () => {
+            const { user } = await renderUpstream(() => (
+              <DirectionProvider direction={direction}>
+                <RadioGroup>
+                  <Radio.Root value="a" data-testid="a" />
+                  <Radio.Root value="b" data-testid="b" />
+                  <Radio.Root value="c" data-testid="c" />
+                </RadioGroup>
+              </DirectionProvider>
+            ));
+
+            const a = screen.getByTestId('a');
+            const b = screen.getByTestId('b');
+            const c = screen.getByTestId('c');
+
+            await user.keyboard('{Tab}');
+            expect(a).toHaveFocus();
+
+            await user.keyboard(`{Shift>}{${horizontalNextKey}}`);
+            expect(b).toHaveFocus();
+
+            await user.keyboard('{Shift>}{ArrowDown}');
+            expect(c).toHaveFocus();
+          },
+        );
+      });
+    });
   });
 
   it('does not forward `value` prop', async () => {
@@ -963,6 +1151,33 @@ describe('<RadioGroup />', () => {
 
       fireEvent.click(label2);
       await flushMicrotasks();
+      expect(changeSpy.mock.calls.length).toBe(2);
+      expect(changeSpy.mock.results.at(-1)?.value).toBe('banana');
+    });
+
+    it('associates implicitly', async () => {
+      const changeSpy = vi.fn((newValue) => newValue);
+      await renderUpstream(() => (
+        <RadioGroup onValueChange={changeSpy}>
+          <label data-testid="label">
+            <Radio.Root value="apple" />
+            Apple
+          </label>
+
+          <label data-testid="label">
+            <Radio.Root value="banana" />
+            Banana
+          </label>
+        </RadioGroup>
+      ));
+
+      const [label1, label2] = screen.getAllByTestId('label');
+
+      fireEvent.click(label1);
+      expect(changeSpy.mock.calls.length).toBe(1);
+      expect(changeSpy.mock.results.at(-1)?.value).toBe('apple');
+
+      fireEvent.click(label2);
       expect(changeSpy.mock.calls.length).toBe(2);
       expect(changeSpy.mock.results.at(-1)?.value).toBe('banana');
     });
@@ -1329,6 +1544,184 @@ describe('<RadioGroup />', () => {
         expect(validate.mock.calls[0][0]).toBe('a');
         expect(group).toHaveAttribute('aria-invalid', 'true');
       });
+
+      it('onSubmit', async () => {
+        const { user } = await renderUpstream(() => (
+          <Form>
+            <Field.Root
+              validate={(val) => {
+                if (val === 'a') {
+                  return 'custom error a';
+                }
+
+                if (val === 'c') {
+                  return 'custom error c';
+                }
+                return null;
+              }}
+            >
+              <RadioGroup>
+                <Radio.Root value="a" data-testid="item" />
+                <Radio.Root value="b" data-testid="item" />
+                <Radio.Root value="c" data-testid="item" />
+              </RadioGroup>
+            </Field.Root>
+            <button type="submit">submit</button>
+          </Form>
+        ));
+
+        const radioGroup = screen.getByRole('radiogroup');
+        const [radioA, radioB, radioC] = screen.getAllByTestId('item');
+        expect(radioGroup).not.toHaveAttribute('aria-invalid');
+
+        await user.click(radioA);
+        expect(radioA).toHaveAttribute('data-checked', '');
+        expect(radioGroup).not.toHaveAttribute('aria-invalid');
+
+        await user.click(radioC);
+        expect(radioC).toHaveAttribute('data-checked', '');
+        expect(radioGroup).not.toHaveAttribute('aria-invalid');
+
+        await user.click(screen.getByText('submit'));
+        expect(radioGroup).toHaveAttribute('aria-invalid');
+
+        await user.click(radioB);
+        expect(radioB).toHaveAttribute('data-checked', '');
+        expect(radioGroup).not.toHaveAttribute('aria-invalid');
+      });
+    });
+
+    describe('Field.Root', () => {
+      it('should receive name prop from Field.Root', async () => {
+        await renderUpstream(() => (
+          <Field.Root name="field-radio">
+            <RadioGroup value="a">
+              <Field.Item>
+                <Radio.Root value="a" data-testid="radio" />
+              </Field.Item>
+            </RadioGroup>
+          </Field.Root>
+        ));
+
+        const radio = screen.getByTestId('radio');
+        const input = radio.nextElementSibling as HTMLInputElement;
+
+        expect(input).toHaveAttribute('name', 'field-radio');
+      });
+    });
+
+    describe('Field.Label', () => {
+      it('associates explicitly', async () => {
+        const changeSpy = vi.fn((newValue) => newValue);
+        await renderUpstream(() => (
+          <Field.Root name="options">
+            <RadioGroup onValueChange={changeSpy}>
+              <Field.Item>
+                <Radio.Root value="apple" />
+                <Field.Label data-testid="label">Apple</Field.Label>
+                <Field.Description data-testid="description">
+                  An apple is the round, edible fruit of an apple tree
+                </Field.Description>
+              </Field.Item>
+              <Field.Item>
+                <Radio.Root value="banana" />
+                <Field.Label data-testid="label">Banana</Field.Label>
+                <Field.Description data-testid="description">
+                  A banana is an elongated, edible fruit
+                </Field.Description>
+              </Field.Item>
+            </RadioGroup>
+          </Field.Root>
+        ));
+
+        const radios = screen.getAllByRole('radio');
+        const labels = screen.getAllByTestId('label');
+        const descriptions = screen.getAllByTestId('description');
+        const inputs = document.querySelectorAll('input[type="radio"]');
+
+        radios.forEach((radio, index) => {
+          const label = labels[index];
+          const description = descriptions[index];
+          const input = inputs[index];
+
+          expect(label.getAttribute('for')).not.toBe(null);
+          expect(label.getAttribute('for')).toBe(input?.getAttribute('id'));
+          expect(description.getAttribute('id')).not.toBe(null);
+          expect(description.getAttribute('id')).toBe(radio.getAttribute('aria-describedby'));
+        });
+
+        fireEvent.click(screen.getByText('Banana'));
+        expect(changeSpy.mock.results.at(-1)?.value).toBe('banana');
+      });
+      it('associates implicitly', async () => {
+        const changeSpy = vi.fn((newValue) => newValue);
+        await renderUpstream(() => (
+          <Field.Root name="options">
+            <RadioGroup onValueChange={changeSpy}>
+              <Field.Item>
+                <Field.Label data-testid="label">
+                  <Radio.Root value="apple" />
+                  Apple
+                </Field.Label>
+              </Field.Item>
+              <Field.Item>
+                <Field.Label data-testid="label">
+                  <Radio.Root value="banana" />
+                  Banana
+                </Field.Label>
+              </Field.Item>
+            </RadioGroup>
+          </Field.Root>
+        ));
+
+        const labels = screen.getAllByTestId('label');
+        expect(labels.length).toBe(2);
+        labels.forEach((label) => {
+          expect(label).toHaveAttribute('for');
+        });
+
+        fireEvent.click(screen.getByText('Apple'));
+        expect(changeSpy.mock.calls.length).toBe(1);
+        expect(changeSpy.mock.results.at(-1)?.value).toBe('apple');
+      });
+    });
+
+    describe('Field.Description', () => {
+      it('links the group and individual radios', async () => {
+        await renderUpstream(() => (
+          <Field.Root name="apple">
+            <RadioGroup defaultValue={[]} aria-describedby="external-description">
+              <Field.Description data-testid="group-description">
+                Group description
+              </Field.Description>
+              <Field.Item>
+                <Field.Label>
+                  <Radio.Root value="fuji-apple" aria-describedby="radio-description" />
+                  Fuji
+                </Field.Label>
+              </Field.Item>
+            </RadioGroup>
+          </Field.Root>
+        ));
+
+        const groupDescription = screen.getByTestId('group-description');
+        const groupDescriptionId = groupDescription.getAttribute('id');
+        expect(groupDescriptionId).not.toBe(null);
+        expect(screen.getByRole('radiogroup').getAttribute('aria-describedby')).toContain(
+          groupDescriptionId,
+        );
+        expect(screen.getByRole('radio').getAttribute('aria-describedby')).toContain(
+          groupDescriptionId,
+        );
+        expect(screen.getByRole('radio')).toHaveAttribute(
+          'aria-describedby',
+          `radio-description ${groupDescriptionId}`,
+        );
+        expect(screen.getByRole('radiogroup')).toHaveAttribute(
+          'aria-describedby',
+          `external-description ${groupDescriptionId}`,
+        );
+      });
     });
   });
 
@@ -1503,6 +1896,914 @@ describe('<RadioGroup />', () => {
       await flushMicrotasks();
 
       expect(handleSubmit.mock.lastCall?.[0]).toEqual({ choice: null });
+    });
+
+    const { render: renderFakeTimers, clock } = createRenderer({
+      clockOptions: {
+        shouldAdvanceTime: true,
+      },
+    });
+
+    clock.withFakeTimers();
+
+    it.skipIf(isJSDOM)('submits to an external form when `form` is provided', async () => {
+      const submitSpy = vi.fn((event: SubmitEvent & { currentTarget: HTMLFormElement }) => {
+        event.preventDefault();
+        const formData = new FormData(event.currentTarget);
+        return formData.get('group');
+      });
+
+      await renderUpstream(() => (
+        <>
+          <form id="external-form" onSubmit={submitSpy}>
+            <button type="submit">Submit</button>
+          </form>
+          <RadioGroup name="group" form="external-form" defaultValue="b">
+            <Radio.Root value="a" />
+            <Radio.Root value="b" />
+          </RadioGroup>
+        </>
+      ));
+
+      fireEvent.click(screen.getByRole('button'));
+
+      expect(submitSpy.mock.calls.length).toBe(1);
+      expect(submitSpy.mock.results.at(-1)?.value).toBe('b');
+    });
+
+    it('runs the custom validator after every radio in the group unmounts', async () => {
+      const handleSubmit = vi.fn();
+      const validate = vi.fn(() => 'always invalid');
+
+      function App() {
+        const [mounted, setMounted] = createSignal(true, { ownedWrite: true });
+        return (
+          <Form onFormSubmit={handleSubmit}>
+            <Field.Root name="choice" validate={validate}>
+              <RadioGroup>{mounted() && <Radio.Root value="a" />}</RadioGroup>
+              <Field.Error data-testid="error" />
+            </Field.Root>
+            <button type="button" onClick={() => setMounted(false)}>
+              Remove
+            </button>
+            <button type="submit">Submit</button>
+          </Form>
+        );
+      }
+
+      const { user } = await renderFakeTimers(() => <App />);
+
+      await user.click(screen.getByText('Remove'));
+      await user.click(screen.getByText('Submit'));
+
+      expect(handleSubmit).not.toHaveBeenCalled();
+      expect(screen.getByTestId('error')).toHaveTextContent('always invalid');
+    });
+
+    it('excludes a disabled selected radio from onFormSubmit to match native form data', async () => {
+      const handleSubmit = vi.fn();
+
+      function App() {
+        const [disabled, setDisabled] = createSignal(false, { ownedWrite: true });
+        return (
+          <Form onFormSubmit={handleSubmit} data-testid="form">
+            <Field.Root name="test">
+              <RadioGroup name="group" defaultValue="a">
+                <Radio.Root value="a" disabled={disabled()} data-testid="item-a" />
+                <Radio.Root value="b" data-testid="item-b" />
+              </RadioGroup>
+            </Field.Root>
+            <button type="button" onClick={() => setDisabled(true)}>
+              Disable
+            </button>
+            <button type="submit">Submit</button>
+          </Form>
+        );
+      }
+
+      await renderFakeTimers(() => <App />);
+
+      fireEvent.click(screen.getByText('Disable'));
+
+      const form = screen.getByTestId('form') as HTMLFormElement;
+      expect(new FormData(form).get('test')).toBe(null);
+
+      fireEvent.click(screen.getByText('Submit'));
+
+      expect(handleSubmit.mock.calls[0][0]).toEqual({ test: null });
+    });
+
+    it('includes a selected radio again when it is re-enabled before form submission', async () => {
+      const handleSubmit = vi.fn();
+
+      function App() {
+        const [disabled, setDisabled] = createSignal(false, { ownedWrite: true });
+        return (
+          <Form onFormSubmit={handleSubmit} data-testid="form">
+            <Field.Root name="test">
+              <RadioGroup name="group" defaultValue="a">
+                <Radio.Root value="a" disabled={disabled()} data-testid="item-a" />
+                <Radio.Root value="b" data-testid="item-b" />
+              </RadioGroup>
+            </Field.Root>
+            <button type="button" onClick={() => setDisabled((value) => !value)}>
+              Toggle disabled
+            </button>
+            <button type="submit">Submit</button>
+          </Form>
+        );
+      }
+
+      await renderFakeTimers(() => <App />);
+
+      const form = screen.getByTestId('form') as HTMLFormElement;
+
+      fireEvent.click(screen.getByText('Toggle disabled'));
+      expect(new FormData(form).get('test')).toBe(null);
+
+      fireEvent.click(screen.getByText('Toggle disabled'));
+      expect(new FormData(form).get('test')).toBe('a');
+
+      fireEvent.click(screen.getByText('Submit'));
+
+      expect(handleSubmit.mock.calls[0][0]).toEqual({ test: 'a' });
+    });
+
+    it.skipIf(isJSDOM)(
+      'projects an enabled selected radio, matching native form data',
+      async () => {
+        const handleSubmit = vi.fn();
+
+        await renderFakeTimers(() => (
+          <Form onFormSubmit={handleSubmit} data-testid="form">
+            <Field.Root name="choice">
+              <RadioGroup defaultValue="a">
+                <Radio.Root value="a" data-testid="item-a" />
+                <Radio.Root value="b" data-testid="item-b" />
+              </RadioGroup>
+            </Field.Root>
+            <button type="submit">Submit</button>
+          </Form>
+        ));
+
+        const form = screen.getByTestId('form') as HTMLFormElement;
+        expect(new FormData(form).getAll('choice')).toEqual(['a']);
+
+        fireEvent.click(screen.getByText('Submit'));
+
+        expect(handleSubmit.mock.calls[0][0]).toEqual({ choice: 'a' });
+      },
+    );
+
+    it.skipIf(isJSDOM)(
+      'excludes a radio disabled through an ancestor <fieldset disabled> to match native form data',
+      async () => {
+        const handleSubmit = vi.fn();
+
+        await renderFakeTimers(() => (
+          <Form onFormSubmit={handleSubmit} data-testid="form">
+            <fieldset disabled>
+              <Field.Root name="choice">
+                <RadioGroup defaultValue="a">
+                  <Radio.Root value="a" data-testid="item-a" />
+                  <Radio.Root value="b" data-testid="item-b" />
+                </RadioGroup>
+              </Field.Root>
+            </fieldset>
+            <button type="submit">Submit</button>
+          </Form>
+        ));
+
+        const form = screen.getByTestId('form') as HTMLFormElement;
+        // Native submission omits controls disabled by an ancestor fieldset, even though
+        // their `disabled` property is `false`.
+        expect(new FormData(form).getAll('choice')).toEqual([]);
+
+        fireEvent.click(screen.getByText('Submit'));
+
+        expect(handleSubmit.mock.calls[0][0]).toEqual({ choice: null });
+      },
+    );
+
+    it.skipIf(isJSDOM)(
+      'includes a selected radio after its ancestor fieldset is enabled',
+      async () => {
+        const handleSubmit = vi.fn();
+
+        function App() {
+          const [disabled, setDisabled] = createSignal(true, { ownedWrite: true });
+          return (
+            <Form onFormSubmit={handleSubmit} data-testid="form">
+              <fieldset disabled={disabled()}>
+                <Field.Root name="choice">
+                  <RadioGroup defaultValue="a">
+                    <Radio.Root value="a" />
+                    <Radio.Root value="b" />
+                  </RadioGroup>
+                </Field.Root>
+              </fieldset>
+              <button type="button" onClick={() => setDisabled(false)}>
+                Enable
+              </button>
+              <button type="submit">Submit</button>
+            </Form>
+          );
+        }
+
+        await renderFakeTimers(() => <App />);
+
+        const form = screen.getByTestId('form') as HTMLFormElement;
+        expect(new FormData(form).getAll('choice')).toEqual([]);
+
+        fireEvent.click(screen.getByText('Enable'));
+        expect(new FormData(form).getAll('choice')).toEqual(['a']);
+
+        fireEvent.click(screen.getByText('Submit'));
+        expect(handleSubmit.mock.calls[0][0]).toEqual({ choice: 'a' });
+      },
+    );
+
+    it.skipIf(isJSDOM)('omits a radio associated to another form via the `form` prop', async () => {
+      const handleSubmit = vi.fn();
+
+      await renderFakeTimers(() => (
+        <>
+          <form id="external-form" />
+          <Form onFormSubmit={handleSubmit} data-testid="form">
+            <Field.Root name="choice">
+              <RadioGroup form="external-form" defaultValue="a">
+                <Radio.Root value="a" data-testid="item-a" />
+                <Radio.Root value="b" data-testid="item-b" />
+              </RadioGroup>
+            </Field.Root>
+            <button type="submit">Submit</button>
+          </Form>
+        </>
+      ));
+
+      const form = screen.getByTestId('form') as HTMLFormElement;
+      // The radio is associated to #external-form, so this form excludes it natively.
+      expect(new FormData(form).getAll('choice')).toEqual([]);
+
+      fireEvent.click(screen.getByText('Submit'));
+
+      expect(handleSubmit.mock.calls[0][0]).toEqual({ choice: null });
+    });
+
+    it.skipIf(isJSDOM)(
+      'includes a context-portaled radio without native form association in onFormSubmit',
+      async () => {
+        const handleSubmit = vi.fn();
+        const portalContainer = document.createElement('div');
+        document.body.append(portalContainer);
+
+        await renderFakeTimers(() => (
+          <Form onFormSubmit={handleSubmit} data-testid="form">
+            <Field.Root name="choice">
+              <RadioGroup defaultValue="a">
+                {<Portal mount={portalContainer}>{<Radio.Root value="a" />}</Portal>}
+              </RadioGroup>
+            </Field.Root>
+            <button type="submit">Submit</button>
+          </Form>
+        ));
+
+        const form = screen.getByTestId('form') as HTMLFormElement;
+        // Native submission omits the portaled radio since it has no DOM form association.
+        expect(new FormData(form).getAll('choice')).toEqual([]);
+
+        fireEvent.click(screen.getByText('Submit'));
+
+        // Field registration is context-driven, so the portaled radio still projects its value
+        // into `onFormSubmit`, like other field controls.
+        expect(handleSubmit.mock.calls[0][0]).toEqual({ choice: 'a' });
+        portalContainer.remove();
+      },
+    );
+
+    it('includes a group fully portaled outside the form element in onFormSubmit', async () => {
+      const handleSubmit = vi.fn();
+      const portalContainer = document.createElement('div');
+      document.body.append(portalContainer);
+
+      await renderFakeTimers(() => (
+        <Form onFormSubmit={handleSubmit}>
+          {
+            <Portal mount={portalContainer}>
+              {
+                <Field.Root name="choice">
+                  <RadioGroup defaultValue="a">
+                    <Radio.Root value="a" />
+                    <Radio.Root value="b" />
+                  </RadioGroup>
+                </Field.Root>
+              }
+            </Portal>
+          }
+          <button type="submit">Submit</button>
+        </Form>
+      ));
+
+      fireEvent.click(screen.getByText('Submit'));
+
+      expect(handleSubmit.mock.calls[0][0]).toEqual({ choice: 'a' });
+      portalContainer.remove();
+    });
+
+    it.skipIf(isJSDOM)(
+      'submits null when the selected radio in a required group is disabled, matching native validity',
+      async () => {
+        const handleSubmit = vi.fn();
+
+        await renderFakeTimers(() => (
+          <Form onFormSubmit={handleSubmit} data-testid="form">
+            <Field.Root name="choice">
+              <RadioGroup required defaultValue="a">
+                <Radio.Root value="a" disabled data-testid="item-a" />
+                <Radio.Root value="b" data-testid="item-b" />
+              </RadioGroup>
+              <Field.Error match="valueMissing" data-testid="error">
+                required
+              </Field.Error>
+            </Field.Root>
+            <button type="submit">Submit</button>
+          </Form>
+        ));
+
+        const form = screen.getByTestId('form') as HTMLFormElement;
+        expect(new FormData(form).getAll('choice')).toEqual([]);
+
+        fireEvent.click(screen.getByText('Submit'));
+
+        // Natively, a disabled checked radio still satisfies its radio group's `valueMissing`
+        // constraint even though its value is not submitted.
+        expect(screen.queryByTestId('error')).toBe(null);
+        expect(handleSubmit.mock.calls[0][0]).toEqual({ choice: null });
+      },
+    );
+
+    it('validates when inputRef is a function', async () => {
+      const inputRefSpy = vi.fn(() => () => {});
+      const { user } = await renderFakeTimers(() => (
+        <Form>
+          <Field.Root name="test">
+            <RadioGroup name="group" required inputRef={inputRefSpy}>
+              <Radio.Root value="a" data-testid="item-a" />
+              <Radio.Root value="b" data-testid="item-b" />
+            </RadioGroup>
+            <Field.Error match="valueMissing" data-testid="error">
+              required
+            </Field.Error>
+          </Field.Root>
+          <button type="submit">Submit</button>
+        </Form>
+      ));
+
+      expect(screen.queryByTestId('error')).toBe(null);
+
+      await user.click(screen.getByText('Submit'));
+
+      expect(inputRefSpy.mock.calls.length > 0).toBe(true);
+      expect(screen.getByTestId('error')).toHaveTextContent('required');
+    });
+
+    it('focuses the first enabled radio when all radios start disabled', async () => {
+      function App() {
+        const [disabled, setDisabled] = createSignal(true, { ownedWrite: true });
+
+        return (
+          <Form>
+            <Field.Root name="test">
+              <RadioGroup name="group" required>
+                <Radio.Root value="a" disabled={disabled()} data-testid="item-a" />
+                <Radio.Root value="b" disabled={disabled()} data-testid="item-b" />
+              </RadioGroup>
+            </Field.Root>
+            <button type="button" onClick={() => setDisabled(false)}>
+              Enable
+            </button>
+            <button type="submit">Submit</button>
+          </Form>
+        );
+      }
+
+      const { user } = await renderFakeTimers(() => <App />);
+
+      await user.click(screen.getByText('Enable'));
+
+      const radioA = screen.getByTestId('item-a');
+
+      await user.click(screen.getByText('Submit'));
+
+      expect(document.activeElement).toBe(radioA);
+    });
+
+    it.skipIf(isJSDOM)(
+      'validates and focuses the first radio after its ancestor fieldset is enabled',
+      async () => {
+        function App() {
+          const [disabled, setDisabled] = createSignal(true, { ownedWrite: true });
+
+          return (
+            <Form>
+              <fieldset disabled={disabled()}>
+                <Field.Root name="test">
+                  <RadioGroup required>
+                    <Radio.Root value="a" data-testid="item-a" />
+                    <Radio.Root value="b" />
+                  </RadioGroup>
+                  <Field.Error match="valueMissing">required</Field.Error>
+                </Field.Root>
+              </fieldset>
+              <button type="button" onClick={() => setDisabled(false)}>
+                Enable
+              </button>
+              <button type="submit">Submit</button>
+            </Form>
+          );
+        }
+
+        const { user } = await renderFakeTimers(() => <App />);
+
+        await user.click(screen.getByText('Enable'));
+        await user.click(screen.getByText('Submit'));
+
+        expect(screen.getByText('required')).toBeVisible();
+        expect(screen.getByTestId('item-a')).toHaveFocus();
+      },
+    );
+
+    it('clears external errors on change', async () => {
+      await renderFakeTimers(() => (
+        <Form
+          errors={{
+            test: 'test',
+          }}
+        >
+          <Field.Root name="test" data-testid="field">
+            <RadioGroup data-testid="radio-group">
+              <Field.Item>
+                <Radio.Root value="a" data-testid="item-a" />
+              </Field.Item>
+              <Field.Item>
+                <Radio.Root value="b" data-testid="item-b" />
+              </Field.Item>
+            </RadioGroup>
+            <Field.Error data-testid="error" />
+          </Field.Root>
+        </Form>
+      ));
+
+      const itemA = screen.getByTestId('item-a');
+      const radioGroup = screen.getByTestId('radio-group');
+
+      expect(screen.queryByTestId('error')).toHaveTextContent('test');
+
+      fireEvent.click(itemA);
+
+      expect(screen.queryByTestId('error')).toBe(null);
+      expect(radioGroup).not.toHaveAttribute('aria-invalid', 'true');
+    });
+
+    it('appends the id attribute of the error to aria-describedby of individual radios', async () => {
+      const { user } = await renderFakeTimers(() => (
+        <Form>
+          <Field.Root name="test" data-testid="field">
+            <RadioGroup name="group" required>
+              <Field.Item>
+                <Radio.Root value="a" />
+                <Field.Description>description</Field.Description>
+              </Field.Item>
+            </RadioGroup>
+            <Field.Error match="valueMissing" data-testid="error" />
+          </Field.Root>
+          <button type="submit">Submit</button>
+        </Form>
+      ));
+
+      expect(screen.queryByTestId('error')).toBe(null);
+
+      await user.click(screen.getByText('Submit'));
+
+      const error = screen.getByTestId('error');
+      const radio = screen.getByRole('radio');
+      const description = screen.getByText('description');
+      expect(radio.getAttribute('aria-describedby')).toContain(error.getAttribute('id'));
+      expect(radio.getAttribute('aria-describedby')).toContain(description.getAttribute('id'));
+    });
+  });
+
+  describeConformance(
+    (props) => <RadioGroup {...(props as RadioGroup.Props)} />,
+    () => ({
+      refInstanceof: window.HTMLDivElement,
+      render,
+    }),
+  );
+
+  it.skipIf(isJSDOM)(
+    'should return null when no radio is selected (matching native behavior)',
+    async () => {
+      await renderUpstream(() => (
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            const formData = new FormData(event.currentTarget);
+            expect(formData.get('test-group')).toBe(null);
+          }}
+        >
+          <RadioGroup name="test-group">
+            <Radio.Root value="option-a" />
+            <Radio.Root value="option-b" />
+          </RadioGroup>
+          <button type="submit">Submit</button>
+        </form>
+      ));
+
+      const submitButton = screen.getByRole('button');
+      submitButton.click();
+    },
+  );
+
+  it.skipIf(isJSDOM)('should return null in form data when no radio is selected', async () => {
+    await renderUpstream(() => (
+      <form data-testid="form">
+        <RadioGroup name="group">
+          <Radio.Root value="a" />
+          <Radio.Root value="b" />
+          <Radio.Root value="c" />
+        </RadioGroup>
+      </form>
+    ));
+
+    const form = screen.getByTestId('form') as HTMLFormElement;
+    const formData = new FormData(form);
+    expect(formData.get('group')).toBe(null);
+  });
+
+  it.skipIf(isJSDOM)('should include selected radio value in form data', async () => {
+    await renderUpstream(() => (
+      <form data-testid="form">
+        <RadioGroup name="group">
+          <Radio.Root value="a" data-testid="radio-a" />
+          <Radio.Root value="b" />
+          <Radio.Root value="c" />
+        </RadioGroup>
+      </form>
+    ));
+
+    const radio = screen.getByTestId('radio-a');
+    const form = screen.getByTestId('form') as HTMLFormElement;
+
+    await act(async () => {
+      radio.click();
+    });
+
+    const formData = new FormData(form);
+    expect(formData.get('group')).toBe('a');
+  });
+
+  describe('style hooks', () => {
+    it('should apply data-checked and data-unchecked to radio root and indicator', async () => {
+      await renderUpstream(() => (
+        <RadioGroup>
+          <Radio.Root value="a" data-testid="a">
+            <Radio.Indicator keepMounted data-testid="indicator-a" />
+          </Radio.Root>
+          <Radio.Root value="b" data-testid="b">
+            <Radio.Indicator keepMounted data-testid="indicator-b" />
+          </Radio.Root>
+        </RadioGroup>
+      ));
+
+      const a = screen.getByTestId('a');
+      const b = screen.getByTestId('b');
+      const indicatorA = screen.getByTestId('indicator-a');
+      const indicatorB = screen.getByTestId('indicator-b');
+
+      expect(a).toHaveAttribute('data-unchecked', '');
+      expect(indicatorA).toHaveAttribute('data-unchecked', '');
+
+      expect(b).toHaveAttribute('data-unchecked', '');
+      expect(indicatorB).toHaveAttribute('data-unchecked', '');
+
+      fireEvent.click(a);
+
+      expect(a).toHaveAttribute('data-checked', '');
+      expect(indicatorA).toHaveAttribute('data-checked', '');
+
+      expect(b).toHaveAttribute('data-unchecked', '');
+      expect(indicatorB).toHaveAttribute('data-unchecked', '');
+
+      fireEvent.click(b);
+
+      expect(a).toHaveAttribute('data-unchecked', '');
+      expect(indicatorA).toHaveAttribute('data-unchecked', '');
+
+      expect(b).toHaveAttribute('data-checked', '');
+      expect(indicatorB).toHaveAttribute('data-checked', '');
+
+      fireEvent.click(a);
+
+      expect(a).toHaveAttribute('data-checked', '');
+      expect(indicatorA).toHaveAttribute('data-checked', '');
+
+      expect(b).toHaveAttribute('data-unchecked', '');
+      expect(indicatorB).toHaveAttribute('data-unchecked', '');
+    });
+  });
+
+  it('allows reading inputRef.current in an effect', async () => {
+    let observedValue: string | null = null;
+
+    function App() {
+      const inputRef = createRef<HTMLInputElement>(null);
+
+      createEffect(
+        () => null,
+        () => {
+          observedValue = inputRef.current?.value ?? null;
+        },
+      );
+
+      return (
+        <RadioGroup defaultValue="a" inputRef={inputRef}>
+          <Radio.Root value="a" />
+          <Radio.Root value="b" />
+        </RadioGroup>
+      );
+    }
+
+    await renderUpstream(() => <App />);
+
+    expect(observedValue).toBe('a');
+  });
+
+  it('does not detach a stable inputRef callback on unrelated re-renders', async () => {
+    const inputRefSpy = vi.fn();
+
+    function App() {
+      const [version, forceRender] = createSignal(0, { ownedWrite: true });
+      const inputRef = (input: HTMLInputElement | null) => {
+        inputRefSpy(input);
+      };
+
+      return (
+        <>
+          <RadioGroup inputRef={inputRef} data-version={version()}>
+            <Radio.Root value="a" data-testid="radio-a" />
+          </RadioGroup>
+          <button type="button" onClick={() => forceRender((value) => value + 1)}>
+            Re-render
+          </button>
+        </>
+      );
+    }
+
+    await renderUpstream(() => <App />);
+
+    const callCountAfterMount = inputRefSpy.mock.calls.length;
+
+    fireEvent.click(screen.getByText('Re-render'));
+
+    expect(inputRefSpy).toHaveBeenCalledTimes(callCountAfterMount);
+  });
+
+  it('points inputRef to the first radio input when nativeButton wraps a button', async () => {
+    const groupInputRef = createRef<HTMLInputElement>();
+
+    await renderUpstream(() => (
+      <RadioGroup inputRef={groupInputRef}>
+        <Radio.Root
+          nativeButton
+          value="a"
+          render={(props) => (
+            <label>
+              <button {...props} data-testid="radio-a" />
+              <span>Label A</span>
+            </label>
+          )}
+        />
+        <Radio.Root
+          nativeButton
+          value="b"
+          render={(props) => (
+            <label>
+              <button {...props} data-testid="radio-b" />
+              <span>Label B</span>
+            </label>
+          )}
+        />
+      </RadioGroup>
+    ));
+
+    const inputs = document.querySelectorAll<HTMLInputElement>('input[type="radio"]');
+    expect(inputs.length).toBe(2);
+    expect(groupInputRef.current).toBe(inputs[0]);
+  });
+
+  it('keeps inputRef pointing to the first radio when the value is cleared', async () => {
+    const groupInputRef = createRef<HTMLInputElement>();
+
+    function App() {
+      const [value, setValue] = createSignal<null | string>('a', { ownedWrite: true });
+
+      return (
+        <>
+          <RadioGroup value={value()} inputRef={groupInputRef}>
+            <Radio.Root value="a" data-testid="radio-a" />
+            <Radio.Root value="b" data-testid="radio-b" />
+          </RadioGroup>
+          <button type="button" onClick={() => setValue(null)}>
+            Clear
+          </button>
+        </>
+      );
+    }
+
+    await renderUpstream(() => <App />);
+
+    const radioA = screen.getByTestId('radio-a');
+    const inputA = radioA.nextElementSibling as HTMLInputElement;
+
+    expect(groupInputRef.current).toBe(inputA);
+
+    fireEvent.click(screen.getByText('Clear'));
+
+    expect(groupInputRef.current).toBe(inputA);
+  });
+
+  describe('item removal', () => {
+    it('moves the tab stop to the checked radio when the highlighted radio is removed', async () => {
+      function App(props: { showLast: boolean }) {
+        return (
+          <RadioGroup value="b">
+            <Radio.Root value="a" data-testid="a" />
+            <Radio.Root value="b" data-testid="b" />
+            {props.showLast && <Radio.Root value="c" data-testid="c" />}
+          </RadioGroup>
+        );
+      }
+
+      const { setProps, user } = await renderWithProps<Parameters<typeof App>[0]>(
+        renderUpstream,
+        App,
+        {
+          showLast: true,
+        },
+      );
+
+      await act(async () => {
+        screen.getByTestId('b').focus();
+      });
+
+      await user.keyboard('{ArrowDown}');
+
+      expect(screen.getByTestId('c')).toHaveAttribute('tabindex', '0');
+
+      await setProps({ showLast: false });
+
+      expect(screen.getByTestId('a')).toHaveAttribute('tabindex', '-1');
+      expect(screen.getByTestId('b')).toHaveAttribute('tabindex', '0');
+    });
+  });
+
+  describe('Fieldset', () => {
+    it('keeps inputRef available after an ancestor fieldset is enabled', async () => {
+      const groupInputRef = createRef<HTMLInputElement>();
+
+      function App() {
+        const [disabled, setDisabled] = createSignal(true, { ownedWrite: true });
+
+        return (
+          <>
+            <fieldset disabled={disabled()}>
+              <RadioGroup inputRef={groupInputRef}>
+                <Radio.Root value="a" data-testid="radio-a" />
+              </RadioGroup>
+            </fieldset>
+            <button type="button" onClick={() => setDisabled(false)}>
+              Enable
+            </button>
+          </>
+        );
+      }
+
+      await renderUpstream(() => <App />);
+
+      const input = screen.getByTestId('radio-a').nextElementSibling as HTMLInputElement;
+
+      fireEvent.click(screen.getByText('Enable'));
+
+      expect(groupInputRef.current).toBe(input);
+    });
+
+    it('labels the radio group from the fieldset legend', async () => {
+      await renderUpstream(() => (
+        <Field.Root name="test">
+          <Fieldset.Root render={(props) => <RadioGroup {...(props as RadioGroup.Props)} />}>
+            <Fieldset.Legend>Legend</Fieldset.Legend>
+            <Field.Item>
+              <Radio.Root value="a" />
+            </Field.Item>
+          </Fieldset.Root>
+        </Field.Root>
+      ));
+
+      const legend = screen.getByText('Legend');
+      const radioGroup = screen.getByRole('radiogroup');
+
+      expect(radioGroup.getAttribute('aria-labelledby')).toBe(legend.getAttribute('id'));
+    });
+
+    it('updates label precedence without retaining replaced or unmounted IDs', async () => {
+      function App() {
+        const [explicit, setExplicit] = createSignal(true, { ownedWrite: true });
+        const [fieldLabel, setFieldLabel] = createSignal<'field-label-a' | 'field-label-b'>(
+          'field-label-a',
+          { ownedWrite: true },
+        );
+        const [showFieldLabel, setShowFieldLabel] = createSignal(true, { ownedWrite: true });
+        const [legend, setLegend] = createSignal<'legend-a' | 'legend-b'>('legend-a', {
+          ownedWrite: true,
+        });
+        const [showLegend, setShowLegend] = createSignal(true, { ownedWrite: true });
+
+        const explicitLabelProps = () =>
+          explicit() ? { 'aria-labelledby': 'explicit-label' } : {};
+
+        return (
+          <>
+            <span id="explicit-label">Explicit label</span>
+            <Field.Root name="choice">
+              {showFieldLabel() && (
+                <Field.Label id={fieldLabel()} render="span" nativeLabel={false}>
+                  Field label
+                </Field.Label>
+              )}
+              <Fieldset.Root>
+                {showLegend() && <Fieldset.Legend id={legend()}>Legend</Fieldset.Legend>}
+                <RadioGroup {...explicitLabelProps()}>
+                  <Radio.Root value="a" />
+                </RadioGroup>
+              </Fieldset.Root>
+            </Field.Root>
+            <button type="button" onClick={() => setExplicit(false)}>
+              remove explicit
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setFieldLabel('field-label-b');
+                setShowFieldLabel(true);
+              }}
+            >
+              mount field replacement
+            </button>
+            <button type="button" onClick={() => setShowFieldLabel(false)}>
+              remove field label
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setLegend('legend-b');
+                setShowLegend(true);
+              }}
+            >
+              mount legend replacement
+            </button>
+            <button type="button" onClick={() => setShowLegend(false)}>
+              remove legend
+            </button>
+          </>
+        );
+      }
+
+      const { user } = await renderUpstream(() => <App />);
+      const radioGroup = screen.getByRole('radiogroup');
+
+      expect(radioGroup).toHaveAttribute('aria-labelledby', 'explicit-label');
+
+      await user.click(screen.getByRole('button', { name: 'remove explicit' }));
+      expect(radioGroup).toHaveAttribute('aria-labelledby', 'field-label-a');
+
+      await user.click(screen.getByRole('button', { name: 'remove field label' }));
+      expect(radioGroup).toHaveAttribute('aria-labelledby', 'legend-a');
+
+      await user.click(screen.getByRole('button', { name: 'mount field replacement' }));
+      expect(radioGroup).toHaveAttribute('aria-labelledby', 'field-label-b');
+
+      await user.click(screen.getByRole('button', { name: 'remove field label' }));
+      expect(radioGroup).toHaveAttribute('aria-labelledby', 'legend-a');
+
+      await user.click(screen.getByRole('button', { name: 'remove legend' }));
+      expect(radioGroup).not.toHaveAttribute('aria-labelledby');
+
+      await user.click(screen.getByRole('button', { name: 'mount legend replacement' }));
+      expect(radioGroup).toHaveAttribute('aria-labelledby', 'legend-b');
+
+      await user.click(screen.getByRole('button', { name: 'remove legend' }));
+      expect(radioGroup).not.toHaveAttribute('aria-labelledby');
     });
   });
 });

@@ -10,6 +10,7 @@ import { defineConfig, globalIgnores } from 'eslint/config';
 import * as path from 'node:path';
 import { fileURLToPath } from 'url';
 import remarkConfig from './.remarkrc.mjs';
+import solidRules from './scripts/eslint/solidRules.mjs';
 import baseUiTestRules from './scripts/eslint/testRules.mjs';
 
 const filename = fileURLToPath(import.meta.url);
@@ -285,6 +286,45 @@ export default defineConfig(
     },
   },
   baseSpecRules,
+  {
+    name: 'Base UI Solid publishing metadata',
+    files: ['packages/solid/package.json'],
+    rules: {
+      // This package is private only during development; keep its license for publication.
+      'package-json/restrict-private-properties': ['error', { blockedProperties: ['files'] }],
+    },
+  },
+  {
+    name: 'Base UI Solid',
+    files: ['packages/solid/**/*.{ts,tsx,mts}'],
+    plugins: { 'base-ui-solid': solidRules },
+    rules: {
+      'base-ui-solid/no-element-render': 'error',
+      'base-ui-solid/no-setup-props-destructure': 'error',
+      // Solid components run once; its reactive primitives are not React hooks.
+      ...Object.fromEntries(
+        baseConfig.flatMap((entry) =>
+          Object.keys(entry.rules ?? {})
+            .filter((rule) => rule.startsWith('react-hooks/'))
+            .map((rule) => [rule, 'off']),
+        ),
+      ),
+      'react-hooks/exhaustive-deps': 'off',
+      // A context value constructed in Solid component setup has a stable identity.
+      'react/jsx-no-constructed-context-values': 'off',
+      // Solid uses DOM property names and shorthand fragments, with no React runtime.
+      'react/no-unknown-property': 'off',
+      'react/jsx-fragments': 'off',
+      'react/jsx-no-useless-fragment': 'off',
+    },
+  },
+  {
+    files: ['packages/solid/**/*.test.{ts,tsx}'],
+    rules: {
+      // The Solid Testing Library renderer does not provide a user-event instance.
+      'base-ui-test/no-standalone-user-event-setup': 'off',
+    },
+  },
   {
     name: 'MUI ESLint config for docs',
     files: [`docs/**/*${EXTENSION_TS}`],

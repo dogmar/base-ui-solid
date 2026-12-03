@@ -28,7 +28,7 @@ export function AutocompleteValue(props: AutocompleteValue.Props): JSX.Element {
 export interface AutocompleteValueState {}
 
 export interface AutocompleteValueProps {
-  children?: JSX.Element | ((value: string) => JSX.Element);
+  children?: JSX.Element | ((value: string) => JSX.Element) | undefined;
 }
 
 export namespace AutocompleteValue {

@@ -1,3 +1,4 @@
+import { isJSDOM, createRenderer } from '#test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flush } from 'solid-js';
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
@@ -28,6 +29,7 @@ async function flushMicrotasks() {
 }
 
 describe('<ContextMenu.Root />', () => {
+  const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as any).BASE_UI_ANIMATIONS_DISABLED = true;
   });
@@ -307,4 +309,112 @@ describe('<ContextMenu.Root />', () => {
       expect(surface).toHaveFocus();
     },
   );
+
+  it('returns focus to the focused surface when closing with Shift+Tab', async () => {
+    const { user } = await renderUpstream(() => (
+      <ContextMenu.Root>
+        <ContextMenu.Trigger render="button">Surface</ContextMenu.Trigger>
+        <ContextMenu.Portal>
+          <ContextMenu.Positioner>
+            <ContextMenu.Popup>
+              <ContextMenu.Item>Item</ContextMenu.Item>
+            </ContextMenu.Popup>
+          </ContextMenu.Positioner>
+        </ContextMenu.Portal>
+      </ContextMenu.Root>
+    ));
+
+    const surface = screen.getByRole('button', { name: 'Surface' });
+    await user.tab();
+    expect(surface).toHaveFocus();
+    fireEvent.contextMenu(surface, { clientX: 20, clientY: 20, button: 2 });
+    await waitFor(() => {
+      expect(screen.getByRole('menu')).toHaveFocus();
+    });
+
+    await user.tab({ shift: true });
+    await waitFor(() => {
+      expect(screen.queryByRole('menu')).toBe(null);
+    });
+    expect(surface).toHaveFocus();
+  });
+
+  it('returns focus to the focused surface when closing with Tab', async () => {
+    const { user } = await renderUpstream(() => (
+      <ContextMenu.Root>
+        <ContextMenu.Trigger render="button">Surface</ContextMenu.Trigger>
+        <ContextMenu.Portal>
+          <ContextMenu.Positioner>
+            <ContextMenu.Popup>
+              <ContextMenu.Item>Item</ContextMenu.Item>
+            </ContextMenu.Popup>
+          </ContextMenu.Positioner>
+        </ContextMenu.Portal>
+      </ContextMenu.Root>
+    ));
+
+    const surface = screen.getByRole('button', { name: 'Surface' });
+    await user.tab();
+    expect(surface).toHaveFocus();
+    fireEvent.contextMenu(surface, { clientX: 20, clientY: 20, button: 2 });
+    await waitFor(() => {
+      expect(screen.getByRole('menu')).toHaveFocus();
+    });
+
+    await user.tab();
+    await waitFor(() => {
+      expect(screen.queryByRole('menu')).toBe(null);
+    });
+    expect(surface).toHaveFocus();
+  });
+
+  describe.skipIf(isJSDOM)('prop: collisionAvoidance', () => {
+    const popupHeight = 100;
+    const popupWidth = 150;
+    const popupStyle = { width: `${popupWidth}px`, height: `${popupHeight}px` };
+
+    it('flips to the opposite side when side: flip is set and there is no space', async () => {
+      const viewportHeight = window.innerHeight;
+
+      await renderUpstream(() => (
+        <div
+          style={{ position: 'fixed', bottom: '0px', left: '0px', right: '0px', height: '50px' }}
+        >
+          <ContextMenu.Root open>
+            <ContextMenu.Trigger data-testid="context-trigger">Surface</ContextMenu.Trigger>
+            <ContextMenu.Portal>
+              <ContextMenu.Positioner
+                data-testid="positioner"
+                collisionAvoidance={{ side: 'flip' }}
+                // Anchor near the bottom of the viewport so there's no space below
+                anchor={{
+                  getBoundingClientRect: () =>
+                    DOMRect.fromRect({
+                      width: 0,
+                      height: 0,
+                      x: 100,
+                      y: viewportHeight - 20,
+                    }),
+                }}
+              >
+                <ContextMenu.Popup data-testid="context-popup" style={popupStyle}>
+                  <ContextMenu.Item>Action 1</ContextMenu.Item>
+                  <ContextMenu.Item>Action 2</ContextMenu.Item>
+                  <ContextMenu.Item>Action 3</ContextMenu.Item>
+                </ContextMenu.Popup>
+              </ContextMenu.Positioner>
+            </ContextMenu.Portal>
+          </ContextMenu.Root>
+        </div>
+      ));
+
+      const positioner = screen.getByTestId('positioner');
+
+      await waitFor(() => {
+        // When collisionAvoidance={{ side: 'flip' }} is set and there's no space below,
+        // the menu should flip to the top
+        expect(positioner.getAttribute('data-side')).toBe('top');
+      });
+    });
+  });
 });

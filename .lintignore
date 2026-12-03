@@ -5,6 +5,7 @@
 /docs/export
 /docs/src/app/(private)/playground/
 /packages/react/**/*.min.*
+/packages/solid/**/*.min.*
 build
 build-tests
 build-typecheck

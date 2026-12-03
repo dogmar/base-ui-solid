@@ -1,7 +1,11 @@
+import { captureRenderError, describeConformance } from '#test-utils';
+
 import { describe, expect, it, vi } from 'vitest';
+
 import { flush } from 'solid-js';
+
 import { render, screen } from '@solidjs/testing-library';
-import { isJSDOM } from '#test-utils';
+
 import { Tooltip } from '..';
 
 async function settle() {
@@ -12,7 +16,7 @@ async function settle() {
   flush();
 }
 
-describe.skipIf(!isJSDOM)('<Tooltip.Popup />', () => {
+describe('<Tooltip.Popup />', () => {
   it('should render the children', async () => {
     render(() => (
       <Tooltip.Root open>
@@ -48,25 +52,48 @@ describe.skipIf(!isJSDOM)('<Tooltip.Popup />', () => {
 
   it('reports a descriptive error when rendered outside <Tooltip.Positioner>', async () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-
-    // The popup is created lazily inside the portal, so the missing-context
-    // error surfaces through the reactive system rather than synchronously
-    // from `render` (unlike the React version's rejected render).
     try {
-      render(() => (
-        <Tooltip.Root open>
-          <Tooltip.Portal>
+      await expect(
+        await captureRenderError(() => (
+          <Tooltip.Root open>
             <Tooltip.Popup />
-          </Tooltip.Portal>
-        </Tooltip.Root>
-      ));
-      await settle();
+          </Tooltip.Root>
+        )),
+      ).toThrow(
+        'Base UI: TooltipPositionerContext is missing. TooltipPositioner parts must be placed within <Tooltip.Positioner>.',
+      );
+    } finally {
+      errorSpy.mockRestore();
+    }
+  });
 
-      const reported = errorSpy.mock.calls
-        .flat()
-        .map((value) => String(value))
-        .join('\n');
-      expect(reported).toContain(
+  describeConformance(
+    (props) => <Tooltip.Popup {...props} />,
+    () => ({
+      refInstanceof: window.HTMLDivElement,
+      render(node) {
+        return render(() => (
+          <Tooltip.Root open>
+            <Tooltip.Portal>
+              <Tooltip.Positioner>{node()}</Tooltip.Positioner>
+            </Tooltip.Portal>
+          </Tooltip.Root>
+        ));
+      },
+    }),
+  );
+
+  it('throws a descriptive error when rendered outside <Tooltip.Positioner>', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    try {
+      await expect(
+        await captureRenderError(() => (
+          <Tooltip.Root open>
+            <Tooltip.Popup />
+          </Tooltip.Root>
+        )),
+      ).toThrow(
         'Base UI: TooltipPositionerContext is missing. TooltipPositioner parts must be placed within <Tooltip.Positioner>.',
       );
     } finally {

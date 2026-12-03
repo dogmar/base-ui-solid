@@ -2,8 +2,8 @@ import { omit } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { useDialogRootContext } from '../root/DialogRootContext';
 import { useRenderElement } from '../../internals/useRenderElement';
-import { type TransitionStatus } from '../../internals/useTransitionStatus';
-import { type BaseUIComponentProps } from '../../internals/types';
+import type { TransitionStatus } from '../../internals/useTransitionStatus';
+import type { BaseUIComponentProps } from '../../internals/types';
 import { popupTransitionStateMapping } from '../../utils/popups/popupStateMapping';
 
 /**

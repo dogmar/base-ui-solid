@@ -1,9 +1,13 @@
-/* eslint-disable react/jsx-fragments */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
 import { flush } from 'solid-js';
+
 import type { JSX } from '@solidjs/web';
+
 import { fireEvent, render, screen } from '@solidjs/testing-library';
-import { isJSDOM } from '#test-utils';
+
+import { describeConformance } from '#test-utils';
+
 import { NavigationMenu } from '..';
 
 async function settle() {
@@ -44,7 +48,7 @@ function LinkMenu(props: { closeOnClick?: boolean | undefined }): JSX.Element {
   );
 }
 
-describe.skipIf(!isJSDOM)('<NavigationMenu.Link />', () => {
+describe('<NavigationMenu.Link />', () => {
   beforeEach(() => {
     (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = true;
     vi.useFakeTimers();
@@ -147,4 +151,18 @@ describe.skipIf(!isJSDOM)('<NavigationMenu.Link />', () => {
     expect(screen.getByRole('link', { name: 'Link 1' })).not.toBe(null);
     expect(trigger).toHaveAttribute('aria-expanded', 'true');
   });
+
+  describeConformance(
+    (props) => <NavigationMenu.Link {...props} />,
+    () => ({
+      refInstanceof: window.HTMLAnchorElement,
+      render(node) {
+        return render(() => (
+          <NavigationMenu.Root>
+            <NavigationMenu.List>{node()}</NavigationMenu.List>
+          </NavigationMenu.Root>
+        ));
+      },
+    }),
+  );
 });

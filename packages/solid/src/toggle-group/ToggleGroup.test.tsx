@@ -1,9 +1,12 @@
-import { expect, vi } from 'vitest';
+import { renderWithProps, createRenderer, isJSDOM, act, describeConformance } from '#test-utils';
+import { Toolbar } from '@base-ui/solid/toolbar';
+import { expect, vi, describe, it } from 'vitest';
 import { createSignal, flush } from 'solid-js';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
 import { reset as resetLogOnce } from '../base-utils/error';
-import { DirectionProvider, type TextDirection } from '../direction-provider';
+import { DirectionProvider } from '../direction-provider';
+import type { TextDirection } from '../direction-provider';
 import type { Orientation } from '../internals/types';
 import { Toggle } from '../toggle';
 import { ToggleGroup } from '.';
@@ -17,6 +20,7 @@ async function flushMicrotasks() {
 }
 
 describe('<ToggleGroup />', () => {
+  const { render: renderUpstream } = createRenderer();
   it('renders a `group`', async () => {
     render(() => <ToggleGroup aria-label="My Toggle Group" />);
     await flushMicrotasks();
@@ -174,6 +178,32 @@ describe('<ToggleGroup />', () => {
 
       expect(button1).toHaveAttribute('aria-pressed', 'false');
       expect(button2).toHaveAttribute('aria-pressed', 'true');
+    });
+
+    it('prop: value', async () => {
+      const { setProps } = await renderWithProps<ToggleGroup.Props>(renderUpstream, ToggleGroup, {
+        value: ['two'],
+        get children() {
+          return (
+            <>
+              <Toggle value="one" />
+              <Toggle value="two" />
+            </>
+          );
+        },
+      });
+
+      const [button1, button2] = screen.getAllByRole('button');
+
+      expect(button2).toHaveAttribute('aria-pressed', 'true');
+      expect(button2).toHaveAttribute('data-pressed');
+      expect(button1).toHaveAttribute('aria-pressed', 'false');
+
+      await setProps({ value: ['one'] });
+
+      expect(button1).toHaveAttribute('aria-pressed', 'true');
+      expect(button1).toHaveAttribute('data-pressed');
+      expect(button2).toHaveAttribute('aria-pressed', 'false');
     });
   });
 
@@ -396,85 +426,117 @@ describe('<ToggleGroup />', () => {
   });
 
   describe('keyboard interactions', () => {
-    (
-      [
-        ['ltr', 'horizontal', 'ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp'],
-        ['ltr', 'vertical', 'ArrowDown', 'ArrowUp', 'ArrowRight', 'ArrowLeft'],
-        ['rtl', 'horizontal', 'ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp'],
-        ['rtl', 'vertical', 'ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight'],
-      ] as const
-    ).forEach((entry) => {
-      const [direction, orientation, nextKey, prevKey, ignoredNextKey, ignoredPrevKey] = entry;
+    const arrowKeyCases: Array<{
+      direction: TextDirection;
+      orientation: Orientation;
+      nextKey: string;
+      prevKey: string;
+      ignoredNextKey: string;
+      ignoredPrevKey: string;
+    }> = [
+      {
+        direction: 'ltr',
+        orientation: 'horizontal',
+        nextKey: 'ArrowRight',
+        prevKey: 'ArrowLeft',
+        ignoredNextKey: 'ArrowDown',
+        ignoredPrevKey: 'ArrowUp',
+      },
+      {
+        direction: 'ltr',
+        orientation: 'vertical',
+        nextKey: 'ArrowDown',
+        prevKey: 'ArrowUp',
+        ignoredNextKey: 'ArrowRight',
+        ignoredPrevKey: 'ArrowLeft',
+      },
+      {
+        direction: 'rtl',
+        orientation: 'horizontal',
+        nextKey: 'ArrowLeft',
+        prevKey: 'ArrowRight',
+        ignoredNextKey: 'ArrowDown',
+        ignoredPrevKey: 'ArrowUp',
+      },
+      {
+        direction: 'rtl',
+        orientation: 'vertical',
+        nextKey: 'ArrowDown',
+        prevKey: 'ArrowUp',
+        ignoredNextKey: 'ArrowLeft',
+        ignoredPrevKey: 'ArrowRight',
+      },
+    ];
 
-      describe(direction, () => {
-        it(`orientation: ${orientation}`, async () => {
-          render(() => (
-            <div dir={direction}>
-              <DirectionProvider direction={direction as TextDirection}>
-                <ToggleGroup orientation={orientation as Orientation}>
-                  <Toggle value="one" />
-                  <Toggle value="two" />
-                  <Toggle value="three" />
-                </ToggleGroup>
-              </DirectionProvider>
-            </div>
-          ));
-          await flushMicrotasks();
+    it.each(arrowKeyCases)(
+      '$direction, orientation: $orientation moves focus with arrow keys',
+      async ({ direction, orientation, nextKey, prevKey, ignoredNextKey, ignoredPrevKey }) => {
+        render(() => (
+          <div dir={direction}>
+            <DirectionProvider direction={direction as TextDirection}>
+              <ToggleGroup orientation={orientation as Orientation}>
+                <Toggle value="one" />
+                <Toggle value="two" />
+                <Toggle value="three" />
+              </ToggleGroup>
+            </DirectionProvider>
+          </div>
+        ));
+        await flushMicrotasks();
 
-          const [button1, button2, button3] = screen.getAllByRole('button');
+        const [button1, button2, button3] = screen.getAllByRole('button');
 
-          button1.focus();
-          await flushMicrotasks();
+        button1.focus();
+        await flushMicrotasks();
 
-          expect(button1).toHaveAttribute('tabindex', '0');
-          expect(button1).toHaveFocus();
+        expect(button1).toHaveAttribute('tabindex', '0');
+        expect(button1).toHaveFocus();
 
-          fireEvent.keyDown(button1, { key: nextKey });
-          await flushMicrotasks();
+        fireEvent.keyDown(button1, { key: nextKey });
+        await flushMicrotasks();
 
-          expect(button2).toHaveAttribute('tabindex', '0');
-          expect(button2).toHaveFocus();
+        expect(button2).toHaveAttribute('tabindex', '0');
+        expect(button2).toHaveFocus();
 
-          fireEvent.keyDown(button2, { key: nextKey });
-          await flushMicrotasks();
+        fireEvent.keyDown(button2, { key: nextKey });
+        await flushMicrotasks();
 
-          expect(button3).toHaveAttribute('tabindex', '0');
-          expect(button3).toHaveFocus();
+        expect(button3).toHaveAttribute('tabindex', '0');
+        expect(button3).toHaveFocus();
 
-          // loop to the beginning
-          fireEvent.keyDown(button3, { key: nextKey });
-          await flushMicrotasks();
+        // loop to the beginning
+        fireEvent.keyDown(button3, { key: nextKey });
+        await flushMicrotasks();
 
-          expect(button1).toHaveAttribute('tabindex', '0');
-          expect(button1).toHaveFocus();
+        expect(button1).toHaveAttribute('tabindex', '0');
+        expect(button1).toHaveFocus();
 
-          fireEvent.keyDown(button1, { key: prevKey });
-          await flushMicrotasks();
+        fireEvent.keyDown(button1, { key: prevKey });
+        await flushMicrotasks();
 
-          expect(button3).toHaveAttribute('tabindex', '0');
-          expect(button3).toHaveFocus();
+        expect(button3).toHaveAttribute('tabindex', '0');
+        expect(button3).toHaveFocus();
 
-          fireEvent.keyDown(button3, { key: prevKey });
-          await flushMicrotasks();
+        fireEvent.keyDown(button3, { key: prevKey });
+        await flushMicrotasks();
 
-          expect(button2).toHaveAttribute('tabindex', '0');
-          expect(button2).toHaveFocus();
+        expect(button2).toHaveAttribute('tabindex', '0');
+        expect(button2).toHaveFocus();
 
-          // keys from the other axis should not move focus
-          fireEvent.keyDown(button2, { key: ignoredNextKey });
-          await flushMicrotasks();
+        // keys from the other axis should not move focus
+        fireEvent.keyDown(button2, { key: ignoredNextKey });
+        await flushMicrotasks();
 
-          expect(button2).toHaveAttribute('tabindex', '0');
-          expect(button2).toHaveFocus();
+        expect(button2).toHaveAttribute('tabindex', '0');
+        expect(button2).toHaveFocus();
 
-          fireEvent.keyDown(button2, { key: ignoredPrevKey });
-          await flushMicrotasks();
+        fireEvent.keyDown(button2, { key: ignoredPrevKey });
+        await flushMicrotasks();
 
-          expect(button2).toHaveAttribute('tabindex', '0');
-          expect(button2).toHaveFocus();
-        });
-      });
-    });
+        expect(button2).toHaveAttribute('tabindex', '0');
+        expect(button2).toHaveFocus();
+      },
+    );
 
     it('does not loop when loopFocus is disabled', async () => {
       render(() => (
@@ -678,6 +740,42 @@ describe('<ToggleGroup />', () => {
       expect(onValueChange).toHaveBeenCalledTimes(2);
       expect(onValueChange.mock.calls[1][0]).toEqual(['two']);
     });
+
+    it.skipIf(isJSDOM).each([{ key: 'Enter' }, { key: 'Space' }])(
+      'fires when the $key is pressed',
+      async ({ key }) => {
+        const onValueChange = vi.fn();
+
+        const { user } = await renderUpstream(() => (
+          <ToggleGroup onValueChange={onValueChange}>
+            <Toggle value="one" />
+            <Toggle value="two" />
+          </ToggleGroup>
+        ));
+
+        const [button1, button2] = screen.getAllByRole('button');
+
+        expect(onValueChange.mock.calls.length).toBe(0);
+
+        await act(async () => {
+          button1.focus();
+        });
+
+        await user.keyboard(`[${key}]`);
+
+        expect(onValueChange.mock.calls.length).toBe(1);
+        expect(onValueChange.mock.calls[0][0]).toEqual(['one']);
+
+        await act(async () => {
+          button2.focus();
+        });
+
+        await user.keyboard(`[${key}]`);
+
+        expect(onValueChange.mock.calls.length).toBe(2);
+        expect(onValueChange.mock.calls[1][0]).toEqual(['two']);
+      },
+    );
   });
 
   describe('Toggle integration', () => {
@@ -735,6 +833,108 @@ describe('<ToggleGroup />', () => {
       expect(onValueChange.mock.calls[1][0]).toEqual(['three']);
       expect(button3).toHaveAttribute('aria-pressed', 'true');
       expect(button2).toHaveAttribute('aria-pressed', 'false');
+    });
+  });
+
+  describeConformance(
+    (props) => <ToggleGroup {...props} />,
+    () => ({
+      refInstanceof: window.HTMLDivElement,
+      render,
+    }),
+  );
+
+  describe.skipIf(isJSDOM)('browser behavior', () => {
+    describe('keyboard interactions', () => {
+      it.each([{ key: 'Enter' }, { key: 'Space' }])(
+        'key: $key toggles the pressed state',
+        async ({ key }) => {
+          const { user } = await renderUpstream(() => (
+            <ToggleGroup>
+              <Toggle value="one" />
+              <Toggle value="two" />
+            </ToggleGroup>
+          ));
+
+          const [button1] = screen.getAllByRole('button');
+
+          expect(button1).toHaveAttribute('aria-pressed', 'false');
+
+          await act(async () => {
+            button1.focus();
+          });
+
+          await user.keyboard(`[${key}]`);
+
+          expect(button1).toHaveAttribute('aria-pressed', 'true');
+
+          await user.keyboard(`[${key}]`);
+
+          expect(button1).toHaveAttribute('aria-pressed', 'false');
+        },
+      );
+    });
+  });
+
+  describe.skipIf(isJSDOM)('prop: multiple transitions', () => {
+    it.each([
+      ['standalone', false],
+      ['nested in Toolbar.Group', true],
+    ] as const)('preserves selection and roving focus when %s', async (_label, inToolbar) => {
+      function TestToggleGroup(props: { multiple: boolean }) {
+        const group = (
+          <ToggleGroup data-testid="toggle-group" defaultValue={['one']} multiple={props.multiple}>
+            <Toggle value="one">One</Toggle>
+            <Toggle value="two">Two</Toggle>
+          </ToggleGroup>
+        );
+
+        return inToolbar ? (
+          <Toolbar.Root>
+            <Toolbar.Group>{group}</Toolbar.Group>
+          </Toolbar.Root>
+        ) : (
+          group
+        );
+      }
+
+      const { user, setProps } = await renderWithProps(renderUpstream, TestToggleGroup, {
+        multiple: false,
+      });
+      const group = screen.getByTestId('toggle-group');
+      const [button1, button2] = screen.getAllByRole('button');
+
+      expect(group).not.toHaveAttribute('data-multiple');
+      expect(button1).toHaveAttribute('aria-pressed', 'true');
+      expect(button2).toHaveAttribute('aria-pressed', 'false');
+
+      await user.keyboard('[Tab][ArrowRight]');
+      expect(button2).toHaveFocus();
+
+      await user.click(button2);
+      expect(button1).toHaveAttribute('aria-pressed', 'false');
+      expect(button2).toHaveAttribute('aria-pressed', 'true');
+
+      await setProps({ multiple: true });
+      expect(group).toHaveAttribute('data-multiple');
+
+      await user.click(button1);
+      expect(button1).toHaveAttribute('aria-pressed', 'true');
+      expect(button2).toHaveAttribute('aria-pressed', 'true');
+
+      await user.click(button2);
+      expect(button1).toHaveAttribute('aria-pressed', 'true');
+      expect(button2).toHaveAttribute('aria-pressed', 'false');
+
+      await setProps({ multiple: false });
+      expect(group).not.toHaveAttribute('data-multiple');
+
+      await user.click(button2);
+      expect(button1).toHaveAttribute('aria-pressed', 'false');
+      expect(button2).toHaveAttribute('aria-pressed', 'true');
+
+      await user.keyboard('[ArrowLeft]');
+      expect(button1).toHaveFocus();
     });
   });
 });

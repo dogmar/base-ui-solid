@@ -4,7 +4,7 @@ import { useDialogRootContext } from '../root/DialogRootContext';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { useRegisteredLabelId } from '../../utils/useRegisteredLabelId';
 import { useStoreIdSetter } from '../../utils/useStoreIdSetter';
-import { type BaseUIComponentProps } from '../../internals/types';
+import type { BaseUIComponentProps } from '../../internals/types';
 
 /**
  * A heading that labels the dialog.

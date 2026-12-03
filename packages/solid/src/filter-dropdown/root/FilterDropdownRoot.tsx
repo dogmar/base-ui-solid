@@ -4,7 +4,8 @@ import { getFilter } from '../../internals/filter';
 import { useBaseUiId } from '../../internals/useBaseUiId';
 import { useItemRegistry } from '../../internals/useItemRegistry';
 import { useOptionalContext } from '../../solid-utils/optionalContext';
-import { createRef, type RefObject } from '../../solid-utils/refs';
+import { createRef } from '../../solid-utils/refs';
+import type { RefObject } from '../../solid-utils/refs';
 import {
   FilterDropdownRootContext,
   FilterDropdownItemContext,

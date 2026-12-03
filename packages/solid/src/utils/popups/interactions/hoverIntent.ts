@@ -1,8 +1,8 @@
 import { flush } from 'solid-js';
+import { isElement } from '@floating-ui/utils/dom';
 import { ownerDocument } from '../../../base-utils/owner';
 import { Timeout } from '../../../base-utils/useTimeout';
 import { closest, contains, getTarget } from '../../../base-utils/shadowDom';
-import { isElement } from '@floating-ui/utils/dom';
 import { createChangeEventDetails } from '../../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../../internals/reasons';
 import type { Delay, PopupInteractionStore, PopupInteractionContext } from '../types';
@@ -366,7 +366,9 @@ export class HoverIntent {
     }
 
     const restMsValue = getRestMs(options.restMs.current);
-    if ((currentOpen && !isOverInactive) || restMsValue === 0) {
+    // A move over a nested trigger cannot start a delayed open for its parent.
+    // Leaving the nested trigger schedules the parent's own reopen.
+    if ((currentOpen && !isOverInactive) || restMsValue === 0 || !options.shouldOpen()) {
       return;
     }
 

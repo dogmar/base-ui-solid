@@ -1,4 +1,5 @@
-import { expect } from 'vitest';
+import { describeConformance } from '#test-utils';
+import { expect, describe, it } from 'vitest';
 import { flush } from 'solid-js';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
 import { Toolbar } from '..';
@@ -80,4 +81,15 @@ describe('<Toolbar.Link />', () => {
       expect(button2).toHaveFocus();
     });
   });
+
+  describeConformance(
+    (props) => <Toolbar.Link {...props} />,
+    () => ({
+      refInstanceof: window.HTMLAnchorElement,
+      testRenderPropWith: 'a',
+      render: (node) => {
+        return render(() => <Toolbar.Root>{node()}</Toolbar.Root>);
+      },
+    }),
+  );
 });

@@ -3,7 +3,8 @@ import { useButton } from '../../internals/use-button';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
 import { useComboboxRootContext } from '../root/ComboboxRootContext';
-import { applyRef, type RefInput } from '../../solid-utils/refs';
+import { applyRef } from '../../solid-utils/refs';
+import type { RefInput } from '../../solid-utils/refs';
 import { visuallyHiddenInput } from '../../solid-utils/visuallyHidden';
 
 type DismissEvent = MouseEvent | KeyboardEvent;

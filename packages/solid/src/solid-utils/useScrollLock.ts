@@ -5,7 +5,9 @@
  * and copied verbatim from the React source; only the hook wrapper is translated
  * to Solid (reactive parameters arrive as accessors).
  */
-import { createRenderEffect, type Accessor } from 'solid-js';
+import { createRenderEffect } from 'solid-js';
+import { isServer } from '@solidjs/web';
+import type { Accessor } from 'solid-js';
 import { isOverflowElement } from '@floating-ui/utils/dom';
 import { addEventListener } from '../base-utils/addEventListener';
 import { platform } from '../base-utils/platform';
@@ -322,7 +324,7 @@ export function useScrollLock(
   createRenderEffect(
     () => ({ enabled: enabled(), referenceElement: referenceElement() }),
     (current) => {
-      if (!current.enabled) {
+      if (isServer || !current.enabled) {
         return undefined;
       }
       return SCROLL_LOCKER.acquire(current.referenceElement);

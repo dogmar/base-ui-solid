@@ -7,7 +7,8 @@ import type { MenuFilterList } from './MenuFilterList';
 import type { MenuParent } from '../root/MenuRoot';
 import type { MenuStore } from '../store/MenuStore';
 import { createOptionalContext, useOptionalContext } from '../../solid-utils/optionalContext';
-import { applyRef, type RefCallback, type RefInput, type RefObject } from '../../solid-utils/refs';
+import { applyRef } from '../../solid-utils/refs';
+import type { RefCallback, RefInput, RefObject } from '../../solid-utils/refs';
 
 /**
  * Solid port note: a reactive object (use a getter for `label`).

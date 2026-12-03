@@ -5,10 +5,12 @@ import { createGenericEventDetails } from '../internals/createBaseUIEventDetails
 import type { BaseUIGenericEventDetails } from '../internals/createBaseUIEventDetails';
 import { REASONS } from '../internals/reasons';
 import type { BaseUIComponentProps } from '../internals/types';
-import { FormContext, type Errors } from '../internals/form-context/FormContext';
+import { FormContext } from '../internals/form-context/FormContext';
+import type { Errors } from '../internals/form-context/FormContext';
 import { useRenderElement } from '../internals/useRenderElement';
 import { useValueChanged } from '../internals/useValueChanged';
-import { applyRef, createRef, type RefInput } from '../solid-utils/refs';
+import { applyRef, createRef } from '../solid-utils/refs';
+import type { RefInput } from '../solid-utils/refs';
 
 /**
  * A native form element with consolidated error handling.

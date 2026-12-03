@@ -1,7 +1,7 @@
 import { createMemo, createRenderEffect } from 'solid-js';
+import type { Dimensions } from '@floating-ui/dom';
 import { NOOP, EMPTY_OBJECT } from '../../../base-utils/empty';
 import { useAnimationFrame } from '../../../solid-utils/timers';
-import type { Dimensions } from '@floating-ui/dom';
 import { useAnimationsFinished } from '../../../internals/useAnimationsFinished';
 import { getCssDimensions } from '../../getCssDimensions';
 import type { Side } from '../../../internals/useAnchorPositioning';

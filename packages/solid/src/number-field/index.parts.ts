@@ -5,6 +5,12 @@ import type { IntrinsicTag, PolymorphicTagProps } from '../internals/polymorphic
 // attributes for that tag (see `internals/polymorphic.ts`).
 
 import { NumberFieldRoot as NumberFieldRootImpl } from './root/NumberFieldRoot';
+import { NumberFieldGroup as NumberFieldGroupImpl } from './group/NumberFieldGroup';
+import { NumberFieldIncrement as NumberFieldIncrementImpl } from './increment/NumberFieldIncrement';
+import { NumberFieldDecrement as NumberFieldDecrementImpl } from './decrement/NumberFieldDecrement';
+import { NumberFieldInput as NumberFieldInputImpl } from './input/NumberFieldInput';
+import { NumberFieldScrubArea as NumberFieldScrubAreaImpl } from './scrub-area/NumberFieldScrubArea';
+import { NumberFieldScrubAreaCursor as NumberFieldScrubAreaCursorImpl } from './scrub-area-cursor/NumberFieldScrubAreaCursor';
 
 /**
  * Groups all parts of the number field and manages its state.
@@ -27,7 +33,6 @@ export declare namespace Root {
   export import CommitEventReason = NumberFieldRootImpl.CommitEventReason;
   export import CommitEventDetails = NumberFieldRootImpl.CommitEventDetails;
 }
-import { NumberFieldGroup as NumberFieldGroupImpl } from './group/NumberFieldGroup';
 
 /**
  * Groups the input with the increment and decrement buttons.
@@ -46,7 +51,6 @@ export declare namespace Group {
   export import State = NumberFieldGroupImpl.State;
   export import Props = NumberFieldGroupImpl.Props;
 }
-import { NumberFieldIncrement as NumberFieldIncrementImpl } from './increment/NumberFieldIncrement';
 
 /**
  * A stepper button that increases the field value when clicked.
@@ -65,7 +69,6 @@ export declare namespace Increment {
   export import State = NumberFieldIncrementImpl.State;
   export import Props = NumberFieldIncrementImpl.Props;
 }
-import { NumberFieldDecrement as NumberFieldDecrementImpl } from './decrement/NumberFieldDecrement';
 
 /**
  * A stepper button that decreases the field value when clicked.
@@ -84,7 +87,6 @@ export declare namespace Decrement {
   export import State = NumberFieldDecrementImpl.State;
   export import Props = NumberFieldDecrementImpl.Props;
 }
-import { NumberFieldInput as NumberFieldInputImpl } from './input/NumberFieldInput';
 
 /**
  * The native input control in the number field.
@@ -103,7 +105,6 @@ export declare namespace Input {
   export import State = NumberFieldInputImpl.State;
   export import Props = NumberFieldInputImpl.Props;
 }
-import { NumberFieldScrubArea as NumberFieldScrubAreaImpl } from './scrub-area/NumberFieldScrubArea';
 
 /**
  * An interactive area where the user can click and drag to change the field value.
@@ -122,7 +123,6 @@ export declare namespace ScrubArea {
   export import State = NumberFieldScrubAreaImpl.State;
   export import Props = NumberFieldScrubAreaImpl.Props;
 }
-import { NumberFieldScrubAreaCursor as NumberFieldScrubAreaCursorImpl } from './scrub-area-cursor/NumberFieldScrubAreaCursor';
 
 /**
  * A custom element to display instead of the native cursor while using the scrub area.

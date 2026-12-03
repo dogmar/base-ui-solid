@@ -1,4 +1,5 @@
-import { createContext, useContext, type Accessor } from 'solid-js';
+import { createContext, useContext } from 'solid-js';
+import type { Accessor } from 'solid-js';
 import type { FieldValidityData } from '../../field/root/FieldRoot';
 import { NOOP } from '../noop';
 import type { Form } from '../../form/Form';

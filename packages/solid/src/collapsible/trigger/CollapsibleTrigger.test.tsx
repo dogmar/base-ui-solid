@@ -1,3 +1,5 @@
+import { captureRenderError, describeConformance } from '#test-utils';
+import { describe, it, expect } from 'vitest';
 import { flush } from 'solid-js';
 import { render, screen } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
@@ -10,8 +12,8 @@ async function settle() {
 }
 
 describe('<Collapsible.Trigger />', () => {
-  it('throws when rendered outside a Collapsible.Root', () => {
-    expect(() => render(() => <Collapsible.Trigger />)).toThrow(
+  it('throws when rendered outside a Collapsible.Root', async () => {
+    expect(await captureRenderError(() => <Collapsible.Trigger />)).toThrow(
       'Base UI: CollapsibleRootContext is missing. Collapsible parts must be placed within <Collapsible.Root>.',
     );
   });
@@ -118,4 +120,14 @@ describe('<Collapsible.Trigger />', () => {
     expect(trigger.tagName).toBe('SPAN');
     expect(trigger).toHaveAttribute('tabindex', '0');
   });
+
+  describeConformance(
+    (props) => <Collapsible.Trigger {...props} />,
+    () => ({
+      refInstanceof: window.HTMLButtonElement,
+      testRenderPropWith: 'button',
+      button: true,
+      render: (node) => render(() => <Collapsible.Root>{node()}</Collapsible.Root>),
+    }),
+  );
 });

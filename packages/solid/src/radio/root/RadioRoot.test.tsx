@@ -1,6 +1,7 @@
-import { expect, vi } from 'vitest';
-import { flush } from 'solid-js';
-import { fireEvent, render, screen } from '@solidjs/testing-library';
+import { createSignal, flush } from 'solid-js';
+import { waitFor, fireEvent, render, screen } from '@solidjs/testing-library';
+import { hiddenInputSizeTests, createRenderer, describeConformance } from '#test-utils';
+import { expect, vi, describe, it } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { Radio } from '../../radio';
 import { RadioGroup } from '../../radio-group';
@@ -15,6 +16,7 @@ async function flushMicrotasks() {
 }
 
 describe('<Radio.Root />', () => {
+  const { render: renderUpstream } = createRenderer();
   it('renders a span with role="radio" and a hidden input beside', async () => {
     render(() => (
       <RadioGroup>
@@ -115,7 +117,7 @@ describe('<Radio.Root />', () => {
       const handleParentClick = vi.fn();
       render(() => (
         <RadioGroup>
-          {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
+          {}
           <div onClick={handleParentClick}>
             <Radio.Root value="a" data-testid="radio" />
           </div>
@@ -134,7 +136,7 @@ describe('<Radio.Root />', () => {
       const handleParentClick = vi.fn();
       render(() => (
         <RadioGroup>
-          {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
+          {}
           <div onClick={handleParentClick}>
             <Radio.Root
               value="a"
@@ -156,7 +158,6 @@ describe('<Radio.Root />', () => {
     it('does not propagate a click to ancestors when selecting with arrow keys', async () => {
       const handleParentClick = vi.fn();
       render(() => (
-        // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
         <div onClick={handleParentClick}>
           <RadioGroup defaultValue="a">
             <Radio.Root value="a" data-testid="radio-a" />
@@ -176,6 +177,55 @@ describe('<Radio.Root />', () => {
       expect(screen.getByTestId('radio-b')).toHaveAttribute('aria-checked', 'true');
       expect(handleParentClick).toHaveBeenCalledTimes(0);
     });
+
+    it.each([false, true])(
+      'propagates a single click event to ancestors per user click (nativeButton=%s)',
+      async (nativeButton) => {
+        const handleParentClick = vi.fn();
+        await renderUpstream(() => (
+          <RadioGroup>
+            <div onClick={handleParentClick}>
+              <Radio.Root
+                value="a"
+                nativeButton={nativeButton}
+                render={nativeButton ? 'button' : 'span'}
+                data-testid="radio"
+              />
+            </div>
+          </RadioGroup>
+        ));
+
+        fireEvent.click(screen.getByTestId('radio'));
+
+        expect(handleParentClick).toHaveBeenCalledTimes(1);
+        expect(screen.getByTestId('radio')).toHaveAttribute('aria-checked', 'true');
+      },
+    );
+
+    it.each([false, true])(
+      'does not propagate to ancestors when stopPropagation() is called (nativeButton=%s)',
+      async (nativeButton) => {
+        const handleParentClick = vi.fn();
+        await renderUpstream(() => (
+          <RadioGroup>
+            <div onClick={handleParentClick}>
+              <Radio.Root
+                value="a"
+                nativeButton={nativeButton}
+                render={nativeButton ? 'button' : 'span'}
+                data-testid="radio"
+                onClick={(event: MouseEvent) => event.stopPropagation()}
+              />
+            </div>
+          </RadioGroup>
+        ));
+
+        fireEvent.click(screen.getByTestId('radio'));
+
+        expect(handleParentClick).toHaveBeenCalledTimes(0);
+        expect(screen.getByTestId('radio')).toHaveAttribute('aria-checked', 'true');
+      },
+    );
   });
 
   describe('prop: disabled', () => {
@@ -309,6 +359,7 @@ describe('<Radio.Root />', () => {
       ));
       await flushMicrotasks();
 
+      // eslint-disable-next-line testing-library/no-container -- Hidden inputs have no accessible role; inspect the native form control.
       const input = container.querySelector<HTMLInputElement>('input[aria-hidden]')!;
       // Unnamed radios are never missing a value, so fail the way Field validation does.
       input.setCustomValidity('Invalid');
@@ -320,4 +371,101 @@ describe('<Radio.Root />', () => {
       expect(input.style.height).toBe('1px');
     });
   });
+
+  describeConformance(
+    (props) => <Radio.Root value="" {...props} />,
+    () => ({
+      refInstanceof: window.HTMLSpanElement,
+      testRenderPropWith: 'span',
+      button: true,
+      render,
+    }),
+  );
+
+  it('associates `id` with the native button when `nativeButton=true`', async () => {
+    await renderUpstream(() => (
+      <div>
+        <label data-testid="label" for="myRadio">
+          A
+        </label>
+
+        <RadioGroup defaultValue="b">
+          <Radio.Root value="a" id="myRadio" nativeButton render="button" data-testid="a" />
+          <Radio.Root value="b" data-testid="b" />
+        </RadioGroup>
+      </div>
+    ));
+
+    const radioA = screen.getByTestId('a');
+    expect(radioA).toHaveAttribute('id', 'myRadio');
+
+    const hiddenInput = radioA.nextElementSibling as HTMLInputElement | null;
+    expect(hiddenInput?.tagName).toBe('INPUT');
+    expect(hiddenInput).not.toHaveAttribute('id', 'myRadio');
+
+    expect(radioA).toHaveAttribute('aria-checked', 'false');
+    fireEvent.click(screen.getByTestId('label'));
+    expect(radioA).toHaveAttribute('aria-checked', 'true');
+  });
+
+  it("prefers a render element's `aria-label` over an associated label", async () => {
+    await renderUpstream(() => (
+      <RadioGroup>
+        <label>
+          <Radio.Root value="a" render="span" aria-label="Apple" />
+          Apple
+        </label>
+      </RadioGroup>
+    ));
+
+    const radio = screen.getByRole('radio');
+    expect(radio).not.toHaveAttribute('aria-labelledby');
+    expect(radio).toHaveAccessibleName('Apple');
+  });
+
+  it('updates fallback `aria-labelledby` when the hidden input id changes', async () => {
+    function TestCase() {
+      const [id, setId] = createSignal('radio-input-a');
+
+      return (
+        <>
+          <label for="radio-input-a">Label A</label>
+          <label for="radio-input-b">Label B</label>
+          <RadioGroup>
+            <Radio.Root value="a" id={id()} />
+          </RadioGroup>
+          <button type="button" onClick={() => setId('radio-input-b')}>
+            Toggle
+          </button>
+        </>
+      );
+    }
+
+    await renderUpstream(() => <TestCase />);
+
+    const radio = screen.getByRole('radio');
+    const labelA = screen.getByText('Label A');
+
+    expect(labelA.id).not.toBe('');
+    expect(radio).toHaveAttribute('aria-labelledby', labelA.id);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Toggle' }));
+
+    const labelB = screen.getByText('Label B');
+
+    await waitFor(() => {
+      expect(radio).toHaveAttribute('aria-labelledby', labelB.id);
+    });
+    expect(labelB.id).not.toBe('');
+    expect(labelB.id).not.toBe(labelA.id);
+  });
+});
+
+hiddenInputSizeTests({
+  render: createRenderer().render,
+  createComponent: (props) => (
+    <RadioGroup {...props}>
+      <Radio.Root value="a" />
+    </RadioGroup>
+  ),
 });

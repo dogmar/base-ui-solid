@@ -6,7 +6,8 @@ import { Menu } from '../../menu';
 import { MenuRootContext } from '../../menu/root/MenuRootContext';
 import type { BaseUIChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import type { MenuRoot } from '../../menu/root/MenuRoot';
-import { createRef, type RefObject } from '../../solid-utils/refs';
+import { createRef } from '../../solid-utils/refs';
+import type { RefObject } from '../../solid-utils/refs';
 
 /**
  * A component that creates a context menu activated by right clicking or long pressing.

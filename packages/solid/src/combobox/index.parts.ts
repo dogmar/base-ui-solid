@@ -1,11 +1,32 @@
 import type { JSX } from '@solidjs/web';
 import type { IntrinsicTag, PolymorphicTagProps } from '../internals/polymorphic';
+import { ComboboxLabel as ComboboxLabelImpl } from './label/ComboboxLabel';
+import { ComboboxInput as ComboboxInputImpl } from './input/ComboboxInput';
+import { ComboboxInputGroup as ComboboxInputGroupImpl } from './input-group/ComboboxInputGroup';
+import { ComboboxTrigger as ComboboxTriggerImpl } from './trigger/ComboboxTrigger';
+import { ComboboxList as ComboboxListImpl } from './list/ComboboxList';
+import { ComboboxStatus as ComboboxStatusImpl } from './status/ComboboxStatus';
+import { ComboboxPortal as ComboboxPortalImpl } from './portal/ComboboxPortal';
+import { ComboboxBackdrop as ComboboxBackdropImpl } from './backdrop/ComboboxBackdrop';
+import { ComboboxPositioner as ComboboxPositionerImpl } from './positioner/ComboboxPositioner';
+import { ComboboxPopup as ComboboxPopupImpl } from './popup/ComboboxPopup';
+import { ComboboxArrow as ComboboxArrowImpl } from './arrow/ComboboxArrow';
+import { ComboboxIcon as ComboboxIconImpl } from './icon/ComboboxIcon';
+import { ComboboxGroup as ComboboxGroupImpl } from './group/ComboboxGroup';
+import { ComboboxGroupLabel as ComboboxGroupLabelImpl } from './group-label/ComboboxGroupLabel';
+import { ComboboxItem as ComboboxItemImpl } from './item/ComboboxItem';
+import { ComboboxItemIndicator as ComboboxItemIndicatorImpl } from './item-indicator/ComboboxItemIndicator';
+import { ComboboxChips as ComboboxChipsImpl } from './chips/ComboboxChips';
+import { ComboboxChip as ComboboxChipImpl } from './chip/ComboboxChip';
+import { ComboboxChipRemove as ComboboxChipRemoveImpl } from './chip-remove/ComboboxChipRemove';
+import { ComboboxRow as ComboboxRowImpl } from './row/ComboboxRow';
+import { ComboboxEmpty as ComboboxEmptyImpl } from './empty/ComboboxEmpty';
+import { ComboboxClear as ComboboxClearImpl } from './clear/ComboboxClear';
 
 // Each part is re-exported through an overloaded wrapper so `render="tag"` re-types its
 // attributes for that tag (see `internals/polymorphic.ts`).
 
 export { ComboboxRoot as Root } from './root/ComboboxRoot';
-import { ComboboxLabel as ComboboxLabelImpl } from './label/ComboboxLabel';
 
 /**
  * An accessible label that is automatically associated with the combobox trigger.
@@ -25,7 +46,6 @@ export declare namespace Label {
   export import Props = ComboboxLabelImpl.Props;
 }
 export { ComboboxValue as Value } from './value/ComboboxValue';
-import { ComboboxInput as ComboboxInputImpl } from './input/ComboboxInput';
 
 /**
  * A text input to search for items in the list.
@@ -44,7 +64,6 @@ export declare namespace Input {
   export import State = ComboboxInputImpl.State;
   export import Props = ComboboxInputImpl.Props;
 }
-import { ComboboxInputGroup as ComboboxInputGroupImpl } from './input-group/ComboboxInputGroup';
 
 /**
  * A wrapper for the input and its associated controls.
@@ -63,7 +82,6 @@ export declare namespace InputGroup {
   export import State = ComboboxInputGroupImpl.State;
   export import Props = ComboboxInputGroupImpl.Props;
 }
-import { ComboboxTrigger as ComboboxTriggerImpl } from './trigger/ComboboxTrigger';
 
 /**
  * A button that opens the popup.
@@ -82,7 +100,6 @@ export declare namespace Trigger {
   export import State = ComboboxTriggerImpl.State;
   export import Props = ComboboxTriggerImpl.Props;
 }
-import { ComboboxList as ComboboxListImpl } from './list/ComboboxList';
 
 /**
  * A list container for the items.
@@ -101,7 +118,6 @@ export declare namespace List {
   export import State = ComboboxListImpl.State;
   export import Props = ComboboxListImpl.Props;
 }
-import { ComboboxStatus as ComboboxStatusImpl } from './status/ComboboxStatus';
 
 /**
  * Displays a status message whose content changes are announced politely to screen readers.
@@ -125,7 +141,6 @@ export declare namespace Status {
   export import State = ComboboxStatusImpl.State;
   export import Props = ComboboxStatusImpl.Props;
 }
-import { ComboboxPortal as ComboboxPortalImpl } from './portal/ComboboxPortal';
 
 /**
  * A portal element that moves the popup to a different part of the DOM.
@@ -145,7 +160,6 @@ export declare namespace Portal {
   export import State = ComboboxPortalImpl.State;
   export import Props = ComboboxPortalImpl.Props;
 }
-import { ComboboxBackdrop as ComboboxBackdropImpl } from './backdrop/ComboboxBackdrop';
 
 /**
  * An overlay displayed beneath the popup.
@@ -164,7 +178,6 @@ export declare namespace Backdrop {
   export import Props = ComboboxBackdropImpl.Props;
   export import State = ComboboxBackdropImpl.State;
 }
-import { ComboboxPositioner as ComboboxPositionerImpl } from './positioner/ComboboxPositioner';
 
 /**
  * Positions the popup against the trigger.
@@ -183,7 +196,6 @@ export declare namespace Positioner {
   export import State = ComboboxPositionerImpl.State;
   export import Props = ComboboxPositionerImpl.Props;
 }
-import { ComboboxPopup as ComboboxPopupImpl } from './popup/ComboboxPopup';
 
 /**
  * A container for the list.
@@ -202,7 +214,6 @@ export declare namespace Popup {
   export import State = ComboboxPopupImpl.State;
   export import Props = ComboboxPopupImpl.Props;
 }
-import { ComboboxArrow as ComboboxArrowImpl } from './arrow/ComboboxArrow';
 
 /**
  * Displays an element positioned against the anchor.
@@ -221,7 +232,6 @@ export declare namespace Arrow {
   export import State = ComboboxArrowImpl.State;
   export import Props = ComboboxArrowImpl.Props;
 }
-import { ComboboxIcon as ComboboxIconImpl } from './icon/ComboboxIcon';
 
 /**
  * An icon that indicates that the trigger button opens the popup.
@@ -240,7 +250,6 @@ export declare namespace Icon {
   export import State = ComboboxIconImpl.State;
   export import Props = ComboboxIconImpl.Props;
 }
-import { ComboboxGroup as ComboboxGroupImpl } from './group/ComboboxGroup';
 
 /**
  * Groups related items with the corresponding label.
@@ -259,7 +268,6 @@ export declare namespace Group {
   export import State = ComboboxGroupImpl.State;
   export import Props = ComboboxGroupImpl.Props;
 }
-import { ComboboxGroupLabel as ComboboxGroupLabelImpl } from './group-label/ComboboxGroupLabel';
 
 /**
  * An accessible label that is automatically associated with its parent group.
@@ -278,7 +286,6 @@ export declare namespace GroupLabel {
   export import State = ComboboxGroupLabelImpl.State;
   export import Props = ComboboxGroupLabelImpl.Props;
 }
-import { ComboboxItem as ComboboxItemImpl } from './item/ComboboxItem';
 
 /**
  * An individual item in the list.
@@ -297,7 +304,6 @@ export declare namespace Item {
   export import State = ComboboxItemImpl.State;
   export import Props = ComboboxItemImpl.Props;
 }
-import { ComboboxItemIndicator as ComboboxItemIndicatorImpl } from './item-indicator/ComboboxItemIndicator';
 
 /**
  * Indicates whether the item is selected.
@@ -316,7 +322,6 @@ export declare namespace ItemIndicator {
   export import Props = ComboboxItemIndicatorImpl.Props;
   export import State = ComboboxItemIndicatorImpl.State;
 }
-import { ComboboxChips as ComboboxChipsImpl } from './chips/ComboboxChips';
 
 /**
  * A container for the chips in a multiselectable input.
@@ -335,7 +340,6 @@ export declare namespace Chips {
   export import State = ComboboxChipsImpl.State;
   export import Props = ComboboxChipsImpl.Props;
 }
-import { ComboboxChip as ComboboxChipImpl } from './chip/ComboboxChip';
 
 /**
  * An individual chip that represents a value in a multiselectable input.
@@ -354,7 +358,6 @@ export declare namespace Chip {
   export import State = ComboboxChipImpl.State;
   export import Props = ComboboxChipImpl.Props;
 }
-import { ComboboxChipRemove as ComboboxChipRemoveImpl } from './chip-remove/ComboboxChipRemove';
 
 /**
  * A button to remove a chip.
@@ -373,7 +376,6 @@ export declare namespace ChipRemove {
   export import State = ComboboxChipRemoveImpl.State;
   export import Props = ComboboxChipRemoveImpl.Props;
 }
-import { ComboboxRow as ComboboxRowImpl } from './row/ComboboxRow';
 
 /**
  * Displays a single row of items in a grid list.
@@ -394,7 +396,6 @@ export declare namespace Row {
   export import Props = ComboboxRowImpl.Props;
 }
 export { ComboboxCollection as Collection } from './collection/ComboboxCollection';
-import { ComboboxEmpty as ComboboxEmptyImpl } from './empty/ComboboxEmpty';
 
 /**
  * Renders its children only when the list is empty.
@@ -419,7 +420,6 @@ export declare namespace Empty {
   export import State = ComboboxEmptyImpl.State;
   export import Props = ComboboxEmptyImpl.Props;
 }
-import { ComboboxClear as ComboboxClearImpl } from './clear/ComboboxClear';
 
 /**
  * Clears the value when clicked.

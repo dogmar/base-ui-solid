@@ -1,4 +1,5 @@
-import { createEffect, createSignal, type Accessor } from 'solid-js';
+import { createEffect, createSignal } from 'solid-js';
+import type { Accessor } from 'solid-js';
 import { useBaseUiId } from '../useBaseUiId';
 import type { RefObject } from '../../solid-utils/refs';
 
@@ -44,9 +45,7 @@ export function useAriaLabelledBy(
           ? undefined
           : getAriaLabelledBy(labelSourceRef.current, current.generated);
 
-      if (fallbackAriaLabelledBy() !== nextAriaLabelledBy) {
-        setFallbackAriaLabelledBy(nextAriaLabelledBy);
-      }
+      setFallbackAriaLabelledBy(nextAriaLabelledBy);
     },
   );
 

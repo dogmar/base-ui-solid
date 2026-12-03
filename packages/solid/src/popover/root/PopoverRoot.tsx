@@ -12,8 +12,8 @@ import {
   PopupHandleAttachment,
   usePopupRoot,
   usePopupRootSync,
-  type PayloadChildRenderFunction,
 } from '../../utils/popups/popupRoot';
+import type { PayloadChildRenderFunction } from '../../utils/popups/popupRoot';
 import { usePopupInteractionProps } from '../../utils/popups/popupStoreUtils';
 import type { RefObject } from '../../solid-utils/refs';
 import type { HTMLProps } from '../../internals/types';
@@ -55,7 +55,7 @@ function PopoverRootComponent<Payload>(props: PopoverRoot.Props<Payload>): JSX.E
     // instantiates the subtree per access, and a discarded extra copy keeps
     // its effects alive, fighting the rendered copy over store state.
     const children = untrack(() => props.children);
-    if (typeof children === 'function') {
+    if (typeof children === 'function' && children.length > 0) {
       return (children as PayloadChildRenderFunction<Payload>)({
         get payload() {
           return payload();

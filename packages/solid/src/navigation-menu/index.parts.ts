@@ -5,6 +5,18 @@ import type { IntrinsicTag, PolymorphicTagProps } from '../internals/polymorphic
 // attributes for that tag (see `internals/polymorphic.ts`).
 
 import { NavigationMenuRoot as NavigationMenuRootImpl } from './root/NavigationMenuRoot';
+import { NavigationMenuList as NavigationMenuListImpl } from './list/NavigationMenuList';
+import { NavigationMenuItem as NavigationMenuItemImpl } from './item/NavigationMenuItem';
+import { NavigationMenuContent as NavigationMenuContentImpl } from './content/NavigationMenuContent';
+import { NavigationMenuTrigger as NavigationMenuTriggerImpl } from './trigger/NavigationMenuTrigger';
+import { NavigationMenuPortal as NavigationMenuPortalImpl } from './portal/NavigationMenuPortal';
+import { NavigationMenuPositioner as NavigationMenuPositionerImpl } from './positioner/NavigationMenuPositioner';
+import { NavigationMenuViewport as NavigationMenuViewportImpl } from './viewport/NavigationMenuViewport';
+import { NavigationMenuBackdrop as NavigationMenuBackdropImpl } from './backdrop/NavigationMenuBackdrop';
+import { NavigationMenuPopup as NavigationMenuPopupImpl } from './popup/NavigationMenuPopup';
+import { NavigationMenuArrow as NavigationMenuArrowImpl } from './arrow/NavigationMenuArrow';
+import { NavigationMenuLink as NavigationMenuLinkImpl } from './link/NavigationMenuLink';
+import { NavigationMenuIcon as NavigationMenuIconImpl } from './icon/NavigationMenuIcon';
 
 /**
  * Groups all parts of the navigation menu.
@@ -27,7 +39,6 @@ export declare namespace Root {
   export import ChangeEventReason = NavigationMenuRootImpl.ChangeEventReason;
   export import ChangeEventDetails = NavigationMenuRootImpl.ChangeEventDetails;
 }
-import { NavigationMenuList as NavigationMenuListImpl } from './list/NavigationMenuList';
 
 /**
  * Contains a list of navigation menu items.
@@ -46,7 +57,6 @@ export declare namespace List {
   export import State = NavigationMenuListImpl.State;
   export import Props = NavigationMenuListImpl.Props;
 }
-import { NavigationMenuItem as NavigationMenuItemImpl } from './item/NavigationMenuItem';
 
 /**
  * An individual navigation menu item.
@@ -65,7 +75,6 @@ export declare namespace Item {
   export import State = NavigationMenuItemImpl.State;
   export import Props = NavigationMenuItemImpl.Props;
 }
-import { NavigationMenuContent as NavigationMenuContentImpl } from './content/NavigationMenuContent';
 
 /**
  * A container for the content of the navigation menu item that is moved into the popup
@@ -85,7 +94,6 @@ export declare namespace Content {
   export import State = NavigationMenuContentImpl.State;
   export import Props = NavigationMenuContentImpl.Props;
 }
-import { NavigationMenuTrigger as NavigationMenuTriggerImpl } from './trigger/NavigationMenuTrigger';
 
 /**
  * Opens the navigation menu popup when hovered or clicked, revealing the
@@ -105,7 +113,6 @@ export declare namespace Trigger {
   export import State = NavigationMenuTriggerImpl.State;
   export import Props = NavigationMenuTriggerImpl.Props;
 }
-import { NavigationMenuPortal as NavigationMenuPortalImpl } from './portal/NavigationMenuPortal';
 
 /**
  * A portal element that moves the popup to a different part of the DOM.
@@ -125,7 +132,6 @@ export declare namespace Portal {
   export import State = NavigationMenuPortalImpl.State;
   export import Props = NavigationMenuPortalImpl.Props;
 }
-import { NavigationMenuPositioner as NavigationMenuPositionerImpl } from './positioner/NavigationMenuPositioner';
 
 /**
  * Positions the navigation menu against the currently active trigger.
@@ -144,7 +150,6 @@ export declare namespace Positioner {
   export import State = NavigationMenuPositionerImpl.State;
   export import Props = NavigationMenuPositionerImpl.Props;
 }
-import { NavigationMenuViewport as NavigationMenuViewportImpl } from './viewport/NavigationMenuViewport';
 
 /**
  * The clipping viewport of the navigation menu's current content.
@@ -163,7 +168,6 @@ export declare namespace Viewport {
   export import State = NavigationMenuViewportImpl.State;
   export import Props = NavigationMenuViewportImpl.Props;
 }
-import { NavigationMenuBackdrop as NavigationMenuBackdropImpl } from './backdrop/NavigationMenuBackdrop';
 
 /**
  * A backdrop for the navigation menu popup.
@@ -182,7 +186,6 @@ export declare namespace Backdrop {
   export import State = NavigationMenuBackdropImpl.State;
   export import Props = NavigationMenuBackdropImpl.Props;
 }
-import { NavigationMenuPopup as NavigationMenuPopupImpl } from './popup/NavigationMenuPopup';
 
 /**
  * A container for the navigation menu contents.
@@ -201,7 +204,6 @@ export declare namespace Popup {
   export import State = NavigationMenuPopupImpl.State;
   export import Props = NavigationMenuPopupImpl.Props;
 }
-import { NavigationMenuArrow as NavigationMenuArrowImpl } from './arrow/NavigationMenuArrow';
 
 /**
  * Displays an element pointing toward the navigation menu's current anchor.
@@ -220,7 +222,6 @@ export declare namespace Arrow {
   export import State = NavigationMenuArrowImpl.State;
   export import Props = NavigationMenuArrowImpl.Props;
 }
-import { NavigationMenuLink as NavigationMenuLinkImpl } from './link/NavigationMenuLink';
 
 /**
  * A link in the navigation menu that can be used to navigate to a different page or section.
@@ -239,7 +240,6 @@ export declare namespace Link {
   export import State = NavigationMenuLinkImpl.State;
   export import Props = NavigationMenuLinkImpl.Props;
 }
-import { NavigationMenuIcon as NavigationMenuIconImpl } from './icon/NavigationMenuIcon';
 
 /**
  * An icon that indicates that the trigger button opens a menu.

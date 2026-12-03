@@ -1,9 +1,7 @@
 import type { JSX } from '@solidjs/web';
 import { popupStateMapping } from '../popupStateMapping';
-import {
-  useRenderElement,
-  type UseRenderElementComponentProps,
-} from '../../../internals/useRenderElement';
+import { useRenderElement } from '../../../internals/useRenderElement';
+import type { UseRenderElementComponentProps } from '../../../internals/useRenderElement';
 import { getDisabledMountTransitionStyles } from '../../../internals/getDisabledMountTransitionStyles';
 import type { TransitionStatus } from '../../../internals/useTransitionStatus';
 import type { HTMLProps } from '../../../internals/types';

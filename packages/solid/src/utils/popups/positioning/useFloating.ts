@@ -6,10 +6,11 @@ import {
   flush,
   onCleanup,
   untrack,
-  type Accessor,
 } from 'solid-js';
+import type { Accessor } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import { computePosition, type ComputePositionConfig } from '@floating-ui/dom';
+import { computePosition } from '@floating-ui/dom';
+import type { ComputePositionConfig, VirtualElement } from '@floating-ui/dom';
 import { isElement } from '@floating-ui/utils/dom';
 import { createRef } from '../../../solid-utils/refs';
 import type {
@@ -21,7 +22,6 @@ import type {
   UseFloatingReturn,
   UsePositionFloatingReturn,
 } from '../types';
-import type { VirtualElement } from '@floating-ui/dom';
 
 /**
  * Provides data to position a floating element and context to add interactions.
@@ -119,6 +119,11 @@ export function useBaseUIFloating(
       if (node) {
         node.context = context;
       }
+      return () => {
+        if (node?.context === context) {
+          node.context = undefined;
+        }
+      };
     },
   );
 
@@ -387,7 +392,7 @@ function deepEqual(a: any, b: any): boolean {
       if (length !== b.length) {
         return false;
       }
-      for (i = length; i-- !== 0;) {
+      for (i = length - 1; i >= 0; i -= 1) {
         if (!deepEqual(a[i], b[i])) {
           return false;
         }
@@ -401,13 +406,13 @@ function deepEqual(a: any, b: any): boolean {
       return false;
     }
 
-    for (i = length; i-- !== 0;) {
+    for (i = length - 1; i >= 0; i -= 1) {
       if (!{}.hasOwnProperty.call(b, keys[i])) {
         return false;
       }
     }
 
-    for (i = length; i-- !== 0;) {
+    for (i = length - 1; i >= 0; i -= 1) {
       const key = keys[i];
       if (!deepEqual(a[key], b[key])) {
         return false;

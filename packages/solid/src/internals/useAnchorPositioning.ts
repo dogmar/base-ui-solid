@@ -1,15 +1,8 @@
-import {
-  createEffect,
-  createMemo,
-  createRenderEffect,
-  createSignal,
-  untrack,
-  type Accessor,
-} from 'solid-js';
+import { createEffect, createMemo, createRenderEffect, createSignal, untrack } from 'solid-js';
+import type { Accessor } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { getSide, getAlignment, getSideAxis } from '@floating-ui/utils';
 import type { Rect } from '@floating-ui/utils';
-import { ownerDocument, ownerWindow } from '../base-utils/owner';
 import {
   autoUpdate,
   flip,
@@ -27,6 +20,7 @@ import type {
   AutoUpdateOptions,
   Middleware,
 } from '@floating-ui/dom';
+import { ownerDocument, ownerWindow } from '../base-utils/owner';
 import type {
   UseFloatingOptions,
   UseFloatingReturn,
@@ -39,7 +33,8 @@ import { arrow } from '../utils/popups/positioning/arrow';
 import { hide } from '../utils/popups/positioning/hideMiddleware';
 import { DEFAULT_SIDES } from '../utils/popups/positioning/adaptiveOriginConstants';
 import * as CommonPositionerCssVars from '../utils/popups/positioning/CommonPositionerCssVars';
-import { createRef, type RefObject } from '../solid-utils/refs';
+import { createRef } from '../solid-utils/refs';
+import type { RefObject } from '../solid-utils/refs';
 
 export { useFloatingRootStore } from '../utils/popups/floating-root/useFloatingRootStore';
 export type { UseFloatingRootStoreOptions } from '../utils/popups/floating-root/useFloatingRootStore';
@@ -601,54 +596,34 @@ export function useAnchorPositioning(
 
   const registeredPositionReferenceRef = createRef<Element | VirtualElement>();
 
-  // Tracks the anchor unless it is a function (functions are read lazily,
-  // mirroring the React version's stable-callback dependency).
-  const anchorDep = () => {
-    const anchorValue = params.anchor;
-    return typeof anchorValue === 'function' ? 'function' : anchorValue;
-  };
+  // A Solid anchor callback can read a signal that receives its element later in the same mount.
+  const resolvedAnchor = createMemo(() => {
+    if (!mounted()) {
+      return null;
+    }
+    const anchor = params.anchor;
+    return typeof anchor === 'function' ? anchor() : anchor;
+  });
 
-  createRenderEffect(
-    () => ({ mounted: mounted(), anchor: anchorDep() }),
-    (current) => {
-      if (!current.mounted) {
-        return;
-      }
+  function registerAnchor(anchor: ReturnType<typeof resolvedAnchor>) {
+    const element = (isRef(anchor) ? anchor.current : anchor) ?? null;
+    if (element !== registeredPositionReferenceRef.current) {
+      refs.setPositionReference(element);
+      registeredPositionReferenceRef.current = element;
+    }
+  }
 
-      const anchorValue = untrack(() => params.anchor);
-      const resolvedAnchor = typeof anchorValue === 'function' ? anchorValue() : anchorValue;
-      const unwrappedElement =
-        (isRef(resolvedAnchor) ? resolvedAnchor.current : resolvedAnchor) || null;
-      const finalAnchor = unwrappedElement || null;
-
-      if (finalAnchor !== registeredPositionReferenceRef.current) {
-        refs.setPositionReference(finalAnchor);
-        registeredPositionReferenceRef.current = finalAnchor;
-      }
-    },
-  );
-
-  createEffect(
-    () => ({ mounted: mounted(), anchor: anchorDep() }),
-    (current) => {
-      if (!current.mounted) {
-        return;
-      }
-
-      const anchorValue = untrack(() => params.anchor);
-
-      // Refs from parent components are set after render effects run and are available in regular
-      // effects. Therefore, if the anchor is a ref, we need to update the position reference here.
-      if (typeof anchorValue === 'function') {
-        return;
-      }
-
-      if (isRef(anchorValue) && anchorValue.current !== registeredPositionReferenceRef.current) {
-        refs.setPositionReference(anchorValue.current);
-        registeredPositionReferenceRef.current = anchorValue.current;
-      }
-    },
-  );
+  createRenderEffect(resolvedAnchor, (anchor) => {
+    if (untrack(mounted)) {
+      registerAnchor(anchor);
+    }
+  });
+  // Object refs are populated by DOM attachment and do not notify reactive consumers.
+  createEffect(resolvedAnchor, (anchor) => {
+    if (isRef(anchor)) {
+      registerAnchor(anchor);
+    }
+  });
 
   createEffect(
     () => ({

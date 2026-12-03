@@ -22,15 +22,11 @@ import {
   closestSnapPointIndex,
   getSnapPointSwipeMovement,
   useDrawerSnapPoints,
-  type ResolvedDrawerSnapPoint,
 } from '../root/useDrawerSnapPoints';
+import type { ResolvedDrawerSnapPoint } from '../root/useDrawerSnapPoints';
 import { useDrawerProviderContext } from '../provider/DrawerProviderContext';
-import {
-  getDisplacement,
-  useSwipeDismiss,
-  type SwipeDirection,
-  type UseSwipeDismissProgressDetails,
-} from '../../utils/useSwipeDismiss';
+import { getDisplacement, useSwipeDismiss } from '../../utils/useSwipeDismiss';
+import type { SwipeDirection, UseSwipeDismissProgressDetails } from '../../utils/useSwipeDismiss';
 import * as DrawerPopupCssVars from '../popup/DrawerPopupCssVars';
 import * as DrawerPopupDataAttributes from '../popup/DrawerPopupDataAttributes';
 import * as DrawerBackdropCssVars from '../backdrop/DrawerBackdropCssVars';
@@ -40,13 +36,14 @@ import { createChangeEventDetails } from '../../internals/createBaseUIEventDetai
 import { activeElement, closest, contains, getTarget } from '../../base-utils/shadowDom';
 import { DrawerViewportContext } from './DrawerViewportContext';
 import { TransitionStatusDataAttributes } from '../../internals/stateAttributesMapping';
-import { findScrollableTouchTarget, type ScrollAxis } from '../../utils/scrollable';
+import { findScrollableTouchTarget } from '../../utils/scrollable';
+import type { ScrollAxis } from '../../utils/scrollable';
 import {
   BASE_UI_SWIPE_IGNORE_ATTRIBUTE,
   BASE_UI_SWIPE_IGNORE_SELECTOR,
 } from '../../internals/constants';
 import { getElementAtPoint } from '../../utils/getElementAtPoint';
-import type { BaseUIComponentProps, StyleValue } from '../../internals/types';
+import type { BaseUIComponentProps } from '../../internals/types';
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
 import { useAnimationFrame } from '../../solid-utils/timers';
 import { useDrawerVirtualKeyboardContext } from '../virtual-keyboard-provider/DrawerVirtualKeyboardContext';
@@ -697,7 +694,7 @@ export function DrawerViewport(props: DrawerViewport.Props): JSX.Element {
         }
 
         pendingSwipeCloseSnapPoint = undefined;
-        resetSwipe();
+        swipe.reset();
         clearSwipeRelease();
         return;
       }
@@ -722,7 +719,7 @@ export function DrawerViewport(props: DrawerViewport.Props): JSX.Element {
             }
             pendingSwipeCloseSnapPoint = undefined;
             clearSwipeRelease();
-            resetSwipe();
+            swipe.reset();
           } else {
             // Parent accepted: clean up the pending state.
             pendingSwipeCloseSnapPoint = undefined;
@@ -910,7 +907,7 @@ export function DrawerViewport(props: DrawerViewport.Props): JSX.Element {
     },
   );
 
-  onCleanup(() => {
+  void onCleanup(() => {
     visualStateStore?.set({ swipeProgress: 0, frontmostHeight: 0 });
     setBackdropSwipingAttribute(backdropRef.current, false);
     finishNestedSwipe();

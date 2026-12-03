@@ -1,4 +1,5 @@
-import { createRenderEffect, onCleanup, type Accessor } from 'solid-js';
+import { createEffect, onCleanup } from 'solid-js';
+import type { Accessor } from 'solid-js';
 import { NOOP } from '../noop';
 import { useBaseUiId } from '../useBaseUiId';
 import { useLabelableContext } from './LabelableContext';
@@ -30,7 +31,9 @@ export function useLabelableId(
     registerControlId(controlSource, undefined);
   };
 
-  createRenderEffect(
+  // Register after the outgoing control is disposed so an id-less replacement can
+  // claim the provider fallback before the browser paints.
+  createEffect(
     () => ({ id: id(), enabled: enabled(), defaultId: defaultId() }),
     (current) => {
       if (!current.enabled || registerControlId === NOOP) {
@@ -67,7 +70,7 @@ export function useLabelableId(
   // Unregistering during reactive cleanup, matching the React layout-phase timing: a
   // replacement control's registration effect must not still see the outgoing control's
   // registration afterwards.
-  onCleanup(unregisterControlId);
+  void onCleanup(unregisterControlId);
 
   // The provider's id wins until registration runs: the label renders `for` from the
   // provider's pre-registration state, so preempting it with an explicit `id` here would

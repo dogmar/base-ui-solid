@@ -1,12 +1,5 @@
-import {
-  createEffect,
-  createMemo,
-  createSignal,
-  omit,
-  untrack,
-  Show,
-  type Accessor,
-} from 'solid-js';
+import { createEffect, createMemo, createSignal, omit, untrack, Show } from 'solid-js';
+import type { Accessor } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { clamp } from '../../base-utils/clamp';
 import { warn } from '../../base-utils/warn';
@@ -123,6 +116,7 @@ export function OTPFieldRoot(componentProps: OTPFieldRoot.Props): JSX.Element {
     eventDetails: OTPFieldRoot.CompleteEventDetails;
   } | null = null;
   // A read-only view over the first slot; nothing assigns through it.
+  const [firstInput, setFirstInput] = createSignal<HTMLElement | null>(null, { ownedWrite: true });
   const firstInputRef: { readonly current: HTMLInputElement | null } = {
     get current() {
       return (inputRefs.current[0] as HTMLInputElement | null) ?? null;
@@ -139,7 +133,7 @@ export function OTPFieldRoot(componentProps: OTPFieldRoot.Props): JSX.Element {
     ariaLabelledByProp,
     labelId,
     firstInputRef,
-    () => true,
+    () => firstInput() !== null,
     id,
   );
   const inputAriaLabelledBy = () => (ariaLabelledByProp() == null ? ariaLabelledBy() : undefined);
@@ -180,7 +174,6 @@ export function OTPFieldRoot(componentProps: OTPFieldRoot.Props): JSX.Element {
 
   /* istanbul ignore else -- `process.env.NODE_ENV` is a build-time constant under test */
   if (process.env.NODE_ENV !== 'production') {
-    // eslint-disable-next-line react-hooks/rules-of-hooks
     useOTPFieldRootDevWarnings({
       inputCount,
       length,
@@ -196,9 +189,9 @@ export function OTPFieldRoot(componentProps: OTPFieldRoot.Props): JSX.Element {
     () => componentProps.name,
   );
 
-  function focusInput(index: number) {
-    const targetIndex = clamp(index, 0, Math.max(inputRefs.current.length - 1, 0));
-    const target = inputRefs.current[targetIndex] as HTMLInputElement | null | undefined;
+  function focusInput(index: number, inputs = inputRefs.current) {
+    const targetIndex = clamp(index, 0, Math.max(inputs.length - 1, 0));
+    const target = inputs[targetIndex] as HTMLInputElement | null | undefined;
     target?.focus();
     target?.select();
   }
@@ -259,11 +252,13 @@ export function OTPFieldRoot(componentProps: OTPFieldRoot.Props): JSX.Element {
     // and Backspace keep working.
     const focusedElement = activeElement(ownerDocument(rootRef.current));
 
+    // The composite list may still include slots removed earlier in this DOM update.
+    const mountedInputs = inputRefs.current.filter((node) => node?.isConnected);
     if (
       focusedElement &&
-      inputRefs.current.indexOf(focusedElement as HTMLElement) > currentValue.length
+      mountedInputs.indexOf(focusedElement as HTMLElement) > currentValue.length
     ) {
-      focusInput(currentValue.length);
+      focusInput(currentValue.length, mountedInputs);
       // Slots may not have their updated indexes yet when leading slots unmount, so sync the
       // tab stop with the redirect target directly.
       setFocusedIndex(currentValue.length);
@@ -436,6 +431,7 @@ export function OTPFieldRoot(componentProps: OTPFieldRoot.Props): JSX.Element {
     <CompositeList
       elementsRef={inputRefs}
       onMapChange={(newMap) => {
+        setFirstInput(inputRefs.current[0] ?? null);
         setInputCount(newMap.size);
       }}
     >

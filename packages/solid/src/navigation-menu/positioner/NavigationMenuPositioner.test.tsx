@@ -1,8 +1,11 @@
-/* eslint-disable react/jsx-fragments */
+import { captureRenderError, describeConformance } from '#test-utils';
+
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
 import { flush } from 'solid-js';
+
 import { render, screen } from '@solidjs/testing-library';
-import { isJSDOM } from '#test-utils';
+
 import { NavigationMenu } from '..';
 
 const useAnchorPositioningSpy = vi.hoisted(() => vi.fn());
@@ -29,7 +32,7 @@ async function settle() {
   flush();
 }
 
-describe.skipIf(!isJSDOM)('<NavigationMenu.Positioner />', () => {
+describe('<NavigationMenu.Positioner />', () => {
   beforeEach(() => {
     (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = true;
     useAnchorPositioningSpy.mockClear();
@@ -50,12 +53,12 @@ describe.skipIf(!isJSDOM)('<NavigationMenu.Positioner />', () => {
     });
   });
 
-  it('throws a descriptive error when rendered outside <NavigationMenu.Portal>', () => {
+  it('throws a descriptive error when rendered outside <NavigationMenu.Portal>', async () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     try {
-      expect(() =>
-        render(() => (
+      expect(
+        await captureRenderError(() => (
           <NavigationMenu.Root value="test">
             <NavigationMenu.Positioner />
           </NavigationMenu.Root>
@@ -85,4 +88,18 @@ describe.skipIf(!isJSDOM)('<NavigationMenu.Positioner />', () => {
     expect(positioner).toHaveAttribute('role', 'presentation');
     expect(positioner).toHaveAttribute('hidden');
   });
+
+  describeConformance(
+    (props) => <NavigationMenu.Positioner {...props} />,
+    () => ({
+      refInstanceof: window.HTMLDivElement,
+      render(node) {
+        return render(() => (
+          <NavigationMenu.Root value="test">
+            <NavigationMenu.Portal>{node()}</NavigationMenu.Portal>
+          </NavigationMenu.Root>
+        ));
+      },
+    }),
+  );
 });

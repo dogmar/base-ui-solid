@@ -1,6 +1,5 @@
-import { omit } from 'solid-js';
+import { omit, createRenderEffect, untrack } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import { createRenderEffect, untrack } from 'solid-js';
 import { useMenuRootContext } from '../root/MenuRootContext';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { useBaseUiId } from '../../internals/useBaseUiId';

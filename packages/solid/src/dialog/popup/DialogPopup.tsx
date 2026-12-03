@@ -1,11 +1,11 @@
 import { omit, untrack } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import { InteractionType } from '../../base-utils/useEnhancedClickHandler';
+import type { InteractionType } from '../../base-utils/useEnhancedClickHandler';
 import { FloatingFocusManager } from '../../utils/popups/focus/FloatingFocusManager';
 import { useDialogRootContext } from '../root/DialogRootContext';
 import { useRenderElement } from '../../internals/useRenderElement';
-import { type BaseUIComponentProps } from '../../internals/types';
-import { type TransitionStatus } from '../../internals/useTransitionStatus';
+import type { BaseUIComponentProps } from '../../internals/types';
+import type { TransitionStatus } from '../../internals/useTransitionStatus';
 import { useDialogPortalContext } from '../portal/DialogPortalContext';
 import { useOpenChangeComplete } from '../../internals/useOpenChangeComplete';
 import { COMPOSITE_KEYS } from '../../internals/composite/composite';
@@ -53,7 +53,7 @@ export function DialogPopup(componentProps: DialogPopup.Props): JSX.Element {
   const role = store.useState('role');
   const defaultPopupId = store.useState('defaultPopupId');
 
-  useDialogPortalContext();
+  void useDialogPortalContext();
 
   useOpenChangeComplete({
     get open() {

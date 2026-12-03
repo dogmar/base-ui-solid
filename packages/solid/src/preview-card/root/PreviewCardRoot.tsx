@@ -7,11 +7,8 @@ import { PreviewCardRootContext, usePreviewCardRootContext } from './PreviewCard
 import type { BaseUIChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import type { REASONS } from '../../internals/reasons';
 import { PreviewCardStore } from '../store/PreviewCardStore';
-import {
-  PopupHandleAttachment,
-  usePopupRoot,
-  type PayloadChildRenderFunction,
-} from '../../utils/popups/popupRoot';
+import { PopupHandleAttachment, usePopupRoot } from '../../utils/popups/popupRoot';
+import type { PayloadChildRenderFunction } from '../../utils/popups/popupRoot';
 import { usePopupInteractionProps } from '../../utils/popups/popupStoreUtils';
 import type { PreviewCardHandle } from '../store/PreviewCardHandle';
 import type { RefObject } from '../../solid-utils/refs';
@@ -47,7 +44,7 @@ function PreviewCardRootComponent<Payload>(props: PreviewCardRoot.Props<Payload>
     // instantiates the subtree per access, and a discarded extra copy keeps
     // its effects alive, fighting the rendered copy over store state.
     const children = untrack(() => props.children);
-    if (typeof children === 'function') {
+    if (typeof children === 'function' && children.length > 0) {
       return (children as PayloadChildRenderFunction<Payload>)({
         get payload() {
           return payload();

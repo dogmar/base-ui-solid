@@ -28,7 +28,11 @@
     "./internals/*": "./src/internals/*.ts"
   },
   "imports": {
-    "#test-utils": "./test/index.ts"
+    "#test-utils": "./test/index.ts",
+    "#prehydration/slider/thumb": {
+      "browser": "./src/internals/prehydrationScript.stub.ts",
+      "default": "./src/slider/thumb/prehydrationScript.min.ts"
+    }
   },
   "scripts": {
     "typescript": "tsc -p tsconfig.json",
@@ -37,16 +41,15 @@
   },
   "dependencies": {
     "@floating-ui/dom": "^1.7.4",
-    "@floating-ui/utils": "^0.2.12",
-    "@solidjs/web": "^2.0.4",
-    "solid-js": "^2.0.4"
+    "@floating-ui/utils": "^0.2.12"
   },
   "devDependencies": {
     "@solidjs/testing-library": "1.0.0-beta.2",
     "@solidjs/vite-plugin": "^3.0.1",
     "@testing-library/jest-dom": "^6.9.1",
-    "@testing-library/user-event": "14.6.3",
+    "@testing-library/user-event": "14.6.13",
     "@types/node": "^22.20.1",
+    "@vitest/browser-playwright": "4.1.10",
     "jsdom": "^26.1.0",
     "typescript": "^5.9.3",
     "vitest": "4.1.10"
@@ -57,6 +60,6 @@
   },
   "sideEffects": false,
   "engines": {
-    "node": ">=14.0.0"
+    "node": ">=22.23.5"
   }
 }

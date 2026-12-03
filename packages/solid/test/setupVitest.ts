@@ -1,3 +1,8 @@
+import { afterEach, beforeEach, vi } from 'vitest';
+import { reset } from '../src/base-utils/error';
+import { resetAnimationFrameScheduler } from '../src/base-utils/useAnimationFrame';
+import type {} from '@vitest/browser-playwright';
+import './addVitestMatchers';
 import '@testing-library/jest-dom/vitest';
 
 // jsdom does not implement PointerEvent; Base UI dispatches constructed
@@ -5,24 +10,30 @@ import '@testing-library/jest-dom/vitest';
 // MouseEvent subclass, mirroring @mui/internal-test-utils.
 if (typeof globalThis.PointerEvent === 'undefined') {
   class PointerEventPolyfill extends MouseEvent {
-    pointerId: number;
+    declare movementX: number;
 
-    pointerType: string;
+    declare movementY: number;
 
-    isPrimary: boolean;
+    declare pointerId: number;
 
-    width: number;
+    declare pointerType: string;
 
-    height: number;
+    declare isPrimary: boolean;
 
-    pressure: number;
+    declare width: number;
 
-    tiltX: number;
+    declare height: number;
 
-    tiltY: number;
+    declare pressure: number;
+
+    declare tiltX: number;
+
+    declare tiltY: number;
 
     constructor(type: string, params: PointerEventInit = {}) {
       super(type, params);
+      this.movementX = params.movementX ?? 0;
+      this.movementY = params.movementY ?? 0;
       this.pointerId = params.pointerId ?? 0;
       this.pointerType = params.pointerType ?? '';
       this.isPrimary = params.isPrimary ?? false;
@@ -36,3 +47,40 @@ if (typeof globalThis.PointerEvent === 'undefined') {
 
   (globalThis as any).PointerEvent = PointerEventPolyfill;
 }
+
+// Match the upstream jsdom runner: pointer opening waits for a frame after native focus.
+if (/jsdom/i.test(navigator.userAgent)) {
+  window.requestAnimationFrame = (callback) =>
+    Number(setTimeout(() => callback(performance.now()), 0));
+  window.cancelAnimationFrame = (handle) => clearTimeout(handle);
+}
+
+if (!Element.prototype.setPointerCapture) {
+  const captured = new WeakMap<Element, Set<number>>();
+  Element.prototype.setPointerCapture = function setPointerCapture(pointerId) {
+    const pointers = captured.get(this) ?? new Set<number>();
+    pointers.add(pointerId);
+    captured.set(this, pointers);
+  };
+  Element.prototype.releasePointerCapture = function releasePointerCapture(pointerId) {
+    captured.get(this)?.delete(pointerId);
+  };
+  Element.prototype.hasPointerCapture = function hasPointerCapture(pointerId) {
+    return captured.get(this)?.has(pointerId) ?? false;
+  };
+}
+
+(globalThis as { BASE_UI_ANIMATIONS_DISABLED?: boolean }).BASE_UI_ANIMATIONS_DISABLED = true;
+afterEach(() => {
+  vi.resetAllMocks();
+  reset();
+  resetAnimationFrameScheduler();
+  (globalThis as { BASE_UI_ANIMATIONS_DISABLED?: boolean }).BASE_UI_ANIMATIONS_DISABLED = true;
+});
+
+beforeEach(async () => {
+  if (!/jsdom/i.test(navigator.userAgent)) {
+    const { userEvent } = await import('vitest/browser');
+    await userEvent.unhover(document.body);
+  }
+});

@@ -1,5 +1,6 @@
-import { createSignal, flush } from 'solid-js';
-import { Show } from 'solid-js';
+import { vi, describe, it, expect } from 'vitest';
+import { createRenderer, isJSDOM, describeConformance } from '#test-utils';
+import { createSignal, flush, Show } from 'solid-js';
 import { render, screen, waitFor } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
 import { Collapsible } from '..';
@@ -373,5 +374,77 @@ describe('<Collapsible.Root />', () => {
       expect(panel).toHaveClass('panel-open');
       expect(panel).toHaveStyle({ opacity: '1' });
     });
+  });
+
+  describeConformance(
+    (props) => <Collapsible.Root {...props} />,
+    () => ({
+      render,
+      refInstanceof: window.HTMLDivElement,
+    }),
+  );
+
+  const { render: renderUpstream } = createRenderer();
+
+  describe.skipIf(isJSDOM)('keyboard interactions', () => {
+    it.each([{ key: 'Enter' }, { key: 'Space' }])(
+      'key: $key does not toggle or call onOpenChange when disabled',
+      async ({ key }) => {
+        const handleOpenChange = vi.fn();
+
+        const { user } = await renderUpstream(() => (
+          <Collapsible.Root disabled onOpenChange={handleOpenChange}>
+            <Collapsible.Trigger>Trigger</Collapsible.Trigger>
+            <Collapsible.Panel>{PANEL_CONTENT}</Collapsible.Panel>
+          </Collapsible.Root>
+        ));
+
+        const trigger = screen.getByRole('button');
+
+        await user.keyboard('[Tab]');
+        expect(trigger).not.toHaveFocus();
+
+        await user.keyboard(`[${key}]`);
+
+        expect(handleOpenChange).not.toHaveBeenCalled();
+        expect(trigger).toHaveAttribute('aria-expanded', 'false');
+        expect(screen.queryByText(PANEL_CONTENT)).toBe(null);
+      },
+    );
+
+    it.each([{ key: 'Enter' }, { key: 'Space' }])(
+      'key: $key should toggle the Collapsible',
+      async ({ key }) => {
+        const { user } = await renderUpstream(() => (
+          <Collapsible.Root defaultOpen={false}>
+            <Collapsible.Trigger>Trigger</Collapsible.Trigger>
+            <Collapsible.Panel>This is panel content</Collapsible.Panel>
+          </Collapsible.Root>
+        ));
+
+        const trigger = screen.getByRole('button');
+
+        expect(trigger).not.toHaveAttribute('aria-controls');
+        expect(trigger).toHaveAttribute('aria-expanded', 'false');
+        expect(screen.queryByText(PANEL_CONTENT)).toBe(null);
+
+        await user.keyboard('[Tab]');
+        expect(trigger).toHaveFocus();
+        await user.keyboard(`[${key}]`);
+
+        expect(trigger).toHaveAttribute('aria-controls');
+        expect(trigger).toHaveAttribute('aria-expanded', 'true');
+        expect(trigger).toHaveAttribute('data-panel-open');
+        expect(screen.queryByText(PANEL_CONTENT)).toBeVisible();
+        expect(screen.queryByText(PANEL_CONTENT)).toHaveAttribute('data-open');
+
+        await user.keyboard(`[${key}]`);
+
+        expect(trigger).not.toHaveAttribute('aria-controls');
+        expect(trigger).toHaveAttribute('aria-expanded', 'false');
+        expect(trigger).not.toHaveAttribute('data-panel-open');
+        expect(screen.queryByText(PANEL_CONTENT)).toBe(null);
+      },
+    );
   });
 });

@@ -16,7 +16,8 @@ import * as DrawerPopupDataAttributes from './DrawerPopupDataAttributes';
 import { useDialogPortalContext } from '../../dialog/portal/DialogPortalContext';
 import { useOpenChangeComplete } from '../../internals/useOpenChangeComplete';
 import { COMPOSITE_KEYS } from '../../internals/composite/composite';
-import { useDrawerRootContext, type DrawerSwipeDirection } from '../root/DrawerRootContext';
+import { useDrawerRootContext } from '../root/DrawerRootContext';
+import type { DrawerSwipeDirection } from '../root/DrawerRootContext';
 import { getSnapPointSwipeMovement, useDrawerSnapPoints } from '../root/useDrawerSnapPoints';
 import { useDrawerViewportContext } from '../viewport/DrawerViewportContext';
 import { FOCUSABLE_POPUP_PROPS } from '../../utils/popups/popupStoreUtils';
@@ -156,7 +157,7 @@ export function DrawerPopup(componentProps: DrawerPopup.Props): JSX.Element {
   const popupId = () => (componentProps.id as string | undefined) ?? defaultPopupId();
 
   const swipe = useDrawerViewportContext();
-  useDialogPortalContext();
+  void useDialogPortalContext();
   const { snapPoints, activeSnapPoint, activeSnapPointOffset } = useDrawerSnapPoints();
 
   const nestedDrawerOpen = () => nestedOpenDrawerCount() > 0;
@@ -291,7 +292,12 @@ export function DrawerPopup(componentProps: DrawerPopup.Props): JSX.Element {
         return undefined;
       }
 
-      notifyParentFrontmostHeight?.(current.frontmostHeight);
+      // Opening a kept-mounted drawer can precede the store's mounted update. Measure
+      // its attached popup now so the parent has its height in this render phase.
+      if (notifyParentFrontmostHeight && !current.frontmostHeight) {
+        measureHeight();
+      }
+      notifyParentFrontmostHeight?.(current.frontmostHeight || popupHeightCurrent);
 
       return () => {
         notifyParentFrontmostHeight?.(0);

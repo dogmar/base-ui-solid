@@ -112,7 +112,7 @@ export function NavigationMenuViewport(componentProps: NavigationMenuViewport.Pr
     },
   );
 
-  onCleanup(() => {
+  void onCleanup(() => {
     setViewportTargetElement(null);
   });
 

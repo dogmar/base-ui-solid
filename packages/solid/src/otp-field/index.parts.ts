@@ -5,6 +5,7 @@ import type { IntrinsicTag, PolymorphicTagProps } from '../internals/polymorphic
 // attributes for that tag (see `internals/polymorphic.ts`).
 
 import { OTPFieldRoot as OTPFieldRootImpl } from './root/OTPFieldRoot';
+import { OTPFieldInput as OTPFieldInputImpl } from './input/OTPFieldInput';
 
 /**
  * Groups all OTP field parts and manages their state.
@@ -30,7 +31,6 @@ export declare namespace Root {
   export import CompleteEventReason = OTPFieldRootImpl.CompleteEventReason;
   export import CompleteEventDetails = OTPFieldRootImpl.CompleteEventDetails;
 }
-import { OTPFieldInput as OTPFieldInputImpl } from './input/OTPFieldInput';
 
 /**
  * An individual OTP character input.

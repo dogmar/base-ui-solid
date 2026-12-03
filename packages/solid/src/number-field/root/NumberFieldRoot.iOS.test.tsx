@@ -1,4 +1,4 @@
-import { expect, vi } from 'vitest';
+import { expect, vi, describe, it } from 'vitest';
 import { render, screen } from '@solidjs/testing-library';
 import { NumberField } from '../index';
 

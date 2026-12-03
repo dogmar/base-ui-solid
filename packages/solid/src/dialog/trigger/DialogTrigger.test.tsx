@@ -1,7 +1,11 @@
+import { captureRenderError, createRenderer, describeConformance } from '#test-utils';
+
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
 import { flush } from 'solid-js';
+
 import { fireEvent, render, screen } from '@solidjs/testing-library';
-import { isJSDOM } from '#test-utils';
+
 import { Dialog } from '..';
 
 async function settle() {
@@ -12,14 +16,15 @@ async function settle() {
   flush();
 }
 
-describe.skipIf(!isJSDOM)('<Dialog.Trigger />', () => {
+describe('<Dialog.Trigger />', () => {
+  const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = true;
   });
 
-  it('throws a descriptive error without a root or handle', () => {
+  it('throws a descriptive error without a root or handle', async () => {
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
-    expect(() => render(() => <Dialog.Trigger>Open</Dialog.Trigger>)).toThrow(
+    expect(await captureRenderError(() => <Dialog.Trigger>Open</Dialog.Trigger>)).toThrow(
       /must be used within <Dialog.Root> or provided with a handle/,
     );
     spy.mockRestore();
@@ -72,6 +77,48 @@ describe.skipIf(!isJSDOM)('<Dialog.Trigger />', () => {
       await settle();
 
       expect(screen.queryByTestId('popup')).toBeNull();
+      expect(trigger).not.toHaveFocus();
+    });
+
+    it('custom element', async () => {
+      const { user } = await renderUpstream(() => (
+        <Dialog.Root modal={false}>
+          <Dialog.Trigger disabled render="span" nativeButton={false} />
+          <Dialog.Portal>
+            <Dialog.Backdrop />
+            <Dialog.Popup>
+              <Dialog.Title>title text</Dialog.Title>
+            </Dialog.Popup>
+          </Dialog.Portal>
+        </Dialog.Root>
+      ));
+
+      const trigger = screen.getByRole('button');
+      expect(trigger).not.toHaveAttribute('disabled');
+      expect(trigger).toHaveAttribute('data-disabled');
+      expect(trigger).toHaveAttribute('aria-disabled', 'true');
+
+      await user.click(trigger);
+      expect(screen.queryByText('title text')).toBe(null);
+
+      await user.keyboard('[Tab]');
+      expect(document.activeElement).not.toBe(trigger);
     });
   });
+
+  describeConformance(
+    (props) => <Dialog.Trigger {...props} />,
+    () => ({
+      refInstanceof: window.HTMLButtonElement,
+      testRenderPropWith: 'button',
+      button: true,
+      render: (node) => {
+        return render(() => (
+          <Dialog.Root open modal={false}>
+            {node()}
+          </Dialog.Root>
+        ));
+      },
+    }),
+  );
 });

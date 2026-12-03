@@ -73,16 +73,13 @@ export function SelectItemPlain(componentProps: SelectItemPlainProps): JSX.Eleme
   createRenderEffect(
     () => ({ index: index(), itemValue: itemValue() }),
     (current) => {
-      const values = store.context.valuesRef.current;
-      values[current.index] = current.itemValue;
+      const unregister = store.registerItemValue(current.index, current.itemValue);
       // Filtering can move this item into the highlighted index.
       if (current.index === store.state.activeIndex) {
         store.context.syncHighlight();
       }
 
-      return () => {
-        delete values[current.index];
-      };
+      return unregister;
     },
   );
 
@@ -119,6 +116,12 @@ export function SelectItemPlain(componentProps: SelectItemPlainProps): JSX.Eleme
           compareItemEquality(current.itemValue, selectedValue, current.isItemEqualToValue);
         if (claims) {
           nextIndex = current.index;
+        } else if (currentIndex === current.index) {
+          // An index-keyed option can keep its DOM node while its value changes.
+          nextIndex = null;
+          if (store.context.selectedItemTextRef.current === textRef.current) {
+            store.context.selectedItemTextRef.current = null;
+          }
         }
       }
       store.set('selectedIndex', nextIndex);
@@ -340,7 +343,7 @@ export interface SelectItemState {
 
 export interface SelectItemProps
   extends NonNativeButtonProps, Omit<BaseUIComponentProps<'div', SelectItemState>, 'id'> {
-  children?: JSX.Element;
+  children?: JSX.Element | undefined;
   /**
    * A unique value that identifies this select item.
    * @default null

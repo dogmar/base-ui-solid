@@ -5,6 +5,12 @@ import type { IntrinsicTag, PolymorphicTagProps } from '../internals/polymorphic
 // attributes for that tag (see `internals/polymorphic.ts`).
 
 import { SliderRoot as SliderRootImpl } from './root/SliderRoot';
+import { SliderLabel as SliderLabelImpl } from './label/SliderLabel';
+import { SliderValue as SliderValueImpl } from './value/SliderValue';
+import { SliderControl as SliderControlImpl } from './control/SliderControl';
+import { SliderTrack as SliderTrackImpl } from './track/SliderTrack';
+import { SliderThumb as SliderThumbImpl } from './thumb/SliderThumb';
+import { SliderIndicator as SliderIndicatorImpl } from './indicator/SliderIndicator';
 
 /**
  * Groups all parts of the slider.
@@ -29,7 +35,6 @@ export declare namespace Root {
   export import CommitEventReason = SliderRootImpl.CommitEventReason;
   export import CommitEventDetails = SliderRootImpl.CommitEventDetails;
 }
-import { SliderLabel as SliderLabelImpl } from './label/SliderLabel';
 
 /**
  * An accessible label that is automatically associated with the slider thumbs.
@@ -48,7 +53,6 @@ export declare namespace Label {
   export import State = SliderLabelImpl.State;
   export import Props = SliderLabelImpl.Props;
 }
-import { SliderValue as SliderValueImpl } from './value/SliderValue';
 
 /**
  * Displays the current value of the slider as text.
@@ -67,7 +71,6 @@ export declare namespace Value {
   export import State = SliderValueImpl.State;
   export import Props = SliderValueImpl.Props;
 }
-import { SliderControl as SliderControlImpl } from './control/SliderControl';
 
 /**
  * The clickable, interactive part of the slider.
@@ -86,7 +89,6 @@ export declare namespace Control {
   export import State = SliderControlImpl.State;
   export import Props = SliderControlImpl.Props;
 }
-import { SliderTrack as SliderTrackImpl } from './track/SliderTrack';
 
 /**
  * Contains the slider indicator and represents the entire range of the slider.
@@ -105,7 +107,6 @@ export declare namespace Track {
   export import State = SliderTrackImpl.State;
   export import Props = SliderTrackImpl.Props;
 }
-import { SliderThumb as SliderThumbImpl } from './thumb/SliderThumb';
 
 /**
  * The draggable part of the slider at the tip of the indicator.
@@ -124,7 +125,6 @@ export declare namespace Thumb {
   export import State = SliderThumbImpl.State;
   export import Props = SliderThumbImpl.Props;
 }
-import { SliderIndicator as SliderIndicatorImpl } from './indicator/SliderIndicator';
 
 /**
  * Visualizes the current value of the slider.

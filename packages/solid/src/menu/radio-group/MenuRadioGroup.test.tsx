@@ -1,3 +1,4 @@
+import { createRenderer, describeConformance } from '#test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSignal, flush } from 'solid-js';
 import type { JSX } from '@solidjs/web';
@@ -37,6 +38,7 @@ function RadioMenu(props: { groupProps?: Menu.RadioGroup.Props | undefined }): J
 }
 
 describe('<Menu.RadioGroup />', () => {
+  const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as any).BASE_UI_ANIMATIONS_DISABLED = true;
   });
@@ -74,7 +76,7 @@ describe('<Menu.RadioGroup />', () => {
 
     expect(screen.getByTestId('item-b')).toHaveAttribute('aria-checked', 'true');
     expect(screen.getByTestId('item-a')).toHaveAttribute('aria-checked', 'false');
-    expect(screen.queryByRole('menu')).not.toBeNull();
+    expect(screen.getByRole('menu')).not.toBeNull();
   });
 
   it('works as a controlled component and reports the reason', async () => {
@@ -123,5 +125,18 @@ describe('<Menu.RadioGroup />', () => {
     await flushMicrotasks();
 
     expect(screen.getByTestId('indicator-a')).toHaveAttribute('data-checked');
+  });
+
+  describeConformance(
+    (props) => <Menu.RadioGroup {...props} />,
+    () => ({
+      render,
+      refInstanceof: window.HTMLDivElement,
+    }),
+  );
+
+  it('renders a div with the `group` role', async () => {
+    await renderUpstream(() => <Menu.RadioGroup />);
+    expect(screen.getByRole('group')).toBeVisible();
   });
 });

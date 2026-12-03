@@ -8,8 +8,8 @@ import {
   PopupHandleAttachment,
   usePopupRoot,
   usePopupRootSync,
-  type PayloadChildRenderFunction,
 } from '../../utils/popups/popupRoot';
+import type { PayloadChildRenderFunction } from '../../utils/popups/popupRoot';
 
 export function useRenderDialogRoot<Payload>(
   mode: DialogRootMode,

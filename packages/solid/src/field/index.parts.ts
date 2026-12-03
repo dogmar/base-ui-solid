@@ -5,6 +5,11 @@ import type { IntrinsicTag, PolymorphicTagProps } from '../internals/polymorphic
 // attributes for that tag (see `internals/polymorphic.ts`).
 
 import { FieldRoot as FieldRootImpl } from './root/FieldRoot';
+import { FieldLabel as FieldLabelImpl } from './label/FieldLabel';
+import { FieldError as FieldErrorImpl } from './error/FieldError';
+import { FieldDescription as FieldDescriptionImpl } from './description/FieldDescription';
+import { FieldControl as FieldControlImpl } from './control/FieldControl';
+import { FieldItem as FieldItemImpl } from './item/FieldItem';
 
 /**
  * Groups all parts of the field.
@@ -24,7 +29,6 @@ export declare namespace Root {
   export import Props = FieldRootImpl.Props;
   export import Actions = FieldRootImpl.Actions;
 }
-import { FieldLabel as FieldLabelImpl } from './label/FieldLabel';
 
 /**
  * An accessible label that is automatically associated with the field control.
@@ -43,7 +47,6 @@ export declare namespace Label {
   export import State = FieldLabelImpl.State;
   export import Props = FieldLabelImpl.Props;
 }
-import { FieldError as FieldErrorImpl } from './error/FieldError';
 
 /**
  * An error message displayed if the field control fails validation.
@@ -62,7 +65,6 @@ export declare namespace Error {
   export import State = FieldErrorImpl.State;
   export import Props = FieldErrorImpl.Props;
 }
-import { FieldDescription as FieldDescriptionImpl } from './description/FieldDescription';
 
 /**
  * A paragraph with additional information about the field.
@@ -81,7 +83,6 @@ export declare namespace Description {
   export import State = FieldDescriptionImpl.State;
   export import Props = FieldDescriptionImpl.Props;
 }
-import { FieldControl as FieldControlImpl } from './control/FieldControl';
 
 /**
  * The form control to label and validate.
@@ -107,7 +108,6 @@ export declare namespace Control {
   export import ChangeEventDetails = FieldControlImpl.ChangeEventDetails;
 }
 export { FieldValidity as Validity } from './validity/FieldValidity';
-import { FieldItem as FieldItemImpl } from './item/FieldItem';
 
 /**
  * Groups individual items in a checkbox group or radio group with a label and description.

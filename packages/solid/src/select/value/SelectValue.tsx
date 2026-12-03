@@ -4,7 +4,7 @@ import type { BaseUIComponentProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { useSelectRootContext } from '../root/SelectRootContext';
 import { resolveMultipleLabels, resolveSelectedLabel } from '../../internals/resolveValueLabel';
-import { StateAttributesMapping } from '../../internals/getStateAttributesProps';
+import type { StateAttributesMapping } from '../../internals/getStateAttributesProps';
 
 const stateAttributesMapping: StateAttributesMapping<SelectValueState> = {
   value: () => null,
@@ -106,12 +106,12 @@ export interface SelectValueProps extends Omit<
    * </Select.Value>
    * ```
    */
-  children?: JSX.Element | ((value: any) => JSX.Element);
+  children?: JSX.Element | ((value: any) => JSX.Element) | undefined;
   /**
    * The placeholder value to display when no value is selected.
    * This is overridden by `children` if specified, or by a null item's label in `items`.
    */
-  placeholder?: JSX.Element;
+  placeholder?: JSX.Element | undefined;
 }
 
 export namespace SelectValue {

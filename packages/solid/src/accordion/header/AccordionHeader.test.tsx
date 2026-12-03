@@ -1,3 +1,5 @@
+import { captureRenderError, describeConformance } from '#test-utils';
+import { describe, it, expect } from 'vitest';
 import { flush } from 'solid-js';
 import { render, screen } from '@solidjs/testing-library';
 import { Accordion } from '..';
@@ -9,8 +11,8 @@ async function settle() {
 }
 
 describe('<Accordion.Header />', () => {
-  it('throws when rendered outside an Accordion.Item', () => {
-    expect(() => render(() => <Accordion.Header />)).toThrow(
+  it('throws when rendered outside an Accordion.Item', async () => {
+    expect(await captureRenderError(() => <Accordion.Header />)).toThrow(
       'Base UI: AccordionItemContext is missing. Accordion parts must be placed within <Accordion.Item>.',
     );
   });
@@ -29,4 +31,17 @@ describe('<Accordion.Header />', () => {
     expect(header.tagName).toBe('H3');
     expect(header).toHaveAttribute('data-open');
   });
+
+  describeConformance(
+    (props) => <Accordion.Header {...props} />,
+    () => ({
+      render: (node) =>
+        render(() => (
+          <Accordion.Root>
+            <Accordion.Item>{node()}</Accordion.Item>
+          </Accordion.Root>
+        )),
+      refInstanceof: window.HTMLHeadingElement,
+    }),
+  );
 });

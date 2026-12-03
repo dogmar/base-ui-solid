@@ -1,4 +1,5 @@
-import { createUniqueId, type Accessor } from 'solid-js';
+import { createUniqueId } from 'solid-js';
+import type { Accessor } from 'solid-js';
 
 /**
  * Generates a `base-ui-`-prefixed id, allowing an override.

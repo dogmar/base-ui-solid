@@ -5,6 +5,10 @@ import type { IntrinsicTag, PolymorphicTagProps } from '../internals/polymorphic
 // attributes for that tag (see `internals/polymorphic.ts`).
 
 import { MeterRoot as MeterRootImpl } from './root/MeterRoot';
+import { MeterTrack as MeterTrackImpl } from './track/MeterTrack';
+import { MeterIndicator as MeterIndicatorImpl } from './indicator/MeterIndicator';
+import { MeterValue as MeterValueImpl } from './value/MeterValue';
+import { MeterLabel as MeterLabelImpl } from './label/MeterLabel';
 
 /**
  * Groups all parts of the meter and provides the value for screen readers.
@@ -23,7 +27,6 @@ export declare namespace Root {
   export import State = MeterRootImpl.State;
   export import Props = MeterRootImpl.Props;
 }
-import { MeterTrack as MeterTrackImpl } from './track/MeterTrack';
 
 /**
  * Contains the meter indicator and represents the entire range of the meter.
@@ -42,7 +45,6 @@ export declare namespace Track {
   export import State = MeterTrackImpl.State;
   export import Props = MeterTrackImpl.Props;
 }
-import { MeterIndicator as MeterIndicatorImpl } from './indicator/MeterIndicator';
 
 /**
  * Visualizes the position of the value along the range.
@@ -61,7 +63,6 @@ export declare namespace Indicator {
   export import State = MeterIndicatorImpl.State;
   export import Props = MeterIndicatorImpl.Props;
 }
-import { MeterValue as MeterValueImpl } from './value/MeterValue';
 
 /**
  * A text element displaying the current value.
@@ -80,7 +81,6 @@ export declare namespace Value {
   export import State = MeterValueImpl.State;
   export import Props = MeterValueImpl.Props;
 }
-import { MeterLabel as MeterLabelImpl } from './label/MeterLabel';
 
 /**
  * An accessible label for the meter.

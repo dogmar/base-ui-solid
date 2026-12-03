@@ -1,8 +1,7 @@
-/* eslint-disable react/jsx-fragments */
 import { createRenderEffect, createSignal, flush, omit, untrack, Show } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { platform } from '../../base-utils/platform';
-import { BaseUIComponentProps, HTMLProps } from '../../internals/types';
+import type { BaseUIComponentProps, HTMLProps } from '../../internals/types';
 import { useBaseUiId } from '../../internals/useBaseUiId';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { useComboboxInputValueContext, useComboboxRootContext } from '../root/ComboboxRootContext';
@@ -482,25 +481,26 @@ export function ComboboxInput(componentProps: ComboboxInput.Props): JSX.Element 
     },
   };
 
-  const element = useRenderElement('input', componentProps, {
-    state,
-    ref: [store.context.inputRef, setInputElement],
-    props: [
-      (merged) => mergeProps(merged as HTMLProps, inputProps(), triggerProps()),
-      defaultProps,
-      elementProps,
-      (merged) =>
-        hasPositionerParent
-          ? (merged as HTMLProps)
-          : validation.getValidationProps(disabled(), merged as HTMLProps),
-    ],
-    stateAttributesMapping: triggerStateAttributesMapping,
-  });
+  const renderInput = () =>
+    useRenderElement('input', componentProps, {
+      state,
+      ref: [store.context.inputRef, setInputElement],
+      props: [
+        (merged) => mergeProps(merged as HTMLProps, inputProps(), triggerProps()),
+        defaultProps,
+        elementProps,
+        (merged) =>
+          hasPositionerParent
+            ? (merged as HTMLProps)
+            : validation.getValidationProps(disabled(), merged as HTMLProps),
+      ],
+      stateAttributesMapping: triggerStateAttributesMapping,
+    });
 
   const renderedInput = hasPositionerParent ? (
-    <FieldRootContext value={DEFAULT_FIELD_ROOT_CONTEXT}>{element}</FieldRootContext>
+    <FieldRootContext value={DEFAULT_FIELD_ROOT_CONTEXT}>{renderInput()}</FieldRootContext>
   ) : (
-    element
+    renderInput()
   );
 
   // Isolated so re-resolutions of surrounding insertion scopes cannot re-create
@@ -508,7 +508,11 @@ export function ComboboxInput(componentProps: ComboboxInput.Props): JSX.Element 
   return (
     <>
       <Show when={open() && focusManagerModal()}>
-        <ComboboxInternalDismissButton ref={store.context.startDismissRef} />
+        <ComboboxInternalDismissButton
+          ref={(element) => {
+            store.context.startDismissRef.current = element;
+          }}
+        />
       </Show>
       {renderedInput}
     </>

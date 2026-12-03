@@ -5,6 +5,7 @@ import type { IntrinsicTag, PolymorphicTagProps } from '../internals/polymorphic
 // attributes for that tag (see `internals/polymorphic.ts`).
 
 import { CheckboxRoot as CheckboxRootImpl } from './root/CheckboxRoot';
+import { CheckboxIndicator as CheckboxIndicatorImpl } from './indicator/CheckboxIndicator';
 
 /**
  * Represents the checkbox itself.
@@ -25,7 +26,6 @@ export declare namespace Root {
   export import ChangeEventReason = CheckboxRootImpl.ChangeEventReason;
   export import ChangeEventDetails = CheckboxRootImpl.ChangeEventDetails;
 }
-import { CheckboxIndicator as CheckboxIndicatorImpl } from './indicator/CheckboxIndicator';
 
 /**
  * Indicates whether the checkbox is ticked.

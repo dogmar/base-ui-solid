@@ -1,7 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+
 import { flush } from 'solid-js';
+
 import { fireEvent, render, screen } from '@solidjs/testing-library';
-import { isJSDOM } from '#test-utils';
+
+import { describeConformance } from '#test-utils';
+
 import { Dialog } from '..';
 
 async function settle() {
@@ -12,7 +16,7 @@ async function settle() {
   flush();
 }
 
-describe.skipIf(!isJSDOM)('<Dialog.Viewport />', () => {
+describe('<Dialog.Viewport />', () => {
   beforeEach(() => {
     (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = true;
   });
@@ -58,4 +62,21 @@ describe.skipIf(!isJSDOM)('<Dialog.Viewport />', () => {
     expect(viewport).toHaveAttribute('hidden');
     expect(viewport).toHaveAttribute('data-closed');
   });
+
+  describeConformance(
+    (props) => <Dialog.Viewport {...props} />,
+    () => ({
+      refInstanceof: window.HTMLDivElement,
+      render: (node) => {
+        return render(() => (
+          <Dialog.Root open modal={false}>
+            <Dialog.Portal>
+              {node()}
+              <Dialog.Popup />
+            </Dialog.Portal>
+          </Dialog.Root>
+        ));
+      },
+    }),
+  );
 });

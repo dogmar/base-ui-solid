@@ -1,4 +1,5 @@
-import { $PROXY, createMemo, getOwner, runWithOwner, type Accessor } from 'solid-js';
+import { $PROXY, createMemo, getOwner, runWithOwner } from 'solid-js';
+import type { Accessor } from 'solid-js';
 import {
   isEventHandler,
   mergeEventHandlers,
@@ -10,6 +11,8 @@ import type { HTMLProps } from './types';
 
 type PropsObject = Record<string, any>;
 type PropsEntry = PropsObject | ((props: HTMLProps) => PropsObject) | undefined;
+
+const EMPTY_PROPS = {};
 
 export interface PropsChain {
   /** The keys the merged props would have, minus `children`. Tracked. */
@@ -150,7 +153,6 @@ export function createPropsChain(
 
       if (key === 'class') {
         // `class` and `className` both fold into `class`, in the entry's key order.
-        // eslint-disable-next-line guard-for-in
         for (const entryKey in entry) {
           if (entryKey === 'class' || entryKey === 'className') {
             value = mergeSolidClasses(value, entry[entryKey]);
@@ -195,8 +197,6 @@ export function createPropsChain(
     },
   };
 }
-
-const EMPTY_PROPS = {};
 
 /**
  * A read-only object view over a key set and a getter, usable with object spread, `in`,

@@ -1,4 +1,3 @@
-/* eslint-disable react/jsx-fragments */
 import { createRenderEffect, omit, onCleanup, untrack, Show } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import type { InteractionType } from '../../base-utils/useEnhancedClickHandler';
@@ -110,7 +109,7 @@ export function ComboboxPopup(componentProps: ComboboxPopup.Props): JSX.Element 
     get role() {
       return inputInsidePopup() ? 'dialog' : 'presentation';
     },
-    onFocus(event: FocusEvent) {
+    onFocusIn(event: FocusEvent) {
       const target = getTarget(event) as Element | null;
       if (
         untrack(openMethod) !== 'touch' &&
@@ -178,7 +177,11 @@ export function ComboboxPopup(componentProps: ComboboxPopup.Props): JSX.Element 
         <>
           {element}
           <Show when={focusManagerModal()}>
-            <ComboboxInternalDismissButton ref={store.context.endDismissRef} />
+            <ComboboxInternalDismissButton
+              ref={(element) => {
+                store.context.endDismissRef.current = element;
+              }}
+            />
           </Show>
         </>
       </FloatingFocusManager>

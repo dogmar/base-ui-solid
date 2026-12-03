@@ -72,7 +72,7 @@ export function useRegisterPopupNode(id: Accessor<string | undefined>): void {
 }
 
 export interface PopupTreeNodeProps {
-  children?: JSX.Element;
+  children?: JSX.Element | undefined;
   id: string | undefined;
 }
 
@@ -86,7 +86,7 @@ export function PopupTreeNode(props: PopupTreeNodeProps): JSX.Element {
 }
 
 export interface PopupTreeProps {
-  children?: JSX.Element;
+  children?: JSX.Element | undefined;
 }
 
 /**

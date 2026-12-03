@@ -1,4 +1,5 @@
-import { expect, vi, afterEach } from 'vitest';
+import { describeConformance } from '#test-utils';
+import { expect, vi, afterEach, describe, it, beforeEach } from 'vitest';
 import { createSignal, flush } from 'solid-js';
 import { render, screen, fireEvent } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
@@ -594,4 +595,16 @@ describe('<NumberField.Decrement />', () => {
       });
     });
   });
+
+  describeConformance(
+    (props) => <NumberField.Decrement {...props} />,
+    () => ({
+      refInstanceof: window.HTMLButtonElement,
+      testRenderPropWith: 'button',
+      button: true,
+      render(node) {
+        return render(() => <NumberField.Root>{node()}</NumberField.Root>);
+      },
+    }),
+  );
 });

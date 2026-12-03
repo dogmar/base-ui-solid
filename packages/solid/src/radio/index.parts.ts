@@ -5,6 +5,7 @@ import type { IntrinsicTag, PolymorphicTagProps } from '../internals/polymorphic
 // attributes for that tag (see `internals/polymorphic.ts`).
 
 import { RadioRoot as RadioRootImpl } from './root/RadioRoot';
+import { RadioIndicator as RadioIndicatorImpl } from './indicator/RadioIndicator';
 
 /**
  * Represents the radio button itself.
@@ -23,7 +24,6 @@ export declare namespace Root {
   export import State = RadioRootImpl.State;
   export import Props = RadioRootImpl.Props;
 }
-import { RadioIndicator as RadioIndicatorImpl } from './indicator/RadioIndicator';
 
 /**
  * Indicates whether the radio button is selected.

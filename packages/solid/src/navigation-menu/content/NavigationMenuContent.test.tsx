@@ -1,8 +1,12 @@
-/* eslint-disable react/jsx-fragments */
+import { createRenderer } from '#test-utils';
+
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
 import { flush } from 'solid-js';
+
 import { fireEvent, render, screen } from '@solidjs/testing-library';
-import { isJSDOM } from '#test-utils';
+
+import { createHydrationContainer } from '../../../test/hydration/createContainer';
 import { NavigationMenu } from '..';
 
 async function settle() {
@@ -18,7 +22,8 @@ async function tick(ms: number) {
   await settle();
 }
 
-describe.skipIf(!isJSDOM)('<NavigationMenu.Content />', () => {
+describe('<NavigationMenu.Content />', () => {
+  const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = true;
     vi.useFakeTimers();
@@ -26,6 +31,20 @@ describe.skipIf(!isJSDOM)('<NavigationMenu.Content />', () => {
 
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  describe('server-side rendering', () => {
+    it('keeps the content mounted (hidden) in the DOM when keepMounted is true', () => {
+      const container = createHydrationContainer('KeptNavigationMenuContent');
+      const content = container.querySelector('[data-testid="content-1"]');
+      expect(content).toHaveAttribute('hidden');
+    });
+
+    it('does not keep the content mounted in the DOM when keepMounted is false', () => {
+      const container = createHydrationContainer('NavigationMenuContent');
+      expect(container.querySelector('button')).toHaveTextContent('Item 1');
+      expect(container.querySelector('[data-testid="content-1"]')).toBeNull();
+    });
   });
 
   it('keeps the content mounted (hidden) when keepMounted is true', async () => {
@@ -166,5 +185,56 @@ describe.skipIf(!isJSDOM)('<NavigationMenu.Content />', () => {
 
     expect(screen.getByTestId('content-1')).toHaveAttribute('hidden');
     expect(viewport.contains(screen.getByTestId('content-1'))).toBe(true);
+  });
+
+  it('keeps the content mounted (hidden) post-hydration when keepMounted is true', async () => {
+    await renderUpstream(() => (
+      <NavigationMenu.Root>
+        <NavigationMenu.List>
+          <NavigationMenu.Item>
+            <NavigationMenu.Trigger>Item 1</NavigationMenu.Trigger>
+            <NavigationMenu.Content keepMounted data-testid="content-1">
+              <NavigationMenu.Link href="#link-1">Link 1</NavigationMenu.Link>
+            </NavigationMenu.Content>
+          </NavigationMenu.Item>
+        </NavigationMenu.List>
+        <NavigationMenu.Portal>
+          <NavigationMenu.Positioner>
+            <NavigationMenu.Popup>
+              <NavigationMenu.Viewport />
+            </NavigationMenu.Popup>
+          </NavigationMenu.Positioner>
+        </NavigationMenu.Portal>
+      </NavigationMenu.Root>
+    ));
+
+    const contents = screen.queryAllByTestId('content-1');
+    expect(contents.length).toBe(1);
+    expect(contents[0]).toHaveAttribute('hidden');
+  });
+
+  it('does not keep the content mounted post-hydration when keepMounted is false', async () => {
+    await renderUpstream(() => (
+      <NavigationMenu.Root>
+        <NavigationMenu.List>
+          <NavigationMenu.Item>
+            <NavigationMenu.Trigger>Item 1</NavigationMenu.Trigger>
+            <NavigationMenu.Content data-testid="content-1">
+              <NavigationMenu.Link href="#link-1">Link 1</NavigationMenu.Link>
+            </NavigationMenu.Content>
+          </NavigationMenu.Item>
+        </NavigationMenu.List>
+        <NavigationMenu.Portal>
+          <NavigationMenu.Positioner>
+            <NavigationMenu.Popup>
+              <NavigationMenu.Viewport />
+            </NavigationMenu.Popup>
+          </NavigationMenu.Positioner>
+        </NavigationMenu.Portal>
+      </NavigationMenu.Root>
+    ));
+
+    const contents = screen.queryAllByTestId('content-1');
+    expect(contents.length).toBe(0);
   });
 });

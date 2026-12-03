@@ -1,4 +1,5 @@
-import { createRenderEffect, onCleanup, untrack, type Accessor } from 'solid-js';
+import { createEffect, createRenderEffect, onCleanup, untrack } from 'solid-js';
+import type { Accessor } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import type { InteractionType } from '../../base-utils/useEnhancedClickHandler';
 import { useBaseUiId } from '../../internals/useBaseUiId';
@@ -7,7 +8,8 @@ import { createChangeEventDetails } from '../../internals/createBaseUIEventDetai
 import type { BaseUIChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
 import type { Store } from '../../solid-utils/store';
-import { applyRef, type RefObject } from '../../solid-utils/refs';
+import { applyRef } from '../../solid-utils/refs';
+import type { RefObject } from '../../solid-utils/refs';
 import { usePopupParentNodeId, usePopupTree } from './tree/PopupTree';
 import type {
   PopupStoreState,
@@ -210,12 +212,18 @@ function usePopupRootOpenState<StoreT extends PopupRootStore>(
   store.useControlledProp('openProp', () => props.open);
 
   store.useContextCallback('onOpenChange', () => props.onOpenChange);
-  store.useContextCallback('onOpenChangeComplete', () => props.onOpenChangeComplete);
 
   const openState = store.useState('open');
   // The store receives a controlled `open` prop in a render effect, a step after the Root renders
   // with it, so the transitions read the prop itself.
-  return () => !disabled() && (props.open ?? openState());
+  const open = () => !disabled() && (props.open ?? openState());
+  store.context.onOpenChangeComplete = (nextOpen) => {
+    // A child may finish its enter effect after a controlled Root closed in the same flush.
+    if (nextOpen === untrack(open)) {
+      props.onOpenChangeComplete?.(nextOpen);
+    }
+  };
+  return open;
 }
 
 /**
@@ -261,7 +269,7 @@ function usePopupRootTransitions<StoreT extends PopupRootStore>(
 export function renderPopupRootChildren<StoreT, Payload>(parameters: {
   store: StoreT;
   handle: PopupRootStoreHandle<StoreT> | undefined;
-  interactions?: JSX.Element;
+  interactions?: JSX.Element | undefined;
   children: JSX.Element | PayloadChildRenderFunction<Payload>;
   payload: Accessor<Payload | undefined>;
 }): JSX.Element {
@@ -413,6 +421,42 @@ export function useImplicitActiveTrigger<State extends PopupStoreState<unknown>>
     closeOnActiveTriggerUnmount?: boolean | undefined;
   } = {},
 ) {
+  const needsInitialTrigger = untrack(
+    () => store.select('open') && store.select('activeTriggerId') == null,
+  );
+  createEffect(
+    () => undefined,
+    () => {
+      if (
+        !needsInitialTrigger ||
+        !store.select('open') ||
+        store.state.triggerIdProp != null ||
+        store.state.openChangeReason !== null ||
+        store.state.openedWithoutTrigger
+      ) {
+        return;
+      }
+      // Detached triggers rebind to the root in reactive scheduling order. Once their DOM is
+      // mounted, choose the first trigger in document order for an initially open popup.
+      let first: [string, Element] | undefined;
+      for (const entry of store.context.triggerElements.entries()) {
+        if (!first) {
+          first = entry;
+          continue;
+        }
+        const position = first[1].compareDocumentPosition(entry[1]);
+        // DOCUMENT_POSITION_PRECEDING (2), excluding disconnected trees (1).
+        // eslint-disable-next-line no-bitwise -- DOM comparison flags are a bitmask.
+        if ((position & 1) === 0 && (position & 2) !== 0) {
+          first = entry;
+        }
+      }
+      if (first) {
+        store.update({ activeTriggerId: first[0], activeTriggerElement: first[1] });
+      }
+    },
+  );
+
   // Distinguishes a trigger that unmounted from a new active trigger that has not hydrated yet.
   let resolvedActiveTriggerId: string | null = null;
   const open = store.useState('open');

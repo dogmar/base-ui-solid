@@ -1,6 +1,7 @@
 import { omit, onCleanup } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import { applyRef, type RefInput } from '../../solid-utils/refs';
+import { applyRef } from '../../solid-utils/refs';
+import type { RefInput } from '../../solid-utils/refs';
 
 /**
  * @internal

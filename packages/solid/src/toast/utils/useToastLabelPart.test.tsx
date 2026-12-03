@@ -1,3 +1,4 @@
+import { captureRenderError } from '#test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSignal, flush, Show } from 'solid-js';
 import type { JSX } from '@solidjs/web';
@@ -76,15 +77,15 @@ describe('useToastLabelPart', () => {
       const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
       try {
-        expect(() => {
-          render(() => (
+        expect(
+          await captureRenderError(() => (
             <Toast.Provider>
               <Toast.Viewport>
                 <Part />
               </Toast.Viewport>
             </Toast.Provider>
-          ));
-        }).toThrow(
+          )),
+        ).toThrow(
           'Base UI: ToastRootContext is missing. Toast parts must be used within <Toast.Root>.',
         );
       } finally {

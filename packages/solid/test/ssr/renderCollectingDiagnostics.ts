@@ -1,4 +1,5 @@
-import { renderToString, type JSX } from '@solidjs/web';
+import { renderToString } from '@solidjs/web';
+import type { JSX } from '@solidjs/web';
 
 /**
  * Server-renders `render` and returns the HTML along with everything Solid logged through

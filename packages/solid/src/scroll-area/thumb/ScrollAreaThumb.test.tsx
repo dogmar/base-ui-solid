@@ -1,12 +1,16 @@
+import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { captureRenderError, isJSDOM, createRenderer, describeConformance } from '#test-utils';
 import { Show, createSignal, flush } from 'solid-js';
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
+import { DirectionProvider } from '../../direction-provider/DirectionProvider';
 import { ScrollArea } from '..';
 import { SCROLL_TIMEOUT } from '../constants';
 
 describe('<ScrollArea.Thumb />', () => {
-  it('throws a descriptive error when rendered outside <ScrollArea.Scrollbar>', () => {
-    expect(() =>
-      render(() => (
+  const { render: renderUpstream } = createRenderer();
+  it('throws a descriptive error when rendered outside <ScrollArea.Scrollbar>', async () => {
+    expect(
+      await captureRenderError(() => (
         <ScrollArea.Root>
           <ScrollArea.Thumb />
         </ScrollArea.Root>
@@ -473,6 +477,167 @@ describe('<ScrollArea.Thumb />', () => {
 
       expect(verticalThumb).not.toHaveAttribute('data-scrolling');
       expect(horizontalThumb).not.toHaveAttribute('data-scrolling');
+    });
+  });
+
+  describeConformance(
+    (props) => <ScrollArea.Thumb {...props} />,
+    () => ({
+      refInstanceof: window.HTMLDivElement,
+      render(node) {
+        return render(() => (
+          <ScrollArea.Root>
+            <ScrollArea.Scrollbar keepMounted>{node()}</ScrollArea.Scrollbar>
+          </ScrollArea.Root>
+        ));
+      },
+    }),
+  );
+
+  it.skipIf(isJSDOM)(
+    'ends a drag whose release was missed instead of scrolling on hover',
+    async () => {
+      await renderUpstream(() => (
+        <ScrollArea.Root style={{ width: '200px', height: '200px' }}>
+          <ScrollArea.Viewport
+            data-testid="viewport"
+            style={{ width: '100%', height: '100%', 'scroll-snap-type': 'y mandatory' }}
+          >
+            <div style={{ width: '200px', height: '1000px' }} />
+          </ScrollArea.Viewport>
+          <ScrollArea.Scrollbar
+            orientation="vertical"
+            keepMounted
+            style={{ width: '10px', height: '200px' }}
+          >
+            <ScrollArea.Thumb data-testid="thumb" />
+          </ScrollArea.Scrollbar>
+        </ScrollArea.Root>
+      ));
+
+      const viewport = screen.getByTestId('viewport');
+      const thumb = screen.getByTestId('thumb');
+      await waitFor(() => expect(thumb.offsetHeight).toBeGreaterThan(0));
+
+      // The missed-release scenario means no capture is ever in effect.
+      Object.defineProperties(thumb, {
+        setPointerCapture: {
+          configurable: true,
+          value: () => {},
+        },
+        hasPointerCapture: {
+          configurable: true,
+          value: () => false,
+        },
+      });
+
+      fireEvent.pointerDown(thumb, { button: 0, clientY: 0, pointerId: 1 });
+      expect(viewport.style.scrollSnapType).toBe('none');
+
+      fireEvent.pointerMove(thumb, { clientY: 20, pointerId: 1, buttons: 1 });
+      expect(viewport.scrollTop).toBeGreaterThan(0);
+      const scrolled = viewport.scrollTop;
+
+      // A different pointer hovering over the thumb must not end the active drag.
+      fireEvent.pointerMove(thumb, { clientY: 60, pointerId: 2, buttons: 0 });
+      expect(viewport.scrollTop).toBe(scrolled);
+      expect(viewport.style.scrollSnapType).toBe('none');
+
+      fireEvent.pointerMove(thumb, { clientY: 60, pointerId: 1, buttons: 1 });
+      expect(viewport.scrollTop).toBeGreaterThan(scrolled);
+      const continuedScroll = viewport.scrollTop;
+      expect(thumb).toHaveAttribute('data-scrolling');
+
+      // The release never arrived (e.g. pointer capture was lost mid-drag), so
+      // the first buttonless move must end the drag rather than scroll. It must
+      // clear the scrolling state immediately like a real release, not leave it
+      // lingering until the scroll timeout fires.
+      fireEvent.pointerMove(thumb, { clientY: 100, pointerId: 1, buttons: 0 });
+      expect(viewport.scrollTop).toBe(continuedScroll);
+      expect(viewport.style.scrollSnapType).toBe('y mandatory');
+      expect(thumb).not.toHaveAttribute('data-scrolling');
+
+      fireEvent.pointerMove(thumb, { clientY: 140, pointerId: 1, buttons: 0 });
+      expect(viewport.scrollTop).toBe(continuedScroll);
+    },
+  );
+
+  describe.skipIf(isJSDOM)('horizontal dragging', () => {
+    async function renderHorizontal(direction: 'ltr' | 'rtl') {
+      const { user } = await renderUpstream(() => (
+        <DirectionProvider direction={direction}>
+          <ScrollArea.Root style={{ width: '200px', height: '200px', direction }}>
+            <ScrollArea.Viewport data-testid="viewport" style={{ width: '100%', height: '100%' }}>
+              <div style={{ width: '1000px', height: '200px' }} />
+            </ScrollArea.Viewport>
+            <ScrollArea.Scrollbar
+              orientation="horizontal"
+              data-testid="scrollbar"
+              keepMounted
+              style={{ display: 'flex', width: '200px', height: '10px' }}
+            >
+              <ScrollArea.Thumb data-testid="thumb" />
+            </ScrollArea.Scrollbar>
+          </ScrollArea.Root>
+        </DirectionProvider>
+      ));
+
+      const viewport = screen.getByTestId('viewport');
+      const scrollbar = screen.getByTestId('scrollbar');
+      const thumb = screen.getByTestId('thumb');
+      await waitFor(() => expect(thumb.offsetWidth).toBeGreaterThan(0));
+
+      return { scrollbar, thumb, user, viewport };
+    }
+
+    it('updates LTR scroll position and pointer capture state', async () => {
+      const { scrollbar, thumb, user, viewport } = await renderHorizontal('ltr');
+      const setPointerCapture = vi.spyOn(thumb, 'setPointerCapture').mockImplementation(() => {});
+      vi.spyOn(thumb, 'hasPointerCapture').mockReturnValue(true);
+      const releasePointerCapture = vi
+        .spyOn(thumb, 'releasePointerCapture')
+        .mockImplementation(() => {});
+      const rect = thumb.getBoundingClientRect();
+
+      await user.pointer({
+        target: thumb,
+        coords: { clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 },
+        keys: '[MouseLeft>]',
+      });
+      await user.pointer({
+        target: thumb,
+        coords: { clientX: rect.left + rect.width / 2 + 20, clientY: rect.top + rect.height / 2 },
+      });
+
+      expect(setPointerCapture).toHaveBeenCalledTimes(1);
+      expect(viewport.scrollLeft).toBeGreaterThan(0);
+      expect(scrollbar).toHaveAttribute('data-scrolling');
+
+      await user.pointer({ keys: '[/MouseLeft]' });
+
+      expect(releasePointerCapture).toHaveBeenCalled();
+    });
+
+    it('uses the negative RTL range and clears scrolling on pointer cancel', async () => {
+      const { scrollbar, thumb, user, viewport } = await renderHorizontal('rtl');
+      const rect = thumb.getBoundingClientRect();
+
+      await user.pointer({
+        target: thumb,
+        coords: { clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 },
+        keys: '[MouseLeft>]',
+      });
+      await user.pointer({
+        target: thumb,
+        coords: { clientX: rect.left + rect.width / 2 - 20, clientY: rect.top + rect.height / 2 },
+      });
+
+      expect(viewport.scrollLeft).toBeLessThan(0);
+      expect(scrollbar).toHaveAttribute('data-scrolling');
+      expect(() => fireEvent.pointerCancel(thumb, { pointerId: 1 })).not.toThrow();
+      await waitFor(() => expect(scrollbar).not.toHaveAttribute('data-scrolling'));
+
+      await user.pointer({ keys: '[/MouseLeft]' });
     });
   });
 });

@@ -1,8 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
 import { createSignal, flush } from 'solid-js';
+
 import { fireEvent, render, screen } from '@solidjs/testing-library';
-import { isJSDOM } from '#test-utils';
+
 import { Tooltip } from '..';
+
 import { OPEN_DELAY } from '../utils/constants';
 
 async function settle() {
@@ -18,7 +21,7 @@ async function tick(ms: number) {
   await settle();
 }
 
-describe.skipIf(!isJSDOM)('<Tooltip.Provider />', () => {
+describe('<Tooltip.Provider />', () => {
   beforeEach(() => {
     (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = true;
     vi.useFakeTimers();

@@ -23,12 +23,6 @@ type SharedAttributes<DefaultTag extends IntrinsicTag> = {
   >;
 };
 
-type UnionToIntersection<Union> = (Union extends unknown ? (value: Union) => void : never) extends (
-  value: infer Intersection,
-) => void
-  ? Intersection
-  : never;
-
 /**
  * The props of a part rendered as another element with `render="tag"`: the part's own props,
  * with the attributes both elements share re-typed for `Tag`, plus `Tag`'s other attributes.
@@ -36,14 +30,13 @@ type UnionToIntersection<Union> = (Union extends unknown ? (value: Union) => voi
  *
  * While `Tag` is still the union of every tag (as when TypeScript builds the contextual type of
  * an overloaded JSX element), the props are just `{ render: Tag }`: re-typing the part's props
- * against every tag at once would cost each JSX usage thousands of type instantiations. Distinct
- * tag literals intersect to `never`, which is how a union is detected.
+ * against every tag at once would cost each JSX usage thousands of type instantiations. A small union of concrete tags still retains the part props.
  */
 export type PolymorphicTagProps<
   Props,
   DefaultTag extends IntrinsicTag,
   Tag extends IntrinsicTag,
-> = [UnionToIntersection<Tag>] extends [never]
+> = [IntrinsicTag] extends [Tag]
   ? { render: Tag }
   : Omit<Props, 'render' | SharedAttributes<DefaultTag>[Tag]> &
       TagAttributes[Tag] & {

@@ -1,8 +1,8 @@
 import { createRenderEffect, untrack } from 'solid-js';
+import { isElement, isHTMLElement } from '@floating-ui/utils/dom';
 import { ownerDocument } from '../../../base-utils/owner';
 import { platform } from '../../../base-utils/platform';
 import { activeElement, contains, getTarget } from '../../../base-utils/shadowDom';
-import { isElement, isHTMLElement } from '@floating-ui/utils/dom';
 import { createChangeEventDetails } from '../../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../../internals/reasons';
 import type { HTMLProps } from '../../../internals/types';
@@ -15,7 +15,6 @@ import {
   getNextListIndex,
   isIndexOutOfListBounds,
 } from '../../../internals/composite/listIndex';
-import type { DisabledIndices } from '../../../internals/composite/listIndex';
 import type { gridNavigation } from './gridNavigation';
 import { ARROW_DOWN, ARROW_LEFT, ARROW_RIGHT, ARROW_UP } from '../constants';
 import { getFloatingFocusElement, isTypeableCombobox, isTypeableElement } from '../element';
@@ -455,6 +454,9 @@ export function useListNavigation(
         ) {
           let runs = 0;
           const waitForListPopulated = () => {
+            if (!latestOpen()) {
+              return;
+            }
             if (props.listRef.current[0] == null) {
               // Avoid letting the browser paint if possible on the first try,
               // otherwise use rAF. Don't try more than twice, since something
@@ -483,7 +485,9 @@ export function useListNavigation(
             }
           };
 
-          waitForListPopulated();
+          // Solid render effects run before hidden/inert attributes have reached the DOM.
+          // Resolve the first navigable item after that commit, especially for kept-mounted lists.
+          queueMicrotask(waitForListPopulated);
         }
       } else if (!isIndexOutOfListBounds(props.listRef.current, activeIndex)) {
         indexRef.current = activeIndex;
@@ -546,6 +550,11 @@ export function useListNavigation(
 
     const index = props.listRef.current.indexOf(event.currentTarget as HTMLElement | null);
     if (index !== -1 && (indexRef.current !== index || props.activeIndex !== index)) {
+      // Moving to a different item supersedes deferred focus from opening the list.
+      // Otherwise that frame can run after a submenu opens and steal its initial focus.
+      focusFrame.cancel();
+      cancelQueuedFocusRef.current?.();
+      cancelQueuedFocusRef.current = null;
       indexRef.current = index;
       onNavigate(event);
     }

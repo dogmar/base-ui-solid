@@ -1,6 +1,7 @@
-import { createEffect, createSignal, onCleanup, untrack, type Accessor } from 'solid-js';
+import { createEffect, createSignal, onCleanup, untrack } from 'solid-js';
+import type { Accessor } from 'solid-js';
 import { useCompositeListContext } from './CompositeListContext';
-import type { CompositeMetadata } from './CompositeList';
+import type { CompositeListContextValue } from './CompositeListContext';
 import type { RefObject } from '../../../solid-utils/refs';
 
 export interface UseCompositeListItemParameters<Metadata> {
@@ -19,6 +20,7 @@ export interface UseCompositeListItemParameters<Metadata> {
   metadata?: Metadata | undefined;
   /** Keep the ref object stable to avoid unnecessarily re-registering the item. */
   textRef?: RefObject<HTMLElement> | undefined;
+  list?: CompositeListContextValue<Metadata> | undefined;
 }
 
 interface UseCompositeListItemReturnValue {
@@ -35,26 +37,20 @@ interface UseCompositeListItemReturnValue {
 export function useCompositeListItem<Metadata>(
   params: UseCompositeListItemParameters<Metadata> = {},
 ): UseCompositeListItemReturnValue {
-  const { register, unregister, subscribeMapChange, nextIndexRef } = useCompositeListContext();
-
-  // Guess the index from the render order. This avoids an index correction after
-  // mount for flat lists rendered in DOM order; when the guess is wrong (grouped
-  // or out-of-order rendering), the registry flush corrects it before paint.
-  const initialIndex = untrack(() => {
-    if (params.index == null && params.guess) {
-      const newIndex = nextIndexRef.current;
-      nextIndexRef.current += 1;
-      return newIndex;
-    }
-    return -1;
-  });
+  const contextList = useCompositeListContext();
+  const list = () => params.list ?? contextList;
+  const initialIndex = untrack(() =>
+    params.index == null && params.guess ? list().guessIndex() : -1,
+  );
 
   const [internalIndex, setInternalIndex] = createSignal(initialIndex, { ownedWrite: true });
   const index: Accessor<number> = () => params.index ?? internalIndex();
 
+  let owner = untrack(list);
   let componentNode: HTMLElement | null = null;
 
   const makeRegistration = () => ({
+    setIndex: setInternalIndex,
     metadata: params.metadata ?? null,
     index: params.index ?? null,
     label: params.label,
@@ -63,44 +59,36 @@ export function useCompositeListItem<Metadata>(
 
   const ref = (node: HTMLElement | null) => {
     if (componentNode) {
-      unregister(componentNode);
+      owner.unregister(componentNode, setInternalIndex);
     }
 
     componentNode = node;
 
     if (node) {
-      register(node, untrack(makeRegistration));
+      owner = untrack(list);
+      owner.register(node, untrack(makeRegistration));
     }
   };
 
   // Registration data is reactive in Solid, so re-register the current node with
   // a fresh snapshot when it changes; the list republishes with the new values.
   createEffect(
-    makeRegistration,
-    (registration) => {
+    () => ({ list: list(), registration: makeRegistration() }),
+    (current) => {
       if (componentNode) {
-        register(componentNode, registration);
+        if (owner !== current.list) {
+          owner.unregister(componentNode, setInternalIndex);
+          owner = current.list;
+        }
+        owner.register(componentNode, current.registration);
       }
     },
     { defer: true },
   );
 
-  const unsubscribe = subscribeMapChange((map: Map<Element, CompositeMetadata<Metadata>>) => {
-    if (untrack(() => params.index) != null) {
-      return;
-    }
-
-    const i = componentNode ? map.get(componentNode)?.index : null;
-
-    if (i != null) {
-      setInternalIndex(i);
-    }
-  });
-
-  onCleanup(() => {
-    unsubscribe();
+  void onCleanup(() => {
     if (componentNode) {
-      unregister(componentNode);
+      owner.unregister(componentNode, setInternalIndex);
       componentNode = null;
     }
   });

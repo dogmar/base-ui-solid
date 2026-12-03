@@ -1,7 +1,8 @@
 import type { Accessor } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import type { ComponentRenderFn, HTMLProps } from '../internals/types';
-import { useRenderElement, type UseRenderElementParameters } from '../internals/useRenderElement';
+import { useRenderElement } from '../internals/useRenderElement';
+import type { UseRenderElementParameters } from '../internals/useRenderElement';
 import type { StateAttributesMapping } from '../internals/getStateAttributesProps';
 import type { RefInput } from '../solid-utils/refs';
 
@@ -22,7 +23,7 @@ export function useRender<
     RenderedElementType,
     keyof JSX.IntrinsicElements
   >;
-  return useRenderElement(params.defaultTagName ?? 'div', params, elementParams);
+  return useRenderElement(() => params.defaultTagName ?? 'div', params, elementParams);
 }
 
 export type UseRenderRenderProp<State = Record<string, unknown>> =

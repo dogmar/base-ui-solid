@@ -49,7 +49,7 @@ export function TabsIndicator(componentProps: TabsIndicator.Props): JSX.Element 
   const unregisterIndicatorUpdateListener = listContext.registerIndicatorUpdateListener(() => {
     setMeasurementTick((tick) => tick + 1);
   });
-  onCleanup(unregisterIndicatorUpdateListener);
+  void onCleanup(unregisterIndicatorUpdateListener);
 
   const measurement = createMemo(() => {
     measurementTick();

@@ -19,9 +19,9 @@ export function MenuFilterRoot<Payload>(props: MenuFilterRootProps<Payload>): JS
   // Read `props.children` exactly once (PORTING.md rule 32a).
   const renderChildren = (payloadArg: Parameters<PayloadChildRenderFunction<Payload>>[0]) => {
     const children = untrack(() => props.children);
-    return typeof children === 'function'
+    return typeof children === 'function' && children.length > 0
       ? (children as PayloadChildRenderFunction<Payload>)(payloadArg)
-      : children;
+      : (children as JSX.Element);
   };
 
   return (

@@ -263,7 +263,7 @@ export function NumberFieldScrubArea(componentProps: NumberFieldScrubArea.Props)
 
   // If the scrub area unmounts mid-scrub, release pointer lock and clear the root's scrubbing
   // state so it doesn't stay locked or stuck. (No commit: there's no pointer release here.)
-  onCleanup(() => {
+  void onCleanup(() => {
     if (isScrubbingRef.current) {
       isScrubbingRef.current = false;
       setRootScrubbing(false);

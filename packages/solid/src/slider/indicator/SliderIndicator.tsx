@@ -1,5 +1,6 @@
 import { omit } from 'solid-js';
 import type { JSX } from '@solidjs/web';
+import { useIsHydrating } from '../../utils/useIsHydrating';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { valueToPercent } from '../../utils/valueToPercent';
 import { useRenderElement } from '../../internals/useRenderElement';
@@ -58,9 +59,7 @@ export function SliderIndicator(componentProps: SliderIndicator.Props): JSX.Elem
   const vertical = () => orientation() === 'vertical';
   const range = () => values().length > 1;
 
-  // The React version force-hides the indicator while hydrating server markup
-  // for inset sliders (`renderBeforeHydration`). The Solid port never
-  // hydrates, so `forceHidden` is always `false`.
+  const hydrating = useIsHydrating();
   const style = () =>
     getIndicatorStyles(
       vertical(),
@@ -70,7 +69,7 @@ export function SliderIndicator(componentProps: SliderIndicator.Props): JSX.Elem
       inset()
         ? indicatorPosition()[1]
         : valueToPercent(values()[values().length - 1], min(), max()),
-      false,
+      renderBeforeHydration() && hydrating(),
     );
 
   return useRenderElement('div', componentProps, {

@@ -128,12 +128,7 @@ export function ComboboxItem(componentProps: ComboboxItem.Props): JSX.Element {
         return undefined;
       }
 
-      const visibleValues = store.context.valuesRef.current;
-      visibleValues[current.index] = current.itemValue;
-
-      return () => {
-        delete visibleValues[current.index];
-      };
+      return store.registerItemValue(current.index, current.itemValue);
     },
   );
 
@@ -235,7 +230,10 @@ export function ComboboxItem(componentProps: ComboboxItem.Props): JSX.Element {
       return isRow ? 'gridcell' : 'option';
     },
     get 'aria-selected'() {
-      return selectable() ? (selected() ? 'true' : 'false') : undefined;
+      if (!selectable()) {
+        return undefined;
+      }
+      return selected() ? 'true' : 'false';
     },
     // Focusable items steal focus from the input upon mouseup.
     // Warn if the user renders a natively focusable element like `<button>`,
@@ -311,7 +309,7 @@ export interface ComboboxItemState {
 
 export interface ComboboxItemProps
   extends NonNativeButtonProps, Omit<BaseUIComponentProps<'div', ComboboxItemState>, 'id'> {
-  children?: JSX.Element;
+  children?: JSX.Element | undefined;
   /**
    * An optional click handler for the item when selected.
    * It fires when clicking the item with the pointer, as well as when pressing `Enter` with the keyboard if the item is highlighted when the `Input` or `List` element has focus.

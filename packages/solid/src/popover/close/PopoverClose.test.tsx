@@ -1,9 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
 import { createSignal, flush } from 'solid-js';
+
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
-import { isJSDOM } from '#test-utils';
+
+import { describeConformance } from '#test-utils';
+
 import { Popover } from '..';
+
 import { Tooltip } from '../../tooltip';
+
 import { REASONS } from '../../internals/reasons';
 
 async function settle() {
@@ -25,7 +31,7 @@ function isElementOrAncestorInert(element: HTMLElement) {
   return false;
 }
 
-describe.skipIf(!isJSDOM)('<Popover.Close />', () => {
+describe('<Popover.Close />', () => {
   beforeEach(() => {
     (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = true;
   });
@@ -169,12 +175,9 @@ describe.skipIf(!isJSDOM)('<Popover.Close />', () => {
     expect(handleOpenChange.mock.calls[0][1].trigger).toBe(undefined);
   });
 
-  it.each([
-    { name: 'true', modal: true as const },
-    { name: 'trap-focus', modal: 'trap-focus' as const },
-  ])(
-    'enables modal focus management when `modal=$name` and close is rendered',
-    async ({ modal }) => {
+  it.each([true, 'trap-focus'] as const)(
+    'enables modal focus management when `modal=%s` and close is rendered',
+    async (modal) => {
       render(() => (
         <div>
           <button data-testid="outside">Outside</button>
@@ -221,4 +224,26 @@ describe.skipIf(!isJSDOM)('<Popover.Close />', () => {
     expect(screen.getByText('Content')).toBeVisible();
     expect(isElementOrAncestorInert(screen.getByTestId('outside'))).toBe(false);
   });
+
+  describeConformance(
+    (props) => <Popover.Close {...props} />,
+    () => ({
+      refInstanceof: window.HTMLButtonElement,
+      testRenderPropWith: 'button',
+      button: true,
+
+      render(node) {
+        return render(() => (
+          <Popover.Root open>
+            <Popover.Trigger>Trigger</Popover.Trigger>
+            <Popover.Portal>
+              <Popover.Positioner>
+                <Popover.Popup>{node()}</Popover.Popup>
+              </Popover.Positioner>
+            </Popover.Portal>
+          </Popover.Root>
+        ));
+      },
+    }),
+  );
 });

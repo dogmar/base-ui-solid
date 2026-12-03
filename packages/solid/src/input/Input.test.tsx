@@ -1,3 +1,5 @@
+import { describeConformance } from '#test-utils';
+import { describe, it, expect } from 'vitest';
 import { createSignal, flush } from 'solid-js';
 import { render, screen, fireEvent } from '@solidjs/testing-library';
 import { Field } from '../field';
@@ -141,4 +143,12 @@ describe('<Input />', () => {
 
     expect(screen.getByTestId('input')).toHaveAttribute('name', 'root-name');
   });
+
+  describeConformance(
+    (props) => <Input {...props} />,
+    () => ({
+      refInstanceof: window.HTMLInputElement,
+      render,
+    }),
+  );
 });

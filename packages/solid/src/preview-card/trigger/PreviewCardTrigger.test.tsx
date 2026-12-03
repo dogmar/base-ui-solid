@@ -1,8 +1,13 @@
+import { captureRenderError, describeConformance } from '#test-utils';
+
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
 import { flush } from 'solid-js';
+
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
+
 import userEvent from '@testing-library/user-event';
-import { isJSDOM } from '#test-utils';
+
 import { PreviewCard } from '..';
 
 async function settle() {
@@ -18,7 +23,7 @@ async function tick(ms: number) {
   await settle();
 }
 
-describe.skipIf(!isJSDOM)('<PreviewCard.Trigger />', () => {
+describe('<PreviewCard.Trigger />', () => {
   beforeEach(() => {
     (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = true;
     vi.useFakeTimers();
@@ -28,11 +33,13 @@ describe.skipIf(!isJSDOM)('<PreviewCard.Trigger />', () => {
     vi.useRealTimers();
   });
 
-  it('throws a descriptive error when rendered without a root or a handle', () => {
+  it('throws a descriptive error when rendered without a root or a handle', async () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     try {
-      expect(() => render(() => <PreviewCard.Trigger href="#">Link</PreviewCard.Trigger>)).toThrow(
+      expect(
+        await captureRenderError(() => <PreviewCard.Trigger href="#">Link</PreviewCard.Trigger>),
+      ).toThrow(
         'Base UI: <PreviewCard.Trigger> must be either used within a <PreviewCard.Root> component or provided with a handle.',
       );
     } finally {
@@ -81,9 +88,31 @@ describe.skipIf(!isJSDOM)('<PreviewCard.Trigger />', () => {
     expect(screen.getByTestId('popup')).toBeInTheDocument();
     expect(screen.getByTestId('trigger')).toHaveAttribute('data-popup-open');
   });
+
+  describeConformance(
+    (props) => <PreviewCard.Trigger {...props} />,
+    () => ({
+      refInstanceof: window.HTMLAnchorElement,
+      render(node) {
+        return render(() => <PreviewCard.Root open>{node()}</PreviewCard.Root>);
+      },
+    }),
+  );
+
+  it('throws without PreviewCard.Root or a handle', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    try {
+      await expect(await captureRenderError(() => <PreviewCard.Trigger />)).toThrow(
+        'Base UI: <PreviewCard.Trigger> must be either used within a <PreviewCard.Root> component or provided with a handle.',
+      );
+    } finally {
+      errorSpy.mockRestore();
+    }
+  });
 });
 
-describe.skipIf(!isJSDOM)('<PreviewCard.Trigger /> with real timers', () => {
+describe('<PreviewCard.Trigger /> with real timers', () => {
   beforeEach(() => {
     (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = true;
   });

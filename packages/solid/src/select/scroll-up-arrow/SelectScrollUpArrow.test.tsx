@@ -1,3 +1,4 @@
+import { describeConformance } from '#test-utils';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { flush } from 'solid-js';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
@@ -65,4 +66,18 @@ describe('<Select.ScrollUpArrow />', () => {
     expect(arrow).toHaveAttribute('aria-hidden', 'true');
     expect(arrow).not.toHaveAttribute('data-visible');
   });
+
+  describeConformance(
+    (props) => <Select.ScrollUpArrow keepMounted {...props} />,
+    () => ({
+      refInstanceof: window.HTMLDivElement,
+      render(node) {
+        return render(() => (
+          <Select.Root open>
+            <Select.Positioner>{node()}</Select.Positioner>
+          </Select.Root>
+        ));
+      },
+    }),
+  );
 });

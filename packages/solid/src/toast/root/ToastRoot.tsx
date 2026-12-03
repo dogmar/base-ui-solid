@@ -188,7 +188,7 @@ export function ToastRoot(componentProps: ToastRoot.Props): JSX.Element {
     setDragOffset(nextDragOffset);
   }
 
-  onCleanup(() => {
+  void onCleanup(() => {
     dragAbortController?.abort();
   });
 

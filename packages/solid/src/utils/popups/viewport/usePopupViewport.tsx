@@ -7,13 +7,13 @@ import {
   onCleanup,
   Show,
   untrack,
-  type Accessor,
 } from 'solid-js';
+import type { Accessor } from 'solid-js';
 import type { JSX } from '@solidjs/web';
+import type { Dimensions } from '@floating-ui/dom';
 import { ownerDocument } from '../../../base-utils/owner';
 import { useAnimationFrame } from '../../../solid-utils/timers';
 import { createRef } from '../../../solid-utils/refs';
-import type { Dimensions } from '@floating-ui/dom';
 import { useAnimationsFinished } from '../../../internals/useAnimationsFinished';
 import type { StateAttributesMapping } from '../../../internals/getStateAttributesProps';
 import { useDirection } from '../../../internals/direction-context/DirectionContext';
@@ -249,11 +249,16 @@ export function usePopupViewport(parameters: UsePopupViewportParameters): UsePop
 
       setShowStartingStyleAttribute(true);
 
+      // The first frame commits the newly mounted containers at their starting
+      // styles. Changing them on the next frame lets CSS transitions start even
+      // when Solid mounted the containers during the current animation frame.
       cleanupFrame.request(() => {
-        // Commit synchronously (the Solid equivalent of React's `flushSync`).
-        setShowStartingStyleAttribute(false);
-        flush();
-        armViewportCleanup();
+        cleanupFrame.request(() => {
+          // Commit synchronously (the Solid equivalent of React's `flushSync`).
+          setShowStartingStyleAttribute(false);
+          flush();
+          armViewportCleanup();
+        });
       });
     },
   );

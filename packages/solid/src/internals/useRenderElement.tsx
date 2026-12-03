@@ -1,5 +1,7 @@
-import { createComponent, createMemo, onCleanup, untrack, type Accessor } from 'solid-js';
-import { Dynamic, type JSX } from '@solidjs/web';
+import { createComponent, createMemo, onCleanup, untrack } from 'solid-js';
+import type { Accessor } from 'solid-js';
+import { Dynamic } from '@solidjs/web';
+import type { JSX } from '@solidjs/web';
 import { warn } from '../base-utils/warn';
 import { EMPTY_OBJECT } from '../base-utils/empty';
 import type { BaseUIComponentProps, ComponentRenderFn, HTMLProps, WithBaseUIEvent } from './types';
@@ -7,11 +9,14 @@ import type { StateAttributesMapping } from './getStateAttributesProps';
 import { resolveClassName } from '../utils/resolveClassName';
 import { resolveStyle } from '../utils/resolveStyle';
 import { isEventHandler, mergeSolidClasses, mergeStyles } from '../merge-props/mergeProps';
-import { applyRef, type Ref, type RefInput } from '../solid-utils/refs';
+import { applyRef, clearRef } from '../solid-utils/refs';
+import type { Ref, RefInput } from '../solid-utils/refs';
 import { createPropsChain, createView } from './propsChain';
-import { createStableChildren } from '../solid-utils/stableChildren';
+import { createForwardedChildren, createStableChildren } from '../solid-utils/stableChildren';
 
 type IntrinsicTagName = keyof JSX.IntrinsicElements;
+
+const EMPTY_ATTRIBUTES: Record<string, string> = {};
 
 /**
  * Renders a Base UI element. Solid port of the React `useRenderElement`.
@@ -31,18 +36,18 @@ export function useRenderElement<
   RenderedElementType extends Element,
   TagName extends IntrinsicTagName | undefined,
 >(
-  element: TagName,
+  element: TagName | Accessor<TagName>,
   componentProps: UseRenderElementComponentProps<State>,
   params: UseRenderElementParameters<State, RenderedElementType, TagName> = {},
 ): JSX.Element {
   const state = (params.state ?? (EMPTY_OBJECT as State)) as State;
-  const enabled = () => {
+  const enabled = createMemo(() => {
     const enabledParam = params.enabled;
     if (typeof enabledParam === 'function') {
       return enabledParam();
     }
     return enabledParam !== false;
-  };
+  });
 
   const stateAttributes = createStateAttributes(
     state,
@@ -69,10 +74,15 @@ export function useRenderElement<
     lazy: true,
   });
 
+  const resolvedRender = createMemo(() => componentProps.render);
+
   // The element actually rendered: a `render` tag string replaces the default one.
   const renderedTag = () => {
-    const renderProp = componentProps.render;
-    return typeof renderProp === 'string' ? renderProp : element;
+    const renderProp = resolvedRender();
+    if (typeof renderProp === 'string') {
+      return renderProp;
+    }
+    return typeof element === 'function' ? element() : element;
   };
 
   // State `data-*` attributes first, then the props chain, as in `{ ...stateProps, ...props }`.
@@ -96,7 +106,12 @@ export function useRenderElement<
       case 'style': {
         const style = resolvedStyle();
         const value = getMerged('style');
-        return style === undefined ? value : mergeStyles(value, style);
+        // Solid removes the entire style attribute for a nullish value. An empty object
+        // removes only previously declared properties and preserves imperative ref styles.
+        return (
+          (style === undefined ? value : mergeStyles(value, style)) ??
+          (chain.has('style') ? EMPTY_OBJECT : undefined)
+        );
       }
       case 'type': {
         const value = getMerged('type');
@@ -153,57 +168,61 @@ export function useRenderElement<
     return dispatcher;
   }
 
-  const composedRef = (el: RenderedElementType | null) => {
-    // The ref present in the merged props (from internal prop objects).
-    const innerRef = untrack(() => chain.get('ref')) as Ref<RenderedElementType> | undefined;
-    applyRef(innerRef, el);
-    applyRef(params.ref, el);
-    applyRef(componentProps.ref, el);
-  };
-
-  onCleanup(() => {
-    composedRef(null);
-  });
-
-  // Read once, under this component's owner, with each top-level function child in its own memo.
-  // Solid resolves an array of function children in one computation and re-invokes all of them
-  // when any one changes, so without per-child memos a toggling sibling (a focus guard) would
-  // re-create the others or re-insert their nodes, losing focus. The memos also make a render
-  // function that reads `props.children` twice get the same nodes.
-  const resolvedChildren = untrack(() => chain.childrenEntry() !== undefined)
-    ? createStableChildren(() => chain.childrenEntry()?.children)
-    : undefined;
-
-  // The props a render function (or the default element) spreads: the element props plus the
-  // composed ref and the children.
-  const renderProps = createView({
-    keys: () => {
-      const keys = new Set(elementPropKeys());
-      keys.add('ref');
-      if (resolvedChildren) {
-        keys.add('children');
-      }
-      return keys;
-    },
-    get: (key) => {
-      if (key === 'ref') {
-        return composedRef;
-      }
-      if (key === 'children') {
-        return resolvedChildren?.();
-      }
-      return resolveElementProp(key);
-    },
-  });
-
-  // Tracks only `enabled` and the `render` prop; everything else updates through the spread, so
-  // the element is created once.
+  // Only the enabled state, render override, or default tag can replace the rendered element.
   return createMemo(() => {
     if (!enabled()) {
       return null;
     }
 
-    const renderProp = componentProps.render;
+    const renderProp = resolvedRender();
+
+    // Siblings keep their identity during prop updates. Their owners are disposed
+    // together when the containing element is disabled or replaced.
+    const hasChildren = untrack(() => chain.childrenEntry() !== undefined);
+    const readChildren = () => chain.childrenEntry()?.children;
+    const resolveChildren =
+      typeof renderProp === 'function' ? createForwardedChildren : createStableChildren;
+    const children = hasChildren ? resolveChildren(readChildren) : undefined;
+
+    const tag = renderedTag();
+    // A render branch can disappear while its component remains mounted. Release only
+    // the refs attached by this branch, even if its replacement has already mounted.
+    let elementRef: RenderedElementType | null = null;
+    let refs: RefInput<RenderedElementType> | undefined;
+    function composedRef(el: RenderedElementType | null) {
+      if (el === null) {
+        clearRef(refs, elementRef);
+      } else {
+        refs = untrack(() => [
+          chain.get('ref') as Ref<RenderedElementType> | undefined,
+          params.ref,
+          componentProps.ref,
+        ]);
+        applyRef(refs, el);
+      }
+      elementRef = el;
+    }
+    void onCleanup(() => clearRef(refs, elementRef));
+
+    const renderProps = createView({
+      keys: () => {
+        const keys = new Set(elementPropKeys());
+        keys.add('ref');
+        if (hasChildren) {
+          keys.add('children');
+        }
+        return keys;
+      },
+      get: (key) => {
+        if (key === 'ref') {
+          return composedRef;
+        }
+        if (key === 'children') {
+          return typeof renderProp === 'function' ? children : children?.();
+        }
+        return resolveElementProp(key);
+      },
+    });
 
     return untrack(() => {
       if (typeof renderProp === 'function') {
@@ -232,7 +251,6 @@ export function useRenderElement<
         );
       }
 
-      const tag = typeof renderProp === 'string' ? renderProp : element;
       if (typeof tag === 'string') {
         // `component` comes after the spread so `Dynamic` finds it without asking `renderProps`
         // for its keys inside its own memo, which would re-create the element on key changes.
@@ -305,8 +323,6 @@ function createStateAttributes<State extends Record<string, any>>(
     },
   };
 }
-
-const EMPTY_ATTRIBUTES: Record<string, string> = {};
 
 /**
  * An object entry of `params.props`. Besides `BaseUIEvent` handlers, its

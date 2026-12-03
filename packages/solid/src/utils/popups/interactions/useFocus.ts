@@ -1,9 +1,9 @@
 import { createEffect } from 'solid-js';
+import { getWindow, isElement, isHTMLElement } from '@floating-ui/utils/dom';
 import { addEventListener } from '../../../base-utils/addEventListener';
 import { platform } from '../../../base-utils/platform';
 import { mergeCleanups } from '../../../base-utils/mergeCleanups';
 import { ownerDocument } from '../../../base-utils/owner';
-import { getWindow, isElement, isHTMLElement } from '@floating-ui/utils/dom';
 import type { ElementProps, PopupInteractionStore } from '../types';
 import { createAttribute } from '../createAttribute';
 import { activeElement, contains, getTarget } from '../../../base-utils/shadowDom';

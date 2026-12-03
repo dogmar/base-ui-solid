@@ -1,5 +1,11 @@
-import { createSignal, flush } from 'solid-js';
 import { render, screen } from '@solidjs/testing-library';
+import { Checkbox } from '@base-ui/solid/checkbox';
+import { CheckboxGroup } from '@base-ui/solid/checkbox-group';
+import { RadioGroup } from '@base-ui/solid/radio-group';
+import { Slider } from '@base-ui/solid/slider';
+import { createRenderer, describeConformance } from '#test-utils';
+import { describe, it, expect } from 'vitest';
+import { createSignal, flush } from 'solid-js';
 import { Fieldset } from '../index';
 import { Field } from '../../field';
 
@@ -79,5 +85,48 @@ describe('<Fieldset.Root />', () => {
     flush();
     expect(screen.getByTestId('control')).not.toBeDisabled();
     expect(screen.getByTestId('root')).not.toHaveAttribute('data-disabled');
+  });
+
+  describeConformance(
+    (props) => <Fieldset.Root {...props} />,
+    () => ({
+      refInstanceof: window.HTMLFieldSetElement,
+      render,
+    }),
+  );
+
+  const { render: renderUpstream } = createRenderer();
+
+  it('passes disabled to rendered Base UI roots', async () => {
+    await renderUpstream(() => (
+      <div>
+        <Fieldset.Root
+          disabled
+          render={(props) => (
+            <RadioGroup {...(props as RadioGroup.Props)} data-testid="radio-group" />
+          )}
+        />
+        <Fieldset.Root
+          disabled
+          render={(props) => <CheckboxGroup {...(props as CheckboxGroup.Props)} />}
+        >
+          <Checkbox.Root name="apple" data-testid="checkbox" />
+        </Fieldset.Root>
+        <Fieldset.Root
+          disabled
+          render={(props) => <Slider.Root {...(props as Slider.Root.Props)} defaultValue={50} />}
+        >
+          <Slider.Control data-testid="slider-control">
+            <Slider.Track>
+              <Slider.Thumb />
+            </Slider.Track>
+          </Slider.Control>
+        </Fieldset.Root>
+      </div>
+    ));
+
+    expect(screen.getByTestId('radio-group')).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByTestId('checkbox')).toHaveAttribute('data-disabled');
+    expect(screen.getByTestId('slider-control')).toHaveAttribute('data-disabled');
   });
 });

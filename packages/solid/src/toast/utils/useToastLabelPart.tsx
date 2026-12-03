@@ -4,9 +4,8 @@ import {
   createRenderEffect,
   untrack,
   Show,
-  type Accessor,
-  type Setter,
 } from 'solid-js';
+import type { Accessor, Setter } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { useBaseUiId } from '../../internals/useBaseUiId';
 import { resolveRenderedId } from '../../internals/resolveRenderedId';
@@ -26,7 +25,7 @@ import { isRenderableNode } from './isRenderableNode';
 export function useToastLabelPart(
   componentProps: {
     id?: unknown;
-    children?: JSX.Element;
+    children?: JSX.Element | undefined;
     render?: unknown;
   },
   part: 'title' | 'description',

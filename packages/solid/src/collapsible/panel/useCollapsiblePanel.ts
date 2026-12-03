@@ -1,11 +1,5 @@
-import {
-  createEffect,
-  createRenderEffect,
-  createSignal,
-  onCleanup,
-  untrack,
-  type Accessor,
-} from 'solid-js';
+import { createEffect, createRenderEffect, createSignal, onCleanup, untrack } from 'solid-js';
+import type { Accessor } from 'solid-js';
 import { addEventListener } from '../../base-utils/addEventListener';
 import { AnimationFrame } from '../../base-utils/useAnimationFrame';
 import { Timeout } from '../../base-utils/useTimeout';
@@ -16,7 +10,8 @@ import { createChangeEventDetails } from '../../internals/createBaseUIEventDetai
 import { REASONS } from '../../internals/reasons';
 import { useOpenChangeComplete } from '../../internals/useOpenChangeComplete';
 import { useAnimationsFinished } from '../../internals/useAnimationsFinished';
-import { applyRef, createRef, type RefCallback, type RefInput } from '../../solid-utils/refs';
+import { applyRef, createRef } from '../../solid-utils/refs';
+import type { RefCallback, RefInput } from '../../solid-utils/refs';
 import * as CollapsiblePanelDataAttributes from './CollapsiblePanelDataAttributes';
 import type { CollapsibleRoot } from '../root/CollapsibleRoot';
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
@@ -140,7 +135,7 @@ export function useCollapsiblePanel(
     },
   );
 
-  onCleanup(() => {
+  void onCleanup(() => {
     restorePendingTemporaryStyle();
   });
 
@@ -161,7 +156,9 @@ export function useCollapsiblePanel(
         shouldPreventMountAnimationRef = false;
       }
 
-      if (!panel) {
+      // A Solid render callback can remove its element without invoking its ref again.
+      // Wait for the closing branch to mount before measuring or completing the transition.
+      if (!panel || (!open && !panel.isConnected)) {
         return undefined;
       }
 
@@ -276,6 +273,23 @@ export function useCollapsiblePanel(
       }
 
       return undefined;
+    },
+  );
+
+  // Establish the measured pixel height as the transition's starting value after
+  // the style binding commits. Otherwise the next frame can go directly from
+  // auto to zero, which the browser cannot interpolate.
+  createEffect(
+    () =>
+      !parameters.open &&
+      parameters.mounted &&
+      parameters.transitionStatus !== 'ending' &&
+      dimensions().height !== undefined &&
+      panelElement(),
+    (panel) => {
+      if (panel && animationTypeRef === 'css-transition') {
+        void panel.offsetHeight;
+      }
     },
   );
 

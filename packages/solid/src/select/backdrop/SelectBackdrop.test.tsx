@@ -1,3 +1,4 @@
+import { describeConformance } from '#test-utils';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { flush } from 'solid-js';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
@@ -64,4 +65,14 @@ describe('<Select.Backdrop />', () => {
     expect(backdrop).not.toHaveAttribute('hidden');
     expect(backdrop).toHaveAttribute('data-open', '');
   });
+
+  describeConformance(
+    (props) => <Select.Backdrop {...props} />,
+    () => ({
+      refInstanceof: window.HTMLDivElement,
+      render(node) {
+        return render(() => <Select.Root open>{node()}</Select.Root>);
+      },
+    }),
+  );
 });

@@ -1,11 +1,32 @@
-import { expect, expect as expectVitest, vi } from 'vitest';
-import { Show, createSignal, flush } from 'solid-js';
+import {
+  renderWithProps,
+  isBlink,
+  isWebKit,
+  createRenderer,
+  isJSDOM,
+  act,
+  describeConformance,
+} from '#test-utils';
+
+import { expect, expect as expectVitest, vi, describe, beforeAll, afterAll, it } from 'vitest';
+
+import { Show, createSignal, createEffect, flush } from 'solid-js';
+
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
+
 import userEvent from '@testing-library/user-event';
-import { DirectionProvider, type TextDirection } from '../../direction-provider';
+import { createHydrationContainer } from '../../../test/hydration/createContainer';
+import { platform } from '../../base-utils/platform';
+
+import { DirectionProvider } from '../../direction-provider';
+import type { TextDirection } from '../../direction-provider';
+
 import { Field } from '../../field';
+
 import { Form } from '../../form';
+
 import { REASONS } from '../../internals/reasons';
+
 import {
   ARROW_RIGHT,
   ARROW_LEFT,
@@ -14,16 +35,14 @@ import {
   HOME,
   END,
 } from '../../internals/composite/composite';
-import type { Orientation } from '../../internals/types';
-import { Slider } from '../index';
-import type { SliderRoot } from './SliderRoot';
-import { createTouches, getHorizontalSliderRect } from '../utils/test-utils';
 
-// The React suite also covers pointer dragging, touch interactions, and
-// thumb-position layout in Chromium-only tests (`it.skipIf(isJSDOM)`); jsdom
-// cannot measure layout, so those suites are intentionally not ported. The
-// server-side rendering and pre-hydration suites do not apply to the Solid
-// port at all.
+import type { Orientation } from '../../internals/types';
+
+import { Slider } from '../index';
+
+import type { SliderRoot } from './SliderRoot';
+
+import { createTouches, getHorizontalSliderRect } from '../utils/test-utils';
 
 const USD_NUMBER_FORMAT: Intl.NumberFormatOptions = {
   style: 'currency',
@@ -67,7 +86,8 @@ function TestRangeSlider(props: SliderRoot.Props) {
   );
 }
 
-describe('<Slider.Root />', () => {
+describe('<Slider.Root /> Solid integration', () => {
+  const { render: renderUpstream } = createRenderer();
   const pointerCaptureMethods = [
     'setPointerCapture',
     'hasPointerCapture',
@@ -115,7 +135,7 @@ describe('<Slider.Root />', () => {
   });
 
   describe('ARIA attributes', () => {
-    it('it has the correct aria attributes', async () => {
+    it('has the correct aria attributes', async () => {
       render(() => (
         <Slider.Root defaultValue={30} aria-labelledby="labelId" data-testid="root">
           <Slider.Value />
@@ -269,6 +289,77 @@ describe('<Slider.Root />', () => {
       expect(handleValueChange).not.toHaveBeenCalled();
       expect(input).toHaveAttribute('aria-valuenow', '20');
     });
+
+    it.skipIf(isJSDOM || isWebKit)('does not drag a disabled thumb with touch events', async () => {
+      const handleValueChange = vi.fn();
+      await renderUpstream(() => (
+        <Slider.Root defaultValue={[20, 80]} onValueChange={handleValueChange}>
+          <Slider.Control data-testid="control">
+            <Slider.Track>
+              <Slider.Indicator />
+              <Slider.Thumb index={0} data-testid="thumb-0" />
+              <Slider.Thumb index={1} disabled data-testid="thumb-1" />
+            </Slider.Track>
+          </Slider.Control>
+        </Slider.Root>
+      ));
+
+      const control = screen.getByTestId('control');
+      vi.spyOn(control, 'getBoundingClientRect').mockImplementation(getHorizontalSliderRect);
+
+      const [enabledInput, disabledInput] = screen.getAllByRole('slider');
+      expect(disabledInput).toBeDisabled();
+
+      fireEvent.touchStart(
+        screen.getByTestId('thumb-1'),
+        createTouches([{ identifier: 1, clientX: 80, clientY: 0 }]),
+      );
+      fireEvent.touchMove(
+        document.body,
+        createTouches([{ identifier: 1, clientX: 40, clientY: 0 }]),
+      );
+      fireEvent.touchEnd(
+        document.body,
+        createTouches([{ identifier: 1, clientX: 40, clientY: 0 }]),
+      );
+
+      expect(handleValueChange).not.toHaveBeenCalled();
+      expect(enabledInput).toHaveAttribute('aria-valuenow', '20');
+      expect(disabledInput).toHaveAttribute('aria-valuenow', '80');
+    });
+
+    it.skipIf(isJSDOM)('does not select a disabled thumb when pressing the track', async () => {
+      await renderUpstream(() => (
+        <Slider.Root
+          defaultValue={[20, 80]}
+          thumbCollisionBehavior="none"
+          style={{ width: '1000px' }}
+        >
+          <Slider.Control data-testid="control">
+            <Slider.Track>
+              <Slider.Indicator />
+              <Slider.Thumb index={0} data-testid="thumb-0" />
+              <Slider.Thumb index={1} disabled data-testid="thumb-1" />
+            </Slider.Track>
+          </Slider.Control>
+        </Slider.Root>
+      ));
+
+      const control = screen.getByTestId('control');
+      vi.spyOn(control, 'getBoundingClientRect').mockImplementation(() =>
+        getHorizontalSliderRect(1000),
+      );
+
+      const [, disabledInput] = screen.getAllByRole('slider');
+      expect(disabledInput).toBeDisabled();
+
+      // Press the track closest to the disabled thumb (rendered around 800px).
+      fireEvent.pointerDown(control, { buttons: 1, clientX: 950 });
+      fireEvent.pointerUp(control, { buttons: 1, clientX: 950 });
+
+      // The enabled thumb is selected instead, so the disabled thumb stays put.
+      expect(disabledInput).toHaveAttribute('aria-valuenow', '80');
+    });
   });
 
   describe('prop: orientation', () => {
@@ -413,7 +504,7 @@ describe('<Slider.Root />', () => {
         'commits a $pointerType track tap',
         async ({ pointerType }) => {
           const handleValueCommitted = vi.fn();
-          const [value, setValue] = createSignal(0);
+          const [value, setValue] = createSignal(0, { ownedWrite: true });
 
           render(() => (
             <Slider.Root
@@ -736,6 +827,247 @@ describe('<Slider.Root />', () => {
       expect(slider1).toHaveAttribute('aria-valuenow', '50');
       expect(slider2).toHaveAttribute('aria-valuenow', '50');
     });
+
+    it.skipIf(isJSDOM || !isBlink)('commits a real touch track tap', async () => {
+      const { cdp } = await import('vitest/browser');
+      const reactGlobals = globalThis as typeof globalThis & {
+        IS_REACT_ACT_ENVIRONMENT?: boolean;
+      };
+      const handleValueCommitted = vi.fn();
+
+      await renderUpstream(() => (
+        <Slider.Root defaultValue={0} onValueCommitted={handleValueCommitted}>
+          <Slider.Control data-testid="control" style={{ width: '200px', height: '20px' }}>
+            <Slider.Thumb style={{ width: '10px', height: '10px' }} />
+          </Slider.Control>
+        </Slider.Root>
+      ));
+
+      const rect = screen.getByTestId('control').getBoundingClientRect();
+      // The tester renders inside a scaled iframe, and CDP takes top-level page coordinates.
+      const frameRect = window.frameElement?.getBoundingClientRect() ?? new DOMRect();
+      const scale = frameRect.width / window.innerWidth || 1;
+      const touchPoints = [
+        {
+          x: frameRect.left + (rect.left + rect.width / 2) * scale,
+          y: frameRect.top + (rect.top + rect.height / 2) * scale,
+        },
+      ];
+
+      reactGlobals.IS_REACT_ACT_ENVIRONMENT = false;
+      try {
+        const session = cdp();
+        await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints });
+        await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+
+        await waitFor(() => {
+          expect(handleValueCommitted.mock.calls.length).toBe(1);
+        });
+        expect(handleValueCommitted.mock.calls[0][0]).toBe(50);
+      } finally {
+        reactGlobals.IS_REACT_ACT_ENVIRONMENT = true;
+      }
+    });
+
+    it.each(['mouse', 'pen', 'touch'])(
+      'handles a touch press normally after a cancelled %s gesture',
+      async (pointerType) => {
+        const handleValueChange = vi.fn();
+        const handleValueCommitted = vi.fn();
+        let preventPointerDown = false;
+
+        await renderUpstream(() => (
+          <Slider.Root
+            defaultValue={0}
+            onValueChange={handleValueChange}
+            onValueCommitted={handleValueCommitted}
+          >
+            <Slider.Control
+              data-testid="control"
+              onPointerDown={(event) => {
+                if (preventPointerDown) {
+                  event.preventDefault();
+                }
+              }}
+            >
+              <Slider.Thumb />
+            </Slider.Control>
+          </Slider.Root>
+        ));
+
+        const sliderControl = screen.getByTestId('control');
+        vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(
+          getHorizontalSliderRect,
+        );
+
+        fireEvent.pointerDown(sliderControl, {
+          pointerType,
+          pointerId: 1,
+          buttons: 1,
+          clientX: 50,
+        });
+        if (pointerType === 'touch') {
+          fireEvent.touchStart(
+            sliderControl,
+            createTouches([{ identifier: 1, clientX: 50, clientY: 0 }]),
+          );
+        }
+        expect(handleValueChange.mock.calls.at(-1)?.[0]).toBe(50);
+        fireEvent.pointerCancel(sliderControl, { pointerType, pointerId: 1 });
+        if (pointerType === 'touch') {
+          fireEvent.touchCancel(document.body);
+        }
+
+        handleValueCommitted.mockClear();
+
+        // Harness only: a prevented pointerdown still resets the flag but leaves the press to the
+        // touch handler. Whether touch should respect the prevented pointerdown isn't pinned here.
+        preventPointerDown = true;
+        fireEvent.pointerDown(sliderControl, {
+          pointerType: 'touch',
+          pointerId: 2,
+          buttons: 1,
+          clientX: 30,
+        });
+        const touches = createTouches([{ identifier: 2, clientX: 30, clientY: 0 }]);
+        fireEvent.touchStart(sliderControl, touches);
+        expect(handleValueChange.mock.calls.at(-1)?.[0]).toBe(30);
+
+        fireEvent.pointerUp(sliderControl, { pointerType: 'touch', pointerId: 2, clientX: 30 });
+        fireEvent.touchEnd(document.body, touches);
+        expect(handleValueCommitted.mock.calls.length).toBe(1);
+        expect(handleValueCommitted.mock.calls[0][0]).toBe(30);
+      },
+    );
+
+    it.each(['touch', 'pen'])(
+      'does not change the value on a %s tap on the thumb',
+      async (pointerType) => {
+        const handleValueChange = vi.fn();
+
+        await renderUpstream(() => (
+          <Slider.Root defaultValue={100} step={3} onValueChange={handleValueChange}>
+            <Slider.Control data-testid="control">
+              <Slider.Thumb data-testid="thumb" />
+            </Slider.Control>
+          </Slider.Root>
+        ));
+
+        const sliderControl = screen.getByTestId('control');
+        const thumb = screen.getByTestId('thumb');
+
+        vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(
+          getHorizontalSliderRect,
+        );
+        vi.spyOn(thumb, 'getBoundingClientRect').mockImplementation(
+          () => new DOMRect(95, 0, 10, 10),
+        );
+
+        const touches = createTouches([{ identifier: 1, clientX: 100, clientY: 0 }]);
+
+        fireEvent.pointerDown(thumb, {
+          pointerType,
+          pointerId: 1,
+          buttons: 1,
+          clientX: 100,
+        });
+        fireEvent.touchStart(thumb, touches);
+        fireEvent.pointerUp(thumb, { pointerType, pointerId: 1, clientX: 100 });
+        fireEvent.touchEnd(document.body, touches);
+
+        expect(handleValueChange.mock.calls.length).toBe(0);
+      },
+    );
+
+    it.skipIf(isJSDOM)('array value', async () => {
+      const handleValueCommitted = vi.fn((newValue: number[], eventDetails) => ({
+        newValue,
+        reason: eventDetails.reason,
+      }));
+
+      await renderUpstream(() => (
+        <Slider.Root onValueCommitted={handleValueCommitted} defaultValue={[10, 20]}>
+          <Slider.Control data-testid="control">
+            <Slider.Thumb index={0} />
+            <Slider.Thumb index={1} />
+          </Slider.Control>
+        </Slider.Root>
+      ));
+
+      const sliderControl = screen.getByTestId('control');
+
+      vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(getHorizontalSliderRect);
+
+      const [thumb1, thumb2] = screen.getAllByRole('slider');
+
+      fireEvent.pointerDown(thumb2, {
+        buttons: 1,
+        clientX: 20,
+      });
+
+      fireEvent.pointerMove(thumb2, {
+        buttons: 1,
+        clientX: 30,
+      });
+
+      expect(handleValueCommitted.mock.calls.length).toBe(0);
+
+      fireEvent.pointerUp(thumb2, {
+        buttons: 1,
+        clientX: 30,
+      });
+
+      expect(handleValueCommitted.mock.calls.length).toBe(1);
+      expect(handleValueCommitted.mock.results.at(-1)?.value.reason).toBe(REASONS.drag);
+
+      await act(async () => {
+        thumb1.focus();
+      });
+
+      fireEvent.change(thumb1, { target: { value: 23 } });
+      expect(handleValueCommitted.mock.calls.length).toBe(2);
+      expect(handleValueCommitted.mock.results.at(-1)?.value.reason).toBe(REASONS.inputChange);
+    });
+
+    it.skipIf(isJSDOM)('does not commit when thumb press leaves the value unchanged', async () => {
+      const handleValueChange = vi.fn();
+      const handleValueCommitted = vi.fn();
+
+      await renderUpstream(() => (
+        <Slider.Root
+          defaultValue={50}
+          onValueChange={handleValueChange}
+          onValueCommitted={handleValueCommitted}
+        >
+          <Slider.Control data-testid="control">
+            <Slider.Thumb data-testid="thumb" />
+          </Slider.Control>
+        </Slider.Root>
+      ));
+
+      const control = screen.getByTestId('control');
+      const thumb = screen.getByTestId('thumb');
+
+      vi.spyOn(control, 'getBoundingClientRect').mockImplementation(getHorizontalSliderRect);
+      vi.spyOn(thumb, 'getBoundingClientRect').mockImplementation(() => ({
+        width: 0,
+        height: 0,
+        bottom: 0,
+        left: 50,
+        right: 50,
+        top: 0,
+        x: 50,
+        y: 0,
+        toJSON() {},
+      }));
+
+      fireEvent.pointerDown(thumb, { buttons: 1, clientX: 50 });
+      fireEvent.pointerUp(document.body, { buttons: 1, clientX: 50 });
+
+      expect(handleValueChange).not.toHaveBeenCalled();
+      expect(handleValueCommitted).not.toHaveBeenCalled();
+      expect(screen.getByRole('slider')).toHaveAttribute('aria-valuenow', '50');
+    });
   });
 
   describe('events', () => {
@@ -995,619 +1327,643 @@ describe('<Slider.Root />', () => {
   });
 
   describe('keyboard interactions', () => {
-    (
-      [
-        ['ltr', 'horizontal', [ARROW_LEFT, ARROW_DOWN], [ARROW_RIGHT, ARROW_UP]],
-        ['ltr', 'vertical', [ARROW_LEFT, ARROW_DOWN], [ARROW_RIGHT, ARROW_UP]],
-        ['rtl', 'horizontal', [ARROW_RIGHT, ARROW_DOWN], [ARROW_LEFT, ARROW_UP]],
-        ['rtl', 'vertical', [ARROW_RIGHT, ARROW_DOWN], [ARROW_LEFT, ARROW_UP]],
-      ] as Array<[TextDirection, Orientation, string[], string[]]>
-    ).forEach(([direction, orientation, decrementKeys, incrementKeys]) => {
-      describe(String(direction), () => {
-        describe(`orientation: ${orientation}`, () => {
-          decrementKeys.forEach((key) => {
-            it(`key: ${key} decrements the value`, async () => {
-              const handleValueChange = vi.fn();
-              render(() => (
-                <div dir={direction}>
-                  <DirectionProvider direction={direction}>
-                    <Slider.Root
-                      orientation={orientation}
-                      defaultValue={20}
-                      onValueChange={handleValueChange}
-                    >
-                      <Slider.Control>
-                        <Slider.Track>
-                          <Slider.Indicator />
-                          <Slider.Thumb data-testid="thumb" />
-                        </Slider.Track>
-                      </Slider.Control>
-                    </Slider.Root>
-                  </DirectionProvider>
-                </div>
-              ));
-              await settle();
+    const keyboardCases: Array<{
+      direction: TextDirection;
+      orientation: Orientation;
+      decrementKeys: string[];
+      incrementKeys: string[];
+    }> = [
+      {
+        direction: 'ltr',
+        orientation: 'horizontal',
+        decrementKeys: [ARROW_LEFT, ARROW_DOWN],
+        incrementKeys: [ARROW_RIGHT, ARROW_UP],
+      },
+      {
+        direction: 'ltr',
+        orientation: 'vertical',
+        decrementKeys: [ARROW_LEFT, ARROW_DOWN],
+        incrementKeys: [ARROW_RIGHT, ARROW_UP],
+      },
+      {
+        direction: 'rtl',
+        orientation: 'horizontal',
+        decrementKeys: [ARROW_RIGHT, ARROW_DOWN],
+        incrementKeys: [ARROW_LEFT, ARROW_UP],
+      },
+      {
+        direction: 'rtl',
+        orientation: 'vertical',
+        decrementKeys: [ARROW_RIGHT, ARROW_DOWN],
+        incrementKeys: [ARROW_LEFT, ARROW_UP],
+      },
+    ];
 
-              const input = screen.getByRole('slider');
+    describe.each(keyboardCases)(
+      '$direction, orientation: $orientation',
+      ({ direction, orientation, decrementKeys, incrementKeys }) => {
+        describe.each(decrementKeys.map((key) => ({ key })))('key: $key', ({ key }) => {
+          it('decrements the value', async () => {
+            const handleValueChange = vi.fn();
+            render(() => (
+              <div dir={direction}>
+                <DirectionProvider direction={direction}>
+                  <Slider.Root
+                    orientation={orientation}
+                    defaultValue={20}
+                    onValueChange={handleValueChange}
+                  >
+                    <Slider.Control>
+                      <Slider.Track>
+                        <Slider.Indicator />
+                        <Slider.Thumb data-testid="thumb" />
+                      </Slider.Track>
+                    </Slider.Control>
+                  </Slider.Root>
+                </DirectionProvider>
+              </div>
+            ));
+            await settle();
 
-              await userEvent.keyboard('[Tab]');
-              expect(input).toHaveFocus();
+            const input = screen.getByRole('slider');
 
-              await userEvent.keyboard(`[${key}]`);
-              expect(handleValueChange.mock.calls.length).toBe(1);
-              expect(handleValueChange.mock.calls[0][0]).toEqual(19);
-              expect(input).toHaveAttribute('aria-valuenow', '19');
-            });
+            await userEvent.keyboard('[Tab]');
+            expect(input).toHaveFocus();
 
-            it(`key: ${key} decrements the value by largeStep when Shift is pressed`, async () => {
-              const handleValueChange = vi.fn();
-              render(() => (
-                <div dir={direction}>
-                  <DirectionProvider direction={direction}>
-                    <Slider.Root
-                      orientation={orientation}
-                      defaultValue={20}
-                      largeStep={10}
-                      onValueChange={handleValueChange}
-                    >
-                      <Slider.Control>
-                        <Slider.Track>
-                          <Slider.Indicator />
-                          <Slider.Thumb data-testid="thumb" />
-                        </Slider.Track>
-                      </Slider.Control>
-                    </Slider.Root>
-                  </DirectionProvider>
-                </div>
-              ));
-              await settle();
-
-              const input = screen.getByRole('slider');
-
-              await userEvent.keyboard('[Tab]');
-              expect(input).toHaveFocus();
-
-              await userEvent.keyboard(`{Shift>}{${key}}`);
-              expect(handleValueChange.mock.calls.length).toBe(1);
-              expect(handleValueChange.mock.calls[0][0]).toEqual(10);
-              expect(input).toHaveAttribute('aria-valuenow', '10');
-            });
-
-            it(`key: ${key} stops at min when decrementing while Shift is pressed`, async () => {
-              const handleValueChange = vi.fn();
-              render(() => (
-                <div dir={direction}>
-                  <DirectionProvider direction={direction}>
-                    <Slider.Root
-                      orientation={orientation}
-                      defaultValue={20}
-                      largeStep={10}
-                      min={15}
-                      onValueChange={handleValueChange}
-                    >
-                      <Slider.Control>
-                        <Slider.Track>
-                          <Slider.Indicator />
-                          <Slider.Thumb data-testid="thumb" />
-                        </Slider.Track>
-                      </Slider.Control>
-                    </Slider.Root>
-                  </DirectionProvider>
-                </div>
-              ));
-              await settle();
-
-              const input = screen.getByRole('slider');
-
-              await userEvent.keyboard('[Tab]');
-              expect(input).toHaveFocus();
-
-              await userEvent.keyboard(`{Shift>}{${key}}`);
-              expect(handleValueChange.mock.calls.length).toBe(1);
-              expect(handleValueChange.mock.calls[0][0]).toEqual(15);
-              expect(input).toHaveAttribute('aria-valuenow', '15');
-            });
+            await userEvent.keyboard(`[${key}]`);
+            expect(handleValueChange.mock.calls.length).toBe(1);
+            expect(handleValueChange.mock.calls[0][0]).toEqual(19);
+            expect(input).toHaveAttribute('aria-valuenow', '19');
           });
 
-          incrementKeys.forEach((key) => {
-            it(`key: ${key} increments the value`, async () => {
-              const handleValueChange = vi.fn();
-              render(() => (
-                <div dir={direction}>
-                  <DirectionProvider direction={direction}>
-                    <Slider.Root
-                      orientation={orientation}
-                      defaultValue={20}
-                      onValueChange={handleValueChange}
-                    >
-                      <Slider.Control>
-                        <Slider.Track>
-                          <Slider.Indicator />
-                          <Slider.Thumb data-testid="thumb" />
-                        </Slider.Track>
-                      </Slider.Control>
-                    </Slider.Root>
-                  </DirectionProvider>
-                </div>
-              ));
-              await settle();
+          it('decrements the value by largeStep when Shift is pressed', async () => {
+            const handleValueChange = vi.fn();
+            render(() => (
+              <div dir={direction}>
+                <DirectionProvider direction={direction}>
+                  <Slider.Root
+                    orientation={orientation}
+                    defaultValue={20}
+                    largeStep={10}
+                    onValueChange={handleValueChange}
+                  >
+                    <Slider.Control>
+                      <Slider.Track>
+                        <Slider.Indicator />
+                        <Slider.Thumb data-testid="thumb" />
+                      </Slider.Track>
+                    </Slider.Control>
+                  </Slider.Root>
+                </DirectionProvider>
+              </div>
+            ));
+            await settle();
 
-              const input = screen.getByRole('slider');
+            const input = screen.getByRole('slider');
 
-              await userEvent.keyboard('[Tab]');
-              expect(input).toHaveFocus();
+            await userEvent.keyboard('[Tab]');
+            expect(input).toHaveFocus();
 
-              await userEvent.keyboard(`[${key}]`);
-              expect(handleValueChange.mock.calls.length).toBe(1);
-              expect(handleValueChange.mock.calls[0][0]).toEqual(21);
-              expect(input).toHaveAttribute('aria-valuenow', '21');
-            });
-
-            it(`key: ${key} rounds fractional values to the configured step`, async () => {
-              const handleValueChange = vi.fn();
-              render(() => (
-                <div dir={direction}>
-                  <DirectionProvider direction={direction}>
-                    <Slider.Root
-                      orientation={orientation}
-                      defaultValue={0.2}
-                      min={0}
-                      max={1}
-                      step={0.1}
-                      onValueChange={handleValueChange}
-                    >
-                      <Slider.Control>
-                        <Slider.Track>
-                          <Slider.Indicator />
-                          <Slider.Thumb data-testid="thumb" />
-                        </Slider.Track>
-                      </Slider.Control>
-                    </Slider.Root>
-                  </DirectionProvider>
-                </div>
-              ));
-              await settle();
-
-              const input = screen.getByRole('slider');
-
-              await userEvent.keyboard('[Tab]');
-              expect(input).toHaveFocus();
-
-              await userEvent.keyboard(`[${key}]`);
-              expect(handleValueChange.mock.calls.length).toBe(1);
-              expect(handleValueChange.mock.calls[0][0]).toEqual(0.3);
-              expect(input).toHaveAttribute('aria-valuenow', '0.3');
-            });
-
-            it(`key: ${key} increments the value by largeStep when Shift is pressed`, async () => {
-              const handleValueChange = vi.fn();
-              render(() => (
-                <div dir={direction}>
-                  <DirectionProvider direction={direction}>
-                    <Slider.Root
-                      orientation={orientation}
-                      defaultValue={20}
-                      largeStep={10}
-                      onValueChange={handleValueChange}
-                    >
-                      <Slider.Control>
-                        <Slider.Track>
-                          <Slider.Indicator />
-                          <Slider.Thumb data-testid="thumb" />
-                        </Slider.Track>
-                      </Slider.Control>
-                    </Slider.Root>
-                  </DirectionProvider>
-                </div>
-              ));
-              await settle();
-
-              const input = screen.getByRole('slider');
-
-              await userEvent.keyboard('[Tab]');
-              expect(input).toHaveFocus();
-
-              await userEvent.keyboard(`{Shift>}{${key}}`);
-              expect(handleValueChange.mock.calls.length).toBe(1);
-              expect(handleValueChange.mock.calls[0][0]).toEqual(30);
-              expect(input).toHaveAttribute('aria-valuenow', '30');
-            });
-
-            it(`key: ${key} stops at max when incrementing while Shift is pressed`, async () => {
-              const handleValueChange = vi.fn();
-              render(() => (
-                <div dir={direction}>
-                  <DirectionProvider direction={direction}>
-                    <Slider.Root
-                      orientation={orientation}
-                      defaultValue={20}
-                      largeStep={10}
-                      max={21}
-                      onValueChange={handleValueChange}
-                    >
-                      <Slider.Control>
-                        <Slider.Track>
-                          <Slider.Indicator />
-                          <Slider.Thumb data-testid="thumb" />
-                        </Slider.Track>
-                      </Slider.Control>
-                    </Slider.Root>
-                  </DirectionProvider>
-                </div>
-              ));
-              await settle();
-
-              const input = screen.getByRole('slider');
-
-              await userEvent.keyboard('[Tab]');
-              expect(input).toHaveFocus();
-
-              await userEvent.keyboard(`{Shift>}{${key}}`);
-              expect(handleValueChange.mock.calls.length).toBe(1);
-              expect(handleValueChange.mock.calls[0][0]).toEqual(21);
-              expect(input).toHaveAttribute('aria-valuenow', '21');
-            });
+            await userEvent.keyboard(`{Shift>}{${key}}`);
+            expect(handleValueChange.mock.calls.length).toBe(1);
+            expect(handleValueChange.mock.calls[0][0]).toEqual(10);
+            expect(input).toHaveAttribute('aria-valuenow', '10');
           });
 
-          describe('key: End', () => {
-            it('sets value to max in a single value slider', async () => {
-              const handleValueChange = vi.fn();
-              render(() => (
-                <div dir={direction}>
-                  <DirectionProvider direction={direction}>
-                    <Slider.Root
-                      orientation={orientation}
-                      defaultValue={20}
-                      max={77}
-                      onValueChange={handleValueChange}
-                    >
-                      <Slider.Control>
-                        <Slider.Track>
-                          <Slider.Indicator />
-                          <Slider.Thumb data-testid="thumb" />
-                        </Slider.Track>
-                      </Slider.Control>
-                    </Slider.Root>
-                  </DirectionProvider>
-                </div>
-              ));
-              await settle();
+          it('stops at min when decrementing while Shift is pressed', async () => {
+            const handleValueChange = vi.fn();
+            render(() => (
+              <div dir={direction}>
+                <DirectionProvider direction={direction}>
+                  <Slider.Root
+                    orientation={orientation}
+                    defaultValue={20}
+                    largeStep={10}
+                    min={15}
+                    onValueChange={handleValueChange}
+                  >
+                    <Slider.Control>
+                      <Slider.Track>
+                        <Slider.Indicator />
+                        <Slider.Thumb data-testid="thumb" />
+                      </Slider.Track>
+                    </Slider.Control>
+                  </Slider.Root>
+                </DirectionProvider>
+              </div>
+            ));
+            await settle();
 
-              const input = screen.getByRole('slider');
+            const input = screen.getByRole('slider');
 
-              await userEvent.keyboard('[Tab]');
-              expect(input).toHaveFocus();
+            await userEvent.keyboard('[Tab]');
+            expect(input).toHaveFocus();
 
-              await userEvent.keyboard(`[${END}]`);
-              expect(handleValueChange.mock.calls.length).toBe(1);
-              expect(handleValueChange.mock.calls[0][0]).toEqual(77);
-              expect(input).toHaveAttribute('aria-valuenow', '77');
-            });
-
-            it('sets value to the maximum possible value in a range slider', async () => {
-              const handleValueChange = vi.fn();
-              render(() => (
-                <div dir={direction}>
-                  <DirectionProvider direction={direction}>
-                    <Slider.Root defaultValue={[20, 50]} max={77} onValueChange={handleValueChange}>
-                      <Slider.Control>
-                        <Slider.Track>
-                          <Slider.Indicator />
-                          <Slider.Thumb index={0} />
-                          <Slider.Thumb index={1} />
-                        </Slider.Track>
-                      </Slider.Control>
-                    </Slider.Root>
-                  </DirectionProvider>
-                </div>
-              ));
-              await settle();
-
-              const [input1, input2] = screen.getAllByRole('slider');
-
-              await userEvent.keyboard('[Tab]');
-              expect(input1).toHaveFocus();
-
-              await userEvent.keyboard(`[${END}]`);
-              expect(handleValueChange.mock.calls.length).toBe(1);
-              expect(handleValueChange.mock.calls[0][0]).toEqual([50, 50]);
-              await userEvent.keyboard(`[${END}]`);
-              expect(handleValueChange.mock.calls.length).toBe(1);
-
-              await userEvent.keyboard('[Tab]');
-              expect(input2).toHaveFocus();
-
-              await userEvent.keyboard(`[${END}]`);
-              expect(handleValueChange.mock.calls.length).toBe(2);
-              expect(handleValueChange.mock.calls[1][0]).toEqual([50, 77]);
-            });
-          });
-
-          describe('key: Home', () => {
-            it('sets value to min in a single value slider', async () => {
-              const handleValueChange = vi.fn();
-              render(() => (
-                <div dir={direction}>
-                  <DirectionProvider direction={direction}>
-                    <Slider.Root
-                      orientation={orientation}
-                      defaultValue={20}
-                      min={17}
-                      onValueChange={handleValueChange}
-                    >
-                      <Slider.Control>
-                        <Slider.Track>
-                          <Slider.Indicator />
-                          <Slider.Thumb data-testid="thumb" />
-                        </Slider.Track>
-                      </Slider.Control>
-                    </Slider.Root>
-                  </DirectionProvider>
-                </div>
-              ));
-              await settle();
-
-              const input = screen.getByRole('slider');
-
-              await userEvent.keyboard('[Tab]');
-              expect(input).toHaveFocus();
-
-              await userEvent.keyboard(`[${HOME}]`);
-              expect(handleValueChange.mock.calls.length).toBe(1);
-              expect(handleValueChange.mock.calls[0][0]).toEqual(17);
-              expect(input).toHaveAttribute('aria-valuenow', '17');
-            });
-
-            it('sets value to the minimum possible value in a range slider', async () => {
-              const handleValueChange = vi.fn();
-              render(() => (
-                <div dir={direction}>
-                  <DirectionProvider direction={direction}>
-                    <Slider.Root defaultValue={[20, 50]} min={7} onValueChange={handleValueChange}>
-                      <Slider.Control>
-                        <Slider.Track>
-                          <Slider.Indicator />
-                          <Slider.Thumb index={0} />
-                          <Slider.Thumb index={1} />
-                        </Slider.Track>
-                      </Slider.Control>
-                    </Slider.Root>
-                  </DirectionProvider>
-                </div>
-              ));
-              await settle();
-
-              const [input1, input2] = screen.getAllByRole('slider');
-
-              await userEvent.keyboard('[Tab]');
-              await userEvent.keyboard('[Tab]');
-              expect(input2).toHaveFocus();
-
-              await userEvent.keyboard(`[${HOME}]`);
-              expect(handleValueChange.mock.calls.length).toBe(1);
-              expect(handleValueChange.mock.calls[0][0]).toEqual([20, 20]);
-              await userEvent.keyboard(`[${HOME}]`);
-              expect(handleValueChange.mock.calls.length).toBe(1);
-
-              await userEvent.keyboard('{Shift>}{Tab}');
-              expect(input1).toHaveFocus();
-
-              await userEvent.keyboard(`[${HOME}]`);
-              expect(handleValueChange.mock.calls.length).toBe(2);
-              expect(handleValueChange.mock.calls[1][0]).toEqual([7, 20]);
-            });
-          });
-
-          describe('key: PageUp', () => {
-            it('increments the value by largeStep', async () => {
-              const handleValueChange = vi.fn();
-              render(() => (
-                <div dir={direction}>
-                  <DirectionProvider direction={direction}>
-                    <Slider.Root
-                      orientation={orientation}
-                      defaultValue={20}
-                      largeStep={5}
-                      onValueChange={handleValueChange}
-                    >
-                      <Slider.Control>
-                        <Slider.Track>
-                          <Slider.Indicator />
-                          <Slider.Thumb data-testid="thumb" />
-                        </Slider.Track>
-                      </Slider.Control>
-                    </Slider.Root>
-                  </DirectionProvider>
-                </div>
-              ));
-              await settle();
-
-              const input = screen.getByRole('slider');
-
-              await userEvent.keyboard('[Tab]');
-              expect(input).toHaveFocus();
-
-              await userEvent.keyboard('[PageUp]');
-              expect(handleValueChange.mock.calls.length).toBe(1);
-              expect(handleValueChange.mock.calls[0][0]).toEqual(25);
-              expect(input).toHaveAttribute('aria-valuenow', '25');
-            });
-
-            it('preserves largeStep increments when step uses a different grid', async () => {
-              const handleValueChange = vi.fn();
-              render(() => (
-                <div dir={direction}>
-                  <DirectionProvider direction={direction}>
-                    <Slider.Root
-                      orientation={orientation}
-                      defaultValue={20}
-                      step={2}
-                      largeStep={5}
-                      onValueChange={handleValueChange}
-                    >
-                      <Slider.Control>
-                        <Slider.Track>
-                          <Slider.Indicator />
-                          <Slider.Thumb data-testid="thumb" />
-                        </Slider.Track>
-                      </Slider.Control>
-                    </Slider.Root>
-                  </DirectionProvider>
-                </div>
-              ));
-              await settle();
-
-              const input = screen.getByRole('slider');
-
-              await userEvent.keyboard('[Tab]');
-              expect(input).toHaveFocus();
-
-              await userEvent.keyboard('[PageUp]');
-              expect(handleValueChange.mock.calls.length).toBe(1);
-              expect(handleValueChange.mock.calls[0][0]).toEqual(25);
-              expect(input).toHaveAttribute('aria-valuenow', '25');
-            });
-
-            it('does not exceed max', async () => {
-              const handleValueChange = vi.fn();
-              render(() => (
-                <div dir={direction}>
-                  <DirectionProvider direction={direction}>
-                    <Slider.Root
-                      orientation={orientation}
-                      defaultValue={20}
-                      largeStep={5}
-                      max={21}
-                      onValueChange={handleValueChange}
-                    >
-                      <Slider.Control>
-                        <Slider.Track>
-                          <Slider.Indicator />
-                          <Slider.Thumb data-testid="thumb" />
-                        </Slider.Track>
-                      </Slider.Control>
-                    </Slider.Root>
-                  </DirectionProvider>
-                </div>
-              ));
-              await settle();
-
-              const input = screen.getByRole('slider');
-
-              await userEvent.keyboard('[Tab]');
-              expect(input).toHaveFocus();
-
-              await userEvent.keyboard('[PageUp]');
-              expect(handleValueChange.mock.calls.length).toBe(1);
-              expect(handleValueChange.mock.calls[0][0]).toEqual(21);
-              expect(input).toHaveAttribute('aria-valuenow', '21');
-            });
-          });
-
-          describe('key: PageDown', () => {
-            it('decrements the value by largeStep', async () => {
-              const handleValueChange = vi.fn();
-              render(() => (
-                <div dir={direction}>
-                  <DirectionProvider direction={direction}>
-                    <Slider.Root
-                      orientation={orientation}
-                      defaultValue={20}
-                      largeStep={5}
-                      onValueChange={handleValueChange}
-                    >
-                      <Slider.Control>
-                        <Slider.Track>
-                          <Slider.Indicator />
-                          <Slider.Thumb data-testid="thumb" />
-                        </Slider.Track>
-                      </Slider.Control>
-                    </Slider.Root>
-                  </DirectionProvider>
-                </div>
-              ));
-              await settle();
-
-              const input = screen.getByRole('slider');
-
-              await userEvent.keyboard('[Tab]');
-              expect(input).toHaveFocus();
-
-              await userEvent.keyboard('[PageDown]');
-              expect(handleValueChange.mock.calls.length).toBe(1);
-              expect(handleValueChange.mock.calls[0][0]).toEqual(15);
-              expect(input).toHaveAttribute('aria-valuenow', '15');
-            });
-
-            it('does not go below min', async () => {
-              const handleValueChange = vi.fn();
-              render(() => (
-                <div dir={direction}>
-                  <DirectionProvider direction={direction}>
-                    <Slider.Root
-                      orientation={orientation}
-                      defaultValue={20}
-                      largeStep={5}
-                      min={17}
-                      onValueChange={handleValueChange}
-                    >
-                      <Slider.Control>
-                        <Slider.Track>
-                          <Slider.Indicator />
-                          <Slider.Thumb data-testid="thumb" />
-                        </Slider.Track>
-                      </Slider.Control>
-                    </Slider.Root>
-                  </DirectionProvider>
-                </div>
-              ));
-              await settle();
-
-              const input = screen.getByRole('slider');
-
-              await userEvent.keyboard('[Tab]');
-              expect(input).toHaveFocus();
-
-              await userEvent.keyboard('[PageDown]');
-              expect(handleValueChange.mock.calls.length).toBe(1);
-              expect(handleValueChange.mock.calls[0][0]).toEqual(17);
-              expect(input).toHaveAttribute('aria-valuenow', '17');
-            });
+            await userEvent.keyboard(`{Shift>}{${key}}`);
+            expect(handleValueChange.mock.calls.length).toBe(1);
+            expect(handleValueChange.mock.calls[0][0]).toEqual(15);
+            expect(input).toHaveAttribute('aria-valuenow', '15');
           });
         });
-      });
 
-      it('keypresses should correct invalid values', async () => {
-        function App() {
-          const [val, setVal] = createSignal(5.4698);
-          return (
-            <Slider.Root
-              value={val()}
-              onValueChange={(next) => setVal(next as number)}
-              min={0}
-              max={10}
-              step={1}
-            >
-              <Slider.Control>
-                <Slider.Track>
-                  <Slider.Indicator />
-                  <Slider.Thumb data-testid="thumb" />
-                </Slider.Track>
-              </Slider.Control>
-            </Slider.Root>
-          );
-        }
-        render(() => <App />);
-        await settle();
+        describe.each(incrementKeys.map((key) => ({ key })))('key: $key', ({ key }) => {
+          it('increments the value', async () => {
+            const handleValueChange = vi.fn();
+            render(() => (
+              <div dir={direction}>
+                <DirectionProvider direction={direction}>
+                  <Slider.Root
+                    orientation={orientation}
+                    defaultValue={20}
+                    onValueChange={handleValueChange}
+                  >
+                    <Slider.Control>
+                      <Slider.Track>
+                        <Slider.Indicator />
+                        <Slider.Thumb data-testid="thumb" />
+                      </Slider.Track>
+                    </Slider.Control>
+                  </Slider.Root>
+                </DirectionProvider>
+              </div>
+            ));
+            await settle();
 
-        const input = screen.getByRole('slider');
+            const input = screen.getByRole('slider');
 
-        expect(input).toHaveAttribute('aria-valuenow', '5.4698');
-        await userEvent.keyboard('[Tab]');
-        expect(input).toHaveFocus();
-        await userEvent.keyboard(`[${ARROW_RIGHT}]`);
-        expect(input).toHaveAttribute('aria-valuenow', '6');
-      });
+            await userEvent.keyboard('[Tab]');
+            expect(input).toHaveFocus();
+
+            await userEvent.keyboard(`[${key}]`);
+            expect(handleValueChange.mock.calls.length).toBe(1);
+            expect(handleValueChange.mock.calls[0][0]).toEqual(21);
+            expect(input).toHaveAttribute('aria-valuenow', '21');
+          });
+
+          it('rounds fractional values to the configured step', async () => {
+            const handleValueChange = vi.fn();
+            render(() => (
+              <div dir={direction}>
+                <DirectionProvider direction={direction}>
+                  <Slider.Root
+                    orientation={orientation}
+                    defaultValue={0.2}
+                    min={0}
+                    max={1}
+                    step={0.1}
+                    onValueChange={handleValueChange}
+                  >
+                    <Slider.Control>
+                      <Slider.Track>
+                        <Slider.Indicator />
+                        <Slider.Thumb data-testid="thumb" />
+                      </Slider.Track>
+                    </Slider.Control>
+                  </Slider.Root>
+                </DirectionProvider>
+              </div>
+            ));
+            await settle();
+
+            const input = screen.getByRole('slider');
+
+            await userEvent.keyboard('[Tab]');
+            expect(input).toHaveFocus();
+
+            await userEvent.keyboard(`[${key}]`);
+            expect(handleValueChange.mock.calls.length).toBe(1);
+            expect(handleValueChange.mock.calls[0][0]).toEqual(0.3);
+            expect(input).toHaveAttribute('aria-valuenow', '0.3');
+          });
+
+          it('increments the value by largeStep when Shift is pressed', async () => {
+            const handleValueChange = vi.fn();
+            render(() => (
+              <div dir={direction}>
+                <DirectionProvider direction={direction}>
+                  <Slider.Root
+                    orientation={orientation}
+                    defaultValue={20}
+                    largeStep={10}
+                    onValueChange={handleValueChange}
+                  >
+                    <Slider.Control>
+                      <Slider.Track>
+                        <Slider.Indicator />
+                        <Slider.Thumb data-testid="thumb" />
+                      </Slider.Track>
+                    </Slider.Control>
+                  </Slider.Root>
+                </DirectionProvider>
+              </div>
+            ));
+            await settle();
+
+            const input = screen.getByRole('slider');
+
+            await userEvent.keyboard('[Tab]');
+            expect(input).toHaveFocus();
+
+            await userEvent.keyboard(`{Shift>}{${key}}`);
+            expect(handleValueChange.mock.calls.length).toBe(1);
+            expect(handleValueChange.mock.calls[0][0]).toEqual(30);
+            expect(input).toHaveAttribute('aria-valuenow', '30');
+          });
+
+          it('stops at max when incrementing while Shift is pressed', async () => {
+            const handleValueChange = vi.fn();
+            render(() => (
+              <div dir={direction}>
+                <DirectionProvider direction={direction}>
+                  <Slider.Root
+                    orientation={orientation}
+                    defaultValue={20}
+                    largeStep={10}
+                    max={21}
+                    onValueChange={handleValueChange}
+                  >
+                    <Slider.Control>
+                      <Slider.Track>
+                        <Slider.Indicator />
+                        <Slider.Thumb data-testid="thumb" />
+                      </Slider.Track>
+                    </Slider.Control>
+                  </Slider.Root>
+                </DirectionProvider>
+              </div>
+            ));
+            await settle();
+
+            const input = screen.getByRole('slider');
+
+            await userEvent.keyboard('[Tab]');
+            expect(input).toHaveFocus();
+
+            await userEvent.keyboard(`{Shift>}{${key}}`);
+            expect(handleValueChange.mock.calls.length).toBe(1);
+            expect(handleValueChange.mock.calls[0][0]).toEqual(21);
+            expect(input).toHaveAttribute('aria-valuenow', '21');
+          });
+        });
+
+        describe('key: End', () => {
+          it('sets value to max in a single value slider', async () => {
+            const handleValueChange = vi.fn();
+            render(() => (
+              <div dir={direction}>
+                <DirectionProvider direction={direction}>
+                  <Slider.Root
+                    orientation={orientation}
+                    defaultValue={20}
+                    max={77}
+                    onValueChange={handleValueChange}
+                  >
+                    <Slider.Control>
+                      <Slider.Track>
+                        <Slider.Indicator />
+                        <Slider.Thumb data-testid="thumb" />
+                      </Slider.Track>
+                    </Slider.Control>
+                  </Slider.Root>
+                </DirectionProvider>
+              </div>
+            ));
+            await settle();
+
+            const input = screen.getByRole('slider');
+
+            await userEvent.keyboard('[Tab]');
+            expect(input).toHaveFocus();
+
+            await userEvent.keyboard(`[${END}]`);
+            expect(handleValueChange.mock.calls.length).toBe(1);
+            expect(handleValueChange.mock.calls[0][0]).toEqual(77);
+            expect(input).toHaveAttribute('aria-valuenow', '77');
+          });
+
+          it('sets value to the maximum possible value in a range slider', async () => {
+            const handleValueChange = vi.fn();
+            render(() => (
+              <div dir={direction}>
+                <DirectionProvider direction={direction}>
+                  <Slider.Root defaultValue={[20, 50]} max={77} onValueChange={handleValueChange}>
+                    <Slider.Control>
+                      <Slider.Track>
+                        <Slider.Indicator />
+                        <Slider.Thumb index={0} />
+                        <Slider.Thumb index={1} />
+                      </Slider.Track>
+                    </Slider.Control>
+                  </Slider.Root>
+                </DirectionProvider>
+              </div>
+            ));
+            await settle();
+
+            const [input1, input2] = screen.getAllByRole('slider');
+
+            await userEvent.keyboard('[Tab]');
+            expect(input1).toHaveFocus();
+
+            await userEvent.keyboard(`[${END}]`);
+            expect(handleValueChange.mock.calls.length).toBe(1);
+            expect(handleValueChange.mock.calls[0][0]).toEqual([50, 50]);
+            await userEvent.keyboard(`[${END}]`);
+            expect(handleValueChange.mock.calls.length).toBe(1);
+
+            await userEvent.keyboard('[Tab]');
+            expect(input2).toHaveFocus();
+
+            await userEvent.keyboard(`[${END}]`);
+            expect(handleValueChange.mock.calls.length).toBe(2);
+            expect(handleValueChange.mock.calls[1][0]).toEqual([50, 77]);
+          });
+        });
+
+        describe('key: Home', () => {
+          it('sets value to min in a single value slider', async () => {
+            const handleValueChange = vi.fn();
+            render(() => (
+              <div dir={direction}>
+                <DirectionProvider direction={direction}>
+                  <Slider.Root
+                    orientation={orientation}
+                    defaultValue={20}
+                    min={17}
+                    onValueChange={handleValueChange}
+                  >
+                    <Slider.Control>
+                      <Slider.Track>
+                        <Slider.Indicator />
+                        <Slider.Thumb data-testid="thumb" />
+                      </Slider.Track>
+                    </Slider.Control>
+                  </Slider.Root>
+                </DirectionProvider>
+              </div>
+            ));
+            await settle();
+
+            const input = screen.getByRole('slider');
+
+            await userEvent.keyboard('[Tab]');
+            expect(input).toHaveFocus();
+
+            await userEvent.keyboard(`[${HOME}]`);
+            expect(handleValueChange.mock.calls.length).toBe(1);
+            expect(handleValueChange.mock.calls[0][0]).toEqual(17);
+            expect(input).toHaveAttribute('aria-valuenow', '17');
+          });
+
+          it('sets value to the minimum possible value in a range slider', async () => {
+            const handleValueChange = vi.fn();
+            render(() => (
+              <div dir={direction}>
+                <DirectionProvider direction={direction}>
+                  <Slider.Root defaultValue={[20, 50]} min={7} onValueChange={handleValueChange}>
+                    <Slider.Control>
+                      <Slider.Track>
+                        <Slider.Indicator />
+                        <Slider.Thumb index={0} />
+                        <Slider.Thumb index={1} />
+                      </Slider.Track>
+                    </Slider.Control>
+                  </Slider.Root>
+                </DirectionProvider>
+              </div>
+            ));
+            await settle();
+
+            const [input1, input2] = screen.getAllByRole('slider');
+
+            await userEvent.keyboard('[Tab]');
+            await userEvent.keyboard('[Tab]');
+            expect(input2).toHaveFocus();
+
+            await userEvent.keyboard(`[${HOME}]`);
+            expect(handleValueChange.mock.calls.length).toBe(1);
+            expect(handleValueChange.mock.calls[0][0]).toEqual([20, 20]);
+            await userEvent.keyboard(`[${HOME}]`);
+            expect(handleValueChange.mock.calls.length).toBe(1);
+
+            await userEvent.keyboard('{Shift>}{Tab}');
+            expect(input1).toHaveFocus();
+
+            await userEvent.keyboard(`[${HOME}]`);
+            expect(handleValueChange.mock.calls.length).toBe(2);
+            expect(handleValueChange.mock.calls[1][0]).toEqual([7, 20]);
+          });
+        });
+
+        describe('key: PageUp', () => {
+          it('increments the value by largeStep', async () => {
+            const handleValueChange = vi.fn();
+            render(() => (
+              <div dir={direction}>
+                <DirectionProvider direction={direction}>
+                  <Slider.Root
+                    orientation={orientation}
+                    defaultValue={20}
+                    largeStep={5}
+                    onValueChange={handleValueChange}
+                  >
+                    <Slider.Control>
+                      <Slider.Track>
+                        <Slider.Indicator />
+                        <Slider.Thumb data-testid="thumb" />
+                      </Slider.Track>
+                    </Slider.Control>
+                  </Slider.Root>
+                </DirectionProvider>
+              </div>
+            ));
+            await settle();
+
+            const input = screen.getByRole('slider');
+
+            await userEvent.keyboard('[Tab]');
+            expect(input).toHaveFocus();
+
+            await userEvent.keyboard('[PageUp]');
+            expect(handleValueChange.mock.calls.length).toBe(1);
+            expect(handleValueChange.mock.calls[0][0]).toEqual(25);
+            expect(input).toHaveAttribute('aria-valuenow', '25');
+          });
+
+          it('preserves largeStep increments when step uses a different grid', async () => {
+            const handleValueChange = vi.fn();
+            render(() => (
+              <div dir={direction}>
+                <DirectionProvider direction={direction}>
+                  <Slider.Root
+                    orientation={orientation}
+                    defaultValue={20}
+                    step={2}
+                    largeStep={5}
+                    onValueChange={handleValueChange}
+                  >
+                    <Slider.Control>
+                      <Slider.Track>
+                        <Slider.Indicator />
+                        <Slider.Thumb data-testid="thumb" />
+                      </Slider.Track>
+                    </Slider.Control>
+                  </Slider.Root>
+                </DirectionProvider>
+              </div>
+            ));
+            await settle();
+
+            const input = screen.getByRole('slider');
+
+            await userEvent.keyboard('[Tab]');
+            expect(input).toHaveFocus();
+
+            await userEvent.keyboard('[PageUp]');
+            expect(handleValueChange.mock.calls.length).toBe(1);
+            expect(handleValueChange.mock.calls[0][0]).toEqual(25);
+            expect(input).toHaveAttribute('aria-valuenow', '25');
+          });
+
+          it('does not exceed max', async () => {
+            const handleValueChange = vi.fn();
+            render(() => (
+              <div dir={direction}>
+                <DirectionProvider direction={direction}>
+                  <Slider.Root
+                    orientation={orientation}
+                    defaultValue={20}
+                    largeStep={5}
+                    max={21}
+                    onValueChange={handleValueChange}
+                  >
+                    <Slider.Control>
+                      <Slider.Track>
+                        <Slider.Indicator />
+                        <Slider.Thumb data-testid="thumb" />
+                      </Slider.Track>
+                    </Slider.Control>
+                  </Slider.Root>
+                </DirectionProvider>
+              </div>
+            ));
+            await settle();
+
+            const input = screen.getByRole('slider');
+
+            await userEvent.keyboard('[Tab]');
+            expect(input).toHaveFocus();
+
+            await userEvent.keyboard('[PageUp]');
+            expect(handleValueChange.mock.calls.length).toBe(1);
+            expect(handleValueChange.mock.calls[0][0]).toEqual(21);
+            expect(input).toHaveAttribute('aria-valuenow', '21');
+          });
+        });
+
+        describe('key: PageDown', () => {
+          it('decrements the value by largeStep', async () => {
+            const handleValueChange = vi.fn();
+            render(() => (
+              <div dir={direction}>
+                <DirectionProvider direction={direction}>
+                  <Slider.Root
+                    orientation={orientation}
+                    defaultValue={20}
+                    largeStep={5}
+                    onValueChange={handleValueChange}
+                  >
+                    <Slider.Control>
+                      <Slider.Track>
+                        <Slider.Indicator />
+                        <Slider.Thumb data-testid="thumb" />
+                      </Slider.Track>
+                    </Slider.Control>
+                  </Slider.Root>
+                </DirectionProvider>
+              </div>
+            ));
+            await settle();
+
+            const input = screen.getByRole('slider');
+
+            await userEvent.keyboard('[Tab]');
+            expect(input).toHaveFocus();
+
+            await userEvent.keyboard('[PageDown]');
+            expect(handleValueChange.mock.calls.length).toBe(1);
+            expect(handleValueChange.mock.calls[0][0]).toEqual(15);
+            expect(input).toHaveAttribute('aria-valuenow', '15');
+          });
+
+          it('does not go below min', async () => {
+            const handleValueChange = vi.fn();
+            render(() => (
+              <div dir={direction}>
+                <DirectionProvider direction={direction}>
+                  <Slider.Root
+                    orientation={orientation}
+                    defaultValue={20}
+                    largeStep={5}
+                    min={17}
+                    onValueChange={handleValueChange}
+                  >
+                    <Slider.Control>
+                      <Slider.Track>
+                        <Slider.Indicator />
+                        <Slider.Thumb data-testid="thumb" />
+                      </Slider.Track>
+                    </Slider.Control>
+                  </Slider.Root>
+                </DirectionProvider>
+              </div>
+            ));
+            await settle();
+
+            const input = screen.getByRole('slider');
+
+            await userEvent.keyboard('[Tab]');
+            expect(input).toHaveFocus();
+
+            await userEvent.keyboard('[PageDown]');
+            expect(handleValueChange.mock.calls.length).toBe(1);
+            expect(handleValueChange.mock.calls[0][0]).toEqual(17);
+            expect(input).toHaveAttribute('aria-valuenow', '17');
+          });
+        });
+      },
+    );
+
+    it('keypresses should correct invalid values', async () => {
+      function App() {
+        const [val, setVal] = createSignal(5.4698);
+        return (
+          <Slider.Root
+            value={val()}
+            onValueChange={(next) => setVal(next as number)}
+            min={0}
+            max={10}
+            step={1}
+          >
+            <Slider.Control>
+              <Slider.Track>
+                <Slider.Indicator />
+                <Slider.Thumb data-testid="thumb" />
+              </Slider.Track>
+            </Slider.Control>
+          </Slider.Root>
+        );
+      }
+      render(() => <App />);
+      await settle();
+
+      const input = screen.getByRole('slider');
+
+      expect(input).toHaveAttribute('aria-valuenow', '5.4698');
+      await userEvent.keyboard('[Tab]');
+      expect(input).toHaveFocus();
+      await userEvent.keyboard(`[${ARROW_RIGHT}]`);
+      expect(input).toHaveAttribute('aria-valuenow', '6');
     });
   });
 
@@ -2159,7 +2515,7 @@ describe('<Slider.Root />', () => {
         const validateSpy = vi.fn((value: unknown) => (Number(value) === 5 ? 'error' : null));
 
         function App() {
-          const [value, setValue] = createSignal(0);
+          const [value, setValue] = createSignal(0, { ownedWrite: true });
 
           return (
             <>
@@ -2423,6 +2779,1599 @@ describe('<Slider.Root />', () => {
       await settle();
 
       expect(screen.queryAllByRole('slider').length).toBe(0);
+    });
+  });
+
+  describeConformance(
+    (props) => <Slider.Root defaultValue={50} {...props} />,
+    () => ({
+      render,
+      refInstanceof: window.HTMLDivElement,
+    }),
+  );
+
+  describe.skipIf(isJSDOM)('browser behavior', () => {
+    describe('Form', () => {
+      describe('form submission', () => {
+        it('submits clamped range slider values to onFormSubmit', async () => {
+          const handleSubmit = vi.fn();
+
+          await renderUpstream(() => (
+            <Form onFormSubmit={handleSubmit}>
+              <Field.Root name="slider">
+                <Slider.Root defaultValue={[19, 41]} min={20} max={40}>
+                  <Slider.Control>
+                    <Slider.Thumb />
+                    <Slider.Thumb />
+                  </Slider.Control>
+                </Slider.Root>
+              </Field.Root>
+              <button type="submit">Submit</button>
+            </Form>
+          ));
+
+          const submit = screen.getByRole('button');
+          fireEvent.click(submit);
+
+          expect(handleSubmit).toHaveBeenCalledWith(
+            { slider: [20, 40] },
+            expect.objectContaining({ reason: 'none' }),
+          );
+        });
+
+        it('submits a clamped single-thumb slider value to onFormSubmit', async () => {
+          const handleSubmit = vi.fn();
+
+          await renderUpstream(() => (
+            <Form onFormSubmit={handleSubmit}>
+              <Field.Root name="slider">
+                <Slider.Root defaultValue={5} min={20} max={40}>
+                  <Slider.Control>
+                    <Slider.Thumb />
+                  </Slider.Control>
+                </Slider.Root>
+              </Field.Root>
+              <button type="submit">Submit</button>
+            </Form>
+          ));
+
+          const submit = screen.getByRole('button');
+          fireEvent.click(submit);
+
+          expect(handleSubmit).toHaveBeenCalledWith(
+            { slider: 20 },
+            expect.objectContaining({ reason: 'none' }),
+          );
+        });
+      });
+    });
+  });
+});
+
+describe('<Slider.Root />', () => {
+  const isWebKit = platform.engine.webkit;
+
+  const USD_NUMBER_FORMAT: Intl.NumberFormatOptions = {
+    style: 'currency',
+    currency: 'USD',
+  };
+
+  function TestSlider(props: SliderRoot.Props) {
+    return (
+      <Slider.Root data-testid="root" {...props}>
+        <Slider.Value data-testid="value" />
+        <Slider.Control data-testid="control">
+          <Slider.Track>
+            <Slider.Indicator />
+            <Slider.Thumb data-testid="thumb" />
+          </Slider.Track>
+        </Slider.Control>
+      </Slider.Root>
+    );
+  }
+
+  function TestRangeSlider(props: SliderRoot.Props) {
+    return (
+      <Slider.Root data-testid="root" {...props}>
+        <Slider.Value data-testid="value" />
+        <Slider.Control data-testid="control">
+          <Slider.Track>
+            <Slider.Indicator />
+            <Slider.Thumb index={0} data-testid="thumb" />
+            <Slider.Thumb index={1} data-testid="thumb" />
+          </Slider.Track>
+        </Slider.Control>
+      </Slider.Root>
+    );
+  }
+
+  function TestMultiThumbSlider(props: SliderRoot.Props) {
+    return (
+      <Slider.Root data-testid="root" {...props}>
+        <Slider.Value data-testid="value" />
+        <Slider.Control data-testid="control">
+          <Slider.Track>
+            <Slider.Indicator />
+            <Slider.Thumb index={0} data-testid="thumb" />
+            <Slider.Thumb index={1} data-testid="thumb" />
+            <Slider.Thumb index={2} data-testid="thumb" />
+          </Slider.Track>
+        </Slider.Control>
+      </Slider.Root>
+    );
+  }
+  const pointerCaptureMethods = [
+    'setPointerCapture',
+    'hasPointerCapture',
+    'releasePointerCapture',
+  ] as const;
+  const pointerCaptureDescriptors = pointerCaptureMethods.map((method) =>
+    Object.getOwnPropertyDescriptor(Element.prototype, method),
+  );
+
+  beforeAll(() => {
+    // Synthetic pointer events have no active pointer to capture. Preserve PointerEvent so
+    // gesture tests still exercise their pointerType and pointerId.
+    pointerCaptureMethods.forEach((method) => {
+      Object.defineProperty(Element.prototype, method, {
+        configurable: true,
+        value: vi.fn(() => false),
+      });
+    });
+  });
+
+  afterAll(() => {
+    pointerCaptureMethods.forEach((method, index) => {
+      const descriptor = pointerCaptureDescriptors[index];
+      if (descriptor) {
+        Object.defineProperty(Element.prototype, method, descriptor);
+      } else {
+        Reflect.deleteProperty(Element.prototype, method);
+      }
+    });
+  });
+
+  const { render } = createRenderer();
+
+  describe('server-side rendering', () => {
+    it('does not link Slider.Label before hydration', () => {
+      createHydrationContainer('SliderLabel');
+
+      const root = screen.getByTestId('root');
+      const label = screen.getByTestId('label');
+      const slider = screen.getByRole('slider');
+
+      expect(label.id).not.toBe('');
+      expect(root.id).not.toBe('');
+      expect(root).not.toHaveAttribute('aria-labelledby');
+      expect(slider).not.toHaveAttribute('aria-labelledby');
+    });
+  });
+
+  it.skipIf(isJSDOM || isWebKit)(
+    'should not break when initial value is out of range',
+    async () => {
+      const onValueChange = vi.fn();
+      await render(() => (
+        <TestRangeSlider value={[19, 41]} min={20} max={40} onValueChange={onValueChange} />
+      ));
+
+      const sliderControl = screen.getByTestId('control');
+
+      vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(getHorizontalSliderRect);
+
+      fireEvent.touchStart(
+        sliderControl,
+        createTouches([{ identifier: 1, clientX: 100, clientY: 0 }]),
+      );
+
+      fireEvent.touchMove(
+        document.body,
+        createTouches([{ identifier: 1, clientX: 20, clientY: 0 }]),
+      );
+
+      expect(screen.getAllByRole('slider')).toHaveLength(2);
+
+      // Dragging still produces in-range values from the out-of-range starting point.
+      expect(onValueChange).toHaveBeenLastCalledWith([24, 40], expect.anything());
+    },
+  );
+
+  describe.skipIf(isJSDOM || isWebKit)('rtl', () => {
+    it('should handle RTL', async () => {
+      const handleValueChange = vi.fn((newValue) => newValue);
+
+      await render(() => (
+        <div dir="rtl">
+          <DirectionProvider direction="rtl">
+            <TestSlider value={30} onValueChange={handleValueChange} />
+          </DirectionProvider>
+        </div>
+      ));
+
+      const sliderControl = screen.getByTestId('control');
+      const sliderThumb = screen.getByTestId('thumb');
+      expect(sliderThumb.style.insetInlineStart).toBe('30%');
+
+      vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(getHorizontalSliderRect);
+
+      fireEvent.touchStart(
+        sliderControl,
+        createTouches([{ identifier: 1, clientX: 20, clientY: 0 }]),
+      );
+
+      fireEvent.touchMove(
+        document.body,
+        createTouches([{ identifier: 1, clientX: 22, clientY: 0 }]),
+      );
+
+      expect(handleValueChange.mock.calls.length).toBe(2);
+      expect(handleValueChange.mock.results[0]?.value).toBe(80);
+      expect(handleValueChange.mock.results.at(-1)?.value).toBe(78);
+    });
+  });
+
+  describe('prop: disabled', () => {
+    // TODO: Don't skip once a fix for https://github.com/jsdom/jsdom/issues/3029 is released.
+    it.skipIf(isJSDOM || isWebKit)(
+      'should not respond to drag events after becoming disabled',
+      async () => {
+        const { setProps } = await renderWithProps<SliderRoot.Props>(render, TestSlider, {
+          defaultValue: 0,
+          'data-testid': 'slider-root',
+        });
+
+        const sliderControl = screen.getByTestId('control');
+
+        vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(
+          getHorizontalSliderRect,
+        );
+        fireEvent.touchStart(
+          sliderControl,
+          createTouches([{ identifier: 1, clientX: 21, clientY: 0 }]),
+        );
+
+        const thumb = screen.getByRole('slider');
+
+        expect(thumb).toHaveAttribute('aria-valuenow', '21');
+        expect(thumb).toHaveFocus();
+
+        await setProps({ disabled: true });
+        expect(thumb).not.toHaveFocus();
+        // expect(thumb).not.toHaveClass(classes.active);
+
+        fireEvent.touchMove(
+          sliderControl,
+          createTouches([{ identifier: 1, clientX: 30, clientY: 0 }]),
+        );
+
+        expect(thumb).toHaveAttribute('aria-valuenow', '21');
+      },
+    );
+
+    // TODO: Don't skip once a fix for https://github.com/jsdom/jsdom/issues/3029 is released.
+    it.skipIf(isJSDOM || isWebKit)('should not respond to drag events if disabled', async () => {
+      await render(() => <TestSlider defaultValue={21} data-testid="slider-root" disabled />);
+
+      const thumb = screen.getByRole('slider');
+      const sliderControl = screen.getByTestId('control');
+
+      vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(getHorizontalSliderRect);
+
+      fireEvent.touchStart(
+        sliderControl,
+        createTouches([{ identifier: 1, clientX: 21, clientY: 0 }]),
+      );
+
+      fireEvent.touchMove(
+        document.body,
+        createTouches([{ identifier: 1, clientX: 30, clientY: 0 }]),
+      );
+
+      fireEvent.touchEnd(
+        document.body,
+        createTouches([{ identifier: 1, clientX: 30, clientY: 0 }]),
+      );
+
+      expect(thumb).toHaveAttribute('aria-valuenow', '21');
+    });
+
+    // Requires layout: track-press picks the closest thumb from measurements.
+  });
+
+  describe('prop: orientation', () => {
+    it.skipIf(isJSDOM || !/WebKit/.test(window.navigator.userAgent))(
+      'does not set the orientation via appearance for WebKit browsers',
+      async () => {
+        await render(() => <TestSlider orientation="vertical" />);
+
+        const slider = screen.getByRole('slider');
+
+        expect(slider).toHaveProperty('tagName', 'INPUT');
+        expect(slider).toHaveProperty('type', 'range');
+        // Only relevant to implementations using `input[type="range"]` with implicit `[role="slider"]`
+        // We're not setting this by default because it changes horizontal keyboard navigation in WebKit: https://issues.chromium.org/issues/40739626
+        expect(slider).not.toHaveComputedStyle({ webkitAppearance: 'slider-vertical' });
+      },
+    );
+
+    it.skipIf(isJSDOM || isWebKit)('should report the right position', async () => {
+      const handleValueChange = vi.fn();
+
+      await render(() => (
+        <TestSlider orientation="vertical" defaultValue={20} onValueChange={handleValueChange} />
+      ));
+
+      const sliderControl = screen.getByTestId('control');
+      vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(() => ({
+        width: 10,
+        height: 100,
+        bottom: 100,
+        left: 0,
+        x: 0,
+        y: 0,
+        top: 0,
+        right: 10,
+        toJSON() {},
+      }));
+
+      fireEvent.touchStart(
+        sliderControl,
+        createTouches([{ identifier: 1, clientX: 0, clientY: 20 }]),
+      );
+      fireEvent.touchMove(
+        document.body,
+        createTouches([{ identifier: 1, clientX: 0, clientY: 22 }]),
+      );
+
+      expect(handleValueChange.mock.calls.length).toBe(2);
+      expect(handleValueChange.mock.calls[0][0]).toBe(80);
+      expect(handleValueChange.mock.calls[1][0]).toBe(78);
+    });
+  });
+
+  describe('prop: step', () => {
+    it.skipIf(isJSDOM || isWebKit)('should round value to step precision', async () => {
+      await render(() => <TestSlider defaultValue={0.2} min={0} max={1} step={0.1} />);
+
+      const slider = screen.getByRole('slider');
+
+      await act(async () => {
+        slider.focus();
+      });
+
+      const sliderControl = screen.getByTestId('control');
+      vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(getHorizontalSliderRect);
+
+      await act(async () => {
+        slider.focus();
+      });
+
+      expect(slider).toHaveAttribute('aria-valuenow', '0.2');
+
+      fireEvent.touchStart(
+        sliderControl,
+        createTouches([{ identifier: 1, clientX: 20, clientY: 0 }]),
+      );
+
+      fireEvent.touchMove(
+        document.body,
+        createTouches([{ identifier: 1, clientX: 80, clientY: 0 }]),
+      );
+      expect(slider).toHaveAttribute('aria-valuenow', '0.8');
+
+      fireEvent.touchMove(
+        document.body,
+        createTouches([{ identifier: 1, clientX: 40, clientY: 0 }]),
+      );
+      expect(slider).toHaveAttribute('aria-valuenow', '0.4');
+    });
+
+    it.skipIf(isJSDOM || isWebKit)(
+      'should not fail to round value to step precision when step is very small',
+      async () => {
+        await render(() => (
+          <TestSlider defaultValue={0.00000002} min={0} max={0.0000001} step={0.00000001} />
+        ));
+
+        const slider = screen.getByRole('slider');
+
+        await act(async () => {
+          slider.focus();
+        });
+
+        const sliderControl = screen.getByTestId('control');
+        vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(
+          getHorizontalSliderRect,
+        );
+
+        await act(async () => {
+          slider.focus();
+        });
+
+        expect(slider).toHaveAttribute('aria-valuenow', '2e-8');
+
+        fireEvent.touchStart(
+          sliderControl,
+          createTouches([{ identifier: 1, clientX: 20, clientY: 0 }]),
+        );
+
+        fireEvent.touchMove(
+          document.body,
+          createTouches([{ identifier: 1, clientX: 80, clientY: 0 }]),
+        );
+        expect(slider).toHaveAttribute('aria-valuenow', '8e-8');
+      },
+    );
+
+    it.skipIf(isJSDOM || isWebKit)(
+      'should not fail to round value to step precision when step is very small and negative',
+      async () => {
+        await render(() => (
+          <TestSlider defaultValue={-0.00000002} min={-0.0000001} max={0} step={0.00000001} />
+        ));
+
+        const slider = screen.getByRole('slider');
+
+        await act(async () => {
+          slider.focus();
+        });
+
+        const sliderControl = screen.getByTestId('control');
+        vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(
+          getHorizontalSliderRect,
+        );
+
+        await act(async () => {
+          slider.focus();
+        });
+
+        expect(slider).toHaveAttribute('aria-valuenow', '-2e-8');
+
+        fireEvent.touchStart(
+          sliderControl,
+          createTouches([{ identifier: 1, clientX: 80, clientY: 0 }]),
+        );
+
+        fireEvent.touchMove(
+          document.body,
+          createTouches([{ identifier: 1, clientX: 20, clientY: 0 }]),
+        );
+        expect(slider).toHaveAttribute('aria-valuenow', '-8e-8');
+      },
+    );
+  });
+
+  describe('prop: max', () => {
+    it.skipIf(isJSDOM || isWebKit)('should reach right edge value', async () => {
+      await render(() => <TestSlider defaultValue={90} min={6} max={108} step={10} />);
+
+      const sliderControl = screen.getByTestId('control');
+
+      vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(getHorizontalSliderRect);
+
+      const slider = screen.getByRole('slider');
+      await act(async () => {
+        slider.focus();
+      });
+
+      expect(slider).toHaveAttribute('aria-valuenow', '90');
+
+      fireEvent.touchStart(
+        sliderControl,
+        createTouches([{ identifier: 1, clientX: 20, clientY: 0 }]),
+      );
+
+      fireEvent.touchMove(
+        document.body,
+        createTouches([{ identifier: 1, clientX: 100, clientY: 0 }]),
+      );
+      expect(slider).toHaveAttribute('aria-valuenow', '106');
+
+      fireEvent.touchMove(
+        document.body,
+        createTouches([{ identifier: 1, clientX: 200, clientY: 0 }]),
+      );
+      expect(slider).toHaveAttribute('aria-valuenow', '106');
+
+      fireEvent.touchMove(
+        document.body,
+        createTouches([{ identifier: 1, clientX: 50, clientY: 0 }]),
+      );
+      expect(slider).toHaveAttribute('aria-valuenow', '56');
+
+      fireEvent.touchMove(
+        document.body,
+        createTouches([{ identifier: 1, clientX: -100, clientY: 0 }]),
+      );
+      expect(slider).toHaveAttribute('aria-valuenow', '6');
+    });
+  });
+
+  describe('prop: onValueCommitted', () => {
+    it.each(['touch', 'pen'])('commits a %s track tap', async (pointerType) => {
+      const handleValueCommitted = vi.fn();
+
+      function ControlledSlider() {
+        const [value, setValue] = createSignal(0, { ownedWrite: true });
+        return (
+          <Slider.Root
+            value={value()}
+            onValueChange={setValue}
+            onValueCommitted={handleValueCommitted}
+          >
+            <Slider.Control data-testid="control">
+              <Slider.Thumb />
+            </Slider.Control>
+          </Slider.Root>
+        );
+      }
+
+      await render(() => <ControlledSlider />);
+
+      const sliderControl = screen.getByTestId('control');
+
+      vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(getHorizontalSliderRect);
+
+      const touches = createTouches([{ identifier: 1, clientX: 50, clientY: 0 }]);
+
+      // Browsers fire pointer events before the compatibility touch events, including for
+      // Apple Pencil.
+      fireEvent.pointerDown(sliderControl, {
+        pointerType,
+        pointerId: 1,
+        buttons: 1,
+        clientX: 50,
+      });
+      fireEvent.touchStart(sliderControl, touches);
+      fireEvent.pointerUp(sliderControl, { pointerType, pointerId: 1, clientX: 50 });
+      fireEvent.touchEnd(document.body, touches);
+
+      expect(handleValueCommitted.mock.calls.length).toBe(1);
+      expect(handleValueCommitted.mock.calls[0][0]).toBe(50);
+    });
+
+    // Real touch input, so the browser decides the pointer and compatibility touch event order.
+
+    // Requires layout: the range drag relies on real thumb measurements.
+
+    it.skipIf(isJSDOM)('does not commit a canceled track press', async () => {
+      let cancel = false;
+      const handleValueChange = vi.fn((_value, details) => {
+        if (cancel) {
+          details.cancel();
+        }
+      });
+      const handleValueCommitted = vi.fn();
+
+      await render(() => (
+        <TestSlider
+          defaultValue={0}
+          onValueChange={handleValueChange}
+          onValueCommitted={handleValueCommitted}
+        />
+      ));
+
+      const slider = screen.getByRole('slider');
+      const sliderControl = screen.getByTestId('control');
+      vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(getHorizontalSliderRect);
+
+      fireEvent.pointerDown(sliderControl, { buttons: 1, clientX: 10 });
+      fireEvent.pointerUp(sliderControl, { buttons: 1, clientX: 10 });
+
+      expect(handleValueCommitted).toHaveBeenCalledTimes(1);
+      expect(handleValueCommitted.mock.calls[0][0]).toBe(10);
+      expect(slider).toHaveAttribute('aria-valuenow', '10');
+
+      cancel = true;
+      handleValueChange.mockClear();
+      handleValueCommitted.mockClear();
+
+      fireEvent.pointerDown(sliderControl, { buttons: 1, clientX: 20 });
+      fireEvent.pointerUp(sliderControl, { buttons: 1, clientX: 20 });
+
+      expect(handleValueChange).toHaveBeenCalledTimes(1);
+      expect(handleValueChange.mock.calls[0][0]).toBe(20);
+      expect(handleValueCommitted).not.toHaveBeenCalled();
+      expect(slider).toHaveAttribute('aria-valuenow', '10');
+    });
+
+    it.skipIf(isJSDOM)('does not commit a canceled drag', async () => {
+      let cancel = false;
+      const handleValueChange = vi.fn((_value, details) => {
+        if (cancel) {
+          details.cancel();
+        }
+      });
+      const handleValueCommitted = vi.fn();
+
+      await render(() => (
+        <TestSlider
+          defaultValue={0}
+          onValueChange={handleValueChange}
+          onValueCommitted={handleValueCommitted}
+        />
+      ));
+
+      const slider = screen.getByRole('slider');
+      const thumb = screen.getByTestId('thumb');
+      const sliderControl = screen.getByTestId('control');
+      vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(getHorizontalSliderRect);
+
+      fireEvent.pointerDown(sliderControl, { buttons: 1, clientX: 10 });
+      fireEvent.pointerUp(sliderControl, { buttons: 1, clientX: 10 });
+
+      expect(handleValueCommitted).toHaveBeenCalledTimes(1);
+      expect(handleValueCommitted.mock.calls[0][0]).toBe(10);
+      expect(slider).toHaveAttribute('aria-valuenow', '10');
+
+      vi.spyOn(thumb, 'getBoundingClientRect').mockImplementation(() => ({
+        width: 0,
+        height: 0,
+        bottom: 0,
+        left: 10,
+        right: 10,
+        top: 0,
+        x: 10,
+        y: 0,
+        toJSON() {},
+      }));
+
+      cancel = true;
+      handleValueChange.mockClear();
+      handleValueCommitted.mockClear();
+
+      fireEvent.pointerDown(thumb, { buttons: 1, clientX: 10 });
+      fireEvent.pointerMove(document.body, { buttons: 1, clientX: 20 });
+      fireEvent.pointerUp(document.body, { buttons: 1, clientX: 20 });
+
+      expect(handleValueChange).toHaveBeenCalledTimes(1);
+      expect(handleValueChange.mock.calls[0][0]).toBe(20);
+      expect(handleValueCommitted).not.toHaveBeenCalled();
+      expect(slider).toHaveAttribute('aria-valuenow', '10');
+    });
+
+    it.skipIf(isJSDOM)('commits the last applied value when a later move is canceled', async () => {
+      let cancel = false;
+      const handleValueChange = vi.fn((_value, details) => {
+        if (cancel) {
+          details.cancel();
+        }
+      });
+      const handleValueCommitted = vi.fn();
+
+      await render(() => (
+        <TestSlider
+          defaultValue={20}
+          onValueChange={handleValueChange}
+          onValueCommitted={handleValueCommitted}
+        />
+      ));
+
+      const slider = screen.getByRole('slider');
+      const thumb = screen.getByTestId('thumb');
+      const sliderControl = screen.getByTestId('control');
+      vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(getHorizontalSliderRect);
+      vi.spyOn(thumb, 'getBoundingClientRect').mockImplementation(() => ({
+        width: 0,
+        height: 0,
+        bottom: 0,
+        left: 20,
+        right: 20,
+        top: 0,
+        x: 20,
+        y: 0,
+        toJSON() {},
+      }));
+
+      fireEvent.pointerDown(thumb, { buttons: 1, clientX: 20 });
+      fireEvent.pointerMove(document.body, { buttons: 1, clientX: 40 });
+
+      cancel = true;
+      fireEvent.pointerMove(document.body, { buttons: 1, clientX: 60 });
+      fireEvent.pointerUp(document.body, { buttons: 1, clientX: 60 });
+
+      expect(handleValueChange).toHaveBeenCalledTimes(2);
+      expect(handleValueCommitted).toHaveBeenCalledTimes(1);
+      expect(handleValueCommitted.mock.calls[0][0]).toBe(40);
+      expect(slider).toHaveAttribute('aria-valuenow', '40');
+    });
+
+    it.skipIf(isJSDOM)(
+      'commits the last applied range value when a later move is canceled',
+      async () => {
+        let cancel = false;
+        const handleValueChange = vi.fn((_value, details) => {
+          if (cancel) {
+            details.cancel();
+          }
+        });
+        const handleValueCommitted = vi.fn();
+
+        await render(() => (
+          <TestRangeSlider
+            defaultValue={[20, 80]}
+            onValueChange={handleValueChange}
+            onValueCommitted={handleValueCommitted}
+          />
+        ));
+
+        const thumb = screen.getAllByTestId('thumb')[0];
+        const sliderControl = screen.getByTestId('control');
+        vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(
+          getHorizontalSliderRect,
+        );
+        vi.spyOn(thumb, 'getBoundingClientRect').mockImplementation(() => ({
+          width: 0,
+          height: 0,
+          bottom: 0,
+          left: 20,
+          right: 20,
+          top: 0,
+          x: 20,
+          y: 0,
+          toJSON() {},
+        }));
+
+        fireEvent.pointerDown(thumb, { buttons: 1, clientX: 20 });
+        fireEvent.pointerMove(document.body, { buttons: 1, clientX: 40 });
+
+        cancel = true;
+        fireEvent.pointerMove(document.body, { buttons: 1, clientX: 60 });
+        fireEvent.pointerUp(document.body, { buttons: 1, clientX: 60 });
+
+        const [slider1, slider2] = screen.getAllByRole('slider');
+
+        expect(handleValueChange).toHaveBeenCalledTimes(2);
+        expect(handleValueCommitted).toHaveBeenCalledTimes(1);
+        expect(handleValueCommitted.mock.calls[0][0]).toEqual([40, 80]);
+        expect(slider1).toHaveAttribute('aria-valuenow', '40');
+        expect(slider2).toHaveAttribute('aria-valuenow', '80');
+      },
+    );
+  });
+
+  describe('events', () => {
+    it.skipIf(isJSDOM)('should call handlers', async () => {
+      const handleValueChange = vi.fn();
+      const handleValueCommitted = vi.fn();
+
+      await render(() => (
+        <TestSlider
+          onValueChange={handleValueChange}
+          onValueCommitted={handleValueCommitted}
+          value={0}
+        />
+      ));
+
+      const sliderControl = screen.getByTestId('control');
+
+      vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(getHorizontalSliderRect);
+
+      const slider = screen.getByRole('slider');
+
+      fireEvent.pointerDown(sliderControl, {
+        buttons: 1,
+        clientX: 10,
+      });
+      fireEvent.pointerUp(sliderControl, {
+        buttons: 1,
+        clientX: 10,
+      });
+
+      expect(handleValueChange.mock.calls.length).toBe(1);
+      expect(handleValueChange.mock.calls[0][0]).toBe(10);
+      expect(handleValueChange.mock.calls[0][1].activeThumbIndex).toBe(0);
+      expect(handleValueCommitted.mock.calls.length).toBe(1);
+      expect(handleValueCommitted.mock.calls[0][0]).toBe(10);
+      expect(handleValueCommitted.mock.calls[0][1].reason).toBe(REASONS.trackPress);
+
+      await act(async () => {
+        slider.focus();
+      });
+
+      fireEvent.change(slider, { target: { value: 23 } });
+      expect(handleValueChange.mock.calls.length).toBe(2);
+      expect(handleValueCommitted.mock.calls.length).toBe(2);
+      expect(handleValueCommitted.mock.calls[1][1].reason).toBe(REASONS.inputChange);
+    });
+
+    it.skipIf(isJSDOM || isWebKit)('should support touch events', async () => {
+      const handleValueChange = vi.fn();
+
+      await render(() => (
+        <TestRangeSlider
+          defaultValue={[20, 30]}
+          style={{ width: '100px' }}
+          onValueChange={handleValueChange}
+        />
+      ));
+
+      const sliderControl = screen.getByTestId('control');
+      vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(getHorizontalSliderRect);
+
+      fireEvent.touchStart(
+        sliderControl,
+        createTouches([{ identifier: 1, clientX: 20, clientY: 0 }]),
+      );
+
+      fireEvent.touchMove(
+        document.body,
+        createTouches([{ identifier: 1, clientX: 21, clientY: 0 }]),
+      );
+
+      fireEvent.touchEnd(
+        document.body,
+        createTouches([{ identifier: 1, clientX: 21, clientY: 0 }]),
+      );
+
+      fireEvent.touchStart(
+        sliderControl,
+        createTouches([{ identifier: 1, clientX: 21, clientY: 0 }]),
+      );
+
+      fireEvent.touchMove(
+        document.body,
+        createTouches([{ identifier: 1, clientX: 22, clientY: 0 }]),
+      );
+
+      fireEvent.touchEnd(
+        document.body,
+        createTouches([{ identifier: 1, clientX: 22, clientY: 0 }]),
+      );
+
+      fireEvent.touchStart(
+        sliderControl,
+        createTouches([{ identifier: 1, clientX: 22, clientY: 0 }]),
+      );
+
+      fireEvent.touchMove(
+        document.body,
+        createTouches([{ identifier: 1, clientX: 22.1, clientY: 0 }]),
+      );
+
+      fireEvent.touchEnd(
+        document.body,
+        createTouches([{ identifier: 1, clientX: 22.1, clientY: 0 }]),
+      );
+
+      expect(handleValueChange.mock.calls.length).toBe(2);
+      expect(handleValueChange.mock.calls[0][0]).toEqual([21, 30]);
+      expect(handleValueChange.mock.calls[1][0]).toEqual([22, 30]);
+    });
+
+    it.skipIf(isJSDOM || isWebKit)(
+      'should only listen to changes from the same touchpoint',
+      async () => {
+        const handleValueChange = vi.fn();
+        const handleValueCommitted = vi.fn();
+
+        await render(() => (
+          <TestSlider
+            onValueChange={handleValueChange}
+            onValueCommitted={handleValueCommitted}
+            value={0}
+          />
+        ));
+
+        const sliderControl = screen.getByTestId('control');
+
+        vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(
+          getHorizontalSliderRect,
+        );
+
+        fireEvent.touchStart(
+          sliderControl,
+          createTouches([{ identifier: 1, clientX: 0, clientY: 0 }]),
+        );
+        expect(handleValueChange.mock.calls.length).toBe(0);
+        expect(handleValueCommitted.mock.calls.length).toBe(0);
+
+        fireEvent.touchStart(
+          document.body,
+          createTouches([{ identifier: 2, clientX: 40, clientY: 0 }]),
+        );
+        expect(handleValueChange.mock.calls.length).toBe(0);
+        expect(handleValueCommitted.mock.calls.length).toBe(0);
+
+        fireEvent.touchMove(
+          document.body,
+          createTouches([{ identifier: 1, clientX: 1, clientY: 0 }]),
+        );
+        expect(handleValueChange.mock.calls.length).toBe(1);
+        expect(handleValueCommitted.mock.calls.length).toBe(0);
+
+        fireEvent.touchMove(
+          document.body,
+          createTouches([{ identifier: 2, clientX: 41, clientY: 0 }]),
+        );
+        expect(handleValueChange.mock.calls.length).toBe(1);
+        expect(handleValueCommitted.mock.calls.length).toBe(0);
+
+        fireEvent.touchEnd(
+          document.body,
+          createTouches([{ identifier: 1, clientX: 2, clientY: 0 }]),
+        );
+        expect(handleValueChange.mock.calls.length).toBe(1);
+        expect(handleValueCommitted.mock.calls.length).toBe(1);
+        expect(handleValueCommitted.mock.calls[0][1].reason).toBe('drag');
+      },
+    );
+
+    it.skipIf(isJSDOM || isWebKit)(
+      'does not call onValueCommitted on outside taps after a touch interaction',
+      async () => {
+        const handleValueCommitted = vi.fn();
+
+        await render(() => <TestSlider defaultValue={0} onValueCommitted={handleValueCommitted} />);
+
+        const sliderControl = screen.getByTestId('control');
+        vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(
+          getHorizontalSliderRect,
+        );
+
+        // Drag the slider with touch.
+        fireEvent.touchStart(
+          sliderControl,
+          createTouches([{ identifier: 1, clientX: 5, clientY: 0 }]),
+        );
+        fireEvent.touchMove(
+          document.body,
+          createTouches([{ identifier: 1, clientX: 10, clientY: 0 }]),
+        );
+        fireEvent.touchEnd(
+          document.body,
+          createTouches([{ identifier: 1, clientX: 20, clientY: 0 }]),
+        );
+
+        expect(handleValueCommitted.mock.calls.length).toBe(1);
+
+        // Tapping elsewhere on the page must not commit again.
+        fireEvent.touchStart(
+          document.body,
+          createTouches([{ identifier: 2, clientX: 80, clientY: 50 }]),
+        );
+        fireEvent.touchEnd(
+          document.body,
+          createTouches([{ identifier: 2, clientX: 80, clientY: 50 }]),
+        );
+
+        expect(handleValueCommitted.mock.calls.length).toBe(1);
+      },
+    );
+
+    it.skipIf(isJSDOM || isWebKit)(
+      'removes the document touchend listener after a touch interaction',
+      async () => {
+        await render(() => <TestSlider defaultValue={0} />);
+
+        const sliderControl = screen.getByTestId('control');
+        vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(
+          getHorizontalSliderRect,
+        );
+
+        const addedListeners: EventListenerOrEventListenerObject[] = [];
+        const removedListeners: EventListenerOrEventListenerObject[] = [];
+        const originalAdd = document.addEventListener.bind(document);
+        const originalRemove = document.removeEventListener.bind(document);
+        const addEventListenerSpy = vi
+          .spyOn(document, 'addEventListener')
+          .mockImplementation((type, listener, options) => {
+            if (type === 'touchend' && listener != null) {
+              addedListeners.push(listener);
+            }
+            return originalAdd(type, listener, options);
+          });
+        const removeEventListenerSpy = vi
+          .spyOn(document, 'removeEventListener')
+          .mockImplementation((type, listener, options) => {
+            if (type === 'touchend' && listener != null) {
+              removedListeners.push(listener);
+            }
+            return originalRemove(type, listener, options);
+          });
+
+        try {
+          fireEvent.touchStart(
+            sliderControl,
+            createTouches([{ identifier: 1, clientX: 5, clientY: 0 }]),
+          );
+          fireEvent.touchMove(
+            document.body,
+            createTouches([{ identifier: 1, clientX: 10, clientY: 0 }]),
+          );
+          fireEvent.touchEnd(
+            document.body,
+            createTouches([{ identifier: 1, clientX: 20, clientY: 0 }]),
+          );
+
+          // Every `touchend` listener that was added must have been removed.
+          expect(addedListeners.length).toBeGreaterThan(0);
+          expect(addedListeners.every((listener) => removedListeners.includes(listener))).toBe(
+            true,
+          );
+        } finally {
+          addEventListenerSpy.mockRestore();
+          removeEventListenerSpy.mockRestore();
+        }
+      },
+    );
+
+    it.skipIf(isJSDOM)('should hedge against a dropped mouseup event', async () => {
+      const handleValueChange = vi.fn();
+
+      await render(() => <TestSlider onValueChange={handleValueChange} value={0} />);
+
+      const sliderControl = screen.getByTestId('control');
+
+      vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(getHorizontalSliderRect);
+
+      fireEvent.pointerDown(sliderControl, {
+        buttons: 1,
+        clientX: 1,
+      });
+      expect(handleValueChange.mock.calls.length).toBe(1);
+      expect(handleValueChange.mock.calls[0][0]).toBe(1);
+
+      fireEvent.pointerMove(document.body, {
+        buttons: 1,
+        clientX: 10,
+      });
+      expect(handleValueChange.mock.calls.length).toBe(2);
+      expect(handleValueChange.mock.calls[1][0]).toBe(10);
+
+      fireEvent.pointerMove(document.body, {
+        buttons: 0,
+        clientX: 11,
+      });
+      // The mouse's button was released, stop the dragging session.
+      expect(handleValueChange.mock.calls.length).toBe(2);
+    });
+
+    it.skipIf(isJSDOM || isWebKit)('should focus the slider when touching', async () => {
+      await render(() => <TestSlider defaultValue={30} />);
+      const slider = screen.getByRole('slider');
+      const sliderControl = screen.getByTestId('control');
+
+      vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(getHorizontalSliderRect);
+
+      fireEvent.touchStart(
+        sliderControl,
+        createTouches([{ identifier: 1, clientX: 0, clientY: 0 }]),
+      );
+
+      expect(slider).toHaveFocus();
+    });
+
+    it.skipIf(isJSDOM || isWebKit)(
+      'should not override the event.target on touch events',
+      async () => {
+        const handleValueChange = vi.fn();
+        const handleNativeEvent = vi.fn();
+        const handleEvent = vi.fn();
+        function Test() {
+          createEffect(
+            () => undefined,
+            () => {
+              document.addEventListener('touchstart', handleNativeEvent);
+              return () => {
+                document.removeEventListener('touchstart', handleNativeEvent);
+              };
+            },
+          );
+
+          return (
+            <div onTouchStart={handleEvent}>
+              <TestSlider value={0} onValueChange={handleValueChange} />
+            </div>
+          );
+        }
+
+        await render(() => <Test />);
+        const sliderControl = screen.getByTestId('control');
+
+        vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(
+          getHorizontalSliderRect,
+        );
+
+        fireEvent.touchStart(
+          sliderControl,
+          createTouches([{ identifier: 1, clientX: 0, clientY: 0 }]),
+        );
+
+        expect(handleValueChange.mock.calls.length).toBe(0);
+        expect(handleNativeEvent.mock.calls.length).toBe(1);
+        expect(handleNativeEvent.mock.calls[0][0]).toHaveProperty('target', sliderControl);
+        expect(handleEvent.mock.calls.length).toBe(1);
+        expect(handleEvent.mock.calls[0][0]).toHaveProperty('target', sliderControl);
+      },
+    );
+  });
+
+  describe.skipIf(isJSDOM || isWebKit)('dragging state', () => {
+    it('should not apply data-dragging for click modality', async () => {
+      await render(() => <TestSlider defaultValue={90} />);
+
+      const sliderControl = screen.getByTestId('control');
+
+      vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(getHorizontalSliderRect);
+
+      fireEvent.touchStart(
+        sliderControl,
+        createTouches([{ identifier: 1, clientX: 20, clientY: 0 }]),
+      );
+      fireEvent.touchMove(
+        document.body,
+        createTouches([{ identifier: 1, clientX: 21, clientY: 0 }]),
+      );
+      expect(sliderControl).not.toHaveAttribute('data-dragging');
+      fireEvent.touchEnd(document.body, createTouches([{ identifier: 1, clientX: 0, clientY: 0 }]));
+    });
+
+    it('should apply data-dragging for dragging modality', async () => {
+      await render(() => <TestSlider defaultValue={90} />);
+
+      const sliderControl = screen.getByTestId('control');
+
+      vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(getHorizontalSliderRect);
+
+      fireEvent.touchStart(
+        sliderControl,
+        createTouches([{ identifier: 1, clientX: 20, clientY: 0 }]),
+      );
+      fireEvent.touchMove(
+        document.body,
+        createTouches([{ identifier: 1, clientX: 200, clientY: 0 }]),
+      );
+      fireEvent.touchMove(
+        document.body,
+        createTouches([{ identifier: 1, clientX: 200, clientY: 0 }]),
+      );
+
+      expect(sliderControl).not.toHaveAttribute('data-dragging');
+
+      fireEvent.touchMove(
+        document.body,
+        createTouches([{ identifier: 1, clientX: 200, clientY: 0 }]),
+      );
+
+      expect(sliderControl).toHaveAttribute('data-dragging', '');
+      fireEvent.touchEnd(document.body, createTouches([{ identifier: 1, clientX: 0, clientY: 0 }]));
+      expect(sliderControl).not.toHaveAttribute('data-dragging');
+    });
+  });
+
+  describe('prop: onValueChange', () => {
+    it.skipIf(isJSDOM || isWebKit)(
+      'shows :focus-visible after keyboard interaction following a pointer press',
+      async () => {
+        await render(() => <TestSlider defaultValue={40} />);
+
+        const sliderControl = screen.getByTestId('control');
+        vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(
+          getHorizontalSliderRect,
+        );
+
+        const slider = screen.getByRole('slider');
+
+        fireEvent.pointerDown(sliderControl, {
+          pointerId: 1,
+          pointerType: 'mouse',
+          button: 0,
+          buttons: 1,
+          clientX: 40,
+          clientY: 0,
+        });
+
+        await waitFor(() => {
+          expect(slider).toHaveFocus();
+        });
+
+        expect(slider.matches(':focus-visible')).toBe(false);
+
+        fireEvent.keyDown(slider, { key: ARROW_RIGHT });
+
+        await waitFor(() => {
+          expect(slider.matches(':focus-visible')).toBe(true);
+        });
+      },
+    );
+
+    it.skipIf(isJSDOM)('drags the intended thumb when 3 thumbs are present', async () => {
+      const handleValueChange = vi.fn();
+
+      await render(() => (
+        <TestMultiThumbSlider
+          defaultValue={[10, 40, 60]}
+          min={0}
+          max={100}
+          onValueChange={handleValueChange}
+        />
+      ));
+
+      const sliderControl = screen.getByTestId('control');
+      const thirdThumb = screen.getAllByTestId('thumb')[2];
+
+      vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(getHorizontalSliderRect);
+      vi.spyOn(thirdThumb, 'getBoundingClientRect').mockImplementation(() => ({
+        width: 0,
+        height: 0,
+        bottom: 0,
+        left: 60,
+        right: 60,
+        top: 0,
+        x: 60,
+        y: 0,
+        toJSON() {},
+      }));
+
+      fireEvent.pointerDown(thirdThumb, {
+        pointerId: 1,
+        buttons: 1,
+        clientX: 60,
+      });
+
+      fireEvent.pointerMove(document, {
+        pointerId: 1,
+        buttons: 1,
+        clientX: 80,
+      });
+
+      expect(handleValueChange.mock.calls.length).toBeGreaterThan(0);
+
+      const [newValue] = handleValueChange.mock.lastCall ?? [];
+      expect(handleValueChange.mock.lastCall?.[1].activeThumbIndex).toBe(2);
+      expect(newValue[0]).toBe(10);
+      expect(newValue[1]).toBe(40);
+      expect(newValue[2]).not.toBe(60);
+    });
+
+    it.skipIf(isJSDOM).each(['thumb drag', 'track press'])(
+      'keeps focus and the active index on the logical thumb after a swap from a %s',
+      async (interaction) => {
+        const handleValueChange = vi.fn();
+        const handleValueCommitted = vi.fn();
+
+        await render(() => (
+          <TestRangeSlider
+            defaultValue={[20, 40]}
+            thumbCollisionBehavior="swap"
+            onValueChange={handleValueChange}
+            onValueCommitted={handleValueCommitted}
+          />
+        ));
+
+        const control = screen.getByTestId('control');
+        const thumbs = screen.getAllByTestId('thumb');
+        const inputs = screen.getAllByRole('slider');
+        vi.spyOn(control, 'getBoundingClientRect').mockImplementation(getHorizontalSliderRect);
+        vi.spyOn(thumbs[0], 'getBoundingClientRect').mockImplementation(() => ({
+          width: 0,
+          height: 0,
+          bottom: 0,
+          left: 20,
+          right: 20,
+          top: 0,
+          x: 20,
+          y: 0,
+          toJSON() {},
+        }));
+        vi.spyOn(thumbs[1], 'getBoundingClientRect').mockImplementation(() => ({
+          width: 0,
+          height: 0,
+          bottom: 0,
+          left: 40,
+          right: 40,
+          top: 0,
+          x: 40,
+          y: 0,
+          toJSON() {},
+        }));
+
+        fireEvent.pointerDown(interaction === 'thumb drag' ? thumbs[0] : control, {
+          pointerId: 1,
+          buttons: 1,
+          clientX: 20,
+        });
+        fireEvent.pointerMove(document.body, { pointerId: 1, buttons: 1, clientX: 70 });
+
+        expect(inputs[1]).toHaveFocus();
+        expect(handleValueChange.mock.lastCall?.[0]).toEqual([40, 70]);
+        expect(handleValueChange.mock.lastCall?.[1].activeThumbIndex).toBe(1);
+
+        fireEvent.pointerUp(document.body, { pointerId: 1, buttons: 0, clientX: 70 });
+
+        expect(handleValueCommitted).toHaveBeenCalledWith(
+          [40, 70],
+          expect.objectContaining({ reason: REASONS.drag }),
+        );
+      },
+    );
+
+    it.skipIf(isJSDOM)(
+      'keeps the original pressed thumb after a canceled swap and commits the next accepted move',
+      async () => {
+        const handleValueChange = vi.fn((value, details) => {
+          if (Array.isArray(value) && value[1] === 70) {
+            details.cancel();
+          }
+        });
+        const handleValueCommitted = vi.fn();
+
+        await render(() => (
+          <TestRangeSlider
+            defaultValue={[20, 40]}
+            thumbCollisionBehavior="swap"
+            onValueChange={handleValueChange}
+            onValueCommitted={handleValueCommitted}
+          />
+        ));
+
+        const control = screen.getByTestId('control');
+        const firstThumb = screen.getAllByTestId('thumb')[0];
+        const firstInput = screen.getAllByRole('slider')[0];
+        vi.spyOn(control, 'getBoundingClientRect').mockImplementation(getHorizontalSliderRect);
+        vi.spyOn(firstThumb, 'getBoundingClientRect').mockImplementation(() => ({
+          width: 0,
+          height: 0,
+          bottom: 0,
+          left: 20,
+          right: 20,
+          top: 0,
+          x: 20,
+          y: 0,
+          toJSON() {},
+        }));
+
+        await act(async () => firstInput.focus());
+        fireEvent.pointerDown(firstThumb, { pointerId: 1, buttons: 1, clientX: 20 });
+        fireEvent.pointerMove(document.body, { pointerId: 1, buttons: 1, clientX: 70 });
+
+        expect(firstInput).toHaveFocus();
+        expect(handleValueChange.mock.lastCall?.[1].activeThumbIndex).toBe(1);
+
+        fireEvent.pointerMove(document.body, { pointerId: 1, buttons: 1, clientX: 30 });
+        fireEvent.pointerUp(document.body, { pointerId: 1, buttons: 0, clientX: 30 });
+
+        expect(handleValueChange.mock.lastCall?.[0]).toEqual([30, 40]);
+        expect(handleValueChange.mock.lastCall?.[1].activeThumbIndex).toBe(0);
+        expect(handleValueCommitted).toHaveBeenCalledWith(
+          [30, 40],
+          expect.objectContaining({ reason: REASONS.drag }),
+        );
+      },
+    );
+
+    it.skipIf(isJSDOM)('should fire only when the value changes', async () => {
+      const handleValueChange = vi.fn();
+      await render(() => <TestSlider defaultValue={20} onValueChange={handleValueChange} />);
+
+      const sliderControl = screen.getByTestId('control');
+
+      vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(getHorizontalSliderRect);
+
+      fireEvent.pointerDown(sliderControl, {
+        buttons: 1,
+        clientX: 21,
+      });
+
+      fireEvent.pointerMove(document.body, {
+        buttons: 1,
+        clientX: 22,
+      });
+      // Sometimes another event with the same position is fired by the browser.
+      fireEvent.pointerMove(document.body, {
+        buttons: 1,
+        clientX: 22,
+      });
+
+      expect(handleValueChange.mock.calls.length).toBe(2);
+      expect(handleValueChange.mock.calls[0][0]).toEqual(21);
+      expect(handleValueChange.mock.calls[1][0]).toEqual(22);
+    });
+
+    it.skipIf(isJSDOM).each([
+      { name: 'readonly range', value: Object.freeze([2, 1]) },
+      { name: 'range', value: [2, 1] },
+    ] as Array<{ name: string; value: number[] }>)(
+      'is called even if the $name did not change',
+      async ({ value }) => {
+        const handleValueChange = vi.fn();
+
+        await render(() => (
+          <TestRangeSlider
+            min={0}
+            max={5}
+            onValueChange={handleValueChange}
+            value={value}
+            style={{ width: '100px' }}
+          />
+        ));
+
+        const sliderControl = screen.getByTestId('control');
+
+        vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(
+          getHorizontalSliderRect,
+        );
+
+        // pixel:  0   20  40  60  80  100
+        // slider: |---|---|---|---|---|
+        // values: 0   1   2   3   4   5
+        // value:      ��   ��
+        // mouse:           ��
+
+        fireEvent.pointerDown(sliderControl, {
+          buttons: 1,
+          clientX: 41,
+        });
+
+        expect(handleValueChange.mock.calls.length).toBe(1);
+        expect(handleValueChange.mock.calls[0][0]).not.toBe(value);
+        expect(handleValueChange.mock.calls[0][0]).toEqual(value.slice().sort((a, b) => a - b));
+      },
+    );
+
+    it.skipIf(isJSDOM)('should handle keyboard changes inside a shadow root', async () => {
+      const host = document.createElement('div');
+      document.body.appendChild(host);
+      const shadowRoot = host.attachShadow({ mode: 'open' });
+      const container = document.createElement('div');
+      shadowRoot.appendChild(container);
+
+      try {
+        const handleValueChange = vi.fn();
+
+        await render(
+          () => <TestSlider onValueChange={handleValueChange} name="shadow" value={3} />,
+          {
+            container,
+          },
+        );
+
+        const slider = shadowRoot.querySelector('input[type="range"]');
+        expect(slider).toBeTruthy();
+
+        if (!slider) {
+          return;
+        }
+
+        await act(async () => {
+          (slider as HTMLInputElement).focus();
+        });
+
+        await act(async () => {
+          slider.dispatchEvent(new KeyboardEvent('keydown', { key: ARROW_RIGHT, bubbles: true }));
+        });
+
+        expect(handleValueChange).toHaveBeenCalledTimes(1);
+      } finally {
+        await act(async () => {
+          host.remove();
+        });
+      }
+    });
+
+    it.skipIf(isJSDOM)(
+      'onValueCommitted is called with the same value as the latest onValueChange when pointerUp occurs at a different location than onValueChange',
+      async () => {
+        const handleValueChange = vi.fn();
+        const handleValueCommitted = vi.fn();
+
+        await render(() => (
+          <TestSlider
+            onValueChange={handleValueChange}
+            onValueCommitted={handleValueCommitted}
+            defaultValue={0}
+          />
+        ));
+
+        const sliderControl = screen.getByTestId('control');
+
+        vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(
+          getHorizontalSliderRect,
+        );
+
+        fireEvent.pointerDown(sliderControl, {
+          buttons: 1,
+          clientX: 10,
+        });
+        fireEvent.pointerMove(sliderControl, {
+          buttons: 1,
+          clientX: 15,
+        });
+        fireEvent.pointerUp(sliderControl, {
+          buttons: 1,
+          clientX: 20,
+        });
+
+        expect(handleValueChange.mock.calls.length).toBe(2);
+        expect(handleValueChange.mock.calls[0][0]).toBe(10);
+        expect(handleValueChange.mock.calls[1][0]).toBe(15);
+        expect(handleValueCommitted.mock.calls.length).toBe(1);
+        expect(handleValueCommitted.mock.calls[0][0]).toBe(15);
+        expect(handleValueCommitted.mock.calls[0][1].reason).toBe('drag');
+      },
+    );
+  });
+
+  describe('Form', () => {
+    describe.skipIf(isJSDOM)('form submission', () => {
+      it('should include the slider value', async () => {
+        await render(() => (
+          <Form
+            onSubmit={(event) => {
+              event.preventDefault();
+              const formData = new FormData(event.currentTarget);
+              expect(formData.get('slider')).toBe('25');
+            }}
+          >
+            <Field.Root name="slider">
+              <Slider.Root defaultValue={25} format={USD_NUMBER_FORMAT}>
+                <Slider.Control>
+                  <Slider.Thumb />
+                </Slider.Control>
+              </Slider.Root>
+            </Field.Root>
+            <button type="submit">Submit</button>
+          </Form>
+        ));
+
+        const submit = screen.getByRole('button');
+        fireEvent.click(submit);
+      });
+
+      it('should include range slider value', async () => {
+        await render(() => (
+          <Form
+            onSubmit={(event) => {
+              event.preventDefault();
+              const formData = new FormData(event.currentTarget);
+              expect(formData.getAll('slider')).toEqual(['25', '50']);
+            }}
+          >
+            <Field.Root name="slider">
+              <Slider.Root defaultValue={[25, 50]} format={USD_NUMBER_FORMAT}>
+                <Slider.Control>
+                  <Slider.Thumb />
+                  <Slider.Thumb />
+                </Slider.Control>
+              </Slider.Root>
+            </Field.Root>
+            <button type="submit">Submit</button>
+          </Form>
+        ));
+
+        const submit = screen.getByRole('button');
+        fireEvent.click(submit);
+      });
+
+      it('submits to an external form when `form` is provided', async () => {
+        let submitValue: FormDataEntryValue | null = null;
+
+        await render(() => (
+          <>
+            <form
+              id="external-form"
+              onSubmit={(event) => {
+                event.preventDefault();
+                const formData = new FormData(event.currentTarget);
+                submitValue = formData.get('slider');
+              }}
+            >
+              <button type="submit">Submit</button>
+            </form>
+            <Slider.Root name="slider" form="external-form" defaultValue={25}>
+              <Slider.Control>
+                <Slider.Thumb />
+              </Slider.Control>
+            </Slider.Root>
+          </>
+        ));
+
+        fireEvent.click(screen.getByRole('button'));
+
+        expect(submitValue).toBe('25');
+      });
     });
   });
 });

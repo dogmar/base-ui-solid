@@ -9,6 +9,37 @@ JSDoc), with the framework-specific parts translated using the rules below.
 Read `node_modules/solid-js/CHEATSHEET.md` before porting — Solid 2.0 differs from
 both React and Solid 1.x. The rules below are the project-specific decisions.
 
+## Deciding what to automate
+
+For a new port, run ESLint on the Solid files with `--fix` and inspect the diff against the
+React files. Two repository rules catch common mistakes in both components and test fixtures:
+
+- `base-ui-solid/no-element-render` recognizes JSX literals passed to `render` on imports
+  from the public Solid package or a relative component barrel. For an empty, attribute-free
+  common HTML tag it rewrites, for example, `render={<button />}` to `render="button"`.
+  With attributes, children, comments, or a custom element it reports the site for review.
+  Move ordinary attributes onto the part when their order and precedence are equivalent.
+  Check handlers, refs, spreads, and children against the upstream behavior before merging
+  them. Use a callback forwarding the supplied props when the element needs composition.
+- `base-ui-solid/no-setup-props-destructure` reports direct object destructuring of the
+  `componentProps` parameter at the top of a capitalized function declaration. Choose an
+  accessor for a value that must update, a getter for a forwarded prop, or an explicit
+  snapshot for initialization. The rule leaves the choice to the porter.
+
+For lifecycle code, decide from the dependency and verify the observable behavior:
+
+| When the upstream code depends on…                        | Solid translation                                                                                    | Regression check                                                                                          |
+| :-------------------------------------------------------- | :--------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------- |
+| A shared ref that may already point to a replacement      | Release the captured old element with `clearRef` (rule 53).                                          | Assign A, assign B, dispose A, and assert the ref still points to B. Then dispose B and assert it clears. |
+| DOM text, layout, or an attached element                  | Track the element and run the read after insertion (rules 15 and 51).                                | Start open or filtered before registration. Check the first visible result. For layout, use Chromium.     |
+| A descendant reading context during construction          | Create the JSX under the provider. Preserve lazy children when updating fixture props (rule 57).     | Supply different outer and inner values. Check the one observed on mount and after a prop update.         |
+| A write read by another handler before the reactive flush | Track the pending value synchronously where upstream does, and use a signal for rendering (rule 47). | Queue an update and supersede it in the same task. Assert the final rendered value.                       |
+| Hydration of a part with mount effects                    | Keep primitive creation order consistent across server and client (rule 56).                         | Inspect server-generated HTML, hydrate it, then interact with the hydrated node.                          |
+
+A syntax match alone cannot decide whether a focus listener should capture, a read should
+track, or a child should retain its DOM identity. Keep the upstream interaction and assertions
+as the acceptance test for those decisions.
+
 ## Ground rules
 
 1. **Components run once.** Never destructure `componentProps`. Use
@@ -105,10 +136,18 @@ both React and Solid 1.x. The rules below are the project-specific decisions.
     read, so a ref callback must not read such props directly: resolve the prop
     through a component-body `createMemo` and read that (untracked) in the
     callback — see `beforeContentFocusGuardRef` in `FloatingFocusManager`.
-15. `useIsoLayoutEffect(fn, [deps])` → `createRenderEffect(() => [deps...], ([deps]) => { fn })`.
-    `React.useEffect(fn, [deps])` → `createEffect(compute, apply)` (two-arg form —
-    single-arg is an error in Solid 2.0). A cleanup returned from React's effect
-    becomes the value returned from the apply function.
+    14c. **Keep list registration separate from DOM ref attachment.** CompositeList writes its
+    ordered elements and labels into caller-supplied arrays. Track which ref objects the caller
+    supplies in an effect. When they change, clear the old refs and populate the replacements,
+    even when every item stayed mounted. Keyboard handlers read the current arrays at event time.
+    Publish a map change only when the item map changes.
+15. Choose an effect by the phase its work requires, not just the React hook's name.
+    `createRenderEffect(compute, apply)` suits store synchronization needed by descendants.
+    Use `createEffect(compute, apply)` for work requiring mounted DOM, including measuring a
+    newly revealed popup, registering an item's rendered text, and deciding whether an empty
+    state should instantiate its children. React layout effects run after DOM mutation;
+    Solid render effects can run before it. Both Solid effects take two arguments; return
+    cleanup from the apply function. See rules 51–52 for reactive ref sources and setup reads.
 16. `useTimeout`/`useAnimationFrame`/`useInterval` → same names from
     `../solid-utils/timers` (class instances with `onCleanup` wired).
 17. `useStableCallback(fn)` → delete the wrapper; plain functions are already stable.
@@ -252,23 +291,20 @@ If a port needs another pure module from `packages/utils/src`, vendor it into
     `IsolateChildren` remains in one place, `IsolatedFloatingPortalLite`'s portalled children,
     where lazy evaluation makes a part outside its required context report the error through
     the reactive system.
-32. Never conditionally `<Show>`-mount a portal or an interactions component —
-    mount it always and gate behavior inside (hook `enabled` flags). Use
+32. Keep interactions components mounted and gate behavior with their hook `enabled` flags.
+    Match the upstream lifetime of each portal container. For example, Dialog mounts
+    its portal when open or kept mounted. An empty sibling portal created before a modal
+    opens can inherit `aria-hidden` and hide a second dialog when it opens later. Use
     `IsolatedFloatingPortalLite` for portal parts; never wrap `FloatingPortal`
     directly in an element-less context provider (its focus-guard section
     livelocks the provider's children resolution — see MenuPortal for the
     safe pattern).
-    32b. `createStableChildren` resolves children under the owner captured when
-    `useRenderElement` was CALLED, not where its result is placed. It reads
-    the children expression in its own memo, so a children expression that
-    reads a signal at its top level (`{arg.payload ?? 'none'}`) stays reactive,
-    while element prop changes never re-create the subtree. Each top-level function child gets
-    its own memo: Solid resolves an array of function children in one computation, so without
-    them a toggling sibling (a focus guard) re-creates or re-inserts the others and drops focus. A component
-    that provides a context its own children consume must therefore invoke
-    `useRenderElement` lexically inside the provider JSX (rule 24's mechanism),
-    and must read `props.children` only inside that deferred position — a body
-    read instantiates the subtree outside the providers.
+    32b. With a native render tag, the enabled element branch owns its children. Call
+    `useRenderElement` inside any provider those children need (rule 24). A custom render
+    function can capture its forwarded `props.children` during setup and insert them later.
+    Each insertion inherits its target's context. When the target unmounts, its children
+    release their effects and registrations. Within a mounted target, each function child
+    has its own memo so toggling one sibling preserves another sibling's DOM identity and focus.
 33. Any derived props object synced into a store (e.g.
     `mergeProps(hookA.reference, hookB.reference)`) must go through
     `createMemo` for identity stability, or effects reading and writing the
@@ -309,7 +345,7 @@ Part files mirror `packages/react/src` (paths, names, JSDoc, the order of their 
 These planned differences don't, so an upstream sync should expect hunks there not to apply:
 
 | Divergence                                       | Files                                                                     | Why                                                                                                                                           |
-| ------------------------------------------------ | ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| :----------------------------------------------- | :------------------------------------------------------------------------ | :-------------------------------------------------------------------------------------------------------------------------------------------- |
 | `nativeButton` inferred from a `render` tag      | the 29 parts that read `nativeButton`, via `utils/resolveNativeButton.ts` | `render="a"` already says the element is not a button, so the flag isn't required                                                             |
 | Overloaded wrapper exports                       | `*/index.parts.ts` and the single-part `index.ts` files                   | adds the `render="tag"` signature that re-types attributes for the tag (`internals/polymorphic.ts`) while keeping the `Part.Props` namespaces |
 | `IsolateChildren`/`createStableChildren` removed | the popup, provider and trigger parts that wrapped their output           | Solid-only additions; the lazy engine makes them unnecessary (rule 31), so these files moved back toward upstream                             |
@@ -444,3 +480,42 @@ These planned differences don't, so an upstream sync should expect hunks there n
       runs while the two are still detached and never re-runs: an initially open menu focused its
       positioner instead of its popup. Pass the registered element instead of finding it in the
       DOM (see `getFloatingFocusElement(positioner, popupElement)`).
+
+53. **Cleanup must release only the element it owns.** During a replacement, the new scope can
+    assign a shared ref before the old scope cleans up. Use `clearRef(ref, oldElement)` from
+    `solid-utils/refs` instead of unconditionally assigning `null`. Pass the shared ref object
+    itself to helpers accepting `RefInput`; separate callback wrappers that assign the same
+    `.current` hide that shared ownership. For custom JSX components, use
+    `{...{ ref: sharedRef }}` to avoid Solid compiling a member-expression `ref={sharedRef}`
+    into an assignment to that expression. `FocusGuard` and Menu/Popover trigger guards are
+    examples. Test switching ownership while both old and new elements participate in the flush.
+54. **Native focus capture must precede native focus handlers.** Solid's `onFocus` runs on
+    `focus`, before `focusin`. A portal restoring tab stops before its focus guards must listen
+    for capture-phase `focus`/`blur`, not `focusin`/`focusout`. This is separate from interaction
+    handlers deliberately using the bubbling events in rule 46. Test tabbing both directions
+    across portal boundaries in Chromium.
+55. **Memoize the effective condition that controls DOM identity.** An accessor for `enabled`
+    or `render` can invalidate when its inputs change even if its result stays equal. Read it
+    through `createMemo` before the computation that creates the element. Preserve the node
+    across state/style updates, and test that a ref captured before an update still points at
+    the connected element afterward. Do not memoize away actual tag or component changes.
+56. **Server rendering must preserve the client owner sequence without performing mount work.**
+    Keep reactive primitive creation in the same order on server and client. Guard mount-only
+    side effects inside their callbacks instead of conditionally omitting the primitive.
+    Label registration must not write mounted label state on the server. Verify with actual
+    server-generated HTML and hydration, not a client-only render called an SSR test.
+    For focus regressions, focus the server-rendered control before hydration and assert that
+    the same node still has focus afterward. Run registration that reads client state and
+    focus detection that needs attached refs in a post-render effect. A render effect can
+    cause Solid to replay the computation that created the control during hydration.
+57. **Translate test fixtures with the same ownership rules as library components.** Keep JSX
+    factories inside their required providers; do not construct a trigger or submenu in a local
+    JSX variable before its root exists. Use reactive JSX branches instead of an early return
+    reading a signal, and `For` where upstream keys preserve item identity. A mechanical import
+    or syntax conversion is only a first pass. Copy the React test title and enclosing suite
+    names exactly, including capitalization and parameter placeholders. When a Solid test has
+    a different title, compare its setup and assertions before renaming it. Give additional
+    Solid-specific cases their own descriptive names. Preserve upstream assertions, check their
+    starting state, and record exact named omissions for React-only protocols. Filtered-out
+    Solid children are disposed rather than inspectable virtual nodes: use a reactive `label`
+    for matching text that must change while its item is unmounted.

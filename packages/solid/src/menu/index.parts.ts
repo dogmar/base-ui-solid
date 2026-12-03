@@ -5,6 +5,23 @@ import type { IntrinsicTag, PolymorphicTagProps } from '../internals/polymorphic
 // attributes for that tag (see `internals/polymorphic.ts`).
 
 import { MenuArrow as MenuArrowImpl } from './arrow/MenuArrow';
+import { MenuBackdrop as MenuBackdropImpl } from './backdrop/MenuBackdrop';
+import { MenuCheckboxItem as MenuCheckboxItemImpl } from './checkbox-item/MenuCheckboxItem';
+import { MenuCheckboxItemIndicator as MenuCheckboxItemIndicatorImpl } from './checkbox-item-indicator/MenuCheckboxItemIndicator';
+import { MenuGroup as MenuGroupImpl } from './group/MenuGroup';
+import { MenuGroupLabel as MenuGroupLabelImpl } from './group-label/MenuGroupLabel';
+import { MenuItem as MenuItemImpl } from './item/MenuItem';
+import { MenuLinkItem as MenuLinkItemImpl } from './link-item/MenuLinkItem';
+import { MenuPopup as MenuPopupImpl } from './popup/MenuPopup';
+import { MenuPortal as MenuPortalImpl } from './portal/MenuPortal';
+import { MenuPositioner as MenuPositionerImpl } from './positioner/MenuPositioner';
+import { MenuRadioGroup as MenuRadioGroupImpl } from './radio-group/MenuRadioGroup';
+import { MenuRadioItem as MenuRadioItemImpl } from './radio-item/MenuRadioItem';
+import { MenuRadioItemIndicator as MenuRadioItemIndicatorImpl } from './radio-item-indicator/MenuRadioItemIndicator';
+import { MenuTrigger as MenuTriggerImpl } from './trigger/MenuTrigger';
+import { MenuViewport as MenuViewportImpl } from './viewport/MenuViewport';
+import { MenuSubmenuTrigger as MenuSubmenuTriggerImpl } from './submenu-trigger/MenuSubmenuTrigger';
+import { MenuList as MenuListImpl } from './list/MenuList';
 
 /**
  * Displays an element positioned against the menu anchor.
@@ -23,7 +40,6 @@ export declare namespace Arrow {
   export import State = MenuArrowImpl.State;
   export import Props = MenuArrowImpl.Props;
 }
-import { MenuBackdrop as MenuBackdropImpl } from './backdrop/MenuBackdrop';
 
 /**
  * An overlay displayed beneath the menu popup.
@@ -42,7 +58,6 @@ export declare namespace Backdrop {
   export import State = MenuBackdropImpl.State;
   export import Props = MenuBackdropImpl.Props;
 }
-import { MenuCheckboxItem as MenuCheckboxItemImpl } from './checkbox-item/MenuCheckboxItem';
 
 /**
  * A menu item that toggles a setting on or off.
@@ -63,7 +78,6 @@ export declare namespace CheckboxItem {
   export import ChangeEventReason = MenuCheckboxItemImpl.ChangeEventReason;
   export import ChangeEventDetails = MenuCheckboxItemImpl.ChangeEventDetails;
 }
-import { MenuCheckboxItemIndicator as MenuCheckboxItemIndicatorImpl } from './checkbox-item-indicator/MenuCheckboxItemIndicator';
 
 /**
  * Indicates whether the checkbox item is ticked.
@@ -84,7 +98,6 @@ export declare namespace CheckboxItemIndicator {
   export import Props = MenuCheckboxItemIndicatorImpl.Props;
   export import State = MenuCheckboxItemIndicatorImpl.State;
 }
-import { MenuGroup as MenuGroupImpl } from './group/MenuGroup';
 
 /**
  * Groups related menu items with the corresponding label.
@@ -103,7 +116,6 @@ export declare namespace Group {
   export import Props = MenuGroupImpl.Props;
   export import State = MenuGroupImpl.State;
 }
-import { MenuGroupLabel as MenuGroupLabelImpl } from './group-label/MenuGroupLabel';
 
 /**
  * An accessible label that is automatically associated with its parent group.
@@ -122,7 +134,6 @@ export declare namespace GroupLabel {
   export import Props = MenuGroupLabelImpl.Props;
   export import State = MenuGroupLabelImpl.State;
 }
-import { MenuItem as MenuItemImpl } from './item/MenuItem';
 
 /**
  * An individual interactive item in the menu.
@@ -141,7 +152,6 @@ export declare namespace Item {
   export import State = MenuItemImpl.State;
   export import Props = MenuItemImpl.Props;
 }
-import { MenuLinkItem as MenuLinkItemImpl } from './link-item/MenuLinkItem';
 
 /**
  * A link in the menu that can be used to navigate to a different page or section.
@@ -160,7 +170,6 @@ export declare namespace LinkItem {
   export import State = MenuLinkItemImpl.State;
   export import Props = MenuLinkItemImpl.Props;
 }
-import { MenuPopup as MenuPopupImpl } from './popup/MenuPopup';
 
 /**
  * A container for the menu items.
@@ -179,7 +188,6 @@ export declare namespace Popup {
   export import Props = MenuPopupImpl.Props;
   export import State = MenuPopupImpl.State;
 }
-import { MenuPortal as MenuPortalImpl } from './portal/MenuPortal';
 
 /**
  * A portal element that moves the popup to a different part of the DOM.
@@ -199,7 +207,6 @@ export declare namespace Portal {
   export import State = MenuPortalImpl.State;
   export import Props = MenuPortalImpl.Props;
 }
-import { MenuPositioner as MenuPositionerImpl } from './positioner/MenuPositioner';
 
 /**
  * Positions the menu popup against the trigger.
@@ -218,7 +225,6 @@ export declare namespace Positioner {
   export import State = MenuPositionerImpl.State;
   export import Props = MenuPositionerImpl.Props;
 }
-import { MenuRadioGroup as MenuRadioGroupImpl } from './radio-group/MenuRadioGroup';
 
 /**
  * Groups related radio items.
@@ -239,7 +245,6 @@ export declare namespace RadioGroup {
   export import ChangeEventReason = MenuRadioGroupImpl.ChangeEventReason;
   export import ChangeEventDetails = MenuRadioGroupImpl.ChangeEventDetails;
 }
-import { MenuRadioItem as MenuRadioItemImpl } from './radio-item/MenuRadioItem';
 
 /**
  * A menu item that works like a radio button in a given group.
@@ -258,7 +263,6 @@ export declare namespace RadioItem {
   export import State = MenuRadioItemImpl.State;
   export import Props = MenuRadioItemImpl.Props;
 }
-import { MenuRadioItemIndicator as MenuRadioItemIndicatorImpl } from './radio-item-indicator/MenuRadioItemIndicator';
 
 /**
  * Indicates whether the radio item is selected.
@@ -281,7 +285,6 @@ export declare namespace RadioItemIndicator {
 }
 export { MenuRoot as Root } from './root/MenuRoot';
 export { MenuSubmenuRoot as SubmenuRoot } from './submenu-root/MenuSubmenuRoot';
-import { MenuTrigger as MenuTriggerImpl } from './trigger/MenuTrigger';
 
 /**
  * A button that opens the menu.
@@ -300,7 +303,6 @@ export declare namespace Trigger {
   export import Props = MenuTriggerImpl.Props;
   export import State = MenuTriggerImpl.State;
 }
-import { MenuViewport as MenuViewportImpl } from './viewport/MenuViewport';
 
 /**
  * A viewport for displaying content transitions.
@@ -322,7 +324,6 @@ export declare namespace Viewport {
   export import State = MenuViewportImpl.State;
 }
 export { Separator } from '../separator/Separator';
-import { MenuSubmenuTrigger as MenuSubmenuTriggerImpl } from './submenu-trigger/MenuSubmenuTrigger';
 
 /**
  * A menu item that opens a submenu.
@@ -346,7 +347,6 @@ export { MenuHandle as Handle, createMenuHandle as createHandle } from './store/
 // Filtering. The provider is the only part that bundles the filter implementation.
 export { MenuFilterProvider as FilterProvider } from './filter-provider/MenuFilterProvider';
 export { MenuInput as Input } from './input/MenuInput';
-import { MenuList as MenuListImpl } from './list/MenuList';
 
 /**
  * Groups menu items so other content, such as a filter input, can share the popup.

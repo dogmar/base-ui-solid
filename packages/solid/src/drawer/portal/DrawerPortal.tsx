@@ -1,6 +1,6 @@
 import type { JSX } from '@solidjs/web';
 import { DialogPortal } from '../../dialog/portal/DialogPortal';
-import { type BaseUIComponentProps } from '../../internals/types';
+import type { BaseUIComponentProps } from '../../internals/types';
 import type { RefObject } from '../../solid-utils/refs';
 
 /**

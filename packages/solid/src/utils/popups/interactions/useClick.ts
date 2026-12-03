@@ -1,6 +1,6 @@
+import { onCleanup } from 'solid-js';
 import { AnimationFrame } from '../../../base-utils/useAnimationFrame';
 import { Timeout } from '../../../base-utils/useTimeout';
-import { onCleanup } from 'solid-js';
 import { getTarget } from '../../../base-utils/shadowDom';
 import type { ElementProps, PopupInteractionStore } from '../types';
 import { isTypeableElement } from '../element';

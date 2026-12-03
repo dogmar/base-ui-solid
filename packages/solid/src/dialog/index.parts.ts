@@ -5,6 +5,13 @@ import type { IntrinsicTag, PolymorphicTagProps } from '../internals/polymorphic
 // attributes for that tag (see `internals/polymorphic.ts`).
 
 import { DialogBackdrop as DialogBackdropImpl } from './backdrop/DialogBackdrop';
+import { DialogClose as DialogCloseImpl } from './close/DialogClose';
+import { DialogDescription as DialogDescriptionImpl } from './description/DialogDescription';
+import { DialogPopup as DialogPopupImpl } from './popup/DialogPopup';
+import { DialogPortal as DialogPortalImpl } from './portal/DialogPortal';
+import { DialogViewport as DialogViewportImpl } from './viewport/DialogViewport';
+import { DialogTitle as DialogTitleImpl } from './title/DialogTitle';
+import { DialogTrigger as DialogTriggerImpl } from './trigger/DialogTrigger';
 
 /**
  * An overlay displayed beneath the popup.
@@ -23,7 +30,6 @@ export declare namespace Backdrop {
   export import Props = DialogBackdropImpl.Props;
   export import State = DialogBackdropImpl.State;
 }
-import { DialogClose as DialogCloseImpl } from './close/DialogClose';
 
 /**
  * A button that closes the dialog.
@@ -42,7 +48,6 @@ export declare namespace Close {
   export import Props = DialogCloseImpl.Props;
   export import State = DialogCloseImpl.State;
 }
-import { DialogDescription as DialogDescriptionImpl } from './description/DialogDescription';
 
 /**
  * A paragraph with additional information about the dialog.
@@ -61,7 +66,6 @@ export declare namespace Description {
   export import Props = DialogDescriptionImpl.Props;
   export import State = DialogDescriptionImpl.State;
 }
-import { DialogPopup as DialogPopupImpl } from './popup/DialogPopup';
 
 /**
  * A container for the dialog contents.
@@ -80,7 +84,6 @@ export declare namespace Popup {
   export import Props = DialogPopupImpl.Props;
   export import State = DialogPopupImpl.State;
 }
-import { DialogPortal as DialogPortalImpl } from './portal/DialogPortal';
 
 /**
  * A portal element that moves the popup to a different part of the DOM.
@@ -101,7 +104,6 @@ export declare namespace Portal {
   export import Props = DialogPortalImpl.Props;
 }
 export { DialogRoot as Root } from './root/DialogRoot';
-import { DialogViewport as DialogViewportImpl } from './viewport/DialogViewport';
 
 /**
  * A positioning container for the dialog popup that can be made scrollable.
@@ -120,7 +122,6 @@ export declare namespace Viewport {
   export import State = DialogViewportImpl.State;
   export import Props = DialogViewportImpl.Props;
 }
-import { DialogTitle as DialogTitleImpl } from './title/DialogTitle';
 
 /**
  * A heading that labels the dialog.
@@ -139,7 +140,6 @@ export declare namespace Title {
   export import Props = DialogTitleImpl.Props;
   export import State = DialogTitleImpl.State;
 }
-import { DialogTrigger as DialogTriggerImpl } from './trigger/DialogTrigger';
 
 /**
  * A button that opens the dialog.

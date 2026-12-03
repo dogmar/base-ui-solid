@@ -1,5 +1,9 @@
-import { createSignal, flush } from 'solid-js';
+import { createRenderer, mockRuntimeLocale, describeConformance } from '#test-utils';
 import { render, screen } from '@solidjs/testing-library';
+import { describe, it, expect } from 'vitest';
+import { createSignal, flush } from 'solid-js';
+import { HydratedMeter } from '../../../test/hydration/fixtures';
+import { createHydrationContainer } from '../../../test/hydration/createContainer';
 import { Meter } from '..';
 
 describe('<Meter.Root />', () => {
@@ -8,8 +12,8 @@ describe('<Meter.Root />', () => {
   }
 
   it('renders a div', () => {
-    const { getByTestId } = render(() => <Meter.Root data-testid="root" value={50} />);
-    expect(getByTestId('root').tagName).toBe('DIV');
+    render(() => <Meter.Root data-testid="root" value={50} />);
+    expect(screen.getByTestId('root').tagName).toBe('DIV');
   });
 
   describe('ARIA attributes', () => {
@@ -303,29 +307,60 @@ describe('<Meter.Root />', () => {
 
   describe('rendering', () => {
     it('supports className as a string and as a state function', () => {
-      const { getByTestId } = render(() => (
-        <Meter.Root data-testid="root" value={50} className="a" class="b" />
-      ));
-      const root = getByTestId('root');
+      render(() => <Meter.Root data-testid="root" value={50} className="a" class="b" />);
+      const root = screen.getByTestId('root');
       expect(root.classList.contains('a')).toBe(true);
       expect(root.classList.contains('b')).toBe(true);
     });
 
     it('supports the render prop', () => {
-      const { getByTestId } = render(() => (
+      render(() => (
         <Meter.Root data-testid="root" value={50} render={(props) => <section {...props} />} />
       ));
-      expect(getByTestId('root').tagName).toBe('SECTION');
-      expect(getByTestId('root')).toHaveAttribute('role', 'meter');
+      expect(screen.getByTestId('root').tagName).toBe('SECTION');
+      expect(screen.getByTestId('root')).toHaveAttribute('role', 'meter');
     });
 
     it('calls refs with the rendered element', () => {
       let called: HTMLElement | null = null;
       render(() => (
-        <Meter.Root value={50} ref={(el: HTMLElement | null) => (called = el)} data-testid="root" />
+        <Meter.Root
+          value={50}
+          ref={(el: HTMLElement | null) => {
+            called = el;
+          }}
+          data-testid="root"
+        />
       ));
       expect(called).not.toBeNull();
       expect((called as unknown as HTMLElement).tagName).toBe('DIV');
+    });
+  });
+
+  describeConformance(
+    (props) => <Meter.Root value={50} {...props} />,
+    () => ({
+      render,
+      refInstanceof: window.HTMLDivElement,
+    }),
+  );
+
+  const { render: hydrateFixture } = createRenderer();
+
+  describe('server-side rendering', () => {
+    it('formats with en-US until hydrated, then with the runtime locale', async () => {
+      const suspense = false;
+      mockRuntimeLocale('de-DE');
+      const format = { maximumFractionDigits: 1 };
+      const container = createHydrationContainer(`HydratedMeter-${suspense}`);
+      const value = screen.getByRole('meter');
+      expect(value.getAttribute('aria-valuetext')).toBe((1234.5).toLocaleString('en-US', format));
+      await hydrateFixture(() => <HydratedMeter suspense={suspense} />, {
+        container,
+        hydrate: true,
+      });
+      expect(screen.getByRole('meter')).toBe(value);
+      expect(value.getAttribute('aria-valuetext')).toBe((1234.5).toLocaleString('de-DE', format));
     });
   });
 });

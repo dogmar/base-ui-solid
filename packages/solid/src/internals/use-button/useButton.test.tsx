@@ -1,0 +1,864 @@
+import { Show } from 'solid-js';
+import { renderWithProps, act, createRenderer, isJSDOM } from '#test-utils';
+import { expect, vi, describe, it, inject } from 'vitest';
+
+import { fireEvent, screen } from '@solidjs/testing-library';
+import { useMergedRefs, createRef } from '../../solid-utils/refs';
+import type { HTMLProps } from '../types';
+import { useButton } from './useButton';
+import { CompositeRoot } from '../composite/root/CompositeRoot';
+
+describe('useButton', () => {
+  const { render } = createRenderer();
+  const focusElement = async (element: HTMLElement) => {
+    await act(async () => {
+      element.focus();
+    });
+  };
+
+  describe('non-native button', () => {
+    describe('keyboard interactions', () => {
+      it.each([{ key: 'Enter' }, { key: 'Space' }])(
+        'can be activated with $key key',
+        async ({ key }) => {
+          const clickSpy = vi.fn();
+
+          function Button(props: HTMLProps<HTMLButtonElement>) {
+            const { getButtonProps } = useButton({
+              native: false,
+            });
+
+            return <span {...getButtonProps(props)} />;
+          }
+
+          const { user } = await render(() => <Button onClick={clickSpy} />);
+
+          const button = screen.getByRole('button');
+
+          await user.keyboard('[Tab]');
+          expect(button).toHaveFocus();
+
+          await user.keyboard(`[${key}]`);
+          expect(clickSpy).toHaveBeenCalledTimes(1);
+        },
+      );
+
+      it('does not set a type prop', async () => {
+        let buttonProps: Record<string, unknown> | undefined = undefined;
+
+        function Button() {
+          const { getButtonProps } = useButton({ native: false });
+          buttonProps = getButtonProps();
+          return <span {...buttonProps} />;
+        }
+
+        await render(() => <Button />);
+        expect(buttonProps).not.toHaveProperty('type');
+      });
+
+      it.skipIf(isJSDOM)(
+        'can be activated with Enter when the keyboard event originates inside a shadow root',
+        async () => {
+          const clickSpy = vi.fn();
+
+          function Button(props: HTMLProps<HTMLSpanElement>) {
+            const { getButtonProps, buttonRef } = useButton({
+              native: false,
+            });
+            const hostRef = createRef<HTMLSpanElement | null>(null);
+            const mergedRef = useMergedRefs(hostRef, buttonRef);
+
+            const handleRef = (node: HTMLSpanElement | null) => {
+              mergedRef?.(node);
+
+              if (!node || node.shadowRoot) {
+                return;
+              }
+
+              const shadowRoot = node.attachShadow({ mode: 'open' });
+              const inner = document.createElement('span');
+              inner.tabIndex = 0;
+              shadowRoot.appendChild(inner);
+            };
+
+            return <span {...getButtonProps({ ...props, ref: handleRef })} />;
+          }
+
+          await render(() => <Button onClick={clickSpy} />);
+
+          const host = screen.getByRole('button');
+          const inner = host.shadowRoot?.querySelector('span');
+
+          expect(inner).toBeTruthy();
+
+          if (!inner) {
+            return;
+          }
+
+          await act(async () => {
+            (inner as HTMLElement).focus();
+          });
+
+          await act(async () => {
+            inner.dispatchEvent(
+              new KeyboardEvent('keydown', {
+                key: 'Enter',
+                bubbles: true,
+                composed: true,
+              }),
+            );
+          });
+
+          expect(clickSpy).toHaveBeenCalledTimes(1);
+        },
+      );
+    });
+  });
+
+  describe('param: focusableWhenDisabled', () => {
+    it('allows disabled buttons to be focused', async () => {
+      function TestButton(props: HTMLProps<HTMLButtonElement>) {
+        const { disabled, ...otherProps } = props;
+        const { getButtonProps } = useButton({
+          disabled,
+          focusableWhenDisabled: true,
+        });
+
+        return <button {...getButtonProps(otherProps)} />;
+      }
+      await render(() => <TestButton disabled />);
+      const button = screen.getByRole('button');
+      await focusElement(button);
+      expect(button).toHaveFocus();
+    });
+
+    it('force overrides disabled attribute when put in a composite', async () => {
+      function TestButton() {
+        const { getButtonProps, buttonRef } = useButton({
+          disabled: true,
+          focusableWhenDisabled: true,
+        });
+        return <button ref={buttonRef} {...getButtonProps({ disabled: true })} />;
+      }
+
+      function Fixture(props: { buttonKey: string }) {
+        return (
+          <CompositeRoot>
+            <Show when={props.buttonKey} keyed>
+              {(_key) => <TestButton />}
+            </Show>
+          </CompositeRoot>
+        );
+      }
+      const { setProps } = await renderWithProps(render, Fixture, { buttonKey: 'initial' });
+
+      async function verify() {
+        const button = screen.getByRole('button');
+        await focusElement(button);
+        expect(button).toHaveFocus();
+      }
+
+      await verify();
+
+      // Ensure it works after ref change
+      await setProps({ buttonKey: 'rerender' });
+      await verify();
+    });
+
+    it('prevents interactions except focus and blur', async () => {
+      const handleClick = vi.fn();
+      const handleKeyDown = vi.fn();
+      const handleKeyUp = vi.fn();
+      const handleFocus = vi.fn();
+      const handleBlur = vi.fn();
+
+      function TestButton(props: HTMLProps<HTMLButtonElement>) {
+        const { disabled, ...otherProps } = props;
+        const { getButtonProps } = useButton({
+          disabled,
+          focusableWhenDisabled: true,
+          native: false,
+        });
+
+        return <span {...getButtonProps(otherProps)} />;
+      }
+
+      const { user } = await render(() => (
+        <TestButton
+          disabled
+          onClick={handleClick}
+          onKeyDown={handleKeyDown}
+          onKeyUp={handleKeyUp}
+          onFocus={handleFocus}
+          onBlur={handleBlur}
+        />
+      ));
+
+      const button = screen.getByRole('button');
+      expect(document.activeElement).not.toBe(button);
+
+      expect(handleFocus).toHaveBeenCalledTimes(0);
+      await user.keyboard('[Tab]');
+      expect(button).toHaveFocus();
+      expect(handleFocus).toHaveBeenCalledTimes(1);
+
+      await user.keyboard('[Enter]');
+      expect(handleKeyDown).toHaveBeenCalledTimes(0);
+      expect(handleClick).toHaveBeenCalledTimes(0);
+
+      await user.keyboard('[Space]');
+      expect(handleKeyUp).toHaveBeenCalledTimes(0);
+      expect(handleClick).toHaveBeenCalledTimes(0);
+
+      await user.click(button);
+      expect(handleKeyDown).toHaveBeenCalledTimes(0);
+      expect(handleKeyUp).toHaveBeenCalledTimes(0);
+      expect(handleClick).toHaveBeenCalledTimes(0);
+
+      expect(handleBlur).toHaveBeenCalledTimes(0);
+      await user.keyboard('[Tab]');
+      expect(handleBlur).toHaveBeenCalledTimes(1);
+      expect(document.activeElement).not.toBe(button);
+    });
+  });
+
+  describe('param: tabIndex', () => {
+    it('returns tabIndex in getButtonProps when host component is BUTTON', async () => {
+      function TestButton() {
+        const { getButtonProps } = useButton();
+
+        expect(getButtonProps().tabindex).toBe(0);
+
+        return <button {...getButtonProps()} />;
+      }
+
+      await render(() => <TestButton />);
+      expect(screen.getByRole('button')).toHaveProperty('tabIndex', 0);
+    });
+
+    it('returns tabIndex in getButtonProps when host component is not BUTTON', async () => {
+      function TestButton() {
+        const ref = createRef(null);
+        const { getButtonProps, buttonRef } = useButton({ native: false });
+        useMergedRefs(ref, buttonRef);
+
+        expect(getButtonProps().tabindex).toBe(0);
+
+        return <span {...getButtonProps()} />;
+      }
+
+      await render(() => <TestButton />);
+      expect(screen.getByRole('button')).toHaveProperty('tabIndex', 0);
+    });
+
+    it('returns tabIndex in getButtonProps if it is explicitly provided', async () => {
+      const customTabIndex = 3;
+      function TestButton() {
+        const { getButtonProps } = useButton({ tabIndex: customTabIndex });
+        return <button {...getButtonProps()} />;
+      }
+
+      await render(() => <TestButton />);
+      expect(screen.getByRole('button')).toHaveProperty('tabIndex', customTabIndex);
+    });
+  });
+
+  describe('arbitrary props', () => {
+    it('are passed to the host component', async () => {
+      const buttonTestId = 'button-test-id';
+      function TestButton() {
+        const { getButtonProps } = useButton();
+        return <button {...getButtonProps({ 'data-testid': buttonTestId })} />;
+      }
+
+      await render(() => <TestButton />);
+      expect(screen.getByRole('button')).toHaveAttribute('data-testid', buttonTestId);
+    });
+  });
+
+  describe('event handlers', () => {
+    it('key: Space fires keyup then click on non-composite buttons', async () => {
+      const handleKeyDown = vi.fn();
+      const handleKeyUp = vi.fn();
+      const handleClick = vi.fn();
+
+      function TestButton(props: HTMLProps<HTMLSpanElement>) {
+        const { getButtonProps } = useButton({ native: false });
+
+        return <span {...getButtonProps(props)} />;
+      }
+
+      await render(() => (
+        <TestButton onKeyDown={handleKeyDown} onKeyUp={handleKeyUp} onClick={handleClick} />
+      ));
+
+      const button = screen.getByRole('button');
+
+      await focusElement(button);
+      expect(button).toHaveFocus();
+
+      fireEvent.keyDown(button, { key: ' ' });
+      expect(handleKeyDown).toHaveBeenCalledTimes(1);
+      expect(handleClick).toHaveBeenCalledTimes(0);
+
+      fireEvent.keyUp(button, { key: ' ' });
+      expect(handleKeyUp).toHaveBeenCalledTimes(1);
+      expect(handleClick).toHaveBeenCalledTimes(1);
+    });
+
+    it('key: Space fires keydown then click on composite buttons', async () => {
+      const handleKeyDown = vi.fn();
+      const handleKeyUp = vi.fn();
+      const handleClick = vi.fn();
+
+      function TestButton(props: HTMLProps<HTMLButtonElement>) {
+        const { getButtonProps } = useButton({ native: false, composite: true });
+
+        return <span {...getButtonProps(props)} />;
+      }
+
+      await render(() => (
+        <TestButton
+          tabIndex={0}
+          onKeyDown={handleKeyDown}
+          onKeyUp={handleKeyUp}
+          onClick={handleClick}
+        />
+      ));
+
+      const button = screen.getByRole('button');
+
+      await focusElement(button);
+      expect(button).toHaveFocus();
+
+      fireEvent.keyDown(button, { key: ' ' });
+      expect(handleKeyDown).toHaveBeenCalledTimes(1);
+      expect(handleClick).toHaveBeenCalledTimes(1);
+
+      fireEvent.keyUp(button, { key: ' ' });
+      expect(handleKeyUp).toHaveBeenCalledTimes(1);
+      expect(handleClick).toHaveBeenCalledTimes(1);
+    });
+
+    it('key: Space fires keydown then click on composite links', async () => {
+      const handleClick = vi.fn();
+
+      function TestButton(props: HTMLProps<HTMLAnchorElement>) {
+        const { getButtonProps } = useButton({ native: false, composite: true });
+
+        return <a href="#test" {...getButtonProps(props)} />;
+      }
+
+      await render(() => <TestButton onClick={handleClick} />);
+
+      const link = screen.getByRole('button');
+
+      await focusElement(link);
+      expect(link).toHaveFocus();
+
+      fireEvent.keyDown(link, { key: ' ' });
+      expect(handleClick).toHaveBeenCalledTimes(1);
+
+      fireEvent.keyUp(link, { key: ' ' });
+      expect(handleClick).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not click composite links when Space is prevented for text navigation', async () => {
+      const handleClick = vi.fn();
+
+      function TestButton(props: HTMLProps<HTMLAnchorElement>) {
+        const { getButtonProps } = useButton({ native: false, composite: true });
+
+        return <a href="#test" {...getButtonProps({ role: 'menuitem', ...props })} />;
+      }
+
+      await render(() => (
+        <TestButton onKeyDown={(event) => event.preventDefault()} onClick={handleClick} />
+      ));
+
+      const link = screen.getByRole('menuitem');
+
+      await focusElement(link);
+      expect(link).toHaveFocus();
+
+      fireEvent.keyDown(link, { key: ' ' });
+      expect(handleClick).toHaveBeenCalledTimes(0);
+    });
+
+    it('does not click composite gridcells when Space is prevented', async () => {
+      const handleClick = vi.fn();
+
+      function TestButton(props: HTMLProps<HTMLDivElement>) {
+        const { getButtonProps } = useButton({ native: false, composite: true });
+
+        return <div {...getButtonProps({ role: 'gridcell', tabIndex: 0, ...props })} />;
+      }
+
+      await render(() => (
+        <TestButton onKeyDown={(event) => event.preventDefault()} onClick={handleClick} />
+      ));
+
+      const gridcell = screen.getByRole('gridcell');
+
+      await focusElement(gridcell);
+      expect(gridcell).toHaveFocus();
+
+      fireEvent.keyDown(gridcell, { key: ' ' });
+      expect(handleClick).toHaveBeenCalledTimes(0);
+    });
+
+    it('clicks composite switches when Space is prevented', async () => {
+      const handleClick = vi.fn();
+
+      function TestButton(props: HTMLProps<HTMLDivElement>) {
+        const { getButtonProps } = useButton({ native: false, composite: true });
+
+        return <div {...getButtonProps({ role: 'switch', tabIndex: 0, ...props })} />;
+      }
+
+      await render(() => (
+        <TestButton onKeyDown={(event) => event.preventDefault()} onClick={handleClick} />
+      ));
+
+      const switchElement = screen.getByRole('switch');
+
+      await focusElement(switchElement);
+      expect(switchElement).toHaveFocus();
+
+      fireEvent.keyDown(switchElement, { key: ' ' });
+      expect(handleClick).toHaveBeenCalledTimes(1);
+    });
+
+    it('key: Space fires keydown then click on native composite buttons', async () => {
+      const handleKeyDown = vi.fn();
+      const handleKeyUp = vi.fn();
+      const handleClick = vi.fn();
+
+      function TestButton(props: HTMLProps<HTMLButtonElement>) {
+        const { getButtonProps } = useButton({ composite: true });
+
+        return <button {...getButtonProps(props)} />;
+      }
+
+      await render(() => (
+        <TestButton onKeyDown={handleKeyDown} onKeyUp={handleKeyUp} onClick={handleClick} />
+      ));
+
+      const button = screen.getByRole('button');
+
+      await focusElement(button);
+      expect(button).toHaveFocus();
+
+      fireEvent.keyDown(button, { key: ' ' });
+      expect(handleKeyDown).toHaveBeenCalledTimes(1);
+      expect(handleClick).toHaveBeenCalledTimes(1);
+
+      fireEvent.keyUp(button, { key: ' ' });
+      expect(handleKeyUp).toHaveBeenCalledTimes(1);
+      expect(handleClick).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not fire duplicate clicks for Space on native composite buttons', async () => {
+      const handleClick = vi.fn();
+
+      function TestButton(props: HTMLProps<HTMLButtonElement>) {
+        const { getButtonProps } = useButton({ composite: true });
+
+        return <button {...getButtonProps(props)} />;
+      }
+
+      const { user } = await render(() => <TestButton onClick={handleClick} />);
+
+      const button = screen.getByRole('button');
+
+      await focusElement(button);
+      expect(button).toHaveFocus();
+
+      await user.keyboard('[Space]');
+      expect(handleClick).toHaveBeenCalledTimes(1);
+    });
+
+    it('fires a single click for nested non-native composite buttons', async () => {
+      const handleClick = vi.fn();
+
+      function TestButton(props: HTMLProps<HTMLSpanElement>) {
+        const outer = useButton({ native: false, composite: true });
+        const inner = useButton({ native: false, composite: true });
+
+        return <span {...outer.getButtonProps(inner.getButtonProps(props))} />;
+      }
+
+      const { user } = await render(() => <TestButton tabIndex={0} onClick={handleClick} />);
+
+      const button = screen.getByRole('button');
+
+      await focusElement(button);
+      expect(button).toHaveFocus();
+
+      await user.keyboard('[Space]');
+      expect(handleClick).toHaveBeenCalledTimes(1);
+
+      await user.keyboard('[Enter]');
+      expect(handleClick).toHaveBeenCalledTimes(2);
+    });
+
+    it('key: Space preserves native submit semantics on composite buttons', async () => {
+      const handleSubmit = vi.fn((event: Event) => {
+        event.preventDefault();
+      });
+
+      function TestButton() {
+        const { getButtonProps } = useButton({ composite: true });
+
+        return (
+          <form onSubmit={handleSubmit}>
+            <button {...getButtonProps({ type: 'submit' })}>Submit</button>
+          </form>
+        );
+      }
+
+      await render(() => <TestButton />);
+
+      const button = screen.getByRole('button', { name: 'Submit' });
+
+      await focusElement(button);
+      expect(button).toHaveFocus();
+
+      fireEvent.keyDown(button, { key: ' ' });
+      expect(handleSubmit).toHaveBeenCalledTimes(1);
+
+      fireEvent.keyUp(button, { key: ' ' });
+      expect(handleSubmit).toHaveBeenCalledTimes(1);
+    });
+
+    it('key: Space preserves native reset semantics on composite buttons', async () => {
+      const handleReset = vi.fn((event: Event) => {
+        event.preventDefault();
+      });
+
+      function TestButton() {
+        const { getButtonProps } = useButton({ composite: true });
+
+        return (
+          <form onReset={handleReset}>
+            <button {...getButtonProps({ type: 'reset' })}>Reset</button>
+          </form>
+        );
+      }
+
+      await render(() => <TestButton />);
+
+      const button = screen.getByRole('button', { name: 'Reset' });
+
+      await focusElement(button);
+      expect(button).toHaveFocus();
+
+      fireEvent.keyDown(button, { key: ' ' });
+      expect(handleReset).toHaveBeenCalledTimes(1);
+
+      fireEvent.keyUp(button, { key: ' ' });
+      expect(handleReset).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not click composite buttons when keydown calls preventBaseUIHandler', async () => {
+      const handleClick = vi.fn();
+
+      function TestButton(props: HTMLProps<HTMLButtonElement>) {
+        const { getButtonProps } = useButton({ native: false, composite: true });
+
+        return <span {...getButtonProps(props)} />;
+      }
+
+      await render(() => (
+        <TestButton
+          tabIndex={0}
+          onKeyDown={(event) =>
+            (
+              event as unknown as KeyboardEvent & {
+                preventBaseUIHandler: () => void;
+              }
+            ).preventBaseUIHandler()
+          }
+          onClick={handleClick}
+        />
+      ));
+
+      const button = screen.getByRole('button');
+
+      await focusElement(button);
+      expect(button).toHaveFocus();
+
+      fireEvent.keyDown(button, { key: ' ' });
+      expect(handleClick).toHaveBeenCalledTimes(0);
+    });
+
+    it('does not click non-composite buttons when keydown/keyup calls preventBaseUIHandler', async () => {
+      const handleClick = vi.fn();
+
+      function TestButton(props: HTMLProps<HTMLSpanElement>) {
+        const { getButtonProps } = useButton({ native: false });
+
+        return <span {...getButtonProps(props)} />;
+      }
+
+      const preventBaseUIHandler = (event: Event) =>
+        (event as Event & { preventBaseUIHandler: () => void }).preventBaseUIHandler();
+
+      await render(() => (
+        <TestButton
+          tabIndex={0}
+          onKeyDown={preventBaseUIHandler}
+          onKeyUp={preventBaseUIHandler}
+          onClick={handleClick}
+        />
+      ));
+
+      const button = screen.getByRole('button');
+
+      await focusElement(button);
+      expect(button).toHaveFocus();
+
+      // Enter activates on keydown; the consumer prevents it.
+      fireEvent.keyDown(button, { key: 'Enter' });
+      expect(handleClick).toHaveBeenCalledTimes(0);
+
+      // Space activates on keyup; the consumer prevents it.
+      fireEvent.keyDown(button, { key: ' ' });
+      fireEvent.keyUp(button, { key: ' ' });
+      expect(handleClick).toHaveBeenCalledTimes(0);
+    });
+
+    it('key: Enter does not click non-native buttons when keydown calls preventDefault', async () => {
+      const handleClick = vi.fn();
+
+      function TestButton(props: HTMLProps<HTMLSpanElement>) {
+        const { getButtonProps } = useButton({ native: false });
+
+        return <span {...getButtonProps(props)} />;
+      }
+
+      const { user } = await render(() => (
+        <TestButton
+          tabIndex={0}
+          onKeyDown={(event) => event.preventDefault()}
+          onClick={handleClick}
+        />
+      ));
+
+      const button = screen.getByRole('button');
+
+      await focusElement(button);
+      expect(button).toHaveFocus();
+
+      // Match native buttons: preventing the keydown's default cancels Enter activation.
+      await user.keyboard('[Enter]');
+      expect(handleClick).toHaveBeenCalledTimes(0);
+    });
+
+    it('key: Space does not click non-native buttons when keyup calls preventDefault', async () => {
+      const handleClick = vi.fn();
+
+      function TestButton(props: HTMLProps<HTMLSpanElement>) {
+        const { getButtonProps } = useButton({ native: false });
+
+        return <span {...getButtonProps(props)} />;
+      }
+
+      const { user } = await render(() => (
+        <TestButton
+          tabIndex={0}
+          onKeyUp={(event) => event.preventDefault()}
+          onClick={handleClick}
+        />
+      ));
+
+      const button = screen.getByRole('button');
+
+      await focusElement(button);
+      expect(button).toHaveFocus();
+
+      // Match native buttons: preventing the keyup's default cancels Space activation.
+      await user.keyboard('[Space]');
+      expect(handleClick).toHaveBeenCalledTimes(0);
+    });
+
+    it('key: Space fires keydown then click when in composite root context', async () => {
+      const handleKeyDown = vi.fn();
+      const handleKeyUp = vi.fn();
+      const handleClick = vi.fn();
+
+      function TestButton(props: HTMLProps<HTMLButtonElement>) {
+        const { getButtonProps } = useButton({ native: false });
+
+        return <span {...getButtonProps(props)} />;
+      }
+
+      await render(() => (
+        <CompositeRoot>
+          <TestButton
+            tabIndex={0}
+            onKeyDown={handleKeyDown}
+            onKeyUp={handleKeyUp}
+            onClick={handleClick}
+          />
+        </CompositeRoot>
+      ));
+
+      const button = screen.getByRole('button');
+
+      await focusElement(button);
+      expect(button).toHaveFocus();
+
+      fireEvent.keyDown(button, { key: ' ' });
+      expect(handleKeyDown).toHaveBeenCalledTimes(1);
+      expect(handleClick).toHaveBeenCalledTimes(1);
+
+      fireEvent.keyUp(button, { key: ' ' });
+      expect(handleKeyUp).toHaveBeenCalledTimes(1);
+      expect(handleClick).toHaveBeenCalledTimes(1);
+    });
+
+    it('key: Space fires keydown then click on native buttons in composite root context', async () => {
+      const handleKeyDown = vi.fn();
+      const handleKeyUp = vi.fn();
+      const handleClick = vi.fn();
+
+      function TestButton(props: HTMLProps<HTMLButtonElement>) {
+        const { getButtonProps } = useButton();
+
+        return <button {...getButtonProps(props)} />;
+      }
+
+      await render(() => (
+        <CompositeRoot>
+          <TestButton onKeyDown={handleKeyDown} onKeyUp={handleKeyUp} onClick={handleClick} />
+        </CompositeRoot>
+      ));
+
+      const button = screen.getByRole('button');
+
+      await focusElement(button);
+      expect(button).toHaveFocus();
+
+      fireEvent.keyDown(button, { key: ' ' });
+      expect(handleKeyDown).toHaveBeenCalledTimes(1);
+      expect(handleClick).toHaveBeenCalledTimes(1);
+
+      fireEvent.keyUp(button, { key: ' ' });
+      expect(handleKeyUp).toHaveBeenCalledTimes(1);
+      expect(handleClick).toHaveBeenCalledTimes(1);
+    });
+
+    it('`composite=false` keeps keyup activation inside composite root context', async () => {
+      const handleKeyDown = vi.fn();
+      const handleKeyUp = vi.fn();
+      const handleClick = vi.fn();
+
+      function TestButton(props: HTMLProps<HTMLButtonElement>) {
+        const { getButtonProps } = useButton({ native: false, composite: false });
+
+        return <span {...getButtonProps(props)} />;
+      }
+
+      await render(() => (
+        <CompositeRoot>
+          <TestButton onKeyDown={handleKeyDown} onKeyUp={handleKeyUp} onClick={handleClick} />
+        </CompositeRoot>
+      ));
+
+      const button = screen.getByRole('button');
+
+      await focusElement(button);
+      expect(button).toHaveFocus();
+
+      fireEvent.keyDown(button, { key: ' ' });
+      expect(handleKeyDown).toHaveBeenCalledTimes(1);
+      expect(handleClick).toHaveBeenCalledTimes(0);
+
+      fireEvent.keyUp(button, { key: ' ' });
+      expect(handleKeyUp).toHaveBeenCalledTimes(1);
+      expect(handleClick).toHaveBeenCalledTimes(1);
+    });
+
+    it('key: Enter fires keydown then click on non-native buttons', async () => {
+      const handleKeyDown = vi.fn();
+      const handleClick = vi.fn();
+
+      function TestButton(props: HTMLProps<HTMLButtonElement>) {
+        const { getButtonProps } = useButton({ native: false });
+
+        return <span {...getButtonProps(props)} />;
+      }
+
+      await render(() => <TestButton onKeyDown={handleKeyDown} onClick={handleClick} />);
+
+      const button = screen.getByRole('button');
+
+      await focusElement(button);
+      expect(button).toHaveFocus();
+
+      expect(handleKeyDown).toHaveBeenCalledTimes(0);
+      fireEvent.keyDown(button, { key: 'Enter' });
+      expect(handleKeyDown).toHaveBeenCalledTimes(1);
+      expect(handleClick).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('server-side rendering', () => {
+    it('should server-side render', () => {
+      const container = document.createElement('div');
+      container.innerHTML = JSON.parse(decodeURIComponent(inject('ssrFixtures'))).NonNativeButton;
+      expect(container.firstChild).toHaveProperty('role', 'button');
+    });
+    it('adds disabled attribute', () => {
+      const container = document.createElement('div');
+      container.innerHTML = JSON.parse(decodeURIComponent(inject('ssrFixtures'))).NativeButton;
+      expect(container.querySelector('button')).toHaveProperty('disabled', true);
+    });
+  });
+
+  describe('dev warnings', () => {
+    it('errors if nativeButton=true but ref is not a button', async () => {
+      const errorSpy = vi
+        .spyOn(console, 'error')
+        .mockName('console.error')
+        .mockImplementation(() => {});
+      function TestButton() {
+        const { getButtonProps, buttonRef } = useButton({ native: true });
+        return <span {...getButtonProps()} ref={buttonRef} />;
+      }
+      await render(() => <TestButton />);
+      expect(errorSpy).toHaveBeenCalledTimes(1);
+      expect(errorSpy).toHaveBeenCalledWith(
+        expect.stringContaining(
+          'Base UI: A component that acts as a button expected a native <button> because ' +
+            'the `nativeButton` prop is true. Rendering a non-<button> removes native button semantics, ' +
+            'which can impact forms and accessibility. Use a real <button> in the `render` prop, or set ' +
+            '`nativeButton` to `false`.',
+        ),
+      );
+    });
+
+    it('errors if nativeButton=false but ref is a button', async () => {
+      const errorSpy = vi
+        .spyOn(console, 'error')
+        .mockName('console.error')
+        .mockImplementation(() => {});
+      function TestButton() {
+        const { getButtonProps, buttonRef } = useButton({ native: false });
+        return <button {...getButtonProps()} ref={buttonRef} />;
+      }
+      await render(() => <TestButton />);
+      expect(errorSpy).toHaveBeenCalledTimes(1);
+      expect(errorSpy).toHaveBeenCalledWith(
+        expect.stringContaining(
+          'Base UI: A component that acts as a button expected a non-<button> because ' +
+            'the `nativeButton` prop is false. Rendering a <button> keeps native behavior while Base UI ' +
+            'applies non-native attributes and handlers, which can add unintended extra attributes ' +
+            '(such as `role` or `aria-disabled`). Use a non-<button> in the `render` prop, or set ' +
+            '`nativeButton` to `true`.',
+        ),
+      );
+    });
+  });
+});

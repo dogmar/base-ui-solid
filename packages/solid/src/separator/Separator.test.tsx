@@ -1,8 +1,11 @@
+import { createRenderer, describeConformance } from '#test-utils';
+import { describe, it, expect } from 'vitest';
 import { createSignal, flush } from 'solid-js';
-import { render } from '@solidjs/testing-library';
+import { screen, render } from '@solidjs/testing-library';
 import { Separator } from '.';
 
 describe('<Separator />', () => {
+  const { render: renderUpstream } = createRenderer();
   it('renders a div with role="separator"', () => {
     const { container } = render(() => <Separator />);
     const separator = container.firstElementChild as HTMLElement;
@@ -40,14 +43,14 @@ describe('<Separator />', () => {
   });
 
   it('forwards other props and children', () => {
-    const { getByTestId } = render(() => (
+    render(() => (
       <Separator data-testid="sep" id="my-separator">
         <span data-testid="child" />
       </Separator>
     ));
-    const separator = getByTestId('sep');
+    const separator = screen.getByTestId('sep');
     expect(separator).toHaveAttribute('id', 'my-separator');
-    expect(getByTestId('child')).toBeInTheDocument();
+    expect(screen.getByTestId('child')).toBeInTheDocument();
   });
 
   it('supports the render prop function form', () => {
@@ -98,7 +101,14 @@ describe('<Separator />', () => {
 
   it('calls refs with the rendered element', () => {
     let called: HTMLElement | null = null;
-    render(() => <Separator ref={(el: HTMLElement | null) => (called = el)} data-testid="sep" />);
+    render(() => (
+      <Separator
+        ref={(el: HTMLElement | null) => {
+          called = el;
+        }}
+        data-testid="sep"
+      />
+    ));
     expect(called).not.toBeNull();
     expect((called as unknown as HTMLElement).tagName).toBe('DIV');
   });
@@ -108,5 +118,29 @@ describe('<Separator />', () => {
     const { container } = render(() => <Separator onClick={onClick} />);
     (container.firstElementChild as HTMLElement).click();
     expect(onClick).toHaveBeenCalledTimes(1);
+  });
+
+  describeConformance(
+    (props) => <Separator {...props} />,
+    () => ({
+      render,
+      refInstanceof: window.HTMLDivElement,
+    }),
+  );
+
+  it('renders a div with the `separator` role', async () => {
+    await renderUpstream(() => <Separator />);
+    expect(screen.getByRole('separator')).toBeVisible();
+  });
+
+  describe('prop: orientation', () => {
+    it.each([{ orientation: 'horizontal' }, { orientation: 'vertical' }] as const)(
+      'sets aria-orientation="$orientation"',
+      async ({ orientation }) => {
+        await renderUpstream(() => <Separator orientation={orientation} />);
+
+        expect(screen.getByRole('separator')).toHaveAttribute('aria-orientation', orientation);
+      },
+    );
   });
 });

@@ -1,5 +1,9 @@
-import { createSignal, flush } from 'solid-js';
+import { createRenderer, mockRuntimeLocale, describeConformance } from '#test-utils';
 import { render, screen } from '@solidjs/testing-library';
+import { describe, it, expect } from 'vitest';
+import { createSignal, flush } from 'solid-js';
+import { HydratedMeter } from '../../../test/hydration/fixtures';
+import { createHydrationContainer } from '../../../test/hydration/createContainer';
 import { Meter } from '..';
 
 describe('<Meter.Value />', () => {
@@ -74,6 +78,37 @@ describe('<Meter.Value />', () => {
         (0.6).toLocaleString(undefined, { style: 'percent' }),
       );
       expect(renderSpy.mock.lastCall?.[1]).toEqual(60);
+    });
+  });
+
+  describeConformance(
+    (props) => <Meter.Value {...props} />,
+    () => ({
+      render: (node) => {
+        return render(() => <Meter.Root value={30}>{node()}</Meter.Root>);
+      },
+      refInstanceof: window.HTMLSpanElement,
+    }),
+  );
+
+  const { render: hydrateFixture } = createRenderer();
+
+  describe('server-side rendering', () => {
+    it.each([
+      { name: 'directly inside Root', suspense: false },
+      { name: 'inside a Suspense boundary', suspense: true },
+    ])('hydrates $name without a mismatch, then uses the runtime locale', async ({ suspense }) => {
+      mockRuntimeLocale('de-DE');
+      const format = { maximumFractionDigits: 1 };
+      const container = createHydrationContainer(`HydratedMeter-${suspense}`);
+      const value = screen.getByTestId('value');
+      expect(value.textContent).toBe((1234.5).toLocaleString('en-US', format));
+      await hydrateFixture(() => <HydratedMeter suspense={suspense} />, {
+        container,
+        hydrate: true,
+      });
+      expect(screen.getByTestId('value')).toBe(value);
+      expect(value.textContent).toBe((1234.5).toLocaleString('de-DE', format));
     });
   });
 });

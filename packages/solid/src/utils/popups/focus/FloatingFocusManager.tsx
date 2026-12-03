@@ -18,8 +18,8 @@ import {
   getNextTabbable,
   getPreviousTabbable,
   getTabbableNearElement,
-  type FocusableElement,
 } from './tabbable';
+import type { FocusableElement } from './tabbable';
 import { isElementVisible } from '../../../internals/composite/listIndex';
 import type { PopupInteractionStore } from '../types';
 import { createChangeEventDetails } from '../../../internals/createBaseUIEventDetails';
@@ -32,7 +32,8 @@ import { CLICK_TRIGGER_IDENTIFIER } from '../../../internals/constants';
 import type { FloatingUIOpenChangeDetails } from '../../../internals/types';
 import { resolveRef } from '../../resolveRef';
 import { useAnimationFrame, useTimeout } from '../../../solid-utils/timers';
-import { applyRef, createRef, useMergedRefs, type RefObject } from '../../../solid-utils/refs';
+import { applyRef, createRef, useMergedRefs } from '../../../solid-utils/refs';
+import type { RefObject } from '../../../solid-utils/refs';
 
 // TODO(types): mirrors `InteractionType` from `@base-ui/utils/useEnhancedClickHandler`,
 // which is a React hook module the Solid port must not import.
@@ -705,7 +706,7 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): JSX.Elem
   );
   createRenderEffect(initialFocusDeps, (deps) => {
     if (!deps.open || deps.disabled || !isHTMLElement(deps.floatingFocusElement)) {
-      return;
+      return undefined;
     }
 
     closeTypeRef.current = '';
@@ -716,7 +717,11 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): JSX.Elem
     const previouslyFocusedElement = activeElement(doc);
 
     // Wait for any layout effect state setters to execute to set `tabIndex`.
+    let cancelled = false;
     queueMicrotask(() => {
+      if (cancelled) {
+        return;
+      }
       const initialFocusValueOrFn = props.initialFocus ?? true;
       const resolvedInitialFocus =
         typeof initialFocusValueOrFn === 'function'
@@ -783,6 +788,9 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): JSX.Elem
         },
       });
     });
+    return () => {
+      cancelled = true;
+    };
   });
 
   // Track return focus targets and restore focus on unmount/close.
@@ -933,12 +941,17 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): JSX.Elem
       const returnFocusValueOrFn = props.returnFocus ?? true;
       const closeType = closeTypeRef.current;
 
+      const wasOpen = store.select('open');
       const job = { cancelled: false };
       pendingReturnFocusRef.current = job;
 
       queueMicrotask(() => {
         if (pendingReturnFocusRef.current === job) {
           pendingReturnFocusRef.current = null;
+        }
+        if (job.cancelled || (!wasOpen && store.select('open') && !floatingEl?.isConnected)) {
+          preventReturnFocusRef.current = false;
+          return;
         }
         // Resolved here, not in the cleanup: Solid's cleanup runs before the closing popup's DOM
         // is detached, while React's passive-effect cleanup runs after. Candidates such as the

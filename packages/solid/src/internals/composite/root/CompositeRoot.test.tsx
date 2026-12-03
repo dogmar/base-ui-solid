@@ -1,6 +1,9 @@
-import { expect, vi } from 'vitest';
-import { createSignal, flush, Show } from 'solid-js';
-import { fireEvent, render, screen } from '@solidjs/testing-library';
+import { createMemo, onSettled, For, createSignal, flush, Show } from 'solid-js';
+import { renderWithProps, isJSDOM, createRenderer, act } from '#test-utils';
+import { waitFor, fireEvent, render, screen } from '@solidjs/testing-library';
+import { expect, vi, describe, it } from 'vitest';
+import type { CompositeMetadata } from '../list/CompositeList';
+import { createRef } from '../../../solid-utils/refs';
 import { DirectionProvider } from '../../../direction-provider';
 import { CompositeItem } from '../item/CompositeItem';
 import { useCompositeListItem } from '../list/useCompositeListItem';
@@ -18,6 +21,7 @@ async function flushMicrotasks() {
 }
 
 describe('Composite', () => {
+  const { render: renderUpstream } = createRenderer();
   const gridItems = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
 
   function IndexedItem(props: { index: number; active?: boolean; testId: string }) {
@@ -418,6 +422,114 @@ describe('Composite', () => {
         expect(item3).toHaveFocus();
       });
     });
+
+    it('keeps native input behavior when the composed path starts inside a retargeted host', async () => {
+      await renderUpstream(() => (
+        <CompositeRoot orientation="horizontal">
+          <CompositeItem data-testid="1">1</CompositeItem>
+          <div data-testid="host" />
+          <CompositeItem data-testid="2">2</CompositeItem>
+        </CompositeRoot>
+      ));
+
+      const item1 = screen.getByTestId('1');
+      const item2 = screen.getByTestId('2');
+      const host = screen.getByTestId('host');
+      const input = document.createElement('input');
+      host.attachShadow({ mode: 'open' }).append(input);
+
+      input.type = 'text';
+      input.value = 'abcd';
+      input.setSelectionRange(2, 2);
+
+      fireEvent.focusIn(input, { bubbles: true, composed: true });
+
+      // Focusing a native input within a composite selects the whole value so
+      // the first arrow key returns control to the textbox before moving focus.
+      expect(input.selectionStart).toBe(0);
+      expect(input.selectionEnd).toBe(4);
+
+      act(() => item1.focus());
+
+      input.setSelectionRange(1, 1);
+
+      const keyDownEvent = new KeyboardEvent('keydown', {
+        key: 'ArrowRight',
+        bubbles: true,
+        composed: true,
+        cancelable: true,
+      });
+      fireEvent(input, keyDownEvent);
+      await flushMicrotasks();
+
+      expect(item1).toHaveFocus();
+      expect(item2).not.toHaveFocus();
+    });
+
+    // Solid receives native events. The shadow-root case above exercises real browser retargeting.
+    it.todo('keeps native input behavior when the native target differs from the synthetic target');
+
+    it.skipIf(isJSDOM)('updates the order of items', async () => {
+      function App(props: { items: string[] }) {
+        return (
+          <CompositeRoot>
+            <For each={props.items}>
+              {(item) => <CompositeItem data-testid={item}>{item}</CompositeItem>}
+            </For>
+          </CompositeRoot>
+        );
+      }
+      const { user, setProps } = await renderWithProps(renderUpstream, App, {
+        items: ['1', '2', '3'],
+      });
+      await setProps({ items: ['1', '3', '2'] });
+
+      const item1 = screen.getByTestId('1');
+      const item3 = screen.getByTestId('3');
+
+      act(() => item1.focus());
+      await user.keyboard('{ArrowDown}');
+      expect(item3).toHaveFocus();
+    });
+
+    it.skipIf(isJSDOM)(
+      'updates the order of items when their containers are reordered',
+      async () => {
+        function App(props: { groups: string[] }) {
+          return (
+            <CompositeRoot>
+              <For each={props.groups}>
+                {(group) => (
+                  <div role="group">
+                    <CompositeItem data-testid={group}>{group}</CompositeItem>
+                  </div>
+                )}
+              </For>
+            </CompositeRoot>
+          );
+        }
+        // StrictMode masks the bug: it re-runs the item registration effects when
+        // the containers move, which re-sorts the indices even without the fix.
+        const { user, setProps } = await renderWithProps(renderUpstream, App, {
+          groups: ['a', 'b', 'c'],
+        });
+        await setProps({ groups: ['b', 'a', 'c'] });
+
+        const itemA = screen.getByTestId('a');
+        const itemB = screen.getByTestId('b');
+
+        // The re-sort commits asynchronously (MutationObserver); once it does,
+        // the roving tab stop (highlighted index 0) belongs to the first item in
+        // the new DOM order.
+        await waitFor(() => {
+          expect(itemB).toHaveAttribute('tabindex', '0');
+        });
+
+        act(() => itemB.focus());
+        await user.keyboard('{ArrowDown}');
+        expect(itemA).toHaveFocus();
+      },
+    );
   });
 
   describe('grid', () => {
@@ -1210,5 +1322,234 @@ describe('Composite', () => {
       await flushMicrotasks();
       expect(item3).toHaveFocus();
     });
+  });
+
+  describe('tab stop', () => {
+    function FocusedInMountEffect() {
+      const second = createRef<HTMLButtonElement>(null);
+      onSettled(() => second.current?.focus());
+      return (
+        <>
+          <button type="button">Before</button>
+          <CompositeRoot>
+            <CompositeItem tag="button">First</CompositeItem>
+            <CompositeItem tag="button" refs={[second]}>
+              Second
+            </CompositeItem>
+          </CompositeRoot>
+        </>
+      );
+    }
+
+    it.each([
+      { name: 'in a mount effect', element: () => <FocusedInMountEffect /> },
+      {
+        name: 'with autoFocus',
+        element: () => (
+          <>
+            <button type="button">Before</button>
+            <CompositeRoot>
+              <CompositeItem tag="button">First</CompositeItem>
+              <CompositeItem
+                tag="button"
+                ref={(node: HTMLButtonElement | null) => {
+                  if (node) {
+                    queueMicrotask(() => node.focus());
+                  }
+                }}
+              >
+                Second
+              </CompositeItem>
+            </CompositeRoot>
+          </>
+        ),
+      },
+    ])('keeps the tab stop on an item focused $name', async ({ element }) => {
+      const { user } = await renderUpstream(element);
+
+      const second = screen.getByRole('button', { name: 'Second' });
+      expect(second).toHaveFocus();
+      expect(second).toHaveAttribute('tabindex', '0');
+
+      screen.getByRole('button', { name: 'Before' }).focus();
+      await user.keyboard('[Tab]');
+      expect(second).toHaveFocus();
+    });
+
+    it('moves the tab stop to an item that mounts later with autoFocus', async () => {
+      function App(props: { showSecond: boolean }) {
+        return (
+          <>
+            <button type="button">Before</button>
+            <CompositeRoot>
+              <CompositeItem tag="button">First</CompositeItem>
+              {props.showSecond && (
+                <CompositeItem
+                  tag="button"
+                  ref={(node: HTMLButtonElement | null) => {
+                    if (node) {
+                      queueMicrotask(() => node.focus());
+                    }
+                  }}
+                >
+                  Second
+                </CompositeItem>
+              )}
+            </CompositeRoot>
+          </>
+        );
+      }
+
+      const { setProps, user } = await renderWithProps(renderUpstream, App, { showSecond: false });
+      expect(screen.getByRole('button', { name: 'First' })).toHaveAttribute('tabindex', '0');
+
+      await setProps({ showSecond: true });
+
+      const second = screen.getByRole('button', { name: 'Second' });
+      expect(second).toHaveFocus();
+      expect(second).toHaveAttribute('tabindex', '0');
+      expect(screen.getByRole('button', { name: 'First' })).toHaveAttribute('tabindex', '-1');
+
+      screen.getByRole('button', { name: 'Before' }).focus();
+      await user.keyboard('[Tab]');
+      expect(second).toHaveFocus();
+    });
+  });
+});
+
+interface NestedItemMetadata {
+  disabled: boolean;
+  focusableWhenDisabled: boolean;
+}
+
+const FOCUSABLE_DISABLED: NestedItemMetadata = {
+  disabled: true,
+  focusableWhenDisabled: true,
+};
+
+const UNFOCUSABLE_DISABLED: NestedItemMetadata = {
+  disabled: true,
+  focusableWhenDisabled: false,
+};
+
+function NestedItemsRoot() {
+  const [itemMap, setItemMap] = createSignal(
+    new Map<Node, CompositeMetadata<NestedItemMetadata>>(),
+  );
+  const disabledIndices = createMemo(() => {
+    const output: number[] = [];
+
+    itemMap().forEach((metadata) => {
+      if (metadata.disabled && !metadata.focusableWhenDisabled) {
+        output.push(metadata.index);
+      }
+    });
+
+    return output;
+  });
+
+  return (
+    <CompositeRoot
+      orientation="horizontal"
+      disabledIndices={disabledIndices()}
+      onMapChange={setItemMap}
+    >
+      <CompositeItem tag="button" metadata={FOCUSABLE_DISABLED} data-testid="first" />
+      <CompositeItem
+        tag="button"
+        data-testid="second"
+        render={(props) => (
+          <CompositeItem
+            tag="button"
+            metadata={UNFOCUSABLE_DISABLED}
+            props={[props]}
+            ref={props.ref}
+          />
+        )}
+        metadata={FOCUSABLE_DISABLED}
+      />
+      <CompositeItem
+        tag="button"
+        data-testid="third"
+        render={(props) => (
+          <CompositeItem
+            tag="button"
+            metadata={UNFOCUSABLE_DISABLED}
+            props={[props]}
+            ref={props.ref}
+          />
+        )}
+        metadata={FOCUSABLE_DISABLED}
+      />
+    </CompositeRoot>
+  );
+}
+
+function DynamicNestedRoot(props: { onMapChange: (map: Map<Node, any>) => void }) {
+  const [revision, setRevision] = createSignal(0);
+
+  return (
+    <>
+      <button type="button" onClick={() => setRevision((value) => value + 1)}>
+        Update inner
+      </button>
+      <CompositeRoot orientation="horizontal" onMapChange={props.onMapChange}>
+        <CompositeItem
+          tag="button"
+          data-testid="shared"
+          render={(attrs) => (
+            <CompositeItem
+              tag="button"
+              metadata={{ ...UNFOCUSABLE_DISABLED, revision: revision() }}
+              props={[attrs]}
+              ref={attrs.ref}
+            />
+          )}
+          metadata={FOCUSABLE_DISABLED}
+        />
+      </CompositeRoot>
+    </>
+  );
+}
+
+// Solid has no StrictMode mount replay.
+describe.each([false])('nested Composite items (strict: %s)', () => {
+  const { render: renderUpstream } = createRenderer();
+
+  it('keeps outer metadata and focus navigation when items share a DOM node', async () => {
+    const { user } = await renderUpstream(() => <NestedItemsRoot />);
+    const first = screen.getByTestId('first');
+    const second = screen.getByTestId('second');
+    const third = screen.getByTestId('third');
+
+    await user.tab();
+    expect(first).toHaveFocus();
+
+    await user.keyboard('{ArrowRight}');
+    await waitFor(() => {
+      expect(second).toHaveFocus();
+    });
+
+    await user.keyboard('{ArrowRight}');
+    await waitFor(() => {
+      expect(third).toHaveFocus();
+    });
+  });
+
+  it('keeps the outer registration when only the inner item updates', async () => {
+    const onMapChange = vi.fn();
+    const { user } = await renderUpstream(() => <DynamicNestedRoot onMapChange={onMapChange} />);
+    const shared = screen.getByTestId('shared');
+    const publishedMetadata = () =>
+      (onMapChange.mock.lastCall?.[0] as Map<Node, NestedItemMetadata>)?.get(shared);
+
+    // Both items register the same node; the outer ref attaches last and owns the entry.
+    expect(publishedMetadata()).toMatchObject({ focusableWhenDisabled: true });
+
+    // Updating only the inner item must not hand it ownership. Registration precedence comes
+    // from ref attachment order, so the inner item cannot republish on its own.
+    await user.click(screen.getByRole('button', { name: 'Update inner' }));
+
+    expect(publishedMetadata()).toMatchObject({ focusableWhenDisabled: true });
   });
 });

@@ -1,3 +1,5 @@
+import { describeConformance } from '#test-utils';
+import { describe, it, expect } from 'vitest';
 import { render, screen } from '@solidjs/testing-library';
 import { Progress } from '..';
 
@@ -26,7 +28,7 @@ describe('<Progress.Indicator />', () => {
       const indicator = screen.getByTestId('indicator');
       expect(indicator.tagName).toBe('SPAN');
       expect(indicator.style.width).toBe('33%');
-      expect(indicator.style.getPropertyValue('inset-inline-start')).toBe('0');
+      expect(parseFloat(indicator.style.getPropertyValue('inset-inline-start'))).toBe(0);
     });
 
     it('sets zero width when value is 0', () => {
@@ -56,4 +58,14 @@ describe('<Progress.Indicator />', () => {
       expect(indicator).toHaveAttribute('data-indeterminate');
     });
   });
+
+  describeConformance(
+    (props) => <Progress.Indicator {...props} />,
+    () => ({
+      render: (node) => {
+        return render(() => <Progress.Root value={40}>{node()}</Progress.Root>);
+      },
+      refInstanceof: window.HTMLDivElement,
+    }),
+  );
 });

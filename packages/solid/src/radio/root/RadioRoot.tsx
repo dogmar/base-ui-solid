@@ -23,7 +23,8 @@ import { useLabelableId } from '../../internals/labelable-provider/useLabelableI
 import { useRadioGroupContext } from '../../radio-group/RadioGroupContext';
 import { serializeValue } from '../../internals/serializeValue';
 import { handleHiddenInputInvalid } from '../../internals/handleHiddenInputInvalid';
-import { applyRef, createRef, type Ref } from '../../solid-utils/refs';
+import { applyRef, createRef } from '../../solid-utils/refs';
+import type { Ref } from '../../solid-utils/refs';
 import { visuallyHiddenInput, visuallyHiddenInputPinned } from '../../solid-utils/visuallyHidden';
 import { RadioRootContext } from './RadioRootContext';
 import { resolveNativeButton } from '../../utils/resolveNativeButton';
@@ -229,7 +230,7 @@ export function RadioRoot<Value>(componentProps: RadioRoot.Props<Value>): JSX.El
     fieldRegistrationCleanup = registerInput(element);
   };
 
-  onCleanup(() => {
+  void onCleanup(() => {
     if (typeof fieldRegistrationCleanup === 'function') {
       fieldRegistrationCleanup();
     }

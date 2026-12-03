@@ -150,7 +150,7 @@ export interface ComboboxListProps extends Omit<
   BaseUIComponentProps<'div', ComboboxListState>,
   'children'
 > {
-  children?: JSX.Element | ((item: any, index: number) => JSX.Element);
+  children?: JSX.Element | ((item: any, index: number) => JSX.Element) | undefined;
 }
 
 export namespace ComboboxList {

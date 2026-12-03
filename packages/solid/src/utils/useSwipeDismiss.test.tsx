@@ -1,10 +1,22 @@
+import {
+  renderWithProps,
+  flushMicrotasks,
+  createRenderer,
+  isJSDOM,
+  firePointer,
+} from '#test-utils';
 import { describe, expect, it, vi } from 'vitest';
+
 import { flush } from 'solid-js';
+
 import type { JSX } from '@solidjs/web';
+
 import { fireEvent, render, screen } from '@solidjs/testing-library';
-import { firePointer, isJSDOM } from '#test-utils';
+
 import { createRef } from '../solid-utils/refs';
-import { getDisplacement, useSwipeDismiss, type UseSwipeDismissOptions } from './useSwipeDismiss';
+
+import { getDisplacement, useSwipeDismiss } from './useSwipeDismiss';
+import type { UseSwipeDismissOptions } from './useSwipeDismiss';
 
 async function settle() {
   flush();
@@ -137,7 +149,7 @@ function releaseAtTime(el: Element, y: number, timeStamp: number, pointerId = 1)
   });
 }
 
-describe.skipIf(!isJSDOM)('useSwipeDismiss', () => {
+describe('useSwipeDismiss', () => {
   describe('getDisplacement', () => {
     it('maps deltas onto the given direction', () => {
       expect(getDisplacement('down', 0, 50)).toBe(50);
@@ -788,4 +800,1382 @@ describe.skipIf(!isJSDOM)('useSwipeDismiss', () => {
       vi.useRealTimers();
     }
   });
+
+  const { render: renderUpstream } = createRenderer();
+
+  it.skipIf(isJSDOM)('starts a touch swipe when the page scroller is `body`', async () => {
+    const onSwipeStart = vi.fn();
+
+    function SwipeBoxFixed() {
+      const ref = createRef<HTMLDivElement>(null);
+      const swipe = useSwipeDismiss({
+        enabled: true,
+        directions: ['down'],
+        elementRef: ref,
+        movementCssVars: { x: '--x', y: '--y' },
+        onSwipeStart,
+      });
+
+      return (
+        <div
+          data-testid="el"
+          ref={(element) => {
+            ref.current = element;
+          }}
+          style={{ ...swipe.getDragStyles(), position: 'fixed', inset: '0px' }}
+          {...swipe.getTouchProps()}
+        />
+      );
+    }
+
+    const { body } = document;
+    const html = document.documentElement;
+    const previousBodyStyle = body.style.cssText;
+    const previousHtmlStyle = html.style.cssText;
+    // A reset that turns `body` into a real scroll container instead of letting its overflow
+    // propagate to the viewport.
+    html.style.cssText = 'height: 100%; overflow-y: auto';
+    body.style.cssText = 'height: 100%; overflow-y: auto';
+
+    try {
+      await renderUpstream(() => (
+        <>
+          <div style={{ height: '5000px' }} />
+          <SwipeBoxFixed />
+        </>
+      ));
+
+      // Being at the start edge is what made the upward move fail: it can only pass the
+      // scroll-edge gate when the container is scrolled to the end.
+      expect(body.scrollTop).toBe(0);
+      expect(body.scrollHeight).toBeGreaterThan(body.clientHeight);
+
+      const element = screen.getByTestId('el');
+      fireEvent.touchStart(element, {
+        touches: [createTouch(element, { clientX: 50, clientY: 300 })],
+      });
+      fireEvent.touchMove(element, {
+        touches: [createTouch(element, { clientX: 50, clientY: 260 })],
+      });
+
+      expect(onSwipeStart).toHaveBeenCalledTimes(1);
+    } finally {
+      body.style.cssText = previousBodyStyle;
+      html.style.cssText = previousHtmlStyle;
+    }
+  });
+
+  it.skipIf(isJSDOM)(
+    'keeps gating on a scrollable descendant of the other axis when `body` scrolls the page',
+    async () => {
+      const onSwipeStart = vi.fn();
+
+      function SwipeBoxCrossAxis() {
+        const ref = createRef<HTMLDivElement>(null);
+        const swipe = useSwipeDismiss({
+          enabled: true,
+          directions: ['right'],
+          elementRef: ref,
+          movementCssVars: { x: '--x', y: '--y' },
+          onSwipeStart,
+        });
+
+        return (
+          <div
+            data-testid="el"
+            ref={(element) => {
+              ref.current = element;
+            }}
+            style={{ ...swipe.getDragStyles(), position: 'fixed', inset: '0px' }}
+            {...swipe.getTouchProps()}
+          >
+            <div
+              data-testid="scroll"
+              style={{
+                'overflow-x': 'auto',
+                'overflow-y': 'hidden',
+                width: '100%',
+                height: '100%',
+              }}
+            >
+              <div style={{ width: '5000px', height: '20px' }} />
+            </div>
+          </div>
+        );
+      }
+
+      const { body } = document;
+      const html = document.documentElement;
+      const previousBodyStyle = body.style.cssText;
+      const previousHtmlStyle = html.style.cssText;
+      html.style.cssText = 'height: 100%; overflow-y: auto';
+      body.style.cssText = 'height: 100%; overflow-y: auto';
+
+      try {
+        await renderUpstream(() => (
+          <>
+            <div style={{ height: '5000px' }} />
+            <SwipeBoxCrossAxis />
+          </>
+        ));
+
+        const scroll = screen.getByTestId('scroll');
+        // Away from the start edge, so the horizontal scroller must refuse the rightward swipe.
+        scroll.scrollLeft = 20;
+
+        expect(body.scrollHeight).toBeGreaterThan(body.clientHeight);
+        expect(scroll.scrollWidth).toBeGreaterThan(scroll.clientWidth);
+        expect(scroll.scrollLeft).toBeGreaterThan(0);
+
+        fireEvent.touchStart(scroll, {
+          touches: [createTouch(scroll, { clientX: 50, clientY: 300 })],
+        });
+        fireEvent.touchMove(scroll, {
+          touches: [createTouch(scroll, { clientX: 90, clientY: 300 })],
+        });
+
+        expect(onSwipeStart).not.toHaveBeenCalled();
+      } finally {
+        body.style.cssText = previousBodyStyle;
+        html.style.cssText = previousHtmlStyle;
+      }
+    },
+  );
+
+  it('does not prevent touch scrolling during swipe interactions', async () => {
+    await renderUpstream(() => <SwipeBox />);
+    const element = screen.getByTestId('el');
+
+    fireEvent.pointerDown(element, {
+      button: 0,
+      buttons: 1,
+      pointerId: 1,
+      clientX: 0,
+      clientY: 100,
+      bubbles: true,
+      pointerType: 'mouse',
+      movementX: 0,
+      movementY: 0,
+    });
+
+    await flushMicrotasks();
+
+    // First move establishes the baseline (iOS pointermove delay handling).
+    fireEvent.pointerMove(element, {
+      pointerId: 1,
+      buttons: 1,
+      clientX: 0,
+      clientY: 100,
+      bubbles: true,
+      movementX: 0,
+      movementY: 0,
+    });
+
+    await flushMicrotasks();
+
+    // Move up (unsupported) should not block the default touch scroll behavior.
+    fireEvent.pointerMove(element, {
+      pointerId: 1,
+      buttons: 1,
+      clientX: 0,
+      clientY: 50,
+      bubbles: true,
+      movementX: 0,
+      movementY: -50,
+    });
+
+    await flushMicrotasks();
+
+    const touchMoveBefore = new Event('touchmove', { bubbles: true, cancelable: true });
+    element.dispatchEvent(touchMoveBefore);
+    expect(touchMoveBefore.defaultPrevented).toBe(false);
+
+    // Once a supported direction is detected, touchmove should still not be prevented.
+    fireEvent.pointerMove(element, {
+      pointerId: 1,
+      buttons: 1,
+      clientX: 0,
+      clientY: 150,
+      bubbles: true,
+      movementX: 0,
+      movementY: 100,
+    });
+
+    await flushMicrotasks();
+
+    const touchMoveAfter = new Event('touchmove', { bubbles: true, cancelable: true });
+    element.dispatchEvent(touchMoveAfter);
+    expect(touchMoveAfter.defaultPrevented).toBe(false);
+  });
+
+  it('fires onProgress relative to the element size', async () => {
+    const onProgress = vi.fn();
+    await renderUpstream(() => <SwipeProgressBox onProgress={onProgress} />);
+    const element = screen.getByTestId('progress');
+
+    const widthDescriptor = Object.getOwnPropertyDescriptor(element, 'offsetWidth');
+    if (!widthDescriptor || widthDescriptor.configurable) {
+      Object.defineProperty(element, 'offsetWidth', { value: 200, configurable: true });
+    }
+
+    fireEvent.pointerDown(element, {
+      button: 0,
+      buttons: 1,
+      pointerId: 1,
+      clientX: 0,
+      clientY: 0,
+      bubbles: true,
+      pointerType: 'mouse',
+      movementX: 0,
+      movementY: 0,
+    });
+
+    await flushMicrotasks();
+
+    fireEvent.pointerMove(element, {
+      pointerId: 1,
+      buttons: 1,
+      clientX: 0,
+      clientY: 0,
+      bubbles: true,
+      movementX: 0,
+      movementY: 0,
+    });
+
+    await flushMicrotasks();
+
+    fireEvent.pointerMove(element, {
+      pointerId: 1,
+      buttons: 1,
+      clientX: 50,
+      clientY: 0,
+      bubbles: true,
+      movementX: 50,
+      movementY: 0,
+    });
+
+    await flushMicrotasks();
+
+    const progress = onProgress.mock.calls.at(-1)?.[0];
+    expect(progress).toBeCloseTo(0.25, 2);
+  });
+
+  it('continues firing onProgress when swipe progress is clamped', async () => {
+    const onProgress = vi.fn();
+    await renderUpstream(() => <SwipeProgressBox onProgress={onProgress} />);
+    const element = screen.getByTestId('progress');
+
+    const widthDescriptor = Object.getOwnPropertyDescriptor(element, 'offsetWidth');
+    if (!widthDescriptor || widthDescriptor.configurable) {
+      Object.defineProperty(element, 'offsetWidth', { value: 200, configurable: true });
+    }
+
+    fireEvent.pointerDown(element, {
+      button: 0,
+      buttons: 1,
+      pointerId: 1,
+      clientX: 0,
+      clientY: 0,
+      bubbles: true,
+      pointerType: 'mouse',
+      movementX: 0,
+      movementY: 0,
+    });
+
+    await flushMicrotasks();
+
+    // Baseline move.
+    fireEvent.pointerMove(element, {
+      pointerId: 1,
+      buttons: 1,
+      clientX: 0,
+      clientY: 0,
+      bubbles: true,
+      movementX: 0,
+      movementY: 0,
+    });
+
+    await flushMicrotasks();
+
+    fireEvent.pointerMove(element, {
+      pointerId: 1,
+      buttons: 1,
+      clientX: 50,
+      clientY: 0,
+      bubbles: true,
+      movementX: 50,
+      movementY: 0,
+    });
+
+    await flushMicrotasks();
+
+    const callsAfterForward = onProgress.mock.calls.length;
+
+    // Move past the starting point in the opposite direction; progress is clamped to 0.
+    fireEvent.pointerMove(element, {
+      pointerId: 1,
+      buttons: 1,
+      clientX: -10,
+      clientY: 0,
+      bubbles: true,
+      movementX: -60,
+      movementY: 0,
+    });
+
+    await flushMicrotasks();
+
+    const callsAfterReverse = onProgress.mock.calls.length;
+    expect(callsAfterReverse).toBeGreaterThan(callsAfterForward);
+
+    fireEvent.pointerMove(element, {
+      pointerId: 1,
+      buttons: 1,
+      clientX: -20,
+      clientY: 0,
+      bubbles: true,
+      movementX: -10,
+      movementY: 0,
+    });
+
+    await flushMicrotasks();
+
+    expect(onProgress.mock.calls.length).toBeGreaterThan(callsAfterReverse);
+    expect(onProgress.mock.calls.at(-1)?.[0]).toBe(0);
+  });
+
+  it('applies exponential damping for opposite-direction movement', async () => {
+    await renderUpstream(() => <SwipeBox />);
+    const element = screen.getByTestId('el');
+
+    fireEvent.pointerDown(element, {
+      button: 0,
+      buttons: 1,
+      pointerId: 1,
+      clientX: 0,
+      clientY: 100,
+      bubbles: true,
+      pointerType: 'mouse',
+      movementX: 0,
+      movementY: 0,
+    });
+
+    await flushMicrotasks();
+    expect(element.style.transition).toBe('none');
+
+    fireEvent.pointerMove(element, {
+      pointerId: 1,
+      buttons: 1,
+      clientX: 0,
+      clientY: 100,
+      bubbles: true,
+      movementX: 0,
+      movementY: 0,
+    });
+
+    await flushMicrotasks();
+
+    fireEvent.pointerMove(element, {
+      pointerId: 1,
+      buttons: 1,
+      clientX: 0,
+      clientY: 50,
+      bubbles: true,
+      movementX: 0,
+      movementY: -50,
+    });
+
+    await flushMicrotasks();
+
+    expect(element.style.getPropertyValue('--y')).not.toBe('0px');
+  });
+
+  it('preserves inline transform and transition when resetting drag styles', async () => {
+    function SwipeBoxWithInlineStyles() {
+      const ref = createRef<HTMLDivElement>(null);
+      const swipe = useSwipeDismiss({
+        enabled: true,
+        directions: ['down'],
+        elementRef: ref,
+        movementCssVars: { x: '--x', y: '--y' },
+      });
+
+      return (
+        <>
+          <button type="button" onClick={swipe.reset}>
+            Reset
+          </button>
+          <div
+            data-testid="styled"
+            ref={(element) => {
+              ref.current = element;
+            }}
+            style={{
+              ...swipe.getDragStyles(),
+              transform: 'scale(0.9)',
+              transition: 'opacity 200ms ease',
+            }}
+            {...swipe.getPointerProps()}
+          />
+        </>
+      );
+    }
+
+    await renderUpstream(() => <SwipeBoxWithInlineStyles />);
+    const element = screen.getByTestId('styled');
+    const initialTransform = element.style.transform;
+    const initialTransition = element.style.transition;
+
+    async function moveTo(clientY: number, movementY: number) {
+      fireEvent.pointerMove(element, {
+        pointerId: 1,
+        buttons: 1,
+        clientX: 0,
+        clientY,
+        bubbles: true,
+        pointerType: 'mouse',
+        movementX: 0,
+        movementY,
+      });
+
+      await flushMicrotasks();
+    }
+
+    expect(initialTransform).not.toBe('');
+    expect(initialTransition).not.toBe('');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+
+    await flushMicrotasks();
+
+    expect(element.style.transform).toBe(initialTransform);
+    expect(element.style.transition).toBe(initialTransition);
+
+    fireEvent.pointerDown(element, {
+      button: 0,
+      buttons: 1,
+      pointerId: 1,
+      clientX: 0,
+      clientY: 0,
+      bubbles: true,
+      pointerType: 'mouse',
+      movementX: 0,
+      movementY: 0,
+    });
+
+    await flushMicrotasks();
+
+    await moveTo(0, 0);
+    await moveTo(12, 12);
+    await moveTo(16, 4);
+
+    fireEvent.pointerUp(element, {
+      pointerId: 1,
+      clientX: 0,
+      clientY: 16,
+      bubbles: true,
+    });
+
+    await flushMicrotasks();
+
+    expect(element.style.transform).toBe(initialTransform);
+    expect(element.style.transition).toBe(initialTransition);
+  });
+
+  it('applies the drag transform imperatively while swiping', async () => {
+    await renderUpstream(() => <SwipeBox />);
+    const element = screen.getByTestId('el');
+
+    fireEvent.pointerDown(element, {
+      button: 0,
+      buttons: 1,
+      pointerId: 1,
+      clientX: 0,
+      clientY: 0,
+      bubbles: true,
+      pointerType: 'mouse',
+      movementX: 0,
+      movementY: 0,
+    });
+
+    await flushMicrotasks();
+
+    // The first move only establishes the drag baseline.
+    fireEvent.pointerMove(element, {
+      buttons: 1,
+      pointerId: 1,
+      clientX: 0,
+      clientY: 0,
+      bubbles: true,
+      pointerType: 'mouse',
+      movementX: 0,
+      movementY: 0,
+    });
+
+    await flushMicrotasks();
+
+    fireEvent.pointerMove(element, {
+      buttons: 1,
+      pointerId: 1,
+      clientX: 0,
+      clientY: 40,
+      bubbles: true,
+      pointerType: 'mouse',
+      movementX: 0,
+      movementY: 40,
+    });
+
+    await flushMicrotasks();
+
+    expect(element.style.transition).toBe('none');
+    expect(element.style.transform).toMatch(/translate3d\(0px, ?40px, ?0(?:px)?\)/);
+    expect(element.style.getPropertyValue('--y')).toBe('40px');
+  });
+
+  it('keeps the drag transform on a render that lags behind the swiping state', async () => {
+    let initialGetDragStyles: (() => JSX.CSSProperties) | undefined;
+
+    function SwipeBoxCaptureStyles() {
+      const ref = createRef<HTMLDivElement>(null);
+      const swipe = useSwipeDismiss({
+        enabled: true,
+        directions: ['down'],
+        elementRef: ref,
+        movementCssVars: { x: '--x', y: '--y' },
+      });
+
+      // Read the captured style getter again after the gesture starts.
+      if (!swipe.swiping()) {
+        initialGetDragStyles = swipe.getDragStyles;
+      }
+
+      return (
+        <div
+          data-testid="el"
+          ref={(element) => {
+            ref.current = element;
+          }}
+          style={swipe.getDragStyles()}
+          {...swipe.getPointerProps()}
+        />
+      );
+    }
+
+    await renderUpstream(() => <SwipeBoxCaptureStyles />);
+    const element = screen.getByTestId('el');
+
+    fireEvent.pointerDown(element, {
+      button: 0,
+      buttons: 1,
+      pointerId: 1,
+      clientX: 0,
+      clientY: 0,
+      bubbles: true,
+      pointerType: 'mouse',
+      movementX: 0,
+      movementY: 0,
+    });
+
+    await flushMicrotasks();
+
+    // The first move only establishes the drag baseline.
+    fireEvent.pointerMove(element, {
+      buttons: 1,
+      pointerId: 1,
+      clientX: 0,
+      clientY: 0,
+      bubbles: true,
+      pointerType: 'mouse',
+      movementX: 0,
+      movementY: 0,
+    });
+
+    await flushMicrotasks();
+
+    fireEvent.pointerMove(element, {
+      buttons: 1,
+      pointerId: 1,
+      clientX: 0,
+      clientY: 40,
+      bubbles: true,
+      pointerType: 'mouse',
+      movementX: 0,
+      movementY: 40,
+    });
+
+    await flushMicrotasks();
+
+    // The gesture is active: `isSwipingRef` is true and the transform was written imperatively.
+    expect(element.style.transition).toBe('none');
+
+    // The lagging render's `getDragStyles` (captured while the `isSwiping` state was false) must
+    // still emit `transition: 'none'` and the current drag transform, otherwise React would drop
+    // the popup to its resting transform for a frame mid-gesture.
+    expect(initialGetDragStyles).toBeDefined();
+    const laggingStyles = initialGetDragStyles?.() ?? {};
+    expect(laggingStyles.transition).toBe('none');
+    expect(laggingStyles.transform).toMatch(/translate3d\(0px, ?40px, ?0(?:px)?\)/);
+  });
+
+  it('respects custom swipeThreshold', async () => {
+    const onDismiss = vi.fn();
+
+    function SwipeBoxThreshold() {
+      const ref = createRef<HTMLDivElement>(null);
+      const swipe = useSwipeDismiss({
+        enabled: true,
+        directions: ['down'],
+        elementRef: ref,
+        movementCssVars: { x: '--x', y: '--y' },
+        swipeThreshold: 10,
+        onDismiss,
+      });
+
+      return (
+        <div
+          data-testid="el"
+          ref={(element) => {
+            ref.current = element;
+          }}
+          style={swipe.getDragStyles()}
+          {...swipe.getPointerProps()}
+        />
+      );
+    }
+
+    await renderUpstream(() => <SwipeBoxThreshold />);
+    const element = screen.getByTestId('el');
+
+    fireEvent.pointerDown(element, {
+      button: 0,
+      buttons: 1,
+      pointerId: 1,
+      clientX: 0,
+      clientY: 0,
+      bubbles: true,
+      pointerType: 'mouse',
+      movementX: 0,
+      movementY: 0,
+    });
+
+    await flushMicrotasks();
+
+    // Baseline move.
+    fireEvent.pointerMove(element, {
+      pointerId: 1,
+      buttons: 1,
+      clientX: 0,
+      clientY: 0,
+      bubbles: true,
+      movementX: 0,
+      movementY: 0,
+    });
+
+    await flushMicrotasks();
+
+    // Move beyond the custom 10px threshold.
+    fireEvent.pointerMove(element, {
+      pointerId: 1,
+      buttons: 1,
+      clientX: 0,
+      clientY: 20,
+      bubbles: true,
+      movementX: 0,
+      movementY: 20,
+    });
+
+    await flushMicrotasks();
+
+    fireEvent.pointerUp(element, {
+      pointerId: 1,
+      clientX: 0,
+      clientY: 20,
+      bubbles: true,
+    });
+
+    await flushMicrotasks();
+
+    expect(onDismiss).toHaveBeenCalled();
+  });
+
+  // Solid has no StrictMode effect replay. Run the mounted-instance variant.
+  it.each([false])('snapshots swipeThreshold for the active gesture (strict: %s)', async () => {
+    const onDismiss = vi.fn();
+
+    function SwipeBoxThreshold(props: { swipeThreshold: number }) {
+      const ref = createRef<HTMLDivElement>(null);
+      const swipe = useSwipeDismiss({
+        enabled: true,
+        directions: ['down'],
+        elementRef: ref,
+        movementCssVars: { x: '--x', y: '--y' },
+        get swipeThreshold() {
+          return props.swipeThreshold;
+        },
+        onDismiss,
+      });
+
+      return (
+        <div
+          data-testid="el"
+          ref={(element) => {
+            ref.current = element;
+          }}
+          style={swipe.getDragStyles()}
+          {...swipe.getPointerProps()}
+        />
+      );
+    }
+
+    const { setProps } = await renderWithProps(renderUpstream, SwipeBoxThreshold, {
+      swipeThreshold: 50,
+    });
+    const element = screen.getByTestId('el');
+
+    fireEvent.pointerDown(element, {
+      button: 0,
+      buttons: 1,
+      pointerId: 1,
+      clientX: 0,
+      clientY: 0,
+      bubbles: true,
+      pointerType: 'mouse',
+    });
+    fireEvent.pointerMove(element, {
+      pointerId: 1,
+      buttons: 1,
+      clientX: 0,
+      clientY: 0,
+      bubbles: true,
+    });
+
+    await setProps({ swipeThreshold: 10 });
+
+    fireEvent.pointerMove(element, {
+      pointerId: 1,
+      buttons: 1,
+      clientX: 0,
+      clientY: 20,
+      bubbles: true,
+    });
+    fireEvent.pointerUp(element, {
+      pointerId: 1,
+      clientX: 0,
+      clientY: 20,
+      bubbles: true,
+    });
+
+    expect(onDismiss).not.toHaveBeenCalled();
+
+    fireEvent.pointerDown(element, {
+      button: 0,
+      buttons: 1,
+      pointerId: 2,
+      clientX: 0,
+      clientY: 0,
+      bubbles: true,
+      pointerType: 'mouse',
+    });
+    fireEvent.pointerMove(element, {
+      pointerId: 2,
+      buttons: 1,
+      clientX: 0,
+      clientY: 0,
+      bubbles: true,
+    });
+    fireEvent.pointerMove(element, {
+      pointerId: 2,
+      buttons: 1,
+      clientX: 0,
+      clientY: 20,
+      bubbles: true,
+    });
+    fireEvent.pointerUp(element, {
+      pointerId: 2,
+      clientX: 0,
+      clientY: 20,
+      bubbles: true,
+    });
+
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it('fires onSwipingChange on start and end', async () => {
+    const onSwipingChange = vi.fn();
+
+    function SwipeBoxSwipingChange() {
+      const ref = createRef<HTMLDivElement>(null);
+      const swipe = useSwipeDismiss({
+        enabled: true,
+        directions: ['down'],
+        elementRef: ref,
+        movementCssVars: { x: '--x', y: '--y' },
+        onSwipingChange,
+      });
+
+      return (
+        <div
+          data-testid="swiping"
+          ref={(element) => {
+            ref.current = element;
+          }}
+          style={swipe.getDragStyles()}
+          {...swipe.getPointerProps()}
+        />
+      );
+    }
+
+    await renderUpstream(() => <SwipeBoxSwipingChange />);
+    const element = screen.getByTestId('swiping');
+
+    fireEvent.pointerDown(element, {
+      button: 0,
+      buttons: 1,
+      pointerId: 1,
+      clientX: 0,
+      clientY: 0,
+      bubbles: true,
+      pointerType: 'mouse',
+      movementX: 0,
+      movementY: 0,
+    });
+
+    await flushMicrotasks();
+
+    fireEvent.pointerUp(element, {
+      pointerId: 1,
+      clientX: 0,
+      clientY: 0,
+      bubbles: true,
+    });
+
+    await flushMicrotasks();
+
+    expect(onSwipingChange).toHaveBeenCalledTimes(2);
+    expect(onSwipingChange).toHaveBeenNthCalledWith(1, true);
+    expect(onSwipingChange).toHaveBeenLastCalledWith(false);
+  });
+
+  it('cancels pointer swipe when the primary mouse button is released without pointerup', async () => {
+    const onDismiss = vi.fn();
+    const onSwipingChange = vi.fn();
+
+    function SwipeBoxPointerCancel() {
+      const ref = createRef<HTMLDivElement>(null);
+      const swipe = useSwipeDismiss({
+        enabled: true,
+        directions: ['down'],
+        elementRef: ref,
+        movementCssVars: { x: '--x', y: '--y' },
+        onDismiss,
+        onSwipingChange,
+      });
+
+      return (
+        <div
+          data-testid="pointer-cancel"
+          ref={(element) => {
+            ref.current = element;
+          }}
+          style={swipe.getDragStyles()}
+          {...swipe.getPointerProps()}
+        />
+      );
+    }
+
+    await renderUpstream(() => <SwipeBoxPointerCancel />);
+    const element = screen.getByTestId('pointer-cancel');
+
+    fireEvent.pointerDown(element, {
+      button: 0,
+      buttons: 1,
+      pointerId: 1,
+      clientX: 0,
+      clientY: 0,
+      bubbles: true,
+      pointerType: 'mouse',
+      movementX: 0,
+      movementY: 0,
+    });
+
+    await flushMicrotasks();
+
+    fireEvent.pointerMove(element, {
+      pointerId: 1,
+      buttons: 1,
+      clientX: 0,
+      clientY: 0,
+      bubbles: true,
+      pointerType: 'mouse',
+      movementX: 0,
+      movementY: 0,
+    });
+
+    await flushMicrotasks();
+
+    fireEvent.pointerMove(element, {
+      pointerId: 1,
+      buttons: 1,
+      clientX: 0,
+      clientY: 12,
+      bubbles: true,
+      pointerType: 'mouse',
+      movementX: 0,
+      movementY: 12,
+    });
+
+    await flushMicrotasks();
+
+    expect(onSwipingChange).toHaveBeenCalledWith(true);
+    expect(element.style.getPropertyValue('--y')).not.toBe('0px');
+
+    fireEvent.pointerMove(element, {
+      pointerId: 1,
+      buttons: 0,
+      clientX: 0,
+      clientY: 16,
+      bubbles: true,
+      pointerType: 'mouse',
+      movementX: 0,
+      movementY: 4,
+    });
+
+    await flushMicrotasks();
+
+    expect(onSwipingChange).toHaveBeenLastCalledWith(false);
+    expect(element.style.getPropertyValue('--y')).toBe('0px');
+    expect(onDismiss).not.toHaveBeenCalled();
+
+    fireEvent.pointerMove(element, {
+      pointerId: 1,
+      buttons: 0,
+      clientX: 0,
+      clientY: 40,
+      bubbles: true,
+      pointerType: 'mouse',
+      movementX: 0,
+      movementY: 24,
+    });
+
+    await flushMicrotasks();
+
+    expect(element.style.getPropertyValue('--y')).toBe('0px');
+    expect(onDismiss).not.toHaveBeenCalled();
+  });
+
+  it('commits the swipe when the primary button is released past the threshold without pointerup', async () => {
+    const onDismiss = vi.fn();
+    const onCancel = vi.fn();
+
+    function SwipeBoxFlickRelease() {
+      const ref = createRef<HTMLDivElement>(null);
+      const swipe = useSwipeDismiss({
+        enabled: true,
+        directions: ['down'],
+        elementRef: ref,
+        movementCssVars: { x: '--x', y: '--y' },
+        onDismiss,
+        onCancel,
+      });
+
+      return (
+        <div
+          data-testid="flick-release"
+          ref={(element) => {
+            ref.current = element;
+          }}
+          style={swipe.getDragStyles()}
+          {...swipe.getPointerProps()}
+        />
+      );
+    }
+
+    await renderUpstream(() => <SwipeBoxFlickRelease />);
+    const element = screen.getByTestId('flick-release');
+
+    fireEvent.pointerDown(element, {
+      button: 0,
+      buttons: 1,
+      pointerId: 1,
+      clientX: 0,
+      clientY: 0,
+      bubbles: true,
+      pointerType: 'mouse',
+    });
+    await flushMicrotasks();
+
+    // First move establishes the start position; the second provides the displacement.
+    fireEvent.pointerMove(element, {
+      pointerId: 1,
+      buttons: 1,
+      clientX: 0,
+      clientY: 0,
+      bubbles: true,
+      pointerType: 'mouse',
+    });
+    await flushMicrotasks();
+
+    fireEvent.pointerMove(element, {
+      pointerId: 1,
+      buttons: 1,
+      clientX: 0,
+      clientY: 100,
+      bubbles: true,
+      pointerType: 'mouse',
+    });
+    await flushMicrotasks();
+
+    // On a fast trackpad flick the click releases just before pointerup, producing a trailing
+    // `buttons: 0` pointermove. It must commit the gesture (past the threshold here), not cancel it.
+    fireEvent.pointerMove(element, {
+      pointerId: 1,
+      buttons: 0,
+      clientX: 0,
+      clientY: 100,
+      bubbles: true,
+      pointerType: 'mouse',
+    });
+    await flushMicrotasks();
+
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+    expect(onCancel).not.toHaveBeenCalled();
+  });
+
+  it('uses the final buttons:0 release move to decide dismissal when it crosses the threshold', async () => {
+    const onDismiss = vi.fn();
+    const onCancel = vi.fn();
+
+    function SwipeBoxReleaseMove() {
+      const ref = createRef<HTMLDivElement>(null);
+      const swipe = useSwipeDismiss({
+        enabled: true,
+        directions: ['down'],
+        elementRef: ref,
+        movementCssVars: { x: '--x', y: '--y' },
+        onDismiss,
+        onCancel,
+      });
+
+      return (
+        <div
+          data-testid="release-move"
+          ref={(element) => {
+            ref.current = element;
+          }}
+          style={swipe.getDragStyles()}
+          {...swipe.getPointerProps()}
+        />
+      );
+    }
+
+    await renderUpstream(() => <SwipeBoxReleaseMove />);
+    const element = screen.getByTestId('release-move');
+
+    fireEvent.pointerDown(element, {
+      button: 0,
+      buttons: 1,
+      pointerId: 1,
+      clientX: 0,
+      clientY: 0,
+      bubbles: true,
+      pointerType: 'mouse',
+    });
+    await flushMicrotasks();
+
+    fireEvent.pointerMove(element, {
+      pointerId: 1,
+      buttons: 1,
+      clientX: 0,
+      clientY: 0,
+      bubbles: true,
+      pointerType: 'mouse',
+    });
+    await flushMicrotasks();
+
+    // Last pressed move stays just BELOW the 40px threshold.
+    fireEvent.pointerMove(element, {
+      pointerId: 1,
+      buttons: 1,
+      clientX: 0,
+      clientY: 35,
+      bubbles: true,
+      pointerType: 'mouse',
+    });
+    await flushMicrotasks();
+
+    // The trailing `buttons: 0` release move is the one that carries the threshold-crossing
+    // displacement; it must be applied before the release is decided.
+    fireEvent.pointerMove(element, {
+      pointerId: 1,
+      buttons: 0,
+      clientX: 0,
+      clientY: 100,
+      bubbles: true,
+      pointerType: 'mouse',
+    });
+    await flushMicrotasks();
+
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+    expect(onCancel).not.toHaveBeenCalled();
+  });
+
+  it('resets swiping when touch ends over a scrollable descendant', async () => {
+    const onSwipingChange = vi.fn();
+
+    function SwipeBoxTouchScrollableEnd() {
+      const ref = createRef<HTMLDivElement>(null);
+      const swipe = useSwipeDismiss({
+        enabled: true,
+        directions: ['down'],
+        elementRef: ref,
+        movementCssVars: { x: '--x', y: '--y' },
+        onSwipingChange,
+      });
+
+      return (
+        <div
+          data-testid="touch-root"
+          ref={(element) => {
+            ref.current = element;
+          }}
+          style={swipe.getDragStyles()}
+          {...swipe.getTouchProps()}
+        >
+          <div data-testid="touch-scroll" style={{ 'overflow-y': 'auto', 'max-height': '40px' }}>
+            <div style={{ height: '120px' }} />
+          </div>
+        </div>
+      );
+    }
+
+    await renderUpstream(() => <SwipeBoxTouchScrollableEnd />);
+
+    const root = screen.getByTestId('touch-root');
+    const scroll = screen.getByTestId('touch-scroll');
+
+    const scrollHeightDescriptor = Object.getOwnPropertyDescriptor(scroll, 'scrollHeight');
+    if (!scrollHeightDescriptor || scrollHeightDescriptor.configurable) {
+      Object.defineProperty(scroll, 'scrollHeight', { value: 120, configurable: true });
+    }
+
+    const clientHeightDescriptor = Object.getOwnPropertyDescriptor(scroll, 'clientHeight');
+    if (!clientHeightDescriptor || clientHeightDescriptor.configurable) {
+      Object.defineProperty(scroll, 'clientHeight', { value: 40, configurable: true });
+    }
+
+    fireEvent.touchStart(root, {
+      touches: [
+        createTouch(root, {
+          clientX: 0,
+          clientY: 0,
+        }),
+      ],
+    });
+
+    await flushMicrotasks();
+
+    fireEvent.touchMove(root, {
+      touches: [
+        createTouch(root, {
+          clientX: 0,
+          clientY: 20,
+        }),
+      ],
+    });
+
+    await flushMicrotasks();
+
+    fireEvent.touchEnd(scroll, {
+      changedTouches: [
+        createTouch(scroll, {
+          clientX: 0,
+          clientY: 20,
+        }),
+      ],
+    });
+
+    await flushMicrotasks();
+
+    expect(onSwipingChange).toHaveBeenCalledTimes(2);
+    expect(onSwipingChange).toHaveBeenNthCalledWith(1, true);
+    expect(onSwipingChange).toHaveBeenLastCalledWith(false);
+    expect(root.style.getPropertyValue('--y')).toBe('0px');
+  });
+
+  it('allows onRelease to override dismissal', async () => {
+    const onDismiss = vi.fn();
+    const onRelease = vi.fn(() => false);
+
+    function SwipeBoxReleaseOverride() {
+      const ref = createRef<HTMLDivElement>(null);
+      const swipe = useSwipeDismiss({
+        enabled: true,
+        directions: ['down'],
+        elementRef: ref,
+        movementCssVars: { x: '--x', y: '--y' },
+        swipeThreshold: 10,
+        onDismiss,
+        onRelease,
+      });
+
+      return (
+        <div
+          data-testid="release"
+          ref={(element) => {
+            ref.current = element;
+          }}
+          style={swipe.getDragStyles()}
+          {...swipe.getPointerProps()}
+        />
+      );
+    }
+
+    await renderUpstream(() => <SwipeBoxReleaseOverride />);
+    const element = screen.getByTestId('release');
+
+    fireEvent.pointerDown(element, {
+      button: 0,
+      buttons: 1,
+      pointerId: 1,
+      clientX: 0,
+      clientY: 0,
+      bubbles: true,
+      pointerType: 'mouse',
+      movementX: 0,
+      movementY: 0,
+    });
+
+    await flushMicrotasks();
+
+    fireEvent.pointerMove(element, {
+      pointerId: 1,
+      buttons: 1,
+      clientX: 0,
+      clientY: 0,
+      bubbles: true,
+      movementX: 0,
+      movementY: 0,
+    });
+
+    await flushMicrotasks();
+
+    fireEvent.pointerMove(element, {
+      pointerId: 1,
+      buttons: 1,
+      clientX: 0,
+      clientY: 20,
+      bubbles: true,
+      movementX: 0,
+      movementY: 20,
+    });
+
+    await flushMicrotasks();
+
+    fireEvent.pointerUp(element, {
+      pointerId: 1,
+      clientX: 0,
+      clientY: 20,
+      bubbles: true,
+    });
+
+    await flushMicrotasks();
+
+    expect(onRelease).toHaveBeenCalled();
+    expect(onDismiss).not.toHaveBeenCalled();
+  });
+
+  it('ignores pointer interactions that were default prevented', async () => {
+    const onSwipeStart = vi.fn();
+
+    function SwipeBoxWithPreventedChild() {
+      const ref = createRef<HTMLDivElement>(null);
+      const swipeDismiss = useSwipeDismiss({
+        enabled: true,
+        directions: ['down'],
+        elementRef: ref,
+        movementCssVars: { x: '--x', y: '--y' },
+        onSwipeStart,
+      });
+
+      return (
+        <div
+          data-testid="root"
+          ref={(element) => {
+            ref.current = element;
+          }}
+          style={swipeDismiss.getDragStyles()}
+          {...swipeDismiss.getPointerProps()}
+        >
+          <div data-testid="child" onPointerDown={(event) => event.preventDefault()} />
+        </div>
+      );
+    }
+
+    await renderUpstream(() => <SwipeBoxWithPreventedChild />);
+
+    const root = screen.getByTestId('root');
+    const child = screen.getByTestId('child');
+
+    fireEvent.pointerDown(child, {
+      button: 0,
+      buttons: 1,
+      pointerId: 1,
+      clientX: 0,
+      clientY: 100,
+      bubbles: true,
+      pointerType: 'mouse',
+      movementX: 0,
+      movementY: 0,
+    });
+
+    await flushMicrotasks();
+
+    fireEvent.pointerMove(child, {
+      pointerId: 1,
+      buttons: 1,
+      clientX: 0,
+      clientY: 150,
+      bubbles: true,
+      movementX: 0,
+      movementY: 50,
+    });
+
+    await flushMicrotasks();
+
+    expect(onSwipeStart).not.toHaveBeenCalled();
+    expect(root.style.getPropertyValue('--y')).toBe('0px');
+  });
 });
+
+function SwipeProgressBox(props: { onProgress: (progress: number) => void }) {
+  const ref = createRef<HTMLDivElement>(null);
+  const swipe = useSwipeDismiss({
+    enabled: true,
+    directions: ['right'],
+    elementRef: ref,
+    movementCssVars: { x: '--x', y: '--y' },
+    onProgress: props.onProgress,
+  });
+
+  return (
+    <div
+      data-testid="progress"
+      ref={(element) => {
+        ref.current = element;
+      }}
+      style={swipe.getDragStyles()}
+      {...swipe.getPointerProps()}
+    />
+  );
+}
+
+function createTouch(target: EventTarget, point: { clientX: number; clientY: number }) {
+  if (typeof Touch === 'function') {
+    return new Touch({
+      identifier: 1,
+      target,
+      ...point,
+    });
+  }
+
+  return point;
+}

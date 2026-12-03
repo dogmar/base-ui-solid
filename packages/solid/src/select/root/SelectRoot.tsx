@@ -2,7 +2,7 @@ import { createMemo, createRenderEffect, untrack, Show, For } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { isElementDisabled } from '../../base-utils/isElementDisabled';
 import { EMPTY_ARRAY, EMPTY_OBJECT } from '../../base-utils/empty';
-import { type InteractionType } from '../../base-utils/useEnhancedClickHandler';
+import type { InteractionType } from '../../base-utils/useEnhancedClickHandler';
 import { useClick } from '../../utils/popups/interactions/useClick';
 import { useDismiss } from '../../utils/popups/interactions/useDismiss';
 import { useListNavigation } from '../../utils/popups/interactions/useListNavigation';
@@ -43,7 +43,8 @@ import { useSingleAnchorPopupRoot } from '../../utils/popups/popupRoot';
 import { createInitialPopupStoreState, createPopupStoreContext } from '../../utils/popups/store';
 import { handleHiddenInputInvalid } from '../../internals/handleHiddenInputInvalid';
 import { useControlled } from '../../solid-utils/useControlled';
-import { applyRef, createRef, type RefInput, type RefObject } from '../../solid-utils/refs';
+import { applyRef, createRef } from '../../solid-utils/refs';
+import type { RefInput, RefObject } from '../../solid-utils/refs';
 import { visuallyHiddenInput, visuallyHiddenInputPinned } from '../../solid-utils/visuallyHidden';
 import { useSelectFilterProviderContext } from '../filter-provider/SelectFilterProviderContext';
 import type { HTMLProps } from '../../internals/types';
@@ -651,11 +652,14 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
       },
       // Handle browser autofill.
       onChange(event: Event) {
+        const input = event.currentTarget as HTMLInputElement;
         if (event.defaultPrevented || untrack(disabled) || untrack(readOnly)) {
+          // Autofill has already written to the DOM. No state update will restore a rejected edit.
+          input.value = untrack(serializedValue);
           return;
         }
 
-        const nextValue = (event.currentTarget as HTMLInputElement).value;
+        const nextValue = input.value;
         const details = createChangeEventDetails(REASONS.none, event);
 
         function handleChange() {
@@ -772,7 +776,7 @@ type SelectOutputValue<Value, Multiple extends boolean | undefined> = Multiple e
   : Value;
 
 export interface SelectRootProps<Value, Multiple extends boolean | undefined = false> {
-  children?: JSX.Element;
+  children?: JSX.Element | undefined;
   /**
    * A ref to access the hidden input element.
    */

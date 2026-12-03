@@ -1,3 +1,4 @@
+import { describeConformance } from '#test-utils';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { flush } from 'solid-js';
 import { render, screen } from '@solidjs/testing-library';
@@ -31,7 +32,18 @@ describe('<Toast.Portal />', () => {
 
     const portal = screen.getByTestId('portal');
     expect(portal.parentElement).toBe(document.body);
+    // eslint-disable-next-line testing-library/no-container -- Verify portal placement relative to the original render container.
     expect(container.contains(portal)).toBe(false);
     expect(portal.contains(screen.getByTestId('viewport'))).toBe(true);
   });
+
+  describeConformance(
+    (props) => <Toast.Portal {...props} />,
+    () => ({
+      refInstanceof: window.HTMLDivElement,
+      render(node) {
+        return render(node);
+      },
+    }),
+  );
 });

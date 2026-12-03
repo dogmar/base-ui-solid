@@ -1,7 +1,11 @@
+import { createRenderer, describeConformance } from '#test-utils';
+
 import { beforeEach, describe, expect, it } from 'vitest';
+
 import { flush } from 'solid-js';
+
 import { render, screen } from '@solidjs/testing-library';
-import { isJSDOM } from '#test-utils';
+
 import { Drawer } from '..';
 
 async function settle() {
@@ -10,7 +14,8 @@ async function settle() {
   flush();
 }
 
-describe.skipIf(!isJSDOM)('<Drawer.Content />', () => {
+describe('<Drawer.Content />', () => {
+  const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = true;
   });
@@ -32,5 +37,40 @@ describe.skipIf(!isJSDOM)('<Drawer.Content />', () => {
     const content = screen.getByTestId('content');
     expect(content).toHaveAttribute('data-drawer-content');
     expect(content).not.toHaveAttribute('data-base-ui-swipe-ignore');
+  });
+
+  describeConformance(
+    (props) => <Drawer.Content {...props} />,
+    () => ({
+      refInstanceof: window.HTMLDivElement,
+      render(node) {
+        return render(() => (
+          <Drawer.Root open>
+            <Drawer.Portal>
+              <Drawer.Viewport>
+                <Drawer.Popup>{node()}</Drawer.Popup>
+              </Drawer.Viewport>
+            </Drawer.Portal>
+          </Drawer.Root>
+        ));
+      },
+    }),
+  );
+
+  it('does not add public swipe-ignore attributes', async () => {
+    await renderUpstream(() => (
+      <Drawer.Root open>
+        <Drawer.Portal>
+          <Drawer.Viewport>
+            <Drawer.Popup>
+              <Drawer.Content data-testid="content">Content</Drawer.Content>
+            </Drawer.Popup>
+          </Drawer.Viewport>
+        </Drawer.Portal>
+      </Drawer.Root>
+    ));
+
+    expect(screen.getByTestId('content')).not.toHaveAttribute('data-swipe-ignore');
+    expect(screen.getByTestId('content')).not.toHaveAttribute('data-base-ui-swipe-ignore');
   });
 });

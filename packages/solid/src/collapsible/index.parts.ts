@@ -5,6 +5,8 @@ import type { IntrinsicTag, PolymorphicTagProps } from '../internals/polymorphic
 // attributes for that tag (see `internals/polymorphic.ts`).
 
 import { CollapsibleRoot as CollapsibleRootImpl } from './root/CollapsibleRoot';
+import { CollapsibleTrigger as CollapsibleTriggerImpl } from './trigger/CollapsibleTrigger';
+import { CollapsiblePanel as CollapsiblePanelImpl } from './panel/CollapsiblePanel';
 
 /**
  * Groups all parts of the collapsible.
@@ -25,7 +27,6 @@ export declare namespace Root {
   export import ChangeEventReason = CollapsibleRootImpl.ChangeEventReason;
   export import ChangeEventDetails = CollapsibleRootImpl.ChangeEventDetails;
 }
-import { CollapsibleTrigger as CollapsibleTriggerImpl } from './trigger/CollapsibleTrigger';
 
 /**
  * A button that opens and closes the collapsible panel.
@@ -44,7 +45,6 @@ export declare namespace Trigger {
   export import State = CollapsibleTriggerImpl.State;
   export import Props = CollapsibleTriggerImpl.Props;
 }
-import { CollapsiblePanel as CollapsiblePanelImpl } from './panel/CollapsiblePanel';
 
 /**
  * A panel with the collapsible contents.

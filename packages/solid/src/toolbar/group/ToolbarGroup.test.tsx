@@ -1,4 +1,5 @@
-import { expect } from 'vitest';
+import { describeConformance } from '#test-utils';
+import { expect, describe, it } from 'vitest';
 import { flush } from 'solid-js';
 import { render, screen } from '@solidjs/testing-library';
 import { Toolbar } from '..';
@@ -73,4 +74,14 @@ describe('<Toolbar.Group />', () => {
       expect(screen.getByText('Link')).not.toHaveAttribute('aria-disabled');
     });
   });
+
+  describeConformance(
+    (props) => <Toolbar.Group {...props} />,
+    () => ({
+      refInstanceof: window.HTMLDivElement,
+      render: (node) => {
+        return render(() => <Toolbar.Root>{node()}</Toolbar.Root>);
+      },
+    }),
+  );
 });

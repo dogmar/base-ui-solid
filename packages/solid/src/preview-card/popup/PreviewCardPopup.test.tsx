@@ -1,7 +1,11 @@
+import { captureRenderError, createRenderer, describeConformance } from '#test-utils';
+
 import { beforeEach, describe, expect, it } from 'vitest';
+
 import { flush } from 'solid-js';
+
 import { fireEvent, render, screen } from '@solidjs/testing-library';
-import { isJSDOM } from '#test-utils';
+
 import { PreviewCard } from '..';
 
 async function settle() {
@@ -12,7 +16,8 @@ async function settle() {
   flush();
 }
 
-describe.skipIf(!isJSDOM)('<PreviewCard.Popup />', () => {
+describe('<PreviewCard.Popup />', () => {
+  const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = true;
   });
@@ -56,5 +61,65 @@ describe.skipIf(!isJSDOM)('<PreviewCard.Popup />', () => {
 
     expect(popup).toHaveAttribute('data-closed');
     expect(popup).not.toHaveAttribute('data-open');
+  });
+
+  describeConformance(
+    (props) => <PreviewCard.Popup {...props} />,
+    () => ({
+      refInstanceof: window.HTMLDivElement,
+      render(node) {
+        return render(() => (
+          <PreviewCard.Root open>
+            <PreviewCard.Portal>
+              <PreviewCard.Positioner>{node()}</PreviewCard.Positioner>
+            </PreviewCard.Portal>
+          </PreviewCard.Root>
+        ));
+      },
+    }),
+  );
+
+  it('throws a descriptive error when rendered outside <PreviewCard.Root>', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    try {
+      await expect(await captureRenderError(() => <PreviewCard.Popup />)).toThrow(
+        'Base UI: PreviewCardRootContext is missing. PreviewCard parts must be placed within <PreviewCard.Root>.',
+      );
+    } finally {
+      errorSpy.mockRestore();
+    }
+  });
+
+  it('throws a descriptive error when rendered outside <PreviewCard.Positioner>', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    try {
+      await expect(
+        await captureRenderError(() => (
+          <PreviewCard.Root open>
+            <PreviewCard.Popup />
+          </PreviewCard.Root>
+        )),
+      ).toThrow(
+        'Base UI: PreviewCardPositionerContext is missing. PreviewCardPositioner parts must be placed within <PreviewCard.Positioner>.',
+      );
+    } finally {
+      errorSpy.mockRestore();
+    }
+  });
+
+  it('should render the children', async () => {
+    await renderUpstream(() => (
+      <PreviewCard.Root open>
+        <PreviewCard.Portal>
+          <PreviewCard.Positioner>
+            <PreviewCard.Popup>Content</PreviewCard.Popup>
+          </PreviewCard.Positioner>
+        </PreviewCard.Portal>
+      </PreviewCard.Root>
+    ));
+
+    expect(screen.getByText('Content')).not.toBe(null);
   });
 });

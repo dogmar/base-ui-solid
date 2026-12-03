@@ -3,8 +3,9 @@ import type { JSX } from '@solidjs/web';
 import type { BaseUIComponentProps, HTMLProps } from '../../internals/types';
 import { useSelectRootContext } from '../root/SelectRootContext';
 import { useSelectPositionerContext } from '../positioner/SelectPositionerContext';
-import { Side } from '../../internals/useAnchorPositioning';
-import { type TransitionStatus, useTransitionStatus } from '../../internals/useTransitionStatus';
+import type { Side } from '../../internals/useAnchorPositioning';
+import { useTransitionStatus } from '../../internals/useTransitionStatus';
+import type { TransitionStatus } from '../../internals/useTransitionStatus';
 import { useOpenChangeComplete } from '../../internals/useOpenChangeComplete';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { transitionStatusMapping } from '../../internals/stateAttributesMapping';
@@ -51,7 +52,7 @@ export function SelectScrollArrow(componentProps: SelectScrollArrow.Props): JSX.
 
   store.context.scrollArrowsMountedCountRef.current += 1;
   store.set('hasScrollArrows', true);
-  onCleanup(() => {
+  void onCleanup(() => {
     store.context.scrollArrowsMountedCountRef.current = Math.max(
       0,
       store.context.scrollArrowsMountedCountRef.current - 1,

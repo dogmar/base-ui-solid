@@ -5,8 +5,8 @@ import {
   onCleanup,
   untrack,
   useContext,
-  type Accessor,
 } from 'solid-js';
+import type { Accessor } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { Timeout, useTimeout } from '../../../solid-utils/timers';
 
@@ -99,7 +99,6 @@ export function FloatingDelayGroup(props: FloatingDelayGroupProps): JSX.Element 
 
   // Solid components run once, so the context value is constructed a single
   // time; the React re-render concern behind this rule does not apply.
-  // eslint-disable-next-line react/jsx-no-constructed-context-values
   const contextValue: ContextValue = {
     hasProvider: true,
     get timeoutMs() {

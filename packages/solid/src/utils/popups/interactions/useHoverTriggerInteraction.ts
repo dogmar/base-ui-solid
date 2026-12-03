@@ -1,8 +1,8 @@
 import { createEffect, onCleanup, untrack } from 'solid-js';
+import { isElement } from '@floating-ui/utils/dom';
 import { addEventListener } from '../../../base-utils/addEventListener';
 import { mergeCleanups } from '../../../base-utils/mergeCleanups';
 import { contains } from '../../../base-utils/shadowDom';
-import { isElement } from '@floating-ui/utils/dom';
 import { REASONS } from '../../../internals/reasons';
 import type { FloatingUIOpenChangeDetails, HTMLProps } from '../../../internals/types';
 import type { RefObject } from '../../../solid-utils/refs';

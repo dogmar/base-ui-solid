@@ -1,5 +1,5 @@
 import { vi, expect, it, describe, beforeEach, afterEach } from 'vitest';
-import { Show, createRenderEffect, createSignal, flush, onCleanup } from 'solid-js';
+import { Show, createRenderEffect, createSignal, flush } from 'solid-js';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
 import { isJSDOM } from '#test-utils';
 import { mergePropsN } from '../../../merge-props';
@@ -24,6 +24,9 @@ async function settle() {
 }
 
 describe.skipIf(!isJSDOM)('useHoverTriggerInteraction', () => {
+  // Solid commits the current options in a render effect. The test below covers that phase.
+  it.todo('updates the handleClose options during render');
+
   it('updates the handleClose options after render', () => {
     let blockPointerEvents: () => boolean | undefined = () => undefined;
 

@@ -1,3 +1,4 @@
+import { captureRenderError, describeConformance } from '#test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSignal, flush, Show } from 'solid-js';
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
@@ -19,7 +20,8 @@ async function tick(ms: number) {
 function touch(target: Element, clientX: number, clientY: number, identifier = 0) {
   // jsdom has no `Touch` constructor; plain objects carry the fields the
   // component reads (`clientX`/`clientY`).
-  return { identifier, target, clientX, clientY };
+  const init = { identifier, target, clientX, clientY };
+  return typeof Touch === 'undefined' ? init : new Touch(init);
 }
 
 describe('<ContextMenu.Trigger />', () => {
@@ -31,8 +33,8 @@ describe('<ContextMenu.Trigger />', () => {
     vi.useRealTimers();
   });
 
-  it('throws when rendered outside ContextMenu.Root', () => {
-    expect(() => render(() => <ContextMenu.Trigger />)).toThrow(
+  it('throws when rendered outside ContextMenu.Root', async () => {
+    expect(await captureRenderError(() => <ContextMenu.Trigger />)).toThrow(
       'Base UI: ContextMenuRootContext is missing. ContextMenu parts must be placed within <ContextMenu.Root>.',
     );
   });
@@ -623,4 +625,14 @@ describe('<ContextMenu.Trigger />', () => {
     expect(screen.queryByTestId('outer-menu')).not.toBe(null);
     expect(screen.queryByTestId('inner-menu')).toBe(null);
   });
+
+  describeConformance(
+    (props) => <ContextMenu.Trigger {...props} />,
+    () => ({
+      refInstanceof: window.HTMLDivElement,
+      render(node) {
+        return render(() => <ContextMenu.Root>{node()}</ContextMenu.Root>);
+      },
+    }),
+  );
 });

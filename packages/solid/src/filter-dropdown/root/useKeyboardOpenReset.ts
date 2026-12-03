@@ -1,4 +1,5 @@
-import { createRenderEffect, type Accessor } from 'solid-js';
+import { createRenderEffect } from 'solid-js';
+import type { Accessor } from 'solid-js';
 import { useTimeout } from '../../solid-utils/timers';
 
 interface KeyboardOpenStore {

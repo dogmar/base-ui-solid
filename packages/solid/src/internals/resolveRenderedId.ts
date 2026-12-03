@@ -1,3 +1,5 @@
+import { createRenderEffect, createSignal, onCleanup } from 'solid-js';
+
 interface ResolveRenderedIdProps {
   id?: string | undefined;
   render?: unknown;
@@ -38,7 +40,22 @@ export function useRenderedId(
     return resolved === defaultId() ? undefined : resolved;
   };
 
-  const ref = (element: HTMLElement | null) => setId?.(element ? registeredId() : undefined);
+  const [attached, setAttached] = createSignal(false);
+  createRenderEffect(
+    () => ({ attached: attached(), id: registeredId() }),
+    (current) => {
+      if (current.attached) {
+        setId?.(current.id);
+      }
+    },
+  );
+  void onCleanup(() => setId?.(undefined));
+  const ref = (element: HTMLElement | null) => {
+    setAttached(element !== null);
+    if (!element) {
+      setId?.(undefined);
+    }
+  };
 
   return [id, ref] as const;
 }

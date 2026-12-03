@@ -12,7 +12,8 @@ import { createChangeEventDetails } from '../../internals/createBaseUIEventDetai
 import { pressableTriggerOpenStateMapping } from '../../utils/popups/popupStateMapping';
 import { REASONS } from '../../internals/reasons';
 import { findRootOwnerId } from '../../menu/utils/findRootOwnerId';
-import { createRef, type RefObject } from '../../solid-utils/refs';
+import { createRef } from '../../solid-utils/refs';
+import type { RefObject } from '../../solid-utils/refs';
 import { useTimeout } from '../../solid-utils/timers';
 
 const LONG_PRESS_DELAY = 500;

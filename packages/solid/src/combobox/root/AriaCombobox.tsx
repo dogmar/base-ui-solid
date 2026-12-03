@@ -8,10 +8,10 @@ import {
   For,
 } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import { EMPTY_ARRAY, EMPTY_OBJECT } from '../../base-utils/empty';
-import { activeElement, closest, contains, getTarget } from '../../base-utils/shadowDom';
 import { isHTMLElement } from '@floating-ui/utils/dom';
 import { getOverflowAncestors } from '@floating-ui/dom';
+import { EMPTY_ARRAY, EMPTY_OBJECT } from '../../base-utils/empty';
+import { activeElement, closest, contains, getTarget } from '../../base-utils/shadowDom';
 import type { ElementProps } from '../../utils/popups/types';
 import { useDismiss } from '../../utils/popups/interactions/useDismiss';
 import { useSingleAnchorPopupRoot } from '../../utils/popups/popupRoot';
@@ -42,7 +42,8 @@ import { useFieldRootContext } from '../../internals/field-root-context/FieldRoo
 import { useRegisterFieldControl } from '../../internals/field-register-control/useRegisterFieldControl';
 import { useFormContext } from '../../internals/form-context/FormContext';
 import { useLabelableId } from '../../internals/labelable-provider/useLabelableId';
-import { createCollatorItemFilter, type FilterItemToString } from './utils';
+import { createCollatorItemFilter } from './utils';
+import type { FilterItemToString } from './utils';
 import { useCoreFilter } from './utils/useFilter';
 import { useOpenInteractionType } from '../../utils/popups/interactions/useOpenInteractionType';
 import { isScrollableY } from '../../utils/scrollable';
@@ -51,10 +52,10 @@ import { useValueChanged } from '../../internals/useValueChanged';
 import { NOOP } from '../../internals/noop';
 import { getHiddenInputType } from '../../internals/getHiddenInputType';
 import { mergeProps } from '../../merge-props';
+import type { Group } from '../../internals/resolveValueLabel';
 import {
   stringifyAsLabel,
   stringifyAsValue,
-  Group,
   flattenLeafItems,
   isGroupedItems,
 } from '../../internals/resolveValueLabel';
@@ -70,13 +71,11 @@ import {
 import { INITIAL_LAST_HIGHLIGHT, NO_ACTIVE_VALUE } from './utils/constants';
 import { useDirection } from '../../internals/direction-context/DirectionContext';
 import { handleHiddenInputInvalid } from '../../internals/handleHiddenInputInvalid';
-import {
-  findCollectionItem,
-  type ComboboxItemCollection,
-  type ItemCollection,
-} from '../items/itemCollection';
+import { findCollectionItem } from '../items/itemCollection';
+import type { ComboboxItemCollection, ItemCollection } from '../items/itemCollection';
 import { useControlled } from '../../solid-utils/useControlled';
-import { applyRef, createRef, type RefInput, type RefObject } from '../../solid-utils/refs';
+import { applyRef, createRef } from '../../solid-utils/refs';
+import type { RefInput, RefObject } from '../../solid-utils/refs';
 import { visuallyHiddenInput, visuallyHiddenInputPinned } from '../../solid-utils/visuallyHidden';
 
 type InternalAriaComboboxProps<Value, Mode extends SelectionMode, Item = Value> = AriaComboboxProps<
@@ -113,7 +112,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
   const loopFocus = () => props.loopFocus ?? true;
   const isItemEqualToValue = () => props.isItemEqualToValue ?? defaultItemEquality;
   const virtualized = () => props.virtualized ?? false;
-  const inlineProp = untrack(() => props.inline ?? false);
+  const inlineProp = () => props.inline ?? false;
   const fillInputOnItemPress = () => props.fillInputOnItemPress ?? true;
   const modal = () => props.modal ?? false;
   const limit = () => props.limit ?? -1;
@@ -399,7 +398,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
           submitOnItemClick: submitOnItemClick(),
           hasInputValue: hasInputValue(),
           forceMounted: false,
-          inline: inlineProp,
+          inline: inlineProp(),
           activeIndex: null,
           selectedIndex: null,
           listProps: {} as HTMLProps,
@@ -592,7 +591,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     // Seeding the index here lets list navigation highlight and scroll to the selection on
     // mount. Computed once, so a selection or list that resolves after mount doesn't move an
     // existing highlight or scroll the list away.
-    if (inlineProp && open() && hasItems() && selectionMode() !== 'none') {
+    if (untrack(inlineProp) && open() && hasItems() && selectionMode() !== 'none') {
       store.set(
         'selectedIndex',
         findSelectionIndex(flatFilteredValues(), selectedValue(), isItemEqualToValue(), multiple()),
@@ -617,7 +616,6 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
 
   const activeIndex = store.useState('activeIndex');
   const selectedIndex = store.useState('selectedIndex');
-  const positionerElement = store.useState('positionerElement');
   const listElement = store.useState('listElement');
   const triggerElement = store.useState('triggerElement');
   const inputElement = store.useState('inputElement');
@@ -1420,8 +1418,19 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     validation.change(untrack(inputValue));
   }
 
-  useValueChanged(query, handleQueryChanged);
-  useValueChanged(open, handleOpenChanged);
+  // A controlled reopen can also release the closing query. Apply the query change
+  // first so reopening can clear the filter for a value mirrored from the selection.
+  useValueChanged(
+    () => ({ query: query(), open: open() }),
+    (previous) => {
+      if (untrack(query) !== previous.query) {
+        handleQueryChanged();
+      }
+      if (untrack(open) !== previous.open) {
+        handleOpenChanged();
+      }
+    },
+  );
   useValueChanged(selectedValue, handleSelectedValueChanged);
   useValueChanged(selectedLabelString, syncInputAfterItemsOrLabelChange);
   useValueChanged(items, syncInputAfterItemsOrLabelChange);
@@ -1625,7 +1634,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
   // during render, and synced values commit only after all descendants have rendered.
   untrack(() => {
     store.update({
-      inline: inlineProp,
+      inline: inlineProp(),
       popupProps: popupProps(),
       listProps: listProps(),
       inputProps: inputProps(),
@@ -1644,7 +1653,9 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     get items() {
       return storeItems();
     },
-    inline: inlineProp,
+    get inline() {
+      return inlineProp();
+    },
     get popupProps() {
       return popupProps();
     },
@@ -1709,7 +1720,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     // `inputOwnsFormValue` is derived here rather than written by `ComboboxInput` alone so
     // subscribers never observe an intermediate snapshot.
     get inputOwnsFormValue() {
-      return selectionMode() === 'none' && (inlineProp || !inputInsidePopup());
+      return selectionMode() === 'none' && (inlineProp() || !inputInsidePopup());
     },
   });
 
@@ -1751,11 +1762,14 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
       },
       // Handle browser autofill.
       onChange(event: Event) {
+        const input = event.currentTarget as HTMLInputElement;
         if (event.defaultPrevented || untrack(disabled) || untrack(readOnly)) {
+          // Autofill has already written to the DOM. No state update will restore a rejected edit.
+          input.value = untrack(serializedValue);
           return;
         }
 
-        const nextValue = (event.currentTarget as HTMLInputElement).value;
+        const nextValue = input.value;
         const nextValueLower = nextValue.toLowerCase();
         const details = createChangeEventDetails(REASONS.none, event);
 
@@ -1873,7 +1887,7 @@ type ComboboxItemValueType<ItemValue, Mode extends SelectionMode> = Mode extends
   : ItemValue;
 
 interface ComboboxRootProps<ItemValue, Item = ItemValue> {
-  children?: JSX.Element;
+  children?: JSX.Element | undefined;
   /**
    * Identifies the field when a form is submitted.
    */

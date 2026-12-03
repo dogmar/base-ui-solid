@@ -1,4 +1,3 @@
-/* eslint-disable react/jsx-fragments */
 import { createMemo, omit, untrack, Show } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { usePopoverRootContext } from '../root/PopoverRootContext';
@@ -223,9 +222,7 @@ function PopoverTriggerImpl<Payload>(
     <>
       <Show when={hasFocusGuards()}>
         <FocusGuard
-          ref={(el: HTMLSpanElement | null) => {
-            store.context.beforeTriggerFocusGuardRef.current = el;
-          }}
+          {...{ ref: store.context.beforeTriggerFocusGuardRef }}
           onFocus={handlePreFocusGuardFocus}
         />
       </Show>
@@ -234,9 +231,7 @@ function PopoverTriggerImpl<Payload>(
       {triggerEndAnchor}
       <Show when={hasFocusGuards()}>
         <FocusGuard
-          ref={(el: HTMLSpanElement | null) => {
-            store.context.triggerFocusTargetRef.current = el;
-          }}
+          {...{ ref: store.context.triggerFocusTargetRef }}
           onFocus={handleFocusTargetFocus}
         />
       </Show>

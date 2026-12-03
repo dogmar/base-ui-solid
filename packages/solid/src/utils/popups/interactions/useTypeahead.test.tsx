@@ -1,3 +1,4 @@
+import { act } from '#test-utils';
 import { vi, expect, describe, it, beforeEach, afterEach } from 'vitest';
 import { createSignal, For, Show, onCleanup } from 'solid-js';
 import { render, screen } from '@solidjs/testing-library';
@@ -15,6 +16,7 @@ afterEach(() => {
 });
 
 interface CommonProps {
+  open?: boolean;
   onMatch?: ((index: number) => void) | undefined;
   onTyping?: ((isTyping: boolean) => void) | undefined;
   list?: Array<string> | undefined;
@@ -25,7 +27,7 @@ function Combobox(props: CommonProps) {
   const [activeIndex, setActiveIndex] = createSignal<null | number>(null, { ownedWrite: true });
   const { refs, store } = useTestInteractionStore({
     get open() {
-      return open();
+      return props.open ?? open();
     },
     onOpenChange: (nextOpen) => setOpen(nextOpen),
   });
@@ -46,8 +48,14 @@ function Combobox(props: CommonProps) {
 
   return (
     <>
-      <input role="combobox" ref={refs.setReference} {...typeahead.reference} />
-      <div role="listbox" ref={refs.setFloating} {...typeahead.floating} />
+      <input
+        role="combobox"
+        aria-expanded={(props.open ?? open()) ? 'true' : 'false'}
+        aria-controls="test-listbox"
+        ref={refs.setReference}
+        {...typeahead.reference}
+      />
+      <div role="listbox" id="test-listbox" ref={refs.setFloating} {...typeahead.floating} />
     </>
   );
 }
@@ -86,7 +94,7 @@ function ComboboxWithElementsRef(props: {
       elementsRef.current = [];
     });
     return (
-      <div role="listbox" ref={refs.setFloating} {...typeahead.floating}>
+      <div role="listbox" id="test-listbox" ref={refs.setFloating} {...typeahead.floating}>
         <For each={list}>
           {(value, index) => (
             <div
@@ -107,7 +115,13 @@ function ComboboxWithElementsRef(props: {
 
   return (
     <>
-      <input role="combobox" ref={refs.setReference} {...typeahead.reference} />
+      <input
+        role="combobox"
+        aria-expanded={open() ? 'true' : 'false'}
+        aria-controls="test-listbox"
+        ref={refs.setReference}
+        {...typeahead.reference}
+      />
       <Show when={open()}>
         <FloatingList />
       </Show>
@@ -116,6 +130,41 @@ function ComboboxWithElementsRef(props: {
 }
 
 describe('useTypeahead', () => {
+  it('passes the matching keydown event to onMatch', async () => {
+    const onMatch = vi.fn();
+    function App() {
+      const { refs, store } = useTestInteractionStore({ open: true });
+      const typeahead = useTypeahead(store, {
+        listRef: { current: ['one', 'two', 'three'] },
+        activeIndex: null,
+        onMatch,
+      });
+      return (
+        <>
+          <input
+            role="combobox"
+            aria-controls="list"
+            aria-expanded="true"
+            ref={refs.setReference}
+            {...typeahead.reference}
+          />
+          <ul id="list" role="listbox">
+            <li role="option" aria-selected="false">
+              two
+            </li>
+          </ul>
+        </>
+      );
+    }
+    render(() => <App />);
+    await userEvent.click(screen.getByRole('combobox'));
+    await userEvent.keyboard('t');
+    expect(onMatch).toHaveBeenCalledTimes(1);
+    expect(onMatch.mock.lastCall?.[0]).toBe(1);
+    expect(onMatch.mock.lastCall?.[1].type).toBe('keydown');
+    expect(onMatch.mock.lastCall?.[1].key).toBe('t');
+  });
+
   it('rapidly focuses list items when they start with the same letter', async () => {
     const spy = vi.fn();
     render(() => <Combobox onMatch={spy} />);
@@ -145,45 +194,49 @@ describe('useTypeahead', () => {
     expect(spy).toHaveBeenCalledWith(0);
   });
 
-  it('starts from the current activeIndex and correctly loops', async () => {
-    const spy = vi.fn();
-    render(() => <Combobox onMatch={spy} list={['Toy Story 2', 'Toy Story 3', 'Toy Story 4']} />);
+  // Solid does not replay effects in Strict Mode.
+  it.each([false])(
+    'starts from the current activeIndex and correctly loops (strict: %s)',
+    async () => {
+      const spy = vi.fn();
+      render(() => <Combobox onMatch={spy} list={['Toy Story 2', 'Toy Story 3', 'Toy Story 4']} />);
 
-    await userEvent.click(screen.getByRole('combobox'));
+      await userEvent.click(screen.getByRole('combobox'));
 
-    await userEvent.keyboard('t');
-    await userEvent.keyboard('o');
-    await userEvent.keyboard('y');
-    expect(spy).toHaveBeenCalledWith(0);
+      await userEvent.keyboard('t');
+      await userEvent.keyboard('o');
+      await userEvent.keyboard('y');
+      expect(spy).toHaveBeenCalledWith(0);
 
-    spy.mockReset();
+      spy.mockReset();
 
-    await userEvent.keyboard('t');
-    await userEvent.keyboard('o');
-    await userEvent.keyboard('y');
-    expect(spy).not.toHaveBeenCalled();
+      await userEvent.keyboard('t');
+      await userEvent.keyboard('o');
+      await userEvent.keyboard('y');
+      expect(spy).not.toHaveBeenCalled();
 
-    vi.advanceTimersByTime(750);
+      vi.advanceTimersByTime(750);
 
-    await userEvent.keyboard('t');
-    await userEvent.keyboard('o');
-    await userEvent.keyboard('y');
-    expect(spy).toHaveBeenCalledWith(1);
+      await userEvent.keyboard('t');
+      await userEvent.keyboard('o');
+      await userEvent.keyboard('y');
+      expect(spy).toHaveBeenCalledWith(1);
 
-    vi.advanceTimersByTime(750);
+      vi.advanceTimersByTime(750);
 
-    await userEvent.keyboard('t');
-    await userEvent.keyboard('o');
-    await userEvent.keyboard('y');
-    expect(spy).toHaveBeenCalledWith(2);
+      await userEvent.keyboard('t');
+      await userEvent.keyboard('o');
+      await userEvent.keyboard('y');
+      expect(spy).toHaveBeenCalledWith(2);
 
-    vi.advanceTimersByTime(750);
+      vi.advanceTimersByTime(750);
 
-    await userEvent.keyboard('t');
-    await userEvent.keyboard('o');
-    await userEvent.keyboard('y');
-    expect(spy).toHaveBeenCalledWith(0);
-  });
+      await userEvent.keyboard('t');
+      await userEvent.keyboard('o');
+      await userEvent.keyboard('y');
+      expect(spy).toHaveBeenCalledWith(0);
+    },
+  );
 
   it('capslock characters continue to match', async () => {
     const spy = vi.fn();
@@ -241,7 +294,10 @@ describe('useTypeahead', () => {
     return (
       <>
         <div
+          tabindex={0}
           role="combobox"
+          aria-expanded={open() ? 'true' : 'false'}
+          aria-controls="test-listbox"
           ref={refs.setReference}
           {...typeahead.reference}
           onClick={() => inputRef?.focus()}
@@ -311,6 +367,23 @@ describe('useTypeahead', () => {
     vi.advanceTimersByTime(750);
     expect(spy).toHaveBeenCalledTimes(2);
     expect(spy).toHaveBeenCalledWith(false);
+  });
+
+  it('onTyping is called when the popup closes without moving focus', async () => {
+    const spy = vi.fn();
+    const [open, setOpen] = createSignal(true);
+    render(() => <Combobox open={open()} onTyping={spy} />);
+    expect(spy).not.toHaveBeenCalled();
+
+    act(() => screen.getByRole('combobox').focus());
+    await userEvent.keyboard('t');
+    expect(spy.mock.calls).toEqual([[true]]);
+    act(() => setOpen(false));
+    expect(spy.mock.calls).toEqual([[true], [false]]);
+    vi.advanceTimersByTime(750);
+    expect(spy.mock.calls).toEqual([[true], [false]]);
+    act(() => setOpen(true));
+    expect(spy.mock.calls).toEqual([[true], [false]]);
   });
 
   it('skips hidden items when matching with elementsRef', async () => {

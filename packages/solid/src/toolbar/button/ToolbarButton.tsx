@@ -7,7 +7,8 @@ import type { ToolbarRoot, ToolbarRootState } from '../root/ToolbarRoot';
 import { useToolbarRootContext } from '../root/ToolbarRootContext';
 import { useToolbarGroupContext } from '../group/ToolbarGroupContext';
 import { CompositeItem } from '../../internals/composite/item/CompositeItem';
-import { applyRef, type Ref } from '../../solid-utils/refs';
+import { applyRef } from '../../solid-utils/refs';
+import type { Ref } from '../../solid-utils/refs';
 import { resolveNativeButton } from '../../utils/resolveNativeButton';
 
 /**

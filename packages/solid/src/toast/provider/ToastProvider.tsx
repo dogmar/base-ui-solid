@@ -24,7 +24,7 @@ export function ToastProvider(props: ToastProvider.Props): JSX.Element {
       }),
   );
 
-  onCleanup(store.disposeEffect());
+  void onCleanup(store.disposeEffect());
 
   createEffect(
     () => props.toastManager,
@@ -70,7 +70,7 @@ export function ToastProvider(props: ToastProvider.Props): JSX.Element {
 export interface ToastProviderState {}
 
 export interface ToastProviderProps {
-  children?: JSX.Element;
+  children?: JSX.Element | undefined;
   /**
    * The default amount of time (in ms) before a toast is auto dismissed.
    * A value of `0` will prevent the toast from being dismissed automatically.

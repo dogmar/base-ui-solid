@@ -2,6 +2,7 @@ import type { Accessor } from 'solid-js';
 import { createOptionalContext, useOptionalContext } from '../../../solid-utils/optionalContext';
 
 export interface CompositeRootContext {
+  elementsRef: { current: Array<HTMLElement | null> };
   highlightedIndex: Accessor<number>;
   onHighlightedIndexChange: (index: number, shouldScrollIntoView?: boolean) => void;
   highlightItemOnHover: Accessor<boolean>;

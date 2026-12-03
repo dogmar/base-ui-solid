@@ -1,7 +1,16 @@
+import {
+  captureRenderError,
+  createRenderer,
+  positionerConformanceTests,
+  describeConformance,
+} from '#test-utils';
+
 import { describe, expect, it, vi } from 'vitest';
+
 import { flush } from 'solid-js';
+
 import { render, screen } from '@solidjs/testing-library';
-import { isJSDOM } from '#test-utils';
+
 import { Tooltip } from '..';
 
 async function settle() {
@@ -12,7 +21,7 @@ async function settle() {
   flush();
 }
 
-describe.skipIf(!isJSDOM)('<Tooltip.Positioner />', () => {
+describe('<Tooltip.Positioner />', () => {
   describe('prop: side', () => {
     it('defaults to the top side', async () => {
       render(() => (
@@ -43,11 +52,11 @@ describe.skipIf(!isJSDOM)('<Tooltip.Positioner />', () => {
     });
   });
 
-  it('throws a descriptive error when rendered outside <Tooltip.Root>', () => {
+  it('throws a descriptive error when rendered outside <Tooltip.Root>', async () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     try {
-      expect(() => render(() => <Tooltip.Positioner />)).toThrow(
+      expect(await captureRenderError(() => <Tooltip.Positioner />)).toThrow(
         'Base UI: TooltipRootContext is missing. Tooltip parts must be placed within <Tooltip.Root>.',
       );
     } finally {
@@ -55,12 +64,12 @@ describe.skipIf(!isJSDOM)('<Tooltip.Positioner />', () => {
     }
   });
 
-  it('throws a descriptive error when rendered outside <Tooltip.Portal>', () => {
+  it('throws a descriptive error when rendered outside <Tooltip.Portal>', async () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     try {
-      expect(() =>
-        render(() => (
+      expect(
+        await captureRenderError(() => (
           <Tooltip.Root open>
             <Tooltip.Positioner />
           </Tooltip.Root>
@@ -108,4 +117,37 @@ describe.skipIf(!isJSDOM)('<Tooltip.Positioner />', () => {
     expect(positioner).toHaveAttribute('hidden');
     expect(positioner).toHaveAttribute('data-closed');
   });
+
+  describeConformance(
+    (props) => <Tooltip.Positioner {...props} />,
+    () => ({
+      refInstanceof: window.HTMLDivElement,
+      render(node) {
+        return render(() => (
+          <Tooltip.Root open>
+            <Tooltip.Portal>{node()}</Tooltip.Portal>
+          </Tooltip.Root>
+        ));
+      },
+    }),
+  );
+});
+
+positionerConformanceTests({
+  render: createRenderer().render,
+  viewport: true,
+  defaultSide: 'top',
+  defaultCollisionAvoidance: 'popup',
+  createComponent: (props) => (
+    <Tooltip.Root {...props.root}>
+      <Tooltip.Trigger {...props.trigger}>Trigger</Tooltip.Trigger>
+      <Tooltip.Portal>
+        <Tooltip.Positioner {...props.positioner}>
+          <Tooltip.Popup {...props.popup}>
+            {props.viewport ? <Tooltip.Viewport>Popup</Tooltip.Viewport> : 'Popup'}
+          </Tooltip.Popup>
+        </Tooltip.Positioner>
+      </Tooltip.Portal>
+    </Tooltip.Root>
+  ),
 });

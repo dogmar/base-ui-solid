@@ -1,7 +1,7 @@
 import { isElement } from '@floating-ui/utils/dom';
+import type { Rect, Side } from '@floating-ui/dom';
 import { Timeout } from '../../../base-utils/useTimeout';
 import { contains, getTarget } from '../../../base-utils/shadowDom';
-import type { Rect, Side } from '@floating-ui/dom';
 import type { HandleClose, HandleCloseOptions } from './useHoverShared';
 
 /* eslint-disable no-nested-ternary */

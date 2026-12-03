@@ -24,6 +24,14 @@ async function buildFile(sourceFile: string) {
   ].join('\n');
   const outputFilename = sourceFile.replace('.template.js', '.min.ts');
   await writeFile(outputFilename, output);
+  // Both renderers use the same DOM attributes for the slider's edge alignment.
+  const sliderScript = 'src/slider/thumb/prehydrationScript.min.ts';
+  if (
+    path.resolve(outputFilename) ===
+    path.resolve(currentDirectory, '../packages/react', sliderScript)
+  ) {
+    await writeFile(path.resolve(currentDirectory, '../packages/solid', sliderScript), output);
+  }
 }
 
 /**

@@ -1,6 +1,9 @@
-import { expect, vi } from 'vitest';
+import { createRenderer, mockRuntimeLocale, describeConformance } from '#test-utils';
+import { expect, vi, describe, it } from 'vitest';
 import { createSignal, flush } from 'solid-js';
 import { render, screen, waitFor } from '@solidjs/testing-library';
+import { HydratedSlider } from '../../../test/hydration/fixtures';
+import { createHydrationContainer } from '../../../test/hydration/createContainer';
 import { Slider } from '../index';
 
 async function settle() {
@@ -116,5 +119,37 @@ describe('<Slider.Value />', () => {
       expect(renderSpy.mock.lastCall?.[0]).toEqual([formatValue(40), formatValue(60)]);
       expect(renderSpy.mock.lastCall?.[1]).toEqual([40, 60]);
     });
+  });
+
+  describeConformance(
+    (props) => <Slider.Value {...props} />,
+    () => ({
+      render: (node) => {
+        return render(() => <Slider.Root>{node()}</Slider.Root>);
+      },
+      refInstanceof: window.HTMLOutputElement,
+    }),
+  );
+
+  const { render: hydrateFixture } = createRenderer();
+
+  describe('server-side rendering', () => {
+    async function expectHydratesWithRuntimeLocale(suspense: boolean) {
+      mockRuntimeLocale('de-DE');
+      const format = { maximumFractionDigits: 1 };
+      const container = createHydrationContainer(`HydratedSlider-${suspense}`);
+      const value = screen.getByTestId('value');
+      expect(value.textContent).toBe((1000).toLocaleString('en-US', format));
+      await hydrateFixture(() => <HydratedSlider suspense={suspense} />, {
+        container,
+        hydrate: true,
+      });
+      expect(screen.getByTestId('value')).toBe(value);
+      expect(value.textContent).toBe((1000).toLocaleString('de-DE', format));
+    }
+    it('hydrates directly inside Root without a mismatch, then uses the runtime locale', () =>
+      expectHydratesWithRuntimeLocale(false));
+    it('hydrates inside a Suspense boundary without a mismatch, then uses the runtime locale', () =>
+      expectHydratesWithRuntimeLocale(true));
   });
 });

@@ -5,6 +5,7 @@ import type { IntrinsicTag, PolymorphicTagProps } from '../internals/polymorphic
 // attributes for that tag (see `internals/polymorphic.ts`).
 
 import { SwitchRoot as SwitchRootImpl } from './root/SwitchRoot';
+import { SwitchThumb as SwitchThumbImpl } from './thumb/SwitchThumb';
 
 /**
  * Represents the switch itself.
@@ -25,7 +26,6 @@ export declare namespace Root {
   export import ChangeEventReason = SwitchRootImpl.ChangeEventReason;
   export import ChangeEventDetails = SwitchRootImpl.ChangeEventDetails;
 }
-import { SwitchThumb as SwitchThumbImpl } from './thumb/SwitchThumb';
 
 /**
  * The movable part of the switch that indicates whether the switch is on or off.

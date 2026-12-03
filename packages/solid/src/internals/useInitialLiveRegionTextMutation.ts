@@ -1,7 +1,9 @@
-import { createEffect, type Accessor } from 'solid-js';
+import { createEffect } from 'solid-js';
+import type { Accessor } from 'solid-js';
 import { platform } from '../base-utils/platform';
 import { useTimeout } from '../solid-utils/timers';
-import { createRef, type RefObject } from '../solid-utils/refs';
+import { createRef } from '../solid-utils/refs';
+import type { RefObject } from '../solid-utils/refs';
 
 // Word Joiner is invisible and zero-width, so it forces a text mutation without shifting layout.
 const LIVE_REGION_MARKER = '⁠';

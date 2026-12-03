@@ -5,6 +5,8 @@ import type { IntrinsicTag, PolymorphicTagProps } from '../internals/polymorphic
 // attributes for that tag (see `internals/polymorphic.ts`).
 
 import { AvatarRoot as AvatarRootImpl } from './root/AvatarRoot';
+import { AvatarImage as AvatarImageImpl } from './image/AvatarImage';
+import { AvatarFallback as AvatarFallbackImpl } from './fallback/AvatarFallback';
 
 /**
  * Displays a user's profile picture, initials, or fallback icon.
@@ -23,7 +25,6 @@ export declare namespace Root {
   export import State = AvatarRootImpl.State;
   export import Props = AvatarRootImpl.Props;
 }
-import { AvatarImage as AvatarImageImpl } from './image/AvatarImage';
 
 /**
  * The image to be displayed in the avatar.
@@ -42,7 +43,6 @@ export declare namespace Image {
   export import State = AvatarImageImpl.State;
   export import Props = AvatarImageImpl.Props;
 }
-import { AvatarFallback as AvatarFallbackImpl } from './fallback/AvatarFallback';
 
 /**
  * Rendered when the image fails to load or when no image is provided.

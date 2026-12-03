@@ -2,7 +2,8 @@ import { NOOP } from '../../base-utils/empty';
 import type { InteractionType } from '../../base-utils/useEnhancedClickHandler';
 import type { DialogRoot } from '../root/DialogRoot';
 import { NullStore } from '../../utils/popups/NullStore';
-import { createRef, type RefObject } from '../../solid-utils/refs';
+import { createRef } from '../../solid-utils/refs';
+import type { RefObject } from '../../solid-utils/refs';
 import type {
   PopupStoreContext,
   PopupTriggerDataStore,

@@ -1,5 +1,5 @@
 import { vi, expect, describe, test, it, beforeEach } from 'vitest';
-import { createSignal, flush, Show } from 'solid-js';
+import { createRenderEffect, createSignal, flush, Show } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
 
@@ -22,6 +22,7 @@ async function settle() {
 interface Props {
   label: string;
   testid: string;
+  onUpdate?: () => void;
 }
 
 function Tooltip(props: Props): JSX.Element {
@@ -51,6 +52,10 @@ function Tooltip(props: Props): JSX.Element {
     closeDelay: () => getDelay(delayRef.current, 'close') ?? 0,
   });
 
+  createRenderEffect(
+    () => [open(), isInstantPhase()],
+    () => props.onUpdate?.(),
+  );
   return (
     <>
       <button
@@ -186,6 +191,38 @@ describe.skipIf(!isJSDOM)('FloatingDelayGroup', () => {
     await settle();
 
     expect(screen.queryByTestId('floating-three')).not.toBeInTheDocument();
+  });
+
+  // Solid runs each component once. The timeout test covers the ordinary lifecycle.
+  it.todo('resets the instant phase after Strict Mode replays the lifecycle effects');
+
+  it('does not re-render unrelated consumers', async () => {
+    const updates = [vi.fn(), vi.fn(), vi.fn()];
+    render(() => (
+      <FloatingDelayGroup delay={{ open: 1000, close: 100 }} timeoutMs={500}>
+        <Tooltip label="one" testid="reference-one" onUpdate={updates[0]} />
+        <Tooltip label="two" testid="reference-two" onUpdate={updates[1]} />
+        <Tooltip label="three" testid="reference-three" onUpdate={updates[2]} />
+      </FloatingDelayGroup>
+    ));
+    await settle();
+    expect(updates[2]).toHaveBeenCalledTimes(1);
+    updates.forEach((update) => update.mockClear());
+    fireEvent.mouseEnter(screen.getByTestId('reference-one'));
+    vi.advanceTimersByTime(1000);
+    await settle();
+    fireEvent.mouseLeave(screen.getByTestId('reference-one'));
+    expect(screen.getByTestId('floating-one')).toBeInTheDocument();
+    vi.advanceTimersByTime(499);
+    await settle();
+    expect(screen.queryByTestId('floating-one')).not.toBeInTheDocument();
+    fireEvent.mouseEnter(screen.getByTestId('reference-two'));
+    vi.advanceTimersByTime(1);
+    await settle();
+    expect(screen.getByTestId('floating-two')).toBeInTheDocument();
+    expect(updates[0]).toHaveBeenCalled();
+    expect(updates[1]).toHaveBeenCalled();
+    expect(updates[2]).not.toHaveBeenCalled();
   });
 
   it('resets the instant phase after the group timeout elapses', async () => {

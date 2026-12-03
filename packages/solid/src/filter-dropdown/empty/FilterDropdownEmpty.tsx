@@ -1,4 +1,4 @@
-import { createRenderEffect, createSignal, omit } from 'solid-js';
+import { createEffect, createSignal, omit } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
@@ -16,7 +16,7 @@ export function FilterDropdownEmpty(componentProps: FilterDropdownEmpty.Props): 
   // Items mounting in the same pass register as they are created, possibly after this part.
   // Deciding once they have keeps the children from mounting for a frame on every open.
   const [ready, setReady] = createSignal(false, { ownedWrite: true });
-  createRenderEffect(
+  createEffect(
     () => undefined,
     () => {
       setReady(true);

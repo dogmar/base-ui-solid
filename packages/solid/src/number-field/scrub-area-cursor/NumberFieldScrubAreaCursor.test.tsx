@@ -1,6 +1,8 @@
-import { expect, vi } from 'vitest';
+import { captureRenderError, describeConformance } from '#test-utils';
+import { expect, vi, it } from 'vitest';
 import { flush } from 'solid-js';
 import { render, screen } from '@solidjs/testing-library';
+import { NumberFieldScrubAreaContext } from '../scrub-area/NumberFieldScrubAreaContext';
 import { NumberField } from '../index';
 import { platform } from '../../base-utils/platform';
 
@@ -32,12 +34,12 @@ describe.skipIf(isWebKit)('<NumberField.ScrubAreaCursor />', () => {
     expect(screen.queryByRole('presentation')).not.toBe(null);
   });
 
-  it('throws a descriptive error when rendered outside <NumberField.ScrubArea>', () => {
+  it('throws a descriptive error when rendered outside <NumberField.ScrubArea>', async () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     try {
-      expect(() =>
-        render(() => (
+      expect(
+        await captureRenderError(() => (
           <NumberField.Root>
             <NumberField.ScrubAreaCursor />
           </NumberField.Root>
@@ -187,4 +189,28 @@ describe.skipIf(isWebKit)('<NumberField.ScrubAreaCursor />', () => {
       Element.prototype.requestPointerLock = originalRequestPointerLock;
     }
   });
+
+  describeConformance(
+    (props) => <NumberField.ScrubAreaCursor {...props} />,
+    () => ({
+      refInstanceof: window.HTMLSpanElement,
+      render: (node) =>
+        render(() => (
+          <NumberField.Root>
+            <NumberField.ScrubArea>
+              <NumberFieldScrubAreaContext
+                value={{
+                  isScrubbing: () => true,
+                  isTouchInput: () => false,
+                  isPointerLockDenied: () => false,
+                  scrubAreaCursorRef: { current: null },
+                }}
+              >
+                {node()}
+              </NumberFieldScrubAreaContext>
+            </NumberField.ScrubArea>
+          </NumberField.Root>
+        )),
+    }),
+  );
 });

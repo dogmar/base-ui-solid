@@ -8,11 +8,16 @@ import {
   untrack,
 } from 'solid-js';
 import type { JSX } from '@solidjs/web';
+import { script as prehydrationScript } from '#prehydration/slider/thumb';
+import { useIsHydrating } from '../../utils/useIsHydrating';
+import { useCSPContext } from '../../internals/csp-context/CSPContext';
+import { useFormatLocale } from '../../utils/useFormatLocale';
 import { ownerWindow } from '../../base-utils/owner';
 import { clamp } from '../../base-utils/clamp';
 import { formatNumber } from '../../base-utils/formatNumber';
 import { visuallyHidden } from '../../solid-utils/visuallyHidden';
-import { applyRef, createRef, type RefInput } from '../../solid-utils/refs';
+import { applyRef, createRef } from '../../solid-utils/refs';
+import type { RefInput } from '../../solid-utils/refs';
 import { contains } from '../../base-utils/shadowDom';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { mergeProps } from '../../merge-props';
@@ -127,6 +132,7 @@ export function SliderThumb(componentProps: SliderThumb.Props): JSX.Element {
     format,
     handleInputChange,
     inset,
+    renderBeforeHydration,
     isArrayValue,
     labelId,
     largeStep,
@@ -146,6 +152,9 @@ export function SliderThumb(componentProps: SliderThumb.Props): JSX.Element {
     thumbRefs,
     values: sliderValues,
   } = useSliderRootContext();
+  const hydrating = useIsHydrating();
+  const csp = useCSPContext();
+  const formatLocale = useFormatLocale(locale);
 
   const direction = useDirection();
 
@@ -352,9 +361,10 @@ export function SliderThumb(componentProps: SliderThumb.Props): JSX.Element {
       'z-index': zIndex,
       ...(isInset && {
         '--position': `${positionPercent() ?? 0}%`,
-        // The React version also hides the thumb while server markup is
-        // hydrating (`renderBeforeHydration`); the Solid port never hydrates.
-        visibility: positionPercent() === undefined ? ('hidden' as const) : undefined,
+        visibility:
+          (renderBeforeHydration() && hydrating()) || positionPercent() === undefined
+            ? ('hidden' as const)
+            : undefined,
       }),
     } as JSX.CSSProperties;
   };
@@ -393,12 +403,12 @@ export function SliderThumb(componentProps: SliderThumb.Props): JSX.Element {
       const getAriaValueTextProp = componentProps.getAriaValueText;
       return typeof getAriaValueTextProp === 'function'
         ? getAriaValueTextProp(
-            formatNumber(thumbValue(), locale(), format()),
+            formatNumber(thumbValue(), formatLocale(), format()),
             thumbValue(),
             index(),
           )
         : (componentProps['aria-valuetext'] ??
-            getDefaultAriaValueText(sliderValues(), index(), format(), locale()));
+            getDefaultAriaValueText(sliderValues(), index(), format(), formatLocale()));
     },
     get disabled() {
       return disabled();
@@ -593,7 +603,7 @@ export function SliderThumb(componentProps: SliderThumb.Props): JSX.Element {
       element,
     );
   };
-  onCleanup(() => {
+  void onCleanup(() => {
     handleInputRef(null);
   });
 
@@ -623,9 +633,9 @@ export function SliderThumb(componentProps: SliderThumb.Props): JSX.Element {
                 {...(mergedInputProps() as JSX.InputHTMLAttributes<HTMLInputElement>)}
                 ref={handleInputRef}
               />
-              {/* The React version renders an inline pre-hydration positioning
-                  script with the last thumb for `thumbAlignment="edge"`. SSR
-                  prehydration does not apply to the Solid port. */}
+              {last() && renderBeforeHydration() && hydrating() && (
+                <script nonce={csp.nonce} innerHTML={prehydrationScript} />
+              )}
             </>
           );
         },

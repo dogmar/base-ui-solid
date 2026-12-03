@@ -53,7 +53,7 @@ export interface MenuGroupProps extends BaseUIComponentProps<'div', MenuGroupSta
   /**
    * The content of the component.
    */
-  children?: JSX.Element;
+  children?: JSX.Element | undefined;
 }
 
 export interface MenuGroupState {}
