@@ -125,9 +125,13 @@ export function useRenderElement<
       if (style !== undefined || hasStyle) {
         // Solid removes the entire style attribute for a nullish value. An empty object
         // removes only previously declared properties and preserves imperative ref styles.
-        merged.style =
+        const mergedStyle =
           (style === undefined ? merged.style : mergeStyles(merged.style, style)) ??
           (hasStyle ? EMPTY_OBJECT : undefined);
+        // A style object is copied here so its getters are read, and tracked, by this memo, and
+        // Solid's `style()` diff sees a new object rather than comparing the caller's to itself.
+        merged.style =
+          mergedStyle != null && typeof mergedStyle === 'object' ? { ...mergedStyle } : mergedStyle;
       }
 
       const tag = renderedTag();
