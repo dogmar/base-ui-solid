@@ -167,15 +167,15 @@ export class CompositeListModel<Metadata> {
       this.#observe(automaticNodes);
     }
 
-    if (previousItems && publishesSameMap(previousItems, items)) {
-      return;
-    }
-
     items.forEach((item) => {
       if (receivesIndex(item.registration)) {
         item.registration.setIndex(item.index);
       }
     });
+
+    if (previousItems && publishesSameMap(previousItems, items)) {
+      return;
+    }
 
     this.#publish(items);
   }

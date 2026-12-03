@@ -178,9 +178,12 @@ export function useRenderElement<
 
     // Siblings keep their identity during prop updates. Their owners are disposed
     // together when the containing element is disabled or replaced.
-    const resolvedChildren = untrack(() => chain.childrenEntry() !== undefined)
-      ? createStableChildren(() => chain.childrenEntry()?.children)
-      : undefined;
+    const hasChildren = untrack(() => chain.childrenEntry() !== undefined);
+    const readChildren = () => chain.childrenEntry()?.children;
+    const resolvedChildren =
+      hasChildren && typeof renderProp !== 'function'
+        ? createStableChildren(readChildren)
+        : undefined;
 
     const tag = renderedTag();
     // A render branch can disappear while its component remains mounted. Release only
@@ -206,7 +209,7 @@ export function useRenderElement<
       keys: () => {
         const keys = new Set(elementPropKeys());
         keys.add('ref');
-        if (resolvedChildren) {
+        if (hasChildren) {
           keys.add('children');
         }
         return keys;
@@ -216,9 +219,9 @@ export function useRenderElement<
           return composedRef;
         }
         if (key === 'children') {
-          if (typeof renderProp === 'function' && resolvedChildren) {
-            // Let the receiving element own its children across reactive prop updates.
-            return () => chain.childrenEntry()?.children;
+          if (typeof renderProp === 'function' && hasChildren) {
+            // Resolve each sibling under the receiving render target so hiding it disposes its children.
+            return createStableChildren(readChildren);
           }
           return resolvedChildren?.();
         }

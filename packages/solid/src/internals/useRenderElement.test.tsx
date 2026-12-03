@@ -36,7 +36,31 @@ describe('useRenderElement children', () => {
     flush();
     setLabel('third');
     flush();
-    expect(screen.queryByTestId('child')).toHaveTextContent('third');
+    expect(screen.getByTestId('child')).not.toBe(first);
+    expect(screen.getByTestId('child')).toHaveTextContent('third');
+  });
+
+  it('preserves a focused sibling when a custom render target updates a child', () => {
+    const [visible, setVisible] = createSignal(false);
+    function Action() {
+      return <button type="button">Action</button>;
+    }
+    render(() => (
+      <Separator render={(props) => <section>{props.children}</section>}>
+        {visible() && <span>Detail</span>}
+        <Action />
+      </Separator>
+    ));
+    const action = screen.getByRole('button', { name: 'Action' });
+    action.focus();
+    expect(action).toHaveFocus();
+    expect(screen.queryByText('Detail')).toBe(null);
+
+    setVisible(true);
+    flush();
+    expect(screen.getByText('Detail')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Action' })).toBe(action);
+    expect(action).toHaveFocus();
   });
 
   it('updates a bare reactive text child', () => {

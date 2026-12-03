@@ -1465,6 +1465,43 @@ describe('<CompositeList />', () => {
       expect(screen.getByTestId('c')).toHaveAttribute('data-index', '2');
     });
 
+    it('assigns the shared index when an inner registration becomes automatic', async () => {
+      const onMapChange = vi.fn();
+      const [explicitIndex, setExplicitIndex] = createSignal<number | undefined>(3);
+      function SharedItem() {
+        const inner = useCompositeListItem({
+          get index() {
+            return explicitIndex();
+          },
+        });
+        const outer = useCompositeListItem({ index: 1 });
+        return (
+          <div
+            data-testid="shared"
+            data-index={inner.index()}
+            ref={(node) => {
+              inner.ref(node);
+              outer.ref(node);
+            }}
+          />
+        );
+      }
+
+      await renderUpstream(() => (
+        <CompositeList elementsRef={{ current: [] }} onMapChange={onMapChange}>
+          <SharedItem />
+        </CompositeList>
+      ));
+      const item = screen.getByTestId('shared');
+      expect(item).toHaveAttribute('data-index', '3');
+      expect(onMapChange.mock.lastCall?.[0].get(item).index).toBe(1);
+      onMapChange.mockClear();
+
+      setExplicitIndex(undefined);
+      await waitFor(() => expect(item).toHaveAttribute('data-index', '1'));
+      expect(onMapChange).not.toHaveBeenCalled();
+    });
+
     it('publishes an empty list once and settles it on later flushes', async () => {
       const onMapChange = vi.fn();
 
