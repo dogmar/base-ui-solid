@@ -225,7 +225,7 @@ export function useRenderElement<
           if (typeof renderProp === 'function' && resolvedChildren) {
             if (!forwardedChildren) {
               forwardedChildren = createStableChildren(() => chain.childrenEntry()?.children);
-              onCleanup(() => {
+              void onCleanup(() => {
                 forwardedChildren = undefined;
               });
             }
