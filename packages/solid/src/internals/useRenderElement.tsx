@@ -1,6 +1,14 @@
-import { createComponent, createMemo, onCleanup, untrack } from 'solid-js';
+import { $PROXY, createComponent, createMemo, isHydrating, onCleanup, untrack } from 'solid-js';
 import type { Accessor } from 'solid-js';
-import { Dynamic } from '@solidjs/web';
+import {
+  dynamic,
+  insert,
+  isServer,
+  MathMLElements,
+  Namespaces,
+  spread,
+  SVGElements,
+} from '@solidjs/web';
 import type { JSX } from '@solidjs/web';
 import { warn } from '../base-utils/warn';
 import { EMPTY_OBJECT } from '../base-utils/empty';
@@ -8,23 +16,44 @@ import type { BaseUIComponentProps, ComponentRenderFn, HTMLProps, WithBaseUIEven
 import type { StateAttributesMapping } from './getStateAttributesProps';
 import { resolveClassName } from '../utils/resolveClassName';
 import { resolveStyle } from '../utils/resolveStyle';
-import { isEventHandler, mergeSolidClasses, mergeStyles } from '../merge-props/mergeProps';
+import {
+  isEventHandler,
+  mergeEventHandlers,
+  mergeSolidClasses,
+  mergeStyles,
+  wrapEventHandler,
+} from '../merge-props/mergeProps';
 import { applyRef, clearRef } from '../solid-utils/refs';
 import type { Ref, RefInput } from '../solid-utils/refs';
-import { createPropsChain, createView } from './propsChain';
 import { createForwardedChildren, createStableChildren } from '../solid-utils/stableChildren';
 
 type IntrinsicTagName = keyof JSX.IntrinsicElements;
+type PropsObject = Record<string, any>;
+type PropsEntry = PropsObject | ((props: HTMLProps) => PropsObject) | undefined;
 
-const EMPTY_ATTRIBUTES: Record<string, string> = {};
+const STATIC = { static: true };
+
+/** One resolution of the element props: what the element receives, plus the raw values behind it. */
+interface ResolvedProps {
+  /** The props applied to the element: handlers are replaced by stable dispatchers. */
+  element: PropsObject;
+  /** The merged handlers, keyed like `element`, called by the dispatchers. */
+  handlers: PropsObject;
+  /** The `ref` from the `props` entries, if any. */
+  ref: Ref<any> | undefined;
+}
 
 /**
  * Renders a Base UI element. Solid port of the React `useRenderElement`.
  *
- * Runs once per component instance and returns reactive JSX. Nothing is merged eagerly: the
- * element's props are a lazy view in which each key resolves on read, so a change re-reads only
- * the keys that depend on it, the element is never re-created, and `children` is read once.
- * Prop objects passed via `params.props` should use getters for reactive values.
+ * Runs once per component instance and returns reactive JSX. The element's props resolve in one
+ * memo with the same rules as `mergePropsN` (state `data-*` attributes first, then the `props`
+ * entries), which the element's spread reads. A change re-resolves them and the spread applies
+ * only what differs: the element is never re-created, `children` is read once, and handlers keep a
+ * stable identity. Prop objects passed via `params.props` should use getters for reactive values.
+ *
+ * Solid port note: Solid's spread collects every key in one computation, so resolving the props
+ * together costs nothing in reactivity and avoids per-key memos and proxies on every mount.
  *
  * @param element The default HTML element to render. The `render` prop can name another tag or
  *   take over rendering with a function.
@@ -49,31 +78,6 @@ export function useRenderElement<
     return enabledParam !== false;
   });
 
-  const stateAttributes = createStateAttributes(
-    state,
-    () => params.stateAttributesMapping,
-    () => {
-      if (process.env.NODE_ENV !== 'production' && params.state != null && params.state !== state) {
-        warn(
-          'A component replaced the `state` object it passes to `useRenderElement`.',
-          'The state object must be created once per component and keep the same identity,',
-          'with getters for reactive values; the replacement is ignored.',
-        );
-      }
-    },
-  );
-  // Read through accessors, so a caller passing `props` or `stateAttributesMapping` through a
-  // getter (as `useRender` callers may) keeps them live.
-  const chain = createPropsChain(() => params.props);
-
-  // Resolved once per change, however many keys read them.
-  const resolvedClassName = createMemo(() => resolveClassName(componentProps.className, state), {
-    lazy: true,
-  });
-  const resolvedStyle = createMemo(() => resolveStyle(componentProps.style, state), {
-    lazy: true,
-  });
-
   const resolvedRender = createMemo(() => componentProps.render);
 
   // The element actually rendered: a `render` tag string replaces the default one.
@@ -85,81 +89,82 @@ export function useRenderElement<
     return typeof element === 'function' ? element() : element;
   };
 
-  // State `data-*` attributes first, then the props chain, as in `{ ...stateProps, ...props }`.
-  function getMerged(key: string) {
-    return chain.has(key) ? chain.get(key) : stateAttributes.get(key);
-  }
-
-  function resolveElementProp(key: string) {
-    switch (key) {
-      case 'class': {
-        let value = getMerged('class');
-        const className = resolvedClassName();
-        if (className !== undefined) {
-          value = mergeSolidClasses(value, className);
-        }
-        if (componentProps.class !== undefined) {
-          value = mergeSolidClasses(value, componentProps.class);
-        }
-        return value;
-      }
-      case 'style': {
-        const style = resolvedStyle();
-        const value = getMerged('style');
-        // Solid removes the entire style attribute for a nullish value. An empty object
-        // removes only previously declared properties and preserves imperative ref styles.
-        return (
-          (style === undefined ? value : mergeStyles(value, style)) ??
-          (chain.has('style') ? EMPTY_OBJECT : undefined)
+  // Read through accessors, so a caller passing `props` or `stateAttributesMapping` through a
+  // getter (as `useRender` callers may) keeps them live. Lazy, so a disabled part does no work.
+  const resolved = createMemo(
+    (): ResolvedProps => {
+      if (process.env.NODE_ENV !== 'production' && params.state != null && params.state !== state) {
+        warn(
+          'A component replaced the `state` object it passes to `useRenderElement`.',
+          'The state object must be created once per component and keep the same identity,',
+          'with getters for reactive values; the replacement is ignored.',
         );
       }
-      case 'type': {
-        const value = getMerged('type');
-        return renderedTag() === 'button' && value === undefined ? 'button' : value;
-      }
-      case 'alt': {
-        const value = getMerged('alt');
-        return renderedTag() === 'img' && value === undefined ? '' : value;
-      }
-      default: {
-        const value = getMerged(key);
-        // Handlers get a stable identity that resolves the current chain when the event fires.
-        // Delegated events then skip the write when the spread re-runs; Solid re-attaches
-        // non-delegated listeners on every spread run regardless (it compares against its own
-        // wrapper), so this does not stop that churn.
-        return isEventHandler(key, value) && value !== undefined ? getDispatcher(key) : value;
-      }
-    }
-  }
 
-  // Memoized: the spread, `in` checks and every handler lookup consult the key set.
-  const elementPropKeys = createMemo(
-    () => {
-      const keys = new Set([...stateAttributes.keys(), ...chain.keys()]);
-      keys.delete('ref');
-      if (resolvedClassName() !== undefined || componentProps.class !== undefined) {
-        keys.add('class');
+      // State `data-*` attributes first, then the props, as in `{ ...stateProps, ...props }`.
+      const merged = getStateAttributes(state, params.stateAttributesMapping);
+      const entries = mergeEntries(params.props);
+      let hasStyle = false;
+      // eslint-disable-next-line guard-for-in
+      for (const key in entries) {
+        merged[key] = entries[key];
+        if (key === 'style') {
+          hasStyle = true;
+        }
       }
-      if (resolvedStyle() !== undefined) {
-        keys.add('style');
+
+      const className = resolveClassName(componentProps.className, state);
+      if (className !== undefined) {
+        merged.class = mergeSolidClasses(merged.class, className);
       }
-      if (renderedTag() === 'button') {
-        keys.add('type');
+      if (componentProps.class !== undefined) {
+        merged.class = mergeSolidClasses(merged.class, componentProps.class);
       }
-      if (renderedTag() === 'img') {
-        keys.add('alt');
+
+      const style = resolveStyle(componentProps.style, state);
+      if (style !== undefined || hasStyle) {
+        // Solid removes the entire style attribute for a nullish value. An empty object
+        // removes only previously declared properties and preserves imperative ref styles.
+        merged.style =
+          (style === undefined ? merged.style : mergeStyles(merged.style, style)) ??
+          (hasStyle ? EMPTY_OBJECT : undefined);
       }
-      return keys;
+
+      const tag = renderedTag();
+      if (tag === 'button' && merged.type === undefined) {
+        merged.type = 'button';
+      } else if (tag === 'img' && merged.alt === undefined) {
+        merged.alt = '';
+      }
+
+      const ref = merged.ref;
+      delete merged.ref;
+
+      // Handlers get a stable identity that resolves the current props when the event fires, so
+      // delegated events skip the write when the props re-resolve.
+      let handlers: PropsObject | undefined;
+      // eslint-disable-next-line guard-for-in
+      for (const key in merged) {
+        const value = merged[key];
+        if (value !== undefined && isEventHandler(key, value)) {
+          handlers ??= {};
+          handlers[key] = value;
+          merged[key] = getDispatcher(key);
+        }
+      }
+
+      return { element: merged, handlers: handlers ?? EMPTY_OBJECT, ref };
     },
     { lazy: true },
   );
 
-  const dispatchers = new Map<string, (...args: unknown[]) => unknown>();
+  let dispatchers: Map<string, (...args: unknown[]) => unknown> | undefined;
   function getDispatcher(key: string) {
+    dispatchers ??= new Map();
     let dispatcher = dispatchers.get(key);
     if (!dispatcher) {
       dispatcher = function dispatch(this: unknown, ...args: unknown[]) {
-        const handler = untrack(() => getMerged(key));
+        const handler = untrack(resolved).handlers[key];
         // Keep `this` (the element, for DOM listeners), as when the handler is attached directly.
         return typeof handler === 'function' ? handler.apply(this, args) : undefined;
       };
@@ -178,8 +183,8 @@ export function useRenderElement<
 
     // Siblings keep their identity during prop updates. Their owners are disposed
     // together when the containing element is disabled or replaced.
-    const hasChildren = untrack(() => chain.childrenEntry() !== undefined);
-    const readChildren = () => chain.childrenEntry()?.children;
+    const hasChildren = untrack(() => getChildrenEntry(params.props) !== undefined);
+    const readChildren = () => getChildrenEntry(params.props)?.children;
     const resolveChildren =
       typeof renderProp === 'function' ? createForwardedChildren : createStableChildren;
     const children = hasChildren ? resolveChildren(readChildren) : undefined;
@@ -194,7 +199,7 @@ export function useRenderElement<
         clearRef(refs, elementRef);
       } else {
         refs = untrack(() => [
-          chain.get('ref') as Ref<RenderedElementType> | undefined,
+          resolved().ref as Ref<RenderedElementType> | undefined,
           params.ref,
           componentProps.ref,
         ]);
@@ -204,25 +209,11 @@ export function useRenderElement<
     }
     void onCleanup(() => clearRef(refs, elementRef));
 
-    const renderProps = createView({
-      keys: () => {
-        const keys = new Set(elementPropKeys());
-        keys.add('ref');
-        if (hasChildren) {
-          keys.add('children');
-        }
-        return keys;
-      },
-      get: (key) => {
-        if (key === 'ref') {
-          return composedRef;
-        }
-        if (key === 'children') {
-          return typeof renderProp === 'function' ? children : children?.();
-        }
-        return resolveElementProp(key);
-      },
-    });
+    const renderProps = createElementPropsView(
+      () => resolved().element,
+      composedRef,
+      hasChildren ? () => (typeof renderProp === 'function' ? children : children?.()) : undefined,
+    );
 
     return untrack(() => {
       if (typeof renderProp === 'function') {
@@ -252,9 +243,24 @@ export function useRenderElement<
       }
 
       if (typeof tag === 'string') {
-        // `component` comes after the spread so `Dynamic` finds it without asking `renderProps`
-        // for its keys inside its own memo, which would re-create the element on key changes.
-        return <Dynamic {...renderProps} component={tag as IntrinsicTagName} />;
+        if (isServer || isHydrating()) {
+          // A static `dynamic` is `<Dynamic component={tag} />` without its memos, and it renders
+          // on the server and claims the server's element while hydrating.
+          return createComponent(
+            dynamic(() => tag as IntrinsicTagName, STATIC),
+            renderProps,
+          );
+        }
+        // What `dynamic` does on the client, spreading the resolved props directly rather than
+        // through the view: `spread` would otherwise walk the view's keys and copy every value.
+        // The ref is its own source so `spread` applies it before the attributes, as it does for
+        // a `ref` prop.
+        const elementNode = createElementNode(tag, untrack(resolved).element);
+        spread(elementNode, [() => resolved().element, { ref: composedRef }], true);
+        if (hasChildren) {
+          insert(elementNode, children!);
+        }
+        return elementNode;
       }
 
       // Unreachable, but the typings on `useRenderElement` need to be reworked
@@ -264,64 +270,198 @@ export function useRenderElement<
   }) as unknown as JSX.Element;
 }
 
+const EMPTY_ATTRIBUTES: Record<string, string> = {};
+
+/** Creates the element for `tag` as Solid's `dynamic` does, honoring `xmlns` and `is` props. */
+function createElementNode(tag: string, props: PropsObject): Element {
+  const { xmlns, is } = props;
+  if (xmlns) {
+    return document.createElementNS(xmlns, tag, { is });
+  }
+  if (SVGElements.has(tag)) {
+    return document.createElementNS(Namespaces.svg, tag);
+  }
+  if (MathMLElements.has(tag)) {
+    return document.createElementNS(Namespaces.mathml, tag);
+  }
+  return document.createElement(tag, { is });
+}
+
 /**
- * The `data-*` attributes derived from `state`, one memo per state key, so a state change
- * recomputes only that key's attributes.
+ * The `data-*` attributes derived from `state`, in a fresh object the caller owns. Later state
+ * keys win, as with `Object.assign`.
  */
-function createStateAttributes<State extends Record<string, any>>(
+function getStateAttributes<State extends Record<string, any>>(
   state: State,
-  readMapping: () => StateAttributesMapping<State> | undefined,
-  onCompute: () => void,
-) {
-  const records: Array<Accessor<Record<string, string>>> = [];
-
-  /* eslint-disable-next-line guard-for-in */
+  mapping: StateAttributesMapping<State> | undefined,
+): PropsObject {
+  const attributes: PropsObject = {};
+  // eslint-disable-next-line guard-for-in
   for (const key in state) {
-    records.push(
-      createMemo(
-        () => {
-          onCompute();
-          const value = state[key];
-          const mapping = readMapping();
+    const value = state[key];
+    let record: Record<string, string>;
+    if (mapping?.hasOwnProperty(key)) {
+      record = mapping[key]!(value) ?? EMPTY_ATTRIBUTES;
+    } else if (value === true) {
+      attributes[`data-${key.toLowerCase()}`] = '';
+      continue;
+    } else if (value) {
+      attributes[`data-${key.toLowerCase()}`] = value.toString();
+      continue;
+    } else {
+      continue;
+    }
+    // eslint-disable-next-line guard-for-in
+    for (const attribute in record) {
+      attributes[attribute] = record[attribute];
+    }
+  }
+  return attributes;
+}
 
-          if (mapping?.hasOwnProperty(key)) {
-            return mapping[key]!(value) ?? EMPTY_ATTRIBUTES;
-          }
-          if (value === true) {
-            return { [`data-${key.toLowerCase()}`]: '' };
-          }
-          if (value) {
-            return { [`data-${key.toLowerCase()}`]: value.toString() };
-          }
-          return EMPTY_ATTRIBUTES;
-        },
-        // Evaluated on first read, so a part rendered with `enabled: false` does no work.
-        { lazy: true },
-      ),
-    );
+/**
+ * `mergePropsN(entries)` without `children`: reading it while merging would re-create the child
+ * subtree, so `getChildrenEntry` names the entry to read it from instead. The result is a fresh
+ * object the caller owns.
+ */
+function mergeEntries(input: PropsEntry | PropsEntry[] | undefined): PropsObject {
+  const list = Array.isArray(input) ? input : [input];
+  let merged: PropsObject = {};
+  // Whether `merged` is our own copy. A function entry's output may be an object it keeps, so it
+  // is copied before a later entry writes into it.
+  let owned = true;
+
+  for (let i = 0; i < list.length; i += 1) {
+    const entry = list[i];
+    if (!entry) {
+      continue;
+    }
+    if (typeof entry === 'function') {
+      // A function entry receives the props merged so far (empty for the first) and its output
+      // replaces them, unwrapped.
+      merged = entry((i === 0 ? {} : merged) as HTMLProps) ?? {};
+      owned = false;
+      continue;
+    }
+    if (!owned) {
+      merged = copyWithoutChildren(merged);
+      owned = true;
+    }
+    if (i === 0) {
+      // The first object entry is copied: `className` folds into `class` and handlers are
+      // wrapped so they can call `preventBaseUIHandler`.
+      for (const key in entry) {
+        if (key === 'children' || key === 'className') {
+          continue;
+        }
+        const value = entry[key];
+        merged[key] = isEventHandler(key, value) ? wrapEventHandler(value) : value;
+      }
+      if ('className' in entry) {
+        merged.class = mergeSolidClasses(merged.class, entry.className);
+      }
+      continue;
+    }
+    // eslint-disable-next-line guard-for-in
+    for (const key in entry) {
+      switch (key) {
+        case 'children':
+          break;
+        case 'style':
+          merged.style = mergeStyles(merged.style, entry.style);
+          break;
+        case 'class':
+        case 'className':
+          // `class` and `className` both fold into `class`, in the entry's key order.
+          merged.class = mergeSolidClasses(merged.class, entry[key]);
+          break;
+        default: {
+          const value = entry[key];
+          merged[key] = isEventHandler(key, value) ? mergeEventHandlers(merged[key], value) : value;
+        }
+      }
+    }
   }
 
-  return {
-    keys() {
-      const keys = new Set<string>();
-      for (const record of records) {
-        for (const key of Object.keys(record())) {
-          keys.add(key);
+  return owned ? merged : copyWithoutChildren(merged);
+}
+
+function copyWithoutChildren(props: PropsObject): PropsObject {
+  const copy: PropsObject = {};
+
+  for (const key in props) {
+    if (key !== 'children') {
+      copy[key] = props[key];
+    }
+  }
+  return copy;
+}
+
+/** The rightmost object entry of `props` that provides `children`, if any. */
+function getChildrenEntry(input: PropsEntry | PropsEntry[] | undefined): PropsObject | undefined {
+  const list = Array.isArray(input) ? input : [input];
+  for (let i = list.length - 1; i >= 0; i -= 1) {
+    const entry = list[i];
+    if (entry && typeof entry !== 'function' && 'children' in entry) {
+      return entry;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * The props the element or render function receives: a read-only view over the resolved props,
+ * plus `ref` and `children`. Usable with object spread, `in`, `for...in` and Solid's
+ * `merge`/`spread`; key and value reads are both tracked.
+ */
+function createElementPropsView(
+  read: () => PropsObject,
+  ref: (el: any) => void,
+  readChildren: (() => unknown) | undefined,
+): PropsObject {
+  function has(key: string) {
+    return key === 'ref' || (key === 'children' ? readChildren !== undefined : key in read());
+  }
+  function get(key: string) {
+    if (key === 'ref') {
+      return ref;
+    }
+    if (key === 'children') {
+      return readChildren?.();
+    }
+    return read()[key];
+  }
+  return new Proxy(
+    {},
+    {
+      get(_target, key) {
+        return typeof key === 'string' ? get(key) : undefined;
+      },
+      has(_target, key) {
+        // Answering `$PROXY` makes Solid's `merge`/`spread` treat the view as a live proxy and
+        // walk its keys on every run. A plain object is assumed to have a fixed key set, and a
+        // merge over one caches its key table, so attributes added later would never apply.
+        if (key === $PROXY) {
+          return true;
         }
-      }
-      return keys;
-    },
-    get(key: string) {
-      // Later state keys win, as with `Object.assign`.
-      for (let i = records.length - 1; i >= 0; i -= 1) {
-        const record = records[i]();
-        if (key in record) {
-          return record[key];
+        return typeof key === 'string' && has(key);
+      },
+      ownKeys() {
+        const keys = Object.keys(read());
+        keys.push('ref');
+        if (readChildren !== undefined) {
+          keys.push('children');
         }
-      }
-      return undefined;
+        return keys;
+      },
+      getOwnPropertyDescriptor(_target, key) {
+        if (typeof key !== 'string' || !has(key)) {
+          return undefined;
+        }
+        return { configurable: true, enumerable: true, get: () => get(key) };
+      },
     },
-  };
+  );
 }
 
 /**
