@@ -1,4 +1,7 @@
-import { For, createRenderEffect, createSignal } from 'solid-js';
+import { Meter } from '@base-ui/solid/meter';
+import { Progress } from '@base-ui/solid/progress';
+import { Fieldset } from '@base-ui/solid/fieldset';
+import { Loading, For, createRenderEffect, createSignal } from 'solid-js';
 import { Collapsible } from '@base-ui/solid/collapsible';
 import { Accordion } from '@base-ui/solid/accordion';
 import { NavigationMenu } from '@base-ui/solid/navigation-menu';
@@ -598,5 +601,58 @@ export function InlineAnimatedOpenCollapsible() {
         </Collapsible.Panel>
       </Collapsible.Root>
     </>
+  );
+}
+
+export function HydratedFieldset(props: { legend: boolean }) {
+  return (
+    <Fieldset.Root data-testid="fieldset">
+      {props.legend && <Fieldset.Legend data-testid="legend">Legend</Fieldset.Legend>}
+    </Fieldset.Root>
+  );
+}
+
+export function HydratedMeter(props: { suspense: boolean }) {
+  return (
+    <Meter.Root value={1234.5} max={2000} format={{ maximumFractionDigits: 1 }}>
+      {props.suspense ? (
+        <Loading fallback={null}>
+          <Meter.Value data-testid="value" />
+        </Loading>
+      ) : (
+        <Meter.Value data-testid="value" />
+      )}
+    </Meter.Root>
+  );
+}
+
+export function HydratedProgress(props: { suspense: boolean }) {
+  return (
+    <Progress.Root value={1234.5} max={2000} format={{ maximumFractionDigits: 1 }}>
+      {props.suspense ? (
+        <Loading fallback={null}>
+          <Progress.Value data-testid="value" />
+        </Loading>
+      ) : (
+        <Progress.Value data-testid="value" />
+      )}
+    </Progress.Root>
+  );
+}
+
+export function HydratedSlider(props: { suspense: boolean }) {
+  return (
+    <Slider.Root defaultValue={1000} max={2000} format={{ maximumFractionDigits: 1 }}>
+      {props.suspense ? (
+        <Loading fallback={null}>
+          <Slider.Value data-testid="value" />
+        </Loading>
+      ) : (
+        <Slider.Value data-testid="value" />
+      )}
+      <Slider.Control>
+        <Slider.Thumb />
+      </Slider.Control>
+    </Slider.Root>
   );
 }

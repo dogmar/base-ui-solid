@@ -1,3 +1,4 @@
+import { createRenderEffect } from 'solid-js';
 import { captureRenderError, act, describeConformance, createRenderer, isJSDOM } from '#test-utils';
 import { expect, vi, describe, it } from 'vitest';
 
@@ -446,5 +447,124 @@ describe('<Menu.RadioItem />', () => {
     await waitFor(() => {
       expect(item1).toHaveFocus();
     });
+  });
+
+  it('perf: does not rerender menu items unnecessarily', async ({ skip }) => {
+    if (isJSDOM) {
+      skip();
+    }
+
+    const renderItem1Spy = vi.fn();
+    const renderItem2Spy = vi.fn();
+    const renderItem3Spy = vi.fn();
+    const renderItem4Spy = vi.fn();
+
+    await render(() => (
+      <Menu.Root open>
+        <Menu.Portal>
+          <Menu.Positioner>
+            <Menu.Popup>
+              <Menu.RadioGroup>
+                <Menu.RadioItem
+                  value={1}
+                  render={(props, state) => {
+                    createRenderEffect(
+                      () => state.highlighted,
+                      (highlighted) => {
+                        renderItem1Spy(highlighted);
+                      },
+                    );
+                    return <li {...props} />;
+                  }}
+                  id="item-1"
+                >
+                  1
+                </Menu.RadioItem>
+                <Menu.RadioItem
+                  value={2}
+                  render={(props, state) => {
+                    createRenderEffect(
+                      () => state.highlighted,
+                      (highlighted) => {
+                        renderItem2Spy(highlighted);
+                      },
+                    );
+                    return <li {...props} />;
+                  }}
+                  id="item-2"
+                >
+                  2
+                </Menu.RadioItem>
+                <Menu.RadioItem
+                  value={3}
+                  render={(props, state) => {
+                    createRenderEffect(
+                      () => state.highlighted,
+                      (highlighted) => {
+                        renderItem3Spy(highlighted);
+                      },
+                    );
+                    return <li {...props} />;
+                  }}
+                  id="item-3"
+                >
+                  3
+                </Menu.RadioItem>
+                <Menu.RadioItem
+                  value={4}
+                  render={(props, state) => {
+                    createRenderEffect(
+                      () => state.highlighted,
+                      (highlighted) => {
+                        renderItem4Spy(highlighted);
+                      },
+                    );
+                    return <li {...props} />;
+                  }}
+                  id="item-4"
+                >
+                  4
+                </Menu.RadioItem>
+              </Menu.RadioGroup>
+            </Menu.Popup>
+          </Menu.Positioner>
+        </Menu.Portal>
+      </Menu.Root>
+    ));
+
+    const menuItems = screen.getAllByRole('menuitemradio');
+    await act(async () => {
+      menuItems[0].focus();
+    });
+
+    renderItem1Spy.mockClear();
+    renderItem2Spy.mockClear();
+    renderItem3Spy.mockClear();
+    renderItem4Spy.mockClear();
+
+    expect(renderItem1Spy.mock.calls.length).toBe(0);
+
+    fireEvent.keyDown(menuItems[0], { key: 'ArrowDown' }); // highlights '2'
+
+    // Each affected item observes its new highlight once.
+
+    await waitFor(
+      () => {
+        expect(renderItem1Spy.mock.calls.length).toBe(1); // '1' rerenders as it loses highlight
+      },
+      { timeout: 1000 },
+    );
+
+    await waitFor(
+      () => {
+        expect(renderItem2Spy.mock.calls.length).toBe(1); // '2' rerenders as it receives highlight
+      },
+      { timeout: 1000 },
+    );
+
+    // neither the highlighted nor the selected state of these options changed,
+    // so they don't need to rerender:
+    expect(renderItem3Spy.mock.calls.length).toBe(0);
+    expect(renderItem4Spy.mock.calls.length).toBe(0);
   });
 });

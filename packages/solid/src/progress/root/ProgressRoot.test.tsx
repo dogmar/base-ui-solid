@@ -1,7 +1,9 @@
-import { describeConformance } from '#test-utils';
+import { createRenderer, mockRuntimeLocale, describeConformance } from '#test-utils';
+import { render, screen } from '@solidjs/testing-library';
 import { describe, it, expect } from 'vitest';
 import { createSignal, flush } from 'solid-js';
-import { render, screen } from '@solidjs/testing-library';
+import { HydratedProgress } from '../../../test/hydration/fixtures';
+import { createHydrationContainer } from '../../../test/hydration/createContainer';
 import { Progress } from '..';
 import type { ProgressRoot } from './ProgressRoot';
 
@@ -404,4 +406,23 @@ describe('<Progress.Root />', () => {
       refInstanceof: window.HTMLDivElement,
     }),
   );
+
+  const { render: hydrateFixture } = createRenderer();
+
+  describe('server-side rendering', () => {
+    it('formats with en-US until hydrated, then with the runtime locale', async () => {
+      const suspense = false;
+      mockRuntimeLocale('de-DE');
+      const format = { maximumFractionDigits: 1 };
+      const container = createHydrationContainer(`HydratedProgress-${suspense}`);
+      const value = screen.getByRole('progressbar');
+      expect(value.getAttribute('aria-valuetext')).toBe((1234.5).toLocaleString('en-US', format));
+      await hydrateFixture(() => <HydratedProgress suspense={suspense} />, {
+        container,
+        hydrate: true,
+      });
+      expect(screen.getByRole('progressbar')).toBe(value);
+      expect(value.getAttribute('aria-valuetext')).toBe((1234.5).toLocaleString('de-DE', format));
+    });
+  });
 });

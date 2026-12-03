@@ -1,6 +1,10 @@
 import { createComponent } from 'solid-js';
 import { renderToString, generateHydrationScript } from '@solidjs/web';
 import {
+  HydratedFieldset,
+  HydratedMeter,
+  HydratedProgress,
+  HydratedSlider,
   NavigationMenuServerContent,
   AccordionAssociations,
   AnimatedOpenCollapsible,
@@ -57,6 +61,28 @@ export function renderFixtures() {
   }
   return {
     ...checkboxFixtures,
+    'HydratedSlider-true': renderToString(() =>
+      createComponent(HydratedSlider, { suspense: true }),
+    ),
+    'HydratedSlider-false': renderToString(() =>
+      createComponent(HydratedSlider, { suspense: false }),
+    ),
+    'HydratedProgress-true': renderToString(() =>
+      createComponent(HydratedProgress, { suspense: true }),
+    ),
+    'HydratedProgress-false': renderToString(() =>
+      createComponent(HydratedProgress, { suspense: false }),
+    ),
+    'HydratedMeter-true': renderToString(() => createComponent(HydratedMeter, { suspense: true })),
+    'HydratedMeter-false': renderToString(() =>
+      createComponent(HydratedMeter, { suspense: false }),
+    ),
+    'HydratedFieldset-false': renderToString(() =>
+      createComponent(HydratedFieldset, { legend: false }),
+    ),
+    'HydratedFieldset-true': renderToString(() =>
+      createComponent(HydratedFieldset, { legend: true }),
+    ),
     AnimatedOpenAccordion: renderToString(() => createComponent(AnimatedOpenAccordion, {})),
     AnimatedOpenCollapsible: renderToString(() => createComponent(AnimatedOpenCollapsible, {})),
     InlineAnimatedOpenCollapsible: renderToString(() =>

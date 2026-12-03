@@ -114,19 +114,6 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
   const scrollArrowsMountedCountRef = { current: 0 };
   const valueRef = createRef<HTMLSpanElement>();
   const valuesRef = { current: [] as Array<any> };
-  const valueOwners = new Map<number, () => void>();
-  function registerItemValue(index: number, value: unknown) {
-    valuesRef.current[index] = value;
-    // Cleanup may run after a new registration, including another with the same value.
-    function unregister() {
-      if (valueOwners.get(index) === unregister) {
-        delete valuesRef.current[index];
-        valueOwners.delete(index);
-      }
-    }
-    valueOwners.set(index, unregister);
-    return unregister;
-  }
   const typingRef = { current: false };
   const firstItemTextRef = createRef<HTMLElement>();
   const selectedItemTextRef = createRef<HTMLElement>();
@@ -232,7 +219,6 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
           scrollArrowsMountedCountRef,
           valueRef,
           valuesRef,
-          registerItemValue,
           labelsRef,
           typingRef,
           selectionRef,

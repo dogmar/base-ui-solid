@@ -1,7 +1,9 @@
 import { captureRenderError, createRenderer, describeConformance } from '#test-utils';
+import { render, screen } from '@solidjs/testing-library';
 import { describe, it, expect } from 'vitest';
 import { createSignal, flush, Show } from 'solid-js';
-import { render, screen } from '@solidjs/testing-library';
+import { HydratedFieldset } from '../../../test/hydration/fixtures';
+import { createHydrationContainer } from '../../../test/hydration/createContainer';
 import { Fieldset } from '../index';
 
 describe('<Fieldset.Legend />', () => {
@@ -133,5 +135,23 @@ describe('<Fieldset.Legend />', () => {
       expect(screen.getByText('Legend')).not.toHaveAttribute('id');
       expect(screen.getByRole('group')).not.toHaveAttribute('aria-labelledby');
     });
+  });
+
+  const { render: hydrateFixture } = createRenderer();
+
+  it('does not set `aria-labelledby` during SSR when legend is absent', () => {
+    createHydrationContainer('HydratedFieldset-false');
+    expect(screen.getByTestId('fieldset')).not.toHaveAttribute('aria-labelledby');
+  });
+
+  it('sets `aria-labelledby` after hydration without a custom legend id', async () => {
+    const container = createHydrationContainer('HydratedFieldset-true');
+    const fieldset = screen.getByTestId('fieldset');
+    const legend = screen.getByTestId('legend');
+    expect(legend.id).not.toBe('');
+    expect(fieldset).not.toHaveAttribute('aria-labelledby');
+    await hydrateFixture(() => <HydratedFieldset legend />, { container, hydrate: true });
+    expect(screen.getByTestId('legend')).toBe(legend);
+    expect(fieldset).toHaveAttribute('aria-labelledby', legend.id);
   });
 });

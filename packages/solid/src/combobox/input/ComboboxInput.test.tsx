@@ -1,9 +1,10 @@
+import { createSignal, flush } from 'solid-js';
 import { isJSDOM, createRenderer, act, describeConformance } from '#test-utils';
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { flush } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import userEvent from '@testing-library/user-event';
+import { REASONS } from '../../internals/reasons';
 import { Combobox } from '..';
 import { Field } from '../../field';
 
@@ -1096,6 +1097,252 @@ describe('<Combobox.Input />', () => {
       });
       expect(screen.queryByRole('listbox')).toBe(null);
     });
+
+    it('should handle multiple selection with chips when readOnly', async () => {
+      const handleValueChange = vi.fn();
+      const { user } = await renderUpstream(() => (
+        <Combobox.Root
+          multiple
+          readOnly
+          defaultValue={['apple', 'banana']}
+          onValueChange={handleValueChange}
+        >
+          <Combobox.Chips>
+            <Combobox.Value>
+              {(value: string[]) => (
+                <>
+                  {value.map((item) => (
+                    <Combobox.Chip>{item}</Combobox.Chip>
+                  ))}
+                  <Combobox.Input data-testid="input" />
+                </>
+              )}
+            </Combobox.Value>
+          </Combobox.Chips>
+        </Combobox.Root>
+      ));
+
+      const input = screen.getByTestId('input');
+
+      expect(input).toHaveAttribute('aria-readonly', 'true');
+
+      await user.click(input);
+      await user.keyboard('{Backspace}');
+
+      expect(handleValueChange).not.toHaveBeenCalled();
+      expect(screen.getByText('banana')).not.toBe(null);
+    });
+
+    it.skipIf(isJSDOM)(
+      'preserves caret position when controlled and inserting in the middle',
+      async () => {
+        function Controlled() {
+          const [value, setValue] = createSignal('');
+          return (
+            <Combobox.Root inputValue={value()} onInputValueChange={setValue}>
+              <Combobox.Input />
+            </Combobox.Root>
+          );
+        }
+
+        // Exercise the browser's native selection. user-event installs a value setter
+        // that moves the caret to the end even when the DOM value is unchanged.
+        const { cdp } = await import('vitest/browser');
+        const keyboard = cdp();
+        const frame = document.createElement('iframe');
+        document.body.appendChild(frame);
+        try {
+          const container = frame.contentDocument!.body;
+          const { getByRole } = render(() => <Controlled />, { container, baseElement: container });
+          const input = getByRole<HTMLInputElement>('combobox');
+          input.focus();
+          await keyboard.send('Input.insertText', { text: 'abcd' });
+          expect(input.value).toBe('abcd');
+
+          // Place the caret after "ab".
+          input.setSelectionRange(2, 2);
+          expect(input.selectionStart).toBe(2);
+          expect(input.selectionEnd).toBe(2);
+
+          await keyboard.send('Input.insertText', { text: 'x' });
+          await keyboard.send('Input.insertText', { text: 'x' });
+          await keyboard.send('Input.insertText', { text: 'x' });
+          expect(input.value).toBe('abxxxcd');
+          expect(input.selectionStart).toBe(5);
+          expect(input.selectionEnd).toBe(5);
+
+          await keyboard.send('Input.insertText', { text: 'y' });
+          expect(input.value).toBe('abxxxycd');
+          expect(input.selectionStart).toBe(6);
+          expect(input.selectionEnd).toBe(6);
+        } finally {
+          frame.remove();
+        }
+      },
+    );
+
+    it('does not restore an inline highlight after the highlighted slot is removed', async () => {
+      function Test() {
+        const [items, setItems] = createSignal(['apple']);
+        return (
+          <div>
+            <Combobox.Root inline open items={items()}>
+              <Combobox.Input />
+              <Combobox.List>
+                {(item: string) => <Combobox.Item value={item}>{item}</Combobox.Item>}
+              </Combobox.List>
+            </Combobox.Root>
+            <button type="button" onClick={() => setItems([])}>
+              remove items
+            </button>
+          </div>
+        );
+      }
+
+      const { user } = await renderUpstream(() => <Test />);
+      const input = screen.getByRole('combobox');
+      input.focus();
+      await user.keyboard('{ArrowDown}');
+      expect(input).toHaveAttribute('aria-activedescendant');
+
+      await user.click(screen.getByRole('button', { name: 'remove items' }));
+      await user.click(input);
+
+      expect(input).not.toHaveAttribute('aria-activedescendant');
+    });
+
+    it('removes the last rendered chip when pressing Backspace in an empty input', async () => {
+      const handleValueChange = vi.fn();
+      const { user } = await renderUpstream(() => (
+        <Combobox.Root
+          multiple
+          defaultValue={['apple', 'banana', 'cherry']}
+          onValueChange={handleValueChange}
+        >
+          <Combobox.Chips>
+            <Combobox.Value>
+              {(value: string[]) => (
+                <>
+                  {value.slice(0, 2).map((item) => (
+                    <Combobox.Chip>{item}</Combobox.Chip>
+                  ))}
+                  <Combobox.Input data-testid="input" />
+                </>
+              )}
+            </Combobox.Value>
+          </Combobox.Chips>
+        </Combobox.Root>
+      ));
+
+      const input = screen.getByTestId('input');
+
+      await user.click(input);
+      await user.keyboard('{Backspace}');
+
+      expect(handleValueChange.mock.calls.length).toBe(1);
+      expect(handleValueChange.mock.calls[0][0]).toEqual(['apple', 'cherry']);
+    });
+
+    it('removes the last chip after tabbing from a chip back to the input', async () => {
+      const handleValueChange = vi.fn();
+      const { user } = await renderUpstream(() => (
+        <Combobox.Root
+          multiple
+          open={false}
+          defaultValue={['apple', 'banana', 'cherry']}
+          onValueChange={handleValueChange}
+        >
+          <Combobox.Chips>
+            <Combobox.Value>
+              {(value: string[]) => (
+                <>
+                  {value.map((item) => (
+                    <Combobox.Chip data-testid={item}>{item}</Combobox.Chip>
+                  ))}
+                  <Combobox.Input data-testid="input" />
+                </>
+              )}
+            </Combobox.Value>
+          </Combobox.Chips>
+        </Combobox.Root>
+      ));
+
+      const input = screen.getByTestId('input');
+
+      await user.click(input);
+      await user.keyboard('{ArrowLeft}');
+      expect(screen.getByTestId('cherry')).toHaveFocus();
+
+      await user.tab();
+      expect(input).toHaveFocus();
+
+      await user.keyboard('{Backspace}');
+
+      expect(handleValueChange.mock.calls.length).toBe(1);
+      expect(handleValueChange.mock.calls[0][0]).toEqual(['apple', 'banana']);
+    });
+
+    it('focuses the last chip with ArrowLeft after tabbing from a chip back to the input', async () => {
+      const { user } = await renderUpstream(() => (
+        <Combobox.Root multiple open={false} defaultValue={['apple', 'banana', 'cherry']}>
+          <Combobox.Chips>
+            <Combobox.Value>
+              {(value: string[]) => (
+                <>
+                  {value.map((item) => (
+                    <Combobox.Chip data-testid={item}>{item}</Combobox.Chip>
+                  ))}
+                  <Combobox.Input data-testid="input" />
+                </>
+              )}
+            </Combobox.Value>
+          </Combobox.Chips>
+        </Combobox.Root>
+      ));
+
+      const input = screen.getByTestId('input');
+      const lastChip = screen.getByTestId('cherry');
+
+      await user.click(input);
+      await user.keyboard('{ArrowLeft}');
+      expect(lastChip).toHaveFocus();
+
+      await user.tab();
+      expect(input).toHaveFocus();
+
+      await user.keyboard('{ArrowLeft}');
+      expect(lastChip).toHaveFocus();
+    });
+
+    it('removes the last selected value when no chips are rendered', async () => {
+      const handleValueChange = vi.fn();
+      const { user } = await renderUpstream(() => (
+        <Combobox.Root
+          multiple
+          defaultValue={['apple', 'banana']}
+          onValueChange={handleValueChange}
+        >
+          <Combobox.Chips>
+            <Combobox.Value>
+              {(value: string[]) => (
+                <>
+                  <span>{`+${value.length} selected`}</span>
+                  <Combobox.Input data-testid="input" />
+                </>
+              )}
+            </Combobox.Value>
+          </Combobox.Chips>
+        </Combobox.Root>
+      ));
+
+      const input = screen.getByTestId('input');
+
+      await user.click(input);
+      await user.keyboard('{Backspace}');
+
+      expect(handleValueChange.mock.calls.length).toBe(1);
+      expect(handleValueChange.mock.calls[0][0]).toEqual(['apple']);
+    });
   });
 
   describe('data state attributes', () => {
@@ -1159,6 +1406,34 @@ describe('<Combobox.Input />', () => {
       await user.clear(input);
 
       expect(input).not.toHaveAttribute('data-list-empty');
+    });
+  });
+
+  describe('onOpenChange reason', () => {
+    it('fires with reason input-press when Input is clicked', async () => {
+      const onOpenChange = vi.fn();
+
+      const { user } = await renderUpstream(() => (
+        <Combobox.Root items={['apple', 'banana']} onOpenChange={onOpenChange}>
+          <Combobox.Input data-testid="input" />
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.List>
+                  {(item: string) => <Combobox.Item value={item}>{item}</Combobox.Item>}
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>
+      ));
+
+      const input = screen.getByTestId('input');
+      await user.click(input);
+
+      expect(onOpenChange.mock.calls.length).toBeGreaterThan(0);
+      expect(onOpenChange.mock.lastCall?.[0]).toBe(true);
+      expect(onOpenChange.mock.lastCall?.[1].reason).toBe(REASONS.inputPress);
     });
   });
 });

@@ -1,3 +1,4 @@
+export { mockRuntimeLocale } from './mockRuntimeLocale';
 /**
  * Shared test helpers for the Solid port, resolved via the `#test-utils`
  * import map entry (mirroring the React package's `#test-utils`).

@@ -1,6 +1,6 @@
-import { createRenderer, isJSDOM, describeConformance } from '#test-utils';
+import { omit, flush } from 'solid-js';
+import { flushMicrotasks, createRenderer, isJSDOM, describeConformance } from '#test-utils';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { flush } from 'solid-js';
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
 import type { TextDirection } from '../../direction-provider';
 import { DirectionProvider } from '../../direction-provider';
@@ -841,6 +841,228 @@ describe('<ScrollArea.Scrollbar />', () => {
         fireEvent.pointerUp(scrollbar, { pointerId: 1 });
         await waitFor(() => expect(viewport.scrollLeft % 200).toBe(0));
       });
+    });
+  });
+
+  it('supports a custom scrollbar renderer that does not forward its ref', async () => {
+    await renderUpstream(() => (
+      <ScrollArea.Root>
+        <ScrollArea.Viewport />
+        <ScrollArea.Scrollbar
+          data-testid="scrollbar"
+          keepMounted
+          render={(props) => <div {...omit(props, 'ref')} />}
+        />
+      </ScrollArea.Root>
+    ));
+
+    expect(screen.getByTestId('scrollbar')).toBeInTheDocument();
+  });
+
+  // The vertical/horizontal track-click branches were consolidated into one
+  // axis-parameterized path. `getOffset` reads logical margins/paddings that jsdom
+  // doesn't compute, so exercise the merged branch against real layout here to pin
+  // the horizontal LTR path and the RTL inversion (jsdom track-click tests above
+  // assert the vertical path but pass vacuously on the offset math).
+  describe.skipIf(isJSDOM)('track click by axis', () => {
+    async function renderAxisTrack(
+      orientation: 'horizontal' | 'vertical',
+      direction: TextDirection,
+    ) {
+      await renderUpstream(() => (
+        <DirectionProvider direction={direction}>
+          <ScrollArea.Root style={{ width: '200px', height: '200px', direction }}>
+            <ScrollArea.Viewport data-testid="viewport" style={{ width: '100%', height: '100%' }}>
+              <div style={{ width: '1000px', height: '1000px' }} />
+            </ScrollArea.Viewport>
+            <ScrollArea.Scrollbar orientation={orientation} data-testid="scrollbar" keepMounted>
+              <ScrollArea.Thumb data-testid="thumb" />
+            </ScrollArea.Scrollbar>
+          </ScrollArea.Root>
+        </DirectionProvider>
+      ));
+
+      const viewport = screen.getByTestId('viewport') as HTMLDivElement;
+      const scrollbar = screen.getByTestId('scrollbar');
+      const thumb = screen.getByTestId('thumb');
+      await waitFor(() => expect(thumb.offsetWidth + thumb.offsetHeight).toBeGreaterThan(0));
+
+      return { viewport, scrollbar };
+    }
+
+    it('scrolls down when clicking below the thumb on a vertical track', async () => {
+      const { viewport, scrollbar } = await renderAxisTrack('vertical', 'ltr');
+      const rect = scrollbar.getBoundingClientRect();
+
+      fireEvent.pointerDown(scrollbar, {
+        button: 0,
+        clientX: rect.left + rect.width / 2,
+        clientY: rect.bottom - 5,
+        pointerId: 1,
+      });
+
+      expect(viewport.scrollTop).toBeGreaterThan(0);
+    });
+
+    it('scrolls right when clicking the end of a horizontal LTR track', async () => {
+      const { viewport, scrollbar } = await renderAxisTrack('horizontal', 'ltr');
+      const rect = scrollbar.getBoundingClientRect();
+
+      fireEvent.pointerDown(scrollbar, {
+        button: 0,
+        clientX: rect.right - 5,
+        clientY: rect.top + rect.height / 2,
+        pointerId: 1,
+      });
+
+      expect(viewport.scrollLeft).toBeGreaterThan(0);
+    });
+
+    it('scrolls into the negative RTL range when clicking a horizontal RTL track', async () => {
+      const { viewport, scrollbar } = await renderAxisTrack('horizontal', 'rtl');
+      const rect = scrollbar.getBoundingClientRect();
+
+      fireEvent.pointerDown(scrollbar, {
+        button: 0,
+        clientX: rect.left + 5,
+        clientY: rect.top + rect.height / 2,
+        pointerId: 1,
+      });
+
+      expect(viewport.scrollLeft).toBeLessThan(0);
+    });
+  });
+
+  // A short or heavily padded track drives `maxThumbOffset` to zero or negative
+  // once the thumb hits its `MIN_THUMB_SIZE` floor. Dragging the thumb then
+  // divides by a non-positive offset, teleporting the scroll position to an
+  // extreme instead of moving proportionally. Asserted with real layout: a 16px
+  // track ties the floored thumb to the track length (offset 0); a 10px track is
+  // shorter than the floored thumb (negative offset).
+  describe.skipIf(isJSDOM)('non-positive thumb offset', () => {
+    async function renderShortTrack(trackHeight: number) {
+      await renderUpstream(() => (
+        <ScrollArea.Root style={{ width: '200px', height: '200px' }}>
+          <ScrollArea.Viewport data-testid="viewport" style={{ width: '100%', height: '100%' }}>
+            <div style={{ width: '1000px', height: '1000px' }} />
+          </ScrollArea.Viewport>
+          <ScrollArea.Scrollbar
+            orientation="vertical"
+            data-testid="vertical"
+            keepMounted
+            style={{ height: `${trackHeight}px`, bottom: 'auto', width: '12px' }}
+          >
+            <ScrollArea.Thumb data-testid="thumb" />
+          </ScrollArea.Scrollbar>
+        </ScrollArea.Root>
+      ));
+
+      const viewport = screen.getByTestId('viewport') as HTMLDivElement;
+      const verticalScrollbar = screen.getByTestId('vertical');
+      const thumb = screen.getByTestId('thumb');
+      await waitFor(() => expect(thumb.offsetHeight).toBeGreaterThan(0));
+
+      return { viewport, verticalScrollbar, thumb };
+    }
+
+    it('does not jump the scroll when dragging a thumb that fills the track', async () => {
+      const { viewport, thumb } = await renderShortTrack(16);
+
+      // Park the scroll mid-range so an erroneous jump to an edge is detectable.
+      viewport.scrollTop = 400;
+      fireEvent.pointerDown(thumb, { button: 0, clientY: 0, pointerId: 1 });
+      fireEvent.pointerMove(thumb, { clientY: 5, pointerId: 1, buttons: 1 });
+
+      expect(viewport.scrollTop).toBe(400);
+    });
+
+    it('does not jump the scroll when dragging a thumb taller than the track', async () => {
+      const { viewport, thumb } = await renderShortTrack(10);
+
+      viewport.scrollTop = 400;
+      fireEvent.pointerDown(thumb, { button: 0, clientY: 0, pointerId: 1 });
+      fireEvent.pointerMove(thumb, { clientY: 5, pointerId: 1, buttons: 1 });
+
+      expect(viewport.scrollTop).toBe(400);
+    });
+
+    it('does not jump the scroll when clicking a track whose thumb fills the track', async () => {
+      const { viewport, verticalScrollbar } = await renderShortTrack(16);
+
+      viewport.scrollTop = 400;
+      fireEvent.pointerDown(verticalScrollbar, { button: 0, clientY: 5, pointerId: 1 });
+
+      expect(viewport.scrollTop).toBe(400);
+    });
+
+    it('does not jump the scroll when clicking a track whose thumb is taller than the track', async () => {
+      const { viewport, verticalScrollbar } = await renderShortTrack(10);
+
+      viewport.scrollTop = 400;
+      fireEvent.pointerDown(verticalScrollbar, { button: 0, clientY: 5, pointerId: 1 });
+
+      expect(viewport.scrollTop).toBe(400);
+    });
+  });
+
+  describe.skipIf(isJSDOM)('data overflow attributes (scrollbars)', () => {
+    const VIEWPORT_SIZE = 200;
+    const SCROLLABLE_CONTENT_SIZE = 1000;
+
+    it('applies data attributes on vertical and horizontal scrollbars', async () => {
+      await renderUpstream(() => (
+        <ScrollArea.Root style={{ width: `${VIEWPORT_SIZE}px`, height: `${VIEWPORT_SIZE}px` }}>
+          <ScrollArea.Viewport data-testid="viewport" style={{ width: '100%', height: '100%' }}>
+            <div
+              style={{
+                width: `${SCROLLABLE_CONTENT_SIZE}px`,
+                height: `${SCROLLABLE_CONTENT_SIZE}px`,
+              }}
+            />
+          </ScrollArea.Viewport>
+          <ScrollArea.Scrollbar orientation="vertical" data-testid="scrollbar-vertical">
+            <ScrollArea.Thumb />
+          </ScrollArea.Scrollbar>
+          <ScrollArea.Scrollbar orientation="horizontal" data-testid="scrollbar-horizontal">
+            <ScrollArea.Thumb />
+          </ScrollArea.Scrollbar>
+        </ScrollArea.Root>
+      ));
+
+      const viewport = screen.getByTestId('viewport');
+      const vScrollbar = screen.getByTestId('scrollbar-vertical');
+      const hScrollbar = screen.getByTestId('scrollbar-horizontal');
+
+      await waitFor(() => {
+        expect({
+          vHasOverflowY: vScrollbar.hasAttribute('data-has-overflow-y'),
+          vOverflowYStart: vScrollbar.hasAttribute('data-overflow-y-start'),
+          vOverflowYEnd: vScrollbar.hasAttribute('data-overflow-y-end'),
+          hHasOverflowX: hScrollbar.hasAttribute('data-has-overflow-x'),
+          hOverflowXStart: hScrollbar.hasAttribute('data-overflow-x-start'),
+          hOverflowXEnd: hScrollbar.hasAttribute('data-overflow-x-end'),
+        }).toEqual({
+          vHasOverflowY: true,
+          vOverflowYStart: false,
+          vOverflowYEnd: true,
+          hHasOverflowX: true,
+          hOverflowXStart: false,
+          hOverflowXEnd: true,
+        });
+      });
+
+      // Scroll to middle
+      const halfY = (viewport.scrollHeight - viewport.clientHeight) / 2;
+      const halfX = (viewport.scrollWidth - viewport.clientWidth) / 2;
+      fireEvent.scroll(viewport, {
+        target: { scrollTop: halfY, scrollLeft: halfX },
+      });
+      await flushMicrotasks();
+
+      expect(vScrollbar).toHaveAttribute('data-overflow-y-start');
+      expect(vScrollbar).toHaveAttribute('data-overflow-y-end');
+      expect(hScrollbar).toHaveAttribute('data-overflow-x-start');
+      expect(hScrollbar).toHaveAttribute('data-overflow-x-end');
     });
   });
 });

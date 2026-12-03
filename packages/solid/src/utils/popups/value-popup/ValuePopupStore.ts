@@ -109,6 +109,22 @@ export abstract class ValuePopupStore<
    */
   protected abstract getAnchorElement(state: Readonly<State>): Element | null;
 
+  private readonly valueOwners = new Map<number, () => void>();
+
+  registerItemValue(index: number, value: unknown): () => void {
+    const values = this.context.valuesRef.current;
+    values[index] = value;
+    // An older item's cleanup can run after a replacement has claimed the same index.
+    const unregister = () => {
+      if (this.valueOwners.get(index) === unregister) {
+        delete values[index];
+        this.valueOwners.delete(index);
+      }
+    };
+    this.valueOwners.set(index, unregister);
+    return unregister;
+  }
+
   override setState(newState: Readonly<State>): void {
     const previous = this.state;
     // A press on another element and positioning both change `anchorElement`, so it's restored

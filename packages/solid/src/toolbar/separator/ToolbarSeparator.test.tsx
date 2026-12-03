@@ -1,4 +1,4 @@
-import { captureRenderError, describeConformance } from '#test-utils';
+import { createRenderer, captureRenderError, describeConformance } from '#test-utils';
 import { expect, describe, it } from 'vitest';
 import { flush } from 'solid-js';
 import { render, screen } from '@solidjs/testing-library';
@@ -55,5 +55,26 @@ describe('<Toolbar.Separator />', () => {
       refInstanceof: window.HTMLDivElement,
       render: (node) => render(() => <Toolbar.Root>{node()}</Toolbar.Root>),
     }),
+  );
+
+  const { render: renderUpstream } = createRenderer();
+
+  it.each([
+    ['horizontal', 'vertical'],
+    ['vertical', 'horizontal'],
+  ] as const)(
+    'uses a %s separator in a %s toolbar',
+    async (separatorOrientation, toolbarOrientation) => {
+      await renderUpstream(() => (
+        <Toolbar.Root orientation={toolbarOrientation}>
+          <Toolbar.Separator />
+        </Toolbar.Root>
+      ));
+
+      expect(screen.getByRole('separator')).toHaveAttribute(
+        'aria-orientation',
+        separatorOrientation,
+      );
+    },
   );
 });

@@ -128,12 +128,7 @@ export function ComboboxItem(componentProps: ComboboxItem.Props): JSX.Element {
         return undefined;
       }
 
-      const visibleValues = store.context.valuesRef.current;
-      visibleValues[current.index] = current.itemValue;
-
-      return () => {
-        delete visibleValues[current.index];
-      };
+      return store.registerItemValue(current.index, current.itemValue);
     },
   );
 

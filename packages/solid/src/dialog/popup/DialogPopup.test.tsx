@@ -1,4 +1,10 @@
+import { createSignal, flush } from 'solid-js';
+import { Menu } from '@base-ui/solid/menu';
+import { Popover } from '@base-ui/solid/popover';
+import { Select } from '@base-ui/solid/select';
 import {
+  act,
+  flushMicrotasks,
   captureRenderError,
   popupFocusPropsTests,
   createRenderer,
@@ -9,8 +15,6 @@ import {
 import { AlertDialog } from '@base-ui/solid/alert-dialog';
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-
-import { flush } from 'solid-js';
 
 import type { JSX } from '@solidjs/web';
 
@@ -340,6 +344,98 @@ describe('<Dialog.Popup />', () => {
         expect(screen.getByTestId('final')).toHaveFocus();
       });
     });
+
+    it('respects finalFocus when initialFocus points outside the popup', async () => {
+      function TestComponent() {
+        const initialRef = createRef<HTMLInputElement>(null);
+        const finalRef = createRef<HTMLInputElement>(null);
+        return (
+          <div>
+            <input
+              data-testid="initial-outside"
+              ref={(element) => {
+                initialRef.current = element;
+              }}
+            />
+            <Dialog.Root>
+              <Dialog.Backdrop />
+              <Dialog.Trigger>Open</Dialog.Trigger>
+              <Dialog.Portal>
+                <Dialog.Popup initialFocus={initialRef} finalFocus={finalRef}>
+                  <Dialog.Close>Close</Dialog.Close>
+                </Dialog.Popup>
+              </Dialog.Portal>
+            </Dialog.Root>
+            <input
+              data-testid="final-outside"
+              ref={(element) => {
+                finalRef.current = element;
+              }}
+            />
+          </div>
+        );
+      }
+
+      const { user } = await renderUpstream(() => <TestComponent />);
+
+      await user.click(screen.getByText('Open'));
+
+      await waitFor(() => {
+        expect(screen.getByTestId('initial-outside')).toHaveFocus();
+      });
+
+      await user.click(screen.getByText('Close'));
+
+      await waitFor(() => {
+        expect(screen.getByTestId('final-outside')).toHaveFocus();
+      });
+    });
+
+    it('moves final focus to trigger if initialFocus points outside the popup and finalFocus is not specified', async () => {
+      function TestComponent() {
+        const initialRef = createRef<HTMLInputElement>(null);
+        const finalRef = createRef<HTMLInputElement>(null);
+        return (
+          <div>
+            <input
+              data-testid="initial-outside"
+              ref={(element) => {
+                initialRef.current = element;
+              }}
+            />
+            <Dialog.Root>
+              <Dialog.Backdrop />
+              <Dialog.Trigger>Open</Dialog.Trigger>
+              <Dialog.Portal>
+                <Dialog.Popup initialFocus={initialRef}>
+                  <Dialog.Close>Close</Dialog.Close>
+                </Dialog.Popup>
+              </Dialog.Portal>
+            </Dialog.Root>
+            <input
+              data-testid="final-outside"
+              ref={(element) => {
+                finalRef.current = element;
+              }}
+            />
+          </div>
+        );
+      }
+
+      const { user } = await renderUpstream(() => <TestComponent />);
+
+      await user.click(screen.getByText('Open'));
+
+      await waitFor(() => {
+        expect(screen.getByTestId('initial-outside')).toHaveFocus();
+      });
+
+      await user.click(screen.getByText('Close'));
+
+      await waitFor(() => {
+        expect(screen.getByRole('button', { name: 'Open' })).toHaveFocus();
+      });
+    });
   });
 
   describeConformance(
@@ -560,6 +656,305 @@ describe('<Dialog.Popup />', () => {
 
       expect(parentDialog).toHaveAttribute('data-nested-dialog-open');
       expect(nestedDialog).not.toHaveAttribute('data-nested-dialog-open');
+    });
+
+    it('adds the `nested` and `nested-dialog-open` style hooks if a dialog has a parent alert dialog', async () => {
+      await renderUpstream(() => (
+        <AlertDialog.Root open>
+          <AlertDialog.Portal>
+            <AlertDialog.Popup data-testid="parent-dialog" />
+            <Dialog.Root open>
+              <Dialog.Portal>
+                <Dialog.Popup data-testid="nested-dialog">
+                  <Dialog.Root>
+                    <Dialog.Portal>
+                      <Dialog.Popup />
+                    </Dialog.Portal>
+                  </Dialog.Root>
+                </Dialog.Popup>
+              </Dialog.Portal>
+            </Dialog.Root>
+          </AlertDialog.Portal>
+        </AlertDialog.Root>
+      ));
+
+      const parentDialog = screen.getByTestId('parent-dialog');
+      const nestedDialog = screen.getByTestId('nested-dialog');
+
+      expect(parentDialog).not.toHaveAttribute('data-nested');
+      expect(nestedDialog).toHaveAttribute('data-nested');
+
+      expect(parentDialog).toHaveAttribute('data-nested-dialog-open');
+      expect(nestedDialog).not.toHaveAttribute('data-nested-dialog-open');
+    });
+  });
+
+  describe('return focus when opened from a popup item', () => {
+    type Source = 'select' | 'keepMounted menu';
+
+    function DialogFromItem(props: {
+      source: Source;
+      preventTriggerFocus?: boolean;
+      keepMountedDialog?: boolean;
+    }) {
+      const [open, setOpen] = createSignal(false);
+      return (
+        <>
+          {props.source === 'select' ? (
+            <Select.Root>
+              <Select.Trigger data-testid="source-trigger">Select</Select.Trigger>
+              <Select.Portal>
+                <Select.Positioner>
+                  <Select.Popup>
+                    <Select.Item value="custom" onClick={() => setOpen(true)}>
+                      Custom
+                    </Select.Item>
+                  </Select.Popup>
+                </Select.Positioner>
+              </Select.Portal>
+            </Select.Root>
+          ) : (
+            <Menu.Root>
+              <Menu.Trigger
+                data-testid="source-trigger"
+                onMouseDown={
+                  props.preventTriggerFocus ? (event) => event.preventDefault() : undefined
+                }
+              >
+                Menu
+              </Menu.Trigger>
+              <Menu.Portal keepMounted>
+                <Menu.Positioner>
+                  <Menu.Popup>
+                    <Menu.Item onClick={() => setOpen(true)}>Custom</Menu.Item>
+                  </Menu.Popup>
+                </Menu.Positioner>
+              </Menu.Portal>
+            </Menu.Root>
+          )}
+          <Dialog.Root open={open()} onOpenChange={setOpen}>
+            <Dialog.Portal keepMounted={props.keepMountedDialog}>
+              <Dialog.Popup>
+                <Dialog.Close>Close</Dialog.Close>
+              </Dialog.Popup>
+            </Dialog.Portal>
+          </Dialog.Root>
+        </>
+      );
+    }
+
+    it.each([
+      { name: 'select', source: 'select' },
+      { name: 'keepMounted menu', source: 'keepMounted menu' },
+      { name: 'select (keepMounted dialog)', source: 'select', keepMountedDialog: true },
+      // Safari and Firefox on macOS don't focus a pressed button.
+      {
+        name: 'keepMounted menu that pressing did not focus',
+        source: 'keepMounted menu',
+        preventTriggerFocus: true,
+      },
+    ] as const)('returns focus to the $name trigger', async ({ source, ...props }) => {
+      const { user } = await renderUpstream(() => <DialogFromItem source={source} {...props} />);
+      const sourceTrigger = screen.getByTestId('source-trigger');
+
+      await user.click(sourceTrigger);
+      await user.click(
+        await screen.findByRole(source === 'select' ? 'option' : 'menuitem', { name: 'Custom' }),
+      );
+
+      const close = await screen.findByRole('button', { name: 'Close' });
+      await waitFor(() => {
+        expect(close).toHaveFocus();
+      });
+
+      await user.keyboard('[Escape]');
+
+      await waitFor(() => {
+        expect(sourceTrigger).toHaveFocus();
+      });
+    });
+  });
+
+  it('does not return focus to the trigger of a popover that opened by default', async () => {
+    let openDialog = () => {};
+    function App() {
+      const [open, setOpen] = createSignal(false);
+      openDialog = () => setOpen(true);
+      return (
+        <>
+          <Popover.Root defaultOpen>
+            <Popover.Trigger>Tip</Popover.Trigger>
+            <Popover.Portal>
+              <Popover.Positioner>
+                <Popover.Popup>
+                  <Popover.Close>Got it</Popover.Close>
+                </Popover.Popup>
+              </Popover.Positioner>
+            </Popover.Portal>
+          </Popover.Root>
+          <Dialog.Root open={open()} onOpenChange={setOpen}>
+            <Dialog.Portal>
+              <Dialog.Popup>
+                <Dialog.Close>Close</Dialog.Close>
+              </Dialog.Popup>
+            </Dialog.Portal>
+          </Dialog.Root>
+        </>
+      );
+    }
+
+    const { user } = await renderUpstream(() => <App />);
+    await user.click(await screen.findByRole('button', { name: 'Got it' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: 'Got it' })).toBe(null);
+    });
+    await act(async () => (document.activeElement as HTMLElement).blur());
+
+    await act(async () => openDialog());
+    const close = await screen.findByRole('button', { name: 'Close' });
+    await waitFor(() => {
+      expect(close).toHaveFocus();
+    });
+    await user.keyboard('[Escape]');
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBe(null);
+    });
+    await flushMicrotasks();
+    expect(screen.getByRole('button', { name: 'Tip' })).not.toHaveFocus();
+  });
+
+  describe.skipIf(isJSDOM)('nested dialog count', () => {
+    it('decrements the count when an open nested dialog is unmounted', async () => {
+      function App() {
+        const [showNested, setShowNested] = createSignal(true);
+        return (
+          <>
+            <button onClick={() => setShowNested(!showNested())}>toggle</button>
+            <Dialog.Root>
+              <Dialog.Trigger>Trigger 0</Dialog.Trigger>
+              <Dialog.Portal>
+                <Dialog.Popup data-testid="popup0">
+                  {showNested() && (
+                    <Dialog.Root>
+                      <Dialog.Trigger>Trigger 1</Dialog.Trigger>
+                      <Dialog.Portal>
+                        <Dialog.Popup data-testid="popup1">
+                          <Dialog.Close>Close 1</Dialog.Close>
+                        </Dialog.Popup>
+                      </Dialog.Portal>
+                    </Dialog.Root>
+                  )}
+                  <Dialog.Close>Close 0</Dialog.Close>
+                </Dialog.Popup>
+              </Dialog.Portal>
+            </Dialog.Root>
+          </>
+        );
+      }
+
+      const { user } = await renderUpstream(() => <App />);
+
+      await user.click(screen.getByRole('button', { name: 'Trigger 0' }));
+
+      await waitFor(() => {
+        expect(screen.getByTestId('popup0')).not.toBe(null);
+      });
+
+      const computedStyles = getComputedStyle(screen.getByTestId('popup0'));
+
+      expect(computedStyles.getPropertyValue('--nested-dialogs')).toBe('0');
+
+      await user.click(screen.getByRole('button', { name: 'Trigger 1' }));
+
+      await waitFor(() => {
+        expect(screen.getByTestId('popup1')).not.toBe(null);
+      });
+
+      expect(computedStyles.getPropertyValue('--nested-dialogs')).toBe('1');
+
+      await user.click(screen.getByRole('button', { name: 'toggle', hidden: true }));
+
+      expect(computedStyles.getPropertyValue('--nested-dialogs')).toBe('0');
+    });
+
+    it('does not change the count when a closed nested dialog is unmounted', async () => {
+      function App() {
+        const [showNested, setShowNested] = createSignal(true);
+        return (
+          <Dialog.Root>
+            <Dialog.Trigger>Trigger 0</Dialog.Trigger>
+            <Dialog.Portal>
+              <Dialog.Popup data-testid="popup0">
+                {showNested() && (
+                  <Dialog.Root>
+                    <Dialog.Trigger />
+                    <Dialog.Portal>
+                      <Dialog.Popup />
+                    </Dialog.Portal>
+                  </Dialog.Root>
+                )}
+                <button onClick={() => setShowNested(!showNested())}>toggle</button>
+                <Dialog.Close>Close 0</Dialog.Close>
+              </Dialog.Popup>
+            </Dialog.Portal>
+          </Dialog.Root>
+        );
+      }
+
+      const { user } = await renderUpstream(() => <App />);
+
+      await user.click(screen.getByRole('button', { name: 'Trigger 0' }));
+
+      await waitFor(() => {
+        expect(screen.getByTestId('popup0')).not.toBe(null);
+      });
+
+      const computedStyles = getComputedStyle(screen.getByTestId('popup0'));
+
+      expect(computedStyles.getPropertyValue('--nested-dialogs')).toBe('0');
+
+      await user.click(screen.getByRole('button', { name: 'toggle' }));
+
+      expect(computedStyles.getPropertyValue('--nested-dialogs')).toBe('0');
+    });
+
+    it('increments for nested alert dialog and decrements on close (cross-type)', async () => {
+      const { user } = await renderUpstream(() => (
+        <Dialog.Root>
+          <Dialog.Trigger>Open Dialog</Dialog.Trigger>
+          <Dialog.Portal>
+            <Dialog.Popup data-testid="parent-dialog">
+              <AlertDialog.Root>
+                <AlertDialog.Trigger>Open Alert</AlertDialog.Trigger>
+                <AlertDialog.Portal>
+                  <AlertDialog.Popup data-testid="nested-alert">
+                    <AlertDialog.Close>Close Alert</AlertDialog.Close>
+                  </AlertDialog.Popup>
+                </AlertDialog.Portal>
+              </AlertDialog.Root>
+              <Dialog.Close>Close Dialog</Dialog.Close>
+            </Dialog.Popup>
+          </Dialog.Portal>
+        </Dialog.Root>
+      ));
+
+      await user.click(screen.getByRole('button', { name: 'Open Dialog' }));
+      await waitFor(() => expect(screen.getByTestId('parent-dialog')).not.toBe(null));
+
+      const parent = screen.getByTestId('parent-dialog');
+      expect(getComputedStyle(parent).getPropertyValue('--nested-dialogs')).toBe('0');
+
+      await user.click(screen.getByRole('button', { name: 'Open Alert' }));
+      await waitFor(() => expect(screen.getByTestId('nested-alert')).not.toBe(null));
+      await waitFor(() => {
+        expect(getComputedStyle(parent).getPropertyValue('--nested-dialogs')).toBe('1');
+      });
+
+      await user.click(screen.getByRole('button', { name: 'Close Alert' }));
+      await waitFor(() => {
+        expect(getComputedStyle(parent).getPropertyValue('--nested-dialogs')).toBe('0');
+      });
     });
   });
 });

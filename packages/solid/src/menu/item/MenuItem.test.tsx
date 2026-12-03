@@ -1,6 +1,13 @@
-import { captureRenderError, createRenderer, act, describeConformance } from '#test-utils';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { flush } from 'solid-js';
+import { createRenderEffect, flush } from 'solid-js';
+import { onTestFinished, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  isJSDOM,
+  resetBrowserPointer,
+  captureRenderError,
+  createRenderer,
+  act,
+  describeConformance,
+} from '#test-utils';
 import type { JSX } from '@solidjs/web';
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
@@ -400,5 +407,165 @@ describe('<Menu.Item />', () => {
         expect(firstItem).toHaveFocus();
       });
     });
+  });
+
+  it.skipIf(isJSDOM).each([
+    { name: 'default', nativeButton: false },
+    { name: 'native button', nativeButton: true },
+  ])(
+    'native press focuses a $name item before mouseup and click without hover focus',
+    async ({ nativeButton }) => {
+      // Testing Library's `user.click` calls `focus()` itself, so it can't verify browser focus.
+      onTestFinished(resetBrowserPointer);
+      const { userEvent } = await import('vitest/browser');
+      let focusedAtMouseUp: Element | null = null;
+      let focusedAtClick: Element | null = null;
+      await renderUpstream(() => (
+        <Menu.Root open highlightItemOnHover={false}>
+          <Menu.Portal>
+            <Menu.Positioner>
+              <Menu.Popup>
+                <input aria-label="Start" />
+                <Menu.Item
+                  closeOnClick={false}
+                  nativeButton={nativeButton}
+                  render={nativeButton ? 'button' : 'div'}
+                  onMouseUp={(event: MouseEvent & { currentTarget: HTMLElement }) => {
+                    focusedAtMouseUp = event.currentTarget.ownerDocument.activeElement;
+                  }}
+                  onClick={(event: MouseEvent & { currentTarget: HTMLElement }) => {
+                    focusedAtClick = event.currentTarget.ownerDocument.activeElement;
+                  }}
+                >
+                  Item
+                </Menu.Item>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      ));
+
+      const input = screen.getByRole('textbox', { name: 'Start' });
+      const item = screen.getByRole('menuitem', { name: 'Item' });
+      await userEvent.click(input);
+      expect(input).toHaveFocus();
+
+      await userEvent.click(item);
+
+      expect(focusedAtMouseUp).toBe(item);
+      expect(focusedAtClick).toBe(item);
+    },
+  );
+
+  it('perf: does not rerender menu items unnecessarily', async ({ skip }) => {
+    if (isJSDOM) {
+      skip();
+    }
+
+    const renderItem1Spy = vi.fn();
+    const renderItem2Spy = vi.fn();
+    const renderItem3Spy = vi.fn();
+    const renderItem4Spy = vi.fn();
+
+    const { user } = await renderUpstream(() => (
+      <Menu.Root open>
+        <Menu.Portal>
+          <Menu.Positioner>
+            <Menu.Popup>
+              <Menu.Item
+                render={(props, state) => {
+                  createRenderEffect(
+                    () => state.highlighted,
+                    (highlighted) => {
+                      renderItem1Spy(highlighted);
+                    },
+                  );
+                  return <li {...props} />;
+                }}
+                id="item-1"
+              >
+                1
+              </Menu.Item>
+              <Menu.Item
+                render={(props, state) => {
+                  createRenderEffect(
+                    () => state.highlighted,
+                    (highlighted) => {
+                      renderItem2Spy(highlighted);
+                    },
+                  );
+                  return <li {...props} />;
+                }}
+                id="item-2"
+              >
+                2
+              </Menu.Item>
+              <Menu.Item
+                render={(props, state) => {
+                  createRenderEffect(
+                    () => state.highlighted,
+                    (highlighted) => {
+                      renderItem3Spy(highlighted);
+                    },
+                  );
+                  return <li {...props} />;
+                }}
+                id="item-3"
+              >
+                3
+              </Menu.Item>
+              <Menu.Item
+                render={(props, state) => {
+                  createRenderEffect(
+                    () => state.highlighted,
+                    (highlighted) => {
+                      renderItem4Spy(highlighted);
+                    },
+                  );
+                  return <li {...props} />;
+                }}
+                id="item-4"
+              >
+                4
+              </Menu.Item>
+            </Menu.Popup>
+          </Menu.Positioner>
+        </Menu.Portal>
+      </Menu.Root>
+    ));
+
+    const menuItems = screen.getAllByRole('menuitem');
+    await act(async () => {
+      menuItems[0].focus();
+    });
+
+    renderItem1Spy.mockClear();
+    renderItem2Spy.mockClear();
+    renderItem3Spy.mockClear();
+    renderItem4Spy.mockClear();
+
+    expect(renderItem1Spy.mock.calls.length).toBe(0);
+
+    await user.keyboard('{ArrowDown}'); // highlights '2'
+
+    // Each affected item observes its new highlight once.
+
+    await waitFor(
+      () => {
+        expect(renderItem1Spy.mock.calls.length).toBe(1); // '1' rerenders as it loses highlight
+      },
+      { timeout: 1000 },
+    );
+    await waitFor(
+      () => {
+        expect(renderItem2Spy.mock.calls.length).toBe(1); // '2' rerenders as it receives highlight
+      },
+      { timeout: 1000 },
+    );
+
+    // neither the highlighted nor the selected state of these options changed,
+    // so they don't need to rerender:
+    expect(renderItem3Spy.mock.calls.length).toBe(0);
+    expect(renderItem4Spy.mock.calls.length).toBe(0);
   });
 });

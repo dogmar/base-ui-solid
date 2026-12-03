@@ -1,8 +1,10 @@
-import { createRenderer, isJSDOM, describeConformance } from '#test-utils';
+import { mockRuntimeLocale, createRenderer, isJSDOM, describeConformance } from '#test-utils';
+import { fireEvent, render, screen } from '@solidjs/testing-library';
 import { expect, vi, describe, beforeAll, it } from 'vitest';
 import { flush } from 'solid-js';
-import { fireEvent, render, screen } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
+import { HydratedSlider } from '../../../test/hydration/fixtures';
+import { createHydrationContainer } from '../../../test/hydration/createContainer';
 import { createRef } from '../../solid-utils/refs';
 import { Slider } from '../index';
 import { Field } from '../../field';
@@ -88,6 +90,21 @@ describe('<Slider.Thumb />', () => {
       ));
       await settle();
       expect(screen.getByRole('slider')).toHaveAttribute('aria-valuetext', '50 percent');
+    });
+
+    it('formats aria-valuetext with en-US until hydrated, then with the runtime locale', async () => {
+      const suspense = false;
+      mockRuntimeLocale('de-DE');
+      const format = { maximumFractionDigits: 1 };
+      const container = createHydrationContainer(`HydratedSlider-${suspense}`);
+      const value = screen.getByRole('slider');
+      expect(value.getAttribute('aria-valuetext')).toBe((1000).toLocaleString('en-US', format));
+      await renderUpstream(() => <HydratedSlider suspense={suspense} />, {
+        container,
+        hydrate: true,
+      });
+      expect(screen.getByRole('slider')).toBe(value);
+      expect(value.getAttribute('aria-valuetext')).toBe((1000).toLocaleString('de-DE', format));
     });
   });
 

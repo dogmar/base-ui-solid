@@ -1,6 +1,6 @@
+import { createRenderEffect, createSignal, flush } from 'solid-js';
 import { isJSDOM, createRenderer, act, describeConformance } from '#test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { createSignal, flush } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
 import { Menu } from '..';
@@ -444,6 +444,72 @@ describe('<Menu.CheckboxItem />', () => {
       expect(itemAfterReopen).toHaveAttribute('aria-checked', 'true');
       expect(itemAfterReopen).toHaveAttribute('data-checked');
     });
+
+    it(`toggles the checked state when Space is pressed`, async () => {
+      const { user } = await renderUpstream(() => (
+        <Menu.Root>
+          <Menu.Trigger>Open</Menu.Trigger>
+          <Menu.Portal>
+            <Menu.Positioner>
+              <Menu.Popup>
+                <Menu.CheckboxItem>Item</Menu.CheckboxItem>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      ));
+
+      const trigger = screen.getByRole('button', { name: 'Open' });
+      await act(async () => {
+        trigger.focus();
+      });
+      await user.keyboard('[ArrowDown]');
+      const item = screen.getByRole('menuitemcheckbox');
+
+      await waitFor(() => {
+        expect(item).toHaveFocus();
+      });
+
+      await user.keyboard(`[Space]`);
+      expect(item).toHaveAttribute('data-checked', '');
+
+      await user.keyboard(`[Space]`);
+      expect(item).toHaveAttribute('data-unchecked', '');
+    });
+
+    it(`toggles the checked state when Enter is pressed`, async ({ skip }) => {
+      if (isJSDOM) {
+        skip();
+      }
+
+      const { user } = await renderUpstream(() => (
+        <Menu.Root>
+          <Menu.Trigger>Open</Menu.Trigger>
+          <Menu.Portal>
+            <Menu.Positioner>
+              <Menu.Popup>
+                <Menu.CheckboxItem>Item</Menu.CheckboxItem>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      ));
+
+      const trigger = screen.getByRole('button', { name: 'Open' });
+      await act(async () => {
+        trigger.focus();
+      });
+
+      await user.keyboard('[ArrowDown]');
+      const item = screen.getByRole('menuitemcheckbox');
+
+      await waitFor(() => {
+        expect(item).toHaveFocus();
+      });
+
+      await user.keyboard(`[Enter]`);
+      expect(item).toHaveAttribute('data-checked', '');
+    });
   });
 
   describe('prop: closeOnClick', () => {
@@ -541,5 +607,118 @@ describe('<Menu.CheckboxItem />', () => {
       expect(handleClick.mock.calls.length).toBe(0);
       expect(handleCheckedChange.mock.calls.length).toBe(0);
     });
+  });
+
+  it('perf: does not rerender menu items unnecessarily', async ({ skip }) => {
+    if (isJSDOM) {
+      skip();
+    }
+
+    const renderItem1Spy = vi.fn();
+    const renderItem2Spy = vi.fn();
+    const renderItem3Spy = vi.fn();
+    const renderItem4Spy = vi.fn();
+
+    await renderUpstream(() => (
+      <Menu.Root open>
+        <Menu.Portal>
+          <Menu.Positioner>
+            <Menu.Popup>
+              <Menu.CheckboxItem
+                render={(props, state) => {
+                  createRenderEffect(
+                    () => state.highlighted,
+                    (highlighted) => {
+                      renderItem1Spy(highlighted);
+                    },
+                  );
+                  return <li {...props} />;
+                }}
+                id="item-1"
+              >
+                1
+              </Menu.CheckboxItem>
+              <Menu.CheckboxItem
+                render={(props, state) => {
+                  createRenderEffect(
+                    () => state.highlighted,
+                    (highlighted) => {
+                      renderItem2Spy(highlighted);
+                    },
+                  );
+                  return <li {...props} />;
+                }}
+                id="item-2"
+              >
+                2
+              </Menu.CheckboxItem>
+              <Menu.CheckboxItem
+                render={(props, state) => {
+                  createRenderEffect(
+                    () => state.highlighted,
+                    (highlighted) => {
+                      renderItem3Spy(highlighted);
+                    },
+                  );
+                  return <li {...props} />;
+                }}
+                id="item-3"
+              >
+                3
+              </Menu.CheckboxItem>
+              <Menu.CheckboxItem
+                render={(props, state) => {
+                  createRenderEffect(
+                    () => state.highlighted,
+                    (highlighted) => {
+                      renderItem4Spy(highlighted);
+                    },
+                  );
+                  return <li {...props} />;
+                }}
+                id="item-4"
+              >
+                4
+              </Menu.CheckboxItem>
+            </Menu.Popup>
+          </Menu.Positioner>
+        </Menu.Portal>
+      </Menu.Root>
+    ));
+
+    const menuItems = screen.getAllByRole('menuitemcheckbox');
+    await act(async () => {
+      menuItems[0].focus();
+    });
+
+    renderItem1Spy.mockClear();
+    renderItem2Spy.mockClear();
+    renderItem3Spy.mockClear();
+    renderItem4Spy.mockClear();
+
+    expect(renderItem1Spy.mock.calls.length).toBe(0);
+
+    fireEvent.keyDown(menuItems[0], { key: 'ArrowDown' }); // highlights '2'
+
+    // Each affected item observes its new highlight once.
+
+    await waitFor(
+      () => {
+        expect(renderItem1Spy.mock.calls.length).toBe(1); // '1' rerenders as it loses highlight
+      },
+      { timeout: 1000 },
+    );
+
+    await waitFor(
+      () => {
+        expect(renderItem2Spy.mock.calls.length).toBe(1); // '2' rerenders as it receives highlight
+      },
+      { timeout: 1000 },
+    );
+
+    // neither the highlighted nor the selected state of these options changed,
+    // so they don't need to rerender:
+    expect(renderItem3Spy.mock.calls.length).toBe(0);
+    expect(renderItem4Spy.mock.calls.length).toBe(0);
   });
 });

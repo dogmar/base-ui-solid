@@ -1,7 +1,8 @@
+import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { captureRenderError, isJSDOM, createRenderer, describeConformance } from '#test-utils';
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { Show, createSignal, flush } from 'solid-js';
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
+import { DirectionProvider } from '../../direction-provider/DirectionProvider';
 import { ScrollArea } from '..';
 import { SCROLL_TIMEOUT } from '../constants';
 
@@ -560,4 +561,83 @@ describe('<ScrollArea.Thumb />', () => {
       expect(viewport.scrollTop).toBe(continuedScroll);
     },
   );
+
+  describe.skipIf(isJSDOM)('horizontal dragging', () => {
+    async function renderHorizontal(direction: 'ltr' | 'rtl') {
+      const { user } = await renderUpstream(() => (
+        <DirectionProvider direction={direction}>
+          <ScrollArea.Root style={{ width: '200px', height: '200px', direction }}>
+            <ScrollArea.Viewport data-testid="viewport" style={{ width: '100%', height: '100%' }}>
+              <div style={{ width: '1000px', height: '200px' }} />
+            </ScrollArea.Viewport>
+            <ScrollArea.Scrollbar
+              orientation="horizontal"
+              data-testid="scrollbar"
+              keepMounted
+              style={{ display: 'flex', width: '200px', height: '10px' }}
+            >
+              <ScrollArea.Thumb data-testid="thumb" />
+            </ScrollArea.Scrollbar>
+          </ScrollArea.Root>
+        </DirectionProvider>
+      ));
+
+      const viewport = screen.getByTestId('viewport');
+      const scrollbar = screen.getByTestId('scrollbar');
+      const thumb = screen.getByTestId('thumb');
+      await waitFor(() => expect(thumb.offsetWidth).toBeGreaterThan(0));
+
+      return { scrollbar, thumb, user, viewport };
+    }
+
+    it('updates LTR scroll position and pointer capture state', async () => {
+      const { scrollbar, thumb, user, viewport } = await renderHorizontal('ltr');
+      const setPointerCapture = vi.spyOn(thumb, 'setPointerCapture').mockImplementation(() => {});
+      vi.spyOn(thumb, 'hasPointerCapture').mockReturnValue(true);
+      const releasePointerCapture = vi
+        .spyOn(thumb, 'releasePointerCapture')
+        .mockImplementation(() => {});
+      const rect = thumb.getBoundingClientRect();
+
+      await user.pointer({
+        target: thumb,
+        coords: { clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 },
+        keys: '[MouseLeft>]',
+      });
+      await user.pointer({
+        target: thumb,
+        coords: { clientX: rect.left + rect.width / 2 + 20, clientY: rect.top + rect.height / 2 },
+      });
+
+      expect(setPointerCapture).toHaveBeenCalledTimes(1);
+      expect(viewport.scrollLeft).toBeGreaterThan(0);
+      expect(scrollbar).toHaveAttribute('data-scrolling');
+
+      await user.pointer({ keys: '[/MouseLeft]' });
+
+      expect(releasePointerCapture).toHaveBeenCalled();
+    });
+
+    it('uses the negative RTL range and clears scrolling on pointer cancel', async () => {
+      const { scrollbar, thumb, user, viewport } = await renderHorizontal('rtl');
+      const rect = thumb.getBoundingClientRect();
+
+      await user.pointer({
+        target: thumb,
+        coords: { clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 },
+        keys: '[MouseLeft>]',
+      });
+      await user.pointer({
+        target: thumb,
+        coords: { clientX: rect.left + rect.width / 2 - 20, clientY: rect.top + rect.height / 2 },
+      });
+
+      expect(viewport.scrollLeft).toBeLessThan(0);
+      expect(scrollbar).toHaveAttribute('data-scrolling');
+      expect(() => fireEvent.pointerCancel(thumb, { pointerId: 1 })).not.toThrow();
+      await waitFor(() => expect(scrollbar).not.toHaveAttribute('data-scrolling'));
+
+      await user.pointer({ keys: '[/MouseLeft]' });
+    });
+  });
 });

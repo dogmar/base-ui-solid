@@ -73,7 +73,7 @@ export function SelectItemPlain(componentProps: SelectItemPlainProps): JSX.Eleme
   createRenderEffect(
     () => ({ index: index(), itemValue: itemValue() }),
     (current) => {
-      const unregister = store.context.registerItemValue(current.index, current.itemValue);
+      const unregister = store.registerItemValue(current.index, current.itemValue);
       // Filtering can move this item into the highlighted index.
       if (current.index === store.state.activeIndex) {
         store.context.syncHighlight();
