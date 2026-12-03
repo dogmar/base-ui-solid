@@ -95,10 +95,22 @@ From the repository root:
 pnpm -C playground/solid-vite-app compare
 # A smaller repeatable workload:
 pnpm -C playground/solid-vite-app compare --components Dialog --rounds 2 --iterations 10
+# The evidence configuration used in PERFORMANCE.md:
+pnpm -C playground/solid-vite-app compare --rounds 6 --iterations 50
 ```
 
-The command builds both sibling apps in normal production mode, launches isolated Chromium contexts at a fixed viewport, and exercises both original benchmark interfaces. It uses identical component toggles, 500 rows, five warmups per run, no outlier filtering, and 10/20/50 measured iterations. Framework order alternates between rounds (two by default). `--components` accepts comma-separated `Dialog,Menu,Popover,PreviewCard,Tooltip`; the default enables all. Ports 4180 and 4181 must be free. Install Chromium with `pnpm -C playground/solid-vite-app exec playwright install chromium` if needed.
+The command builds both sibling apps in normal production mode, launches isolated Chromium contexts at a fixed viewport, and exercises both original benchmark interfaces. It uses identical component toggles, 500 rows, five warmups per run, no outlier filtering, and 10/20/50 measured iterations. Framework order alternates between rounds (two by default). `--components` accepts comma-separated `Dialog,Menu,Popover,PreviewCard,Tooltip`, or `none` to render only the benchmark's rows; the default enables all. Ports 4180 and 4181 must be free. Install Chromium with `pnpm -C playground/solid-vite-app exec playwright install chromium` if needed.
 
-The console and `playground/solid-vite-app/test-results/comparison/comparison.md` show mean, standard deviation, and Solid/React ratio for contained and detached triggers. `comparison.json` retains every sample, settings, browser, platform, and capture time. `--output <directory>` changes the report directory, relative to the command's working directory. These files are local artifacts, not committed benchmark claims.
+`--scenario` picks what is measured:
+
+- `mount` (default) runs each page's own Run 10/20/50 benchmark: repeated initial mounts.
+- `unmount` mounts with the page's Toggle, then times the Toggle that unmounts, `--iterations` times after five warmups.
+- `interaction` mounts once, then opens and closes the Dialog, Menu, and Popover of row 250 with dispatched pointer events and Escape, timing each separately. Tooltip and PreviewCard open on hover after a delay, so they are left out.
+
+The `unmount` and `interaction` samples are timed in the page with the same DOM-settle metric. They start each action just after an animation frame, and CSS transitions and animations are disabled in both apps so the samples hold framework work rather than animation time. Popups position themselves and remove `data-starting-style` in animation frames, so interaction samples are frame-bound in both apps.
+
+The console and `playground/solid-vite-app/test-results/comparison/comparison.md` show the mean, median, standard deviation, coefficient of variation, and per-round means of each framework, and the Solid/React ratios of the means and medians. `comparison.json` retains every sample, settings, browser, platform, and capture time. `--output <directory>` changes the report directory, relative to the command's working directory. These files are local artifacts; the committed results for issue #23 are in PERFORMANCE.md and `perf-results/`.
+
+`--max-ratio` turns a run into a check: the command exits with an error when a Solid/React median ratio exceeds it. Pass one ratio for both experiments, or one per experiment, such as `--max-ratio contained-triggers=1.9,detached-triggers=2.6`. PERFORMANCE.md lists tolerances derived from repeated runs. This is a local or scheduled check, not a CI gate: wall-clock ratios vary with the machine and its load.
 
 DOM-settle measures elapsed time from the mount request to the last observed mutation, excluding the final 32 ms quiet window. It includes framework work and browser scheduling; it does not measure paint completion, memory, or component commits. Identical UI workloads can use different internal algorithms. Repeat on the same idle machine/browser and examine variation before interpreting the ratio. Compare uninstrumented production builds; framework-specific profiling overhead differs. The command deliberately rebuilds both apps' `dist` directories and resets custom export paths for its own previews, leaving documentation exports alone.
