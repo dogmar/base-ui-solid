@@ -24,7 +24,8 @@ import type { ModifierKey } from '../composite';
 import { ACTIVE_COMPOSITE_ITEM } from '../constants';
 import type { CompositeMetadata } from '../list/CompositeList';
 import type { HTMLProps } from '../../types';
-import { getTarget } from '../../../base-utils/shadowDom';
+import { ownerDocument } from '../../../base-utils/owner';
+import { activeElement, getTarget } from '../../../base-utils/shadowDom';
 import { applyRef, createRef } from '../../../solid-utils/refs';
 import type { Ref, RefCallback } from '../../../solid-utils/refs';
 import type { CompositeGridNavigator } from './gridNavigation';
@@ -118,13 +119,18 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
 
     const disabledIndices = params.disabledIndices;
 
+    // Autofocus can run before item registration assigns the focused node an index.
+    const focusedElement = activeElement(ownerDocument(rootRef.current));
     if (hasSetDefaultIndex) {
       const elements = elementsRef.current;
       // Items added or removed around the highlighted one shift its index, so the tab stop would
       // otherwise move to a different item and navigation would resume from the wrong position.
       const nextIndex = elements.indexOf(highlightedElement);
 
-      if (nextIndex === -1) {
+      const focusedIndex = focusedElement ? elements.indexOf(focusedElement as HTMLElement) : -1;
+      if (nextIndex === -1 && focusedIndex !== -1) {
+        onHighlightedIndexChange(focusedIndex);
+      } else if (nextIndex === -1) {
         // A replacement at the same index can keep the tab stop. Otherwise move it to an
         // eligible item so a missing, hidden, or disabled replacement does not take the
         // composite out of the tab order.
@@ -144,9 +150,11 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
 
     const sortedElements = Array.from(map.keys()) as Array<HTMLElement | null>;
     const activeItem =
+      sortedElements.find((element) => element === focusedElement) ??
       sortedElements.find((compositeElement) =>
         compositeElement?.hasAttribute(ACTIVE_COMPOSITE_ITEM),
-      ) ?? null;
+      ) ??
+      null;
     // Set the default highlighted index of an arbitrary composite item. The map value carries
     // the item's own index, which is not its position among the keys once a list mixes explicit
     // and automatic indexes and leaves gaps.

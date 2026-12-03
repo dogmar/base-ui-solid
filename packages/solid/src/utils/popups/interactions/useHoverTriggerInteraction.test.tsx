@@ -24,6 +24,9 @@ async function settle() {
 }
 
 describe.skipIf(!isJSDOM)('useHoverTriggerInteraction', () => {
+  // Solid commits the current options in a render effect. The test below covers that phase.
+  it.todo('updates the handleClose options during render');
+
   it('updates the handleClose options after render', () => {
     let blockPointerEvents: () => boolean | undefined = () => undefined;
 

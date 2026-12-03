@@ -292,7 +292,12 @@ export function DrawerPopup(componentProps: DrawerPopup.Props): JSX.Element {
         return undefined;
       }
 
-      notifyParentFrontmostHeight?.(current.frontmostHeight);
+      // Opening a kept-mounted drawer can precede the store's mounted update. Measure
+      // its attached popup now so the parent has its height in this render phase.
+      if (notifyParentFrontmostHeight && !current.frontmostHeight) {
+        measureHeight();
+      }
+      notifyParentFrontmostHeight?.(current.frontmostHeight || popupHeightCurrent);
 
       return () => {
         notifyParentFrontmostHeight?.(0);

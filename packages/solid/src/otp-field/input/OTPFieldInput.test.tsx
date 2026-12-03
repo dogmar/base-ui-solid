@@ -430,6 +430,8 @@ describe('<OTPField.Input />', () => {
 
     expect(getValues()).toBe('12456');
     expect(inputs[2]).toHaveFocus();
+    expect(inputs[2].selectionStart).toBe(0);
+    expect(inputs[2].selectionEnd).toBe(1);
   });
 
   it('does not fire `onValueChange` for Delete on an empty slot', async () => {
@@ -518,6 +520,15 @@ describe('<OTPField.Input />', () => {
     fireEvent.keyDown(inputs[1], { key: 'End' });
     await flushMicrotasks();
     expect(inputs[5]).toHaveFocus();
+    fireEvent.keyDown(inputs[5], { key: 'Home' });
+    await flushMicrotasks();
+    expect(inputs[0]).toHaveFocus();
+    fireEvent.keyDown(inputs[0], { key: 'ArrowDown' });
+    await flushMicrotasks();
+    expect(inputs[5]).toHaveFocus();
+    fireEvent.keyDown(inputs[5], { key: 'ArrowUp' });
+    await flushMicrotasks();
+    expect(inputs[0]).toHaveFocus();
   });
 
   it('blocks Delete and Backspace from changing the value', async () => {
@@ -601,6 +612,7 @@ describe('<OTPField.Input />', () => {
     render(() => (
       <Field.Root>
         <Field.Label data-testid="label">Code</Field.Label>
+        <Field.Description data-testid="description">Enter six digits</Field.Description>
         <Otp />
       </Field.Root>
     ));
@@ -609,6 +621,7 @@ describe('<OTPField.Input />', () => {
     const label = screen.getByTestId('label');
     getInputs().forEach((input) => {
       expect(input).toHaveAttribute('aria-labelledby', label.id);
+      expect(input).not.toHaveAttribute('aria-describedby', screen.getByTestId('description').id);
     });
   });
 

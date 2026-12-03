@@ -18,6 +18,17 @@ async function tick(ms: number) {
 }
 
 describe('<Toast.Provider />', () => {
+  // Solid does not execute abandoned React concurrent render passes.
+  it.todo('does not sync provider props from an abandoned render');
+
+  describe('React.Activity', () => {
+    // React.Activity suspends effects while preserving state and mounted DOM. Solid has no such component.
+    it.todo(
+      'pauses the auto-dismiss timer while hidden and resumes it with the remaining time once revealed',
+    );
+    it.todo('keeps the timer paused after reveal while the viewport is still hovered');
+    it.todo('does not start the timer of a toast updated while hidden until it is revealed');
+  });
   beforeEach(() => {
     (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = true;
     vi.useFakeTimers();

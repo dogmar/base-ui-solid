@@ -392,9 +392,6 @@ export function SliderRoot<Value extends number | readonly number[]>(
     pressedThumbIndexRef,
     pressedValuesRef,
     registerFieldControlRef,
-    // The React version emits a pre-hydration positioning script for
-    // `thumbAlignment="edge"`. SSR prehydration does not apply to the Solid
-    // port, so this only toggles the (inert) `data-base-ui-slider-*` markers.
     renderBeforeHydration: () => thumbAlignment() === 'edge',
     setActive,
     setDragging,
@@ -547,11 +544,8 @@ export interface SliderRootProps<
    * How the thumb(s) are aligned relative to `Slider.Control` when the value is at `min` or `max`:
    * - `center`: The center of the thumb is aligned with the control edge
    * - `edge`: The thumb is inset within the control such that its edge is aligned with the control edge
-   * - `edge-client-only`: Same as `edge` but renders after React hydration on the client, reducing bundle size in return
+   * - `edge-client-only`: Same as `edge` but renders after hydration on the client, reducing bundle size in return
    *
-   * The Solid port does not use a pre-hydration script, so `edge` and
-   * `edge-client-only` behave identically; both values are kept for parity
-   * with the React API.
    * @default 'center'
    */
   thumbAlignment?: 'center' | 'edge' | 'edge-client-only' | undefined;

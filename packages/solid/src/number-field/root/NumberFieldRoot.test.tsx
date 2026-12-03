@@ -1458,9 +1458,12 @@ describe('<NumberField />', () => {
         <NumberField defaultValue={5} allowWheelScrub readOnly onValueChange={onValueChange} />
       ));
       await settle();
-      fireEvent.wheel(screen.getByRole('textbox'), { deltaY: 1 });
+      const input = screen.getByRole('textbox');
+      input.focus();
+      fireEvent.wheel(input, { deltaY: 1 });
       flush();
       expect(onValueChange).not.toHaveBeenCalled();
+      expect(input).toHaveValue('5');
     });
 
     it('should allow the user to scrub the input value with the mouse wheel', async () => {
@@ -3190,6 +3193,7 @@ describe('<NumberField />', () => {
     ['Home', 'End'].forEach((key) => {
       expect(fireEvent.keyDown(input, { key })).toBe(true);
     });
+    expect(input).toHaveValue('5');
   });
 
   it('does not swallow non-printing keys it does not handle', () => {

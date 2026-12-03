@@ -39,16 +39,19 @@ describe('<Drawer.Indent />', () => {
 
     const indent = screen.getByTestId('indent');
     expect(indent).toHaveAttribute('data-inactive');
+    expect(indent).not.toHaveAttribute('data-active');
 
     fireEvent.click(screen.getByTestId('trigger'));
     await settle();
 
     expect(indent).toHaveAttribute('data-active');
+    expect(indent).not.toHaveAttribute('data-inactive');
 
     fireEvent.click(screen.getByTestId('close'));
     await settle();
 
     expect(indent).toHaveAttribute('data-inactive');
+    expect(indent).not.toHaveAttribute('data-active');
   });
 
   it('renders without a provider', async () => {

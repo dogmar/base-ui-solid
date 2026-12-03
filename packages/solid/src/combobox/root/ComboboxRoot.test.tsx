@@ -13103,7 +13103,7 @@ describe('<Combobox.Root />', () => {
     });
 
     // Upstream exercises React.startTransition. A microtask defers the controlled write in Solid.
-    it('keeps the opt-out when a controlled close is deferred', async () => {
+    it('keeps the opt-out when a controlled close is applied in a transition', async () => {
       const actionsRef = createRef<Combobox.Root.Actions>();
       const onOpenChangeComplete = vi.fn();
       function App() {

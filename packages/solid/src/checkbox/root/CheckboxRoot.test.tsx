@@ -254,6 +254,7 @@ describe('<Checkbox.Root />', () => {
     );
   });
 
+  // Upstream repeats the same native-input click assertion at the suite root.
   describe('interactions', () => {
     it('tolerates imperative interaction in its ref callback before the hidden input mounts', () => {
       render(() => (

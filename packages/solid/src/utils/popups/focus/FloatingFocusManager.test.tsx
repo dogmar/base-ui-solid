@@ -616,6 +616,41 @@ describe('FloatingFocusManager', () => {
   });
 
   describe('prop: disabled', () => {
+    test('when false', async () => {
+      function App() {
+        const [isOpen, setIsOpen] = createSignal(false, { ownedWrite: true });
+        const [disabled, setDisabled] = createSignal(false, { ownedWrite: true });
+
+        const { refs, context } = useFloating({
+          get open() {
+            return isOpen();
+          },
+          onOpenChange: setIsOpen,
+        });
+
+        const click = useClick(context.rootStore);
+
+        const { getReferenceProps, getFloatingProps } = useTestInteractions([click]);
+
+        return (
+          <>
+            <button data-testid="reference" ref={refs.setReference} {...getReferenceProps()} />
+            <button data-testid="toggle" onClick={() => setDisabled((v) => !v)} />
+            <Show when={isOpen()}>
+              <FloatingFocusManager store={context.rootStore} disabled={disabled()}>
+                <div ref={refs.setFloating} data-testid="floating" {...getFloatingProps()} />
+              </FloatingFocusManager>
+            </Show>
+          </>
+        );
+      }
+
+      render(() => <App />);
+
+      fireEvent.click(screen.getByTestId('reference'));
+      await flushMicrotasks();
+      expect(screen.getByTestId('floating')).toHaveFocus();
+    });
     it('true -> false', async () => {
       function DisabledApp() {
         const [open, setOpen] = createSignal(false, { ownedWrite: true });
@@ -3107,7 +3142,7 @@ describe('FloatingFocusManager', () => {
         expect(screen.getByText('outside')).toHaveAttribute('aria-hidden', 'true');
       });
 
-      test('floating element with no focusable elements and no listbox role gets tabindex=0 when initialFocus is -1', async () => {
+      test('floating element with no focusable elements and no listbox role gets tabIndex=0 when initialFocus is -1', async () => {
         function App() {
           const [isOpen, setIsOpen] = createSignal(false);
 

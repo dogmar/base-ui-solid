@@ -77,6 +77,7 @@ describe('<Dialog.Trigger />', () => {
       await settle();
 
       expect(screen.queryByTestId('popup')).toBeNull();
+      expect(trigger).not.toHaveFocus();
     });
 
     it('custom element', async () => {

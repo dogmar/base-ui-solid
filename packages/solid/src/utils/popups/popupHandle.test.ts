@@ -1,4 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createMenuHandle } from '../../menu/store/MenuHandle';
+import { createPopoverHandle } from '../../popover/store/PopoverHandle';
+import { createPreviewCardHandle } from '../../preview-card/store/PreviewCardHandle';
+import { createTooltipHandle } from '../../tooltip/store/TooltipHandle';
 import { createAlertDialogHandle } from '../../alert-dialog/handle';
 import { createDialogHandle } from '../../dialog/store/DialogHandle';
 import type { DialogHandle } from '../../dialog/store/DialogHandle';
@@ -371,6 +375,38 @@ describe('BasePopupHandle', () => {
             'The call and its payload were ignored; mount a root with this handle before opening it imperatively.',
         ],
       ]);
+    },
+  );
+});
+
+describe('concrete popup handles', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it.each<{
+    component: string;
+    warningName: string;
+    createHandle: () => { open(triggerId: string): void; close(): void; readonly isOpen: boolean };
+  }>([
+    { component: 'AlertDialog', warningName: 'Dialog', createHandle: createAlertDialogHandle },
+    { component: 'Dialog', warningName: 'Dialog', createHandle: createDialogHandle },
+    { component: 'Menu', warningName: 'Menu', createHandle: createMenuHandle },
+    { component: 'Popover', warningName: 'Popover', createHandle: createPopoverHandle },
+    { component: 'PreviewCard', warningName: 'PreviewCard', createHandle: createPreviewCardHandle },
+    { component: 'Tooltip', warningName: 'Tooltip', createHandle: createTooltipHandle },
+  ])(
+    '$component handle is closed and names itself in warnings while no root is attached',
+    ({ warningName, createHandle }) => {
+      const consoleWarn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const handle = createHandle();
+
+      handle.open('trigger');
+      handle.close();
+
+      expect(handle.isOpen).toBe(false);
+      expect(countWarnings(consoleWarn, `${warningName}Handle.open() was called while`)).toBe(1);
+      expect(countWarnings(consoleWarn, `${warningName}Handle.close() was called while`)).toBe(1);
     },
   );
 });

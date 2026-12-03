@@ -1,7 +1,8 @@
+import { Checkbox } from '@base-ui/solid/checkbox';
 import { describe, expect, test } from 'vitest';
-import { createSignal, flush, Show } from 'solid-js';
-import { render, screen } from '@solidjs/testing-library';
-import { isJSDOM } from '#test-utils';
+import { onSettled, onCleanup, createRenderEffect, createSignal, flush, Show } from 'solid-js';
+import { fireEvent, render, screen } from '@solidjs/testing-library';
+import { createRenderer, isJSDOM } from '#test-utils';
 import { createRef } from '../../../solid-utils/refs';
 import { useFloating } from '../../../../test/floating-ui-tests/useFloating';
 import { FloatingFocusManager } from '../focus/FloatingFocusManager';
@@ -213,12 +214,16 @@ describe.skipIf(!isJSDOM)('FloatingPortal', () => {
   });
 });
 
-describe.skipIf(!isJSDOM).each([
+describe.each([
   { name: 'FloatingPortal', Portal: FloatingPortal },
   { name: 'FloatingPortalLite', Portal: FloatingPortalLite },
 ])('$name container resolution', ({ Portal }) => {
-  test.each([{ ancestor: true }, { ancestor: false }])(
-    'mounts directly inside a ref attached later in the render (ancestor=$ancestor)',
+  // Solid has no StrictMode effect replay. Both ancestor and sibling refs apply.
+  test.each([
+    { ancestor: true, strict: false },
+    { ancestor: false, strict: false },
+  ])(
+    'mounts directly inside a ref attached later in the commit (ancestor=$ancestor, strict=$strict)',
     async ({ ancestor }) => {
       const parents = new Set<ParentNode | null>();
       function Test(props: { ancestor: boolean }) {
@@ -269,4 +274,325 @@ describe.skipIf(!isJSDOM).each([
       expect(screen.getByTestId('content').parentElement?.parentElement).toBe(container);
     },
   );
+  const { render: renderPortal } = createRenderer();
+  test('mounts inside an ancestor ref before the next paint', async () => {
+    let show = () => {};
+
+    function Content() {
+      const container = createRef<HTMLDivElement>(null);
+      return (
+        <div
+          ref={(element) => {
+            container.current = element;
+          }}
+          data-testid="container"
+        >
+          <Portal container={container}>
+            <div data-testid="content" />
+          </Portal>
+        </div>
+      );
+    }
+
+    function Test() {
+      const [visible, setVisible] = createSignal(false);
+      show = () => setVisible(true);
+      return (
+        <Show when={visible()}>
+          <Content />
+        </Show>
+      );
+    }
+
+    await renderPortal(() => <Test />);
+    expect(screen.queryByTestId('container')).toBe(null);
+
+    // Both callbacks run in one frame with a microtask checkpoint between them, so the second
+    // one sees the DOM that the browser paints after the commit outside act().
+    const mountedBeforePaint = await new Promise<boolean>((resolve) => {
+      requestAnimationFrame(() => {
+        show();
+        flush();
+      });
+      requestAnimationFrame(() => {
+        resolve(screen.getByTestId('container').contains(screen.queryByTestId('content')));
+      });
+    });
+
+    expect(mountedBeforePaint).toBe(true);
+  });
+
+  // These cases depend on React.ViewTransition and React.Activity coordinating a hidden subtree.
+  test.todo('$name without canceling a view transition');
+  test.todo('does not cancel a view transition that reveals a hidden pending portal');
+
+  test.skipIf(isJSDOM)(
+    'keeps content connected when an indicator exit removes the container in the same checkpoint',
+    async () => {
+      globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
+      const content = createRef<HTMLDivElement>();
+      let showPortal = () => {};
+
+      function Test() {
+        const [target, setTarget] = createSignal<HTMLSpanElement | undefined>(undefined, {
+          ownedWrite: true,
+        });
+        const [visible, setVisible] = createSignal(false);
+        function Container() {
+          let node: HTMLSpanElement;
+          onCleanup(() => setTarget((current) => (current === node ? undefined : current)));
+          return (
+            <span
+              ref={(element) => {
+                node = element;
+                setTarget(element);
+              }}
+            />
+          );
+        }
+        showPortal = () => setVisible(true);
+        return (
+          <>
+            <style>{`
+              @keyframes indicator-exit { from { opacity: 1; } to { opacity: 0; } }
+              .indicator[data-ending-style] { animation: indicator-exit 100ms paused; }
+            `}</style>
+            {visible() && (
+              <Portal container={target()}>
+                <div
+                  ref={(element) => {
+                    content.current = element;
+                  }}
+                />
+              </Portal>
+            )}
+            <Checkbox.Root defaultChecked>
+              <Checkbox.Indicator class="indicator" data-testid="indicator">
+                {visible() && <Container />}
+              </Checkbox.Indicator>
+            </Checkbox.Root>
+          </>
+        );
+      }
+
+      const { user } = await renderPortal(() => <Test />);
+      await user.click(screen.getByRole('checkbox'));
+      // Wait until the indicator has registered its own completion handler.
+      await new Promise((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(resolve));
+      });
+
+      const indicator = screen.getByTestId('indicator');
+      expect(indicator).toHaveAttribute('data-ending-style');
+      const [animation] = indicator.getAnimations();
+
+      // Mirror the indicator's completion chain, so this runs right after it queues its unmount.
+      const portalShown = Promise.all([animation.finished.then(() => {})]).then(() => {
+        showPortal();
+        flush();
+      });
+      animation.finish();
+      await portalShown;
+      await new Promise((resolve) => {
+        requestAnimationFrame(resolve);
+      });
+
+      expect(screen.queryByTestId('indicator')).toBe(null);
+      expect(content.current?.isConnected).toBe(true);
+    },
+  );
+
+  test('mounts children once in a connected container when a later update replaces its ref', async () => {
+    const mounts: boolean[] = [];
+
+    function Child() {
+      const node = createRef<HTMLDivElement>(null);
+      onSettled(() => {
+        mounts.push(node.current?.isConnected ?? false);
+      });
+      return (
+        <div
+          ref={(element) => {
+            node.current = element;
+          }}
+          data-testid="content"
+        />
+      );
+    }
+
+    function Test() {
+      const container = createRef<HTMLDivElement>(null);
+      const [step, setStep] = createSignal(0, { ownedWrite: true });
+
+      createRenderEffect(step, (current) => {
+        if (current < 2) {
+          setStep(current + 1);
+        }
+      });
+
+      const containerId = () => (step() < 2 ? 'first' : 'second');
+      return (
+        <>
+          <Portal container={container} data-testid="portal">
+            <Child />
+          </Portal>
+          <Show when={containerId()} keyed>
+            {(id) => (
+              <div
+                ref={(element) => {
+                  container.current = element;
+                }}
+                data-testid={id}
+              />
+            )}
+          </Show>
+        </>
+      );
+    }
+
+    await renderPortal(() => <Test />);
+
+    expect(screen.getByTestId('portal').parentElement).toBe(screen.getByTestId('second'));
+    expect(mounts).toEqual([true]);
+  });
+
+  test('mounts deeply nested portals inside their ancestor refs', async () => {
+    function Nested(props: { remaining: number }) {
+      const container = createRef<HTMLDivElement>(null);
+      return (
+        <div
+          ref={(element) => {
+            container.current = element;
+          }}
+          data-testid="nested-container"
+        >
+          <Portal container={container} data-testid="nested-portal">
+            {props.remaining > 1 ? (
+              <Nested remaining={props.remaining - 1} />
+            ) : (
+              <div data-testid="leaf" />
+            )}
+          </Portal>
+        </div>
+      );
+    }
+
+    await renderPortal(() => <Nested remaining={18} />);
+
+    expect(screen.getByTestId('leaf')).toBeInTheDocument();
+    expect(screen.getAllByTestId('nested-portal').map((node) => node.parentElement)).toEqual(
+      screen.getAllByTestId('nested-container'),
+    );
+  });
+
+  // React.Profiler counts commits per root. Solid schedules fine-grained computations.
+  test.todo('batches sibling portals without adding commits for each container ref');
+
+  test.each([{ nested: false }, { nested: true }])(
+    'uses the fallback container when a ref stays empty (nested=$nested)',
+    async ({ nested }) => {
+      const container = createRef<HTMLDivElement>();
+      const content = () => (
+        <Portal container={container} data-testid="portal">
+          <div data-testid="content" />
+        </Portal>
+      );
+
+      await renderPortal(() =>
+        nested ? <FloatingPortal data-testid="parent">{content()}</FloatingPortal> : content(),
+      );
+
+      const fallback = nested ? screen.getByTestId('parent') : document.body;
+      expect(screen.getByTestId('portal').parentElement).toBe(fallback);
+      expect(fallback).toContainElement(screen.getByTestId('content'));
+    },
+  );
+
+  test.each([{ clear: false }, { clear: true }])(
+    'cancels a queued container check when the container prop changes (clear=$clear)',
+    async ({ clear }) => {
+      function Test() {
+        const firstContainer = createRef<HTMLDivElement>(null);
+        const secondContainer = createRef<HTMLDivElement>(null);
+        const [step, setStep] = createSignal(0, { ownedWrite: true });
+
+        createRenderEffect(step, (current) => {
+          if (current < 2) {
+            setStep(current + 1);
+          }
+        });
+
+        const nextContainer = () => (clear ? null : secondContainer.current);
+        return (
+          <>
+            <Portal container={step() < 2 ? firstContainer : nextContainer()} data-testid="portal">
+              <div data-testid="content" />
+            </Portal>
+            <div
+              ref={(element) => {
+                firstContainer.current = element;
+              }}
+              data-testid="first"
+            />
+            <div
+              ref={(element) => {
+                secondContainer.current = element;
+              }}
+              data-testid="second"
+            />
+          </>
+        );
+      }
+
+      await renderPortal(() => <Test />);
+
+      expect(screen.getByTestId('first')).toBeEmptyDOMElement();
+      expect(screen.queryByTestId('portal')?.parentElement ?? null).toBe(
+        clear ? null : screen.getByTestId('second'),
+      );
+    },
+  );
+});
+
+describe('tab order of non-modal portal content', () => {
+  function Test() {
+    const { context, refs } = useFloating({ open: true });
+
+    return (
+      <>
+        <button data-testid="outside" />
+        <FloatingPortal>
+          <button data-testid="inside" />
+          <FloatingFocusManager store={context.rootStore} modal={false} closeOnFocusOut={false}>
+            <div ref={refs.setFloating} />
+          </FloatingFocusManager>
+        </FloatingPortal>
+      </>
+    );
+  }
+
+  test('restores the tab order when focus returns without a related target', async () => {
+    render(() => <Test />);
+    await settle();
+
+    const inside = screen.getByTestId('inside');
+    fireEvent.blur(inside, { relatedTarget: screen.getByTestId('outside') });
+    expect(inside).toHaveAttribute('tabindex', '-1');
+
+    // As when a popup in a sibling portal returns focus after its focused element was removed.
+    fireEvent.focus(inside, { relatedTarget: null });
+
+    expect(inside).not.toHaveAttribute('tabindex');
+    expect(inside).not.toHaveAttribute('data-tabindex');
+  });
+
+  test('keeps the tab order when focus leaves without a related target', async () => {
+    render(() => <Test />);
+    await settle();
+
+    const inside = screen.getByTestId('inside');
+    fireEvent.blur(inside, { relatedTarget: null });
+
+    expect(inside).not.toHaveAttribute('tabindex');
+  });
 });

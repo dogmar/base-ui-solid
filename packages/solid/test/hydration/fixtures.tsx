@@ -656,3 +656,22 @@ export function HydratedSlider(props: { suspense: boolean }) {
     </Slider.Root>
   );
 }
+
+export function HydrationSlider(props: { range: boolean; alignment: 'edge' | 'center' }) {
+  return (
+    <Slider.Root
+      defaultValue={props.range ? [30, 40] : 30}
+      thumbAlignment={props.alignment}
+      style={{ width: '100px' }}
+    >
+      <Slider.Value />
+      <Slider.Control>
+        <Slider.Track>
+          <Slider.Indicator />
+          <Slider.Thumb index={0} data-testid="thumb" />
+          {props.range && <Slider.Thumb index={1} data-testid="thumb" />}
+        </Slider.Track>
+      </Slider.Control>
+    </Slider.Root>
+  );
+}

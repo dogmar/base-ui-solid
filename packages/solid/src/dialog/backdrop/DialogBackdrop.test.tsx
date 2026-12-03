@@ -1,8 +1,7 @@
+import { createSignal, flush } from 'solid-js';
 import { createRenderer, describeConformance } from '#test-utils';
 
 import { beforeEach, describe, expect, it } from 'vitest';
-
-import { flush } from 'solid-js';
 
 import { fireEvent, render, screen } from '@solidjs/testing-library';
 
@@ -125,6 +124,44 @@ describe('<Dialog.Backdrop />', () => {
       ));
 
       expect(screen.getByTestId('backdrop')).not.toBe(null);
+    });
+
+    it('renders only the root backdrop with multiple nesting levels', async () => {
+      function App() {
+        const [level2Open, setLevel2Open] = createSignal(true);
+        const [level3Open, setLevel3Open] = createSignal(true);
+
+        return (
+          <Dialog.Root open>
+            <Dialog.Backdrop data-testid="level-1-backdrop" />
+            <Dialog.Portal>
+              <Dialog.Popup>
+                Level 1 dialog
+                <Dialog.Root open={level2Open()} onOpenChange={setLevel2Open}>
+                  <Dialog.Backdrop data-testid="level-2-backdrop" />
+                  <Dialog.Portal>
+                    <Dialog.Popup>
+                      Level 2 dialog
+                      <Dialog.Root open={level3Open()} onOpenChange={setLevel3Open}>
+                        <Dialog.Backdrop data-testid="level-3-backdrop" />
+                        <Dialog.Portal>
+                          <Dialog.Popup>Level 3 dialog</Dialog.Popup>
+                        </Dialog.Portal>
+                      </Dialog.Root>
+                    </Dialog.Popup>
+                  </Dialog.Portal>
+                </Dialog.Root>
+              </Dialog.Popup>
+            </Dialog.Portal>
+          </Dialog.Root>
+        );
+      }
+
+      await renderUpstream(() => <App />);
+
+      expect(screen.getByTestId('level-1-backdrop')).not.toBe(null);
+      expect(screen.queryByTestId('level-2-backdrop')).toBe(null);
+      expect(screen.queryByTestId('level-3-backdrop')).toBe(null);
     });
   });
 

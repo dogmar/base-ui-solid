@@ -101,7 +101,7 @@ function TestNavigationMenu(props: TestNavigationMenuProps): JSX.Element {
   );
 }
 
-describe('<NavigationMenu.Root />', () => {
+describe('<NavigationMenu.Root /> Solid integration', () => {
   const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = true;
@@ -993,7 +993,7 @@ describe('<NavigationMenu.Root />', () => {
   });
 });
 
-describe('upstream coverage additions', () => {
+{
   type FalsyNavigationMenuValue = 0 | '' | false;
 
   const falsyNavigationMenuValueCases = [
@@ -4573,4 +4573,4 @@ describe('upstream coverage additions', () => {
       expect(positioner).not.toHaveAttribute('data-instant');
     });
   });
-});
+}

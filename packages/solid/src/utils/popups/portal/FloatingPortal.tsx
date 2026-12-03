@@ -90,15 +90,6 @@ export function useFloatingPortalNode(
     { ownedWrite: true },
   );
   const [portalNode, setPortalNode] = createSignal<HTMLElement | null>(null, { ownedWrite: true });
-  const setPortalNodeRef = (node: HTMLElement | null) => {
-    if (node !== null) {
-      // The render effect below watching `container` / parentPortalNode sets
-      // setPortalNode(null) when the container becomes null. So even though
-      // the ref callback ignores null, the portal node still gets cleared.
-      setPortalNode(node);
-    }
-  };
-
   const containerRef = createRef<HTMLElement | ShadowRoot>();
 
   createRenderEffect(
@@ -117,7 +108,6 @@ export function useFloatingPortalNode(
       const clear = () => {
         if (containerRef.current) {
           containerRef.current = null;
-          setPortalNode(null);
           setContainerElement(null);
         }
       };
@@ -152,9 +142,9 @@ export function useFloatingPortalNode(
         }
       }
 
-      if (containerProp && !isNode(containerProp) && !containerProp.current) {
-        // Later sibling and ancestor refs attach after this render effect runs; wait a
-        // microtask for them (the Solid analog of the React retry commit).
+      if (containerProp && !isNode(containerProp)) {
+        // Sibling refs can attach, move, or clear during this flush. Read the final
+        // target before paint, once cascading render effects have settled.
         queueMicrotask(resolveContainer);
       } else {
         resolveContainer();
@@ -170,7 +160,7 @@ export function useFloatingPortalNode(
     'div',
     props.componentProps ?? (EMPTY_OBJECT as UseRenderElementComponentProps<any>),
     {
-      ref: [props.ref, setPortalNodeRef],
+      ref: [props.ref, setPortalNode],
       props: [
         {
           get id() {
@@ -192,9 +182,10 @@ export function useFloatingPortalNode(
     </Show>
   );
 
+  const node = () => containerElement() && portalNode();
   return {
-    node: portalNode,
-    nodeId: () => portalNode()?.id || undefined,
+    node,
+    nodeId: () => node()?.id || undefined,
     subtree: portalSubtree,
   };
 }

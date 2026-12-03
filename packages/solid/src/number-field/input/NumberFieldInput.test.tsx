@@ -1402,6 +1402,9 @@ describe('<NumberField.Input />', () => {
     expect(input.value).toBe((1234.5).toLocaleString('fr-FR'));
   });
 
+  // Solid has no React.captureOwnerStack fallback. The paste warning is exercised below.
+  it.todo('warns without an owner stack when React cannot provide one');
+
   it('warns in development when clipboard text cannot be read during paste handling', () => {
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
 

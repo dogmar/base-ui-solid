@@ -59,7 +59,7 @@ export function useCompositeListItem<Metadata>(
 
   const ref = (node: HTMLElement | null) => {
     if (componentNode) {
-      owner.unregister(componentNode);
+      owner.unregister(componentNode, setInternalIndex);
     }
 
     componentNode = node;
@@ -77,7 +77,7 @@ export function useCompositeListItem<Metadata>(
     (current) => {
       if (componentNode) {
         if (owner !== current.list) {
-          owner.unregister(componentNode);
+          owner.unregister(componentNode, setInternalIndex);
           owner = current.list;
         }
         owner.register(componentNode, current.registration);
@@ -88,7 +88,7 @@ export function useCompositeListItem<Metadata>(
 
   void onCleanup(() => {
     if (componentNode) {
-      owner.unregister(componentNode);
+      owner.unregister(componentNode, setInternalIndex);
       componentNode = null;
     }
   });

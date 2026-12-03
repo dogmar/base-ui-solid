@@ -81,7 +81,7 @@ function FilterMenu(props: {
   );
 }
 
-describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
+describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider> Solid integration', () => {
   const { render: renderUpstream } = createRenderer();
   beforeEach(() => {
     (globalThis as any).BASE_UI_ANIMATIONS_DISABLED = true;
@@ -278,6 +278,9 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
         expect(screen.getByTestId('fruits')).toHaveAttribute('hidden');
       });
       expect(screen.getByTestId('vegetables')).not.toHaveAttribute('hidden');
+      expect(screen.getByRole('menuitem', { name: 'Carrot' })).toBeVisible();
+      await user.clear(input);
+      expect(screen.getByTestId('fruits')).toBeVisible();
     });
 
     it('renders Empty when no item matches and removes it once the query matches again', async () => {
@@ -368,6 +371,16 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
       expect(screen.queryByRole('menuitem', { name: 'Beta link' })).toBe(null);
       expect(screen.getByRole('menuitem', { name: 'Alpha item' })).toBeInTheDocument();
       expect(screen.getByRole('menuitemcheckbox', { name: 'Alpha checkbox' })).toBeInTheDocument();
+      expect(screen.getByRole('menuitemcheckbox')).not.toHaveAttribute('aria-expanded');
+      await user.clear(input);
+      await user.type(input, 'beta');
+      expect(screen.queryByRole('menuitemcheckbox')).toBeNull();
+      expect(screen.getByRole('menuitemradio', { name: 'Beta radio' })).not.toHaveAttribute(
+        'aria-expanded',
+      );
+      expect(screen.getByRole('menuitem', { name: 'Beta link' })).not.toHaveAttribute(
+        'aria-expanded',
+      );
     });
 
     it('preserves uncontrolled checkbox state while the item is filtered out', async () => {
@@ -3867,7 +3880,7 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
   });
 });
 
-describe('upstream coverage additions', () => {
+{
   const PassThrough = (props: { children?: JSX.Element }) => props.children;
 
   // Mainline tests assert the non-WebKit path; MenuFilterRoot.webkit.test.tsx covers its compatibility state.
@@ -6566,4 +6579,4 @@ describe('upstream coverage additions', () => {
       expect(filter).not.toHaveBeenCalled();
     });
   });
-});
+}

@@ -1,4 +1,11 @@
-import { renderWithProps , act, flushMicrotasks , createRenderer, useTestInteractions, firePointer } from '#test-utils';
+import {
+  renderWithProps,
+  act,
+  flushMicrotasks,
+  createRenderer,
+  useTestInteractions,
+  firePointer,
+} from '#test-utils';
 import { describe, expect, test, vi } from 'vitest';
 
 import { createSignal, flush, onCleanup, Show } from 'solid-js';
@@ -9,7 +16,7 @@ import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
 
 import userEvent from '@testing-library/user-event';
 import { useClick } from './useClick';
-import type { UseFloatingOptions , PopupInteractionStore } from '../types';
+import type { UseFloatingOptions, PopupInteractionStore } from '../types';
 
 import { mergePropsN } from '../../../merge-props';
 
@@ -24,7 +31,6 @@ import { FloatingFocusManager } from '../focus/FloatingFocusManager';
 import { FloatingPortal } from '../portal/FloatingPortal';
 
 import { useFloating } from '../../../../test/floating-ui-tests/useFloating';
-
 
 import { normalizeProp, useDismiss } from './useDismiss';
 import type { UseDismissProps } from './useDismiss';
@@ -927,6 +933,7 @@ describe('useDismiss', () => {
     });
   });
 
+  // Both bubbles and capture use normalizeProp. This suite exercises their shared defaults.
   describe('normalizeProp', () => {
     test('undefined', () => {
       const { escapeKey: escapeKeyBubbles, outsidePress: outsidePressBubbles } = normalizeProp();

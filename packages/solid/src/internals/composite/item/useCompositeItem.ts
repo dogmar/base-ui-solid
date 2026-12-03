@@ -12,7 +12,7 @@ export interface UseCompositeItemParameters<Metadata> extends Pick<
 > {}
 
 export function useCompositeItem<Metadata>(params: UseCompositeItemParameters<Metadata> = {}) {
-  const { highlightItemOnHover, highlightedIndex, onHighlightedIndexChange } =
+  const { elementsRef, highlightItemOnHover, highlightedIndex, onHighlightedIndexChange } =
     useCompositeRootContext();
   const { ref, index } = useCompositeListItem(params);
 
@@ -26,7 +26,12 @@ export function useCompositeItem<Metadata>(params: UseCompositeItemParameters<Me
       return isHighlighted() ? 0 : -1;
     },
     onFocus() {
-      onHighlightedIndexChange(index());
+      // A mount effect can focus the item after the list publishes its DOM order
+      // but before the assigned index signal is visible to event handlers.
+      const currentIndex = index();
+      onHighlightedIndexChange(
+        currentIndex < 0 ? elementsRef.current.indexOf(itemRef.current) : currentIndex,
+      );
     },
     onMouseMove() {
       const item = itemRef.current;

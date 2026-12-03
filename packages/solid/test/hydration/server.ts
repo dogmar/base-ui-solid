@@ -1,6 +1,7 @@
 import { createComponent } from 'solid-js';
 import { renderToString, generateHydrationScript } from '@solidjs/web';
 import {
+  HydrationSlider,
   HydratedFieldset,
   HydratedMeter,
   HydratedProgress,
@@ -61,6 +62,18 @@ export function renderFixtures() {
   }
   return {
     ...checkboxFixtures,
+    'CenteredSlider-single': renderToString(() =>
+      createComponent(HydrationSlider, { range: false, alignment: 'center' }),
+    ),
+    'CenteredSlider-range': renderToString(() =>
+      createComponent(HydrationSlider, { range: true, alignment: 'center' }),
+    ),
+    'EdgeSlider-single': renderToString(() =>
+      createComponent(HydrationSlider, { range: false, alignment: 'edge' }),
+    ),
+    'EdgeSlider-range': renderToString(() =>
+      createComponent(HydrationSlider, { range: true, alignment: 'edge' }),
+    ),
     'HydratedSlider-true': renderToString(() =>
       createComponent(HydratedSlider, { suspense: true }),
     ),

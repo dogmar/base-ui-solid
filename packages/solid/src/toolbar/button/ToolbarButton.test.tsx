@@ -34,7 +34,7 @@ async function flushMicrotasks() {
   flush();
 }
 
-describe('<Toolbar.Button />', () => {
+describe('<Toolbar.Button /> Solid integration', () => {
   const { render: renderUpstream } = createRenderer();
   describe('ARIA attributes', () => {
     it('renders a button', async () => {
@@ -285,336 +285,395 @@ describe('<Toolbar.Button />', () => {
   });
 });
 
-describe('upstream coverage additions', () => {
-  describe('<Toolbar.Button />', () => {
-    const { render } = createRenderer();
+describe('<Toolbar.Button />', () => {
+  const { render } = createRenderer();
 
-    describe('rendering other Base UI components', () => {
-      describe('Switch', () => {
-        it('renders a switch', async () => {
-          vi.spyOn(console, 'error')
-            .mockName('console.error')
-            .mockImplementation(() => {});
+  describe('rendering other Base UI components', () => {
+    describe('Switch', () => {
+      it('renders a switch', async () => {
+        vi.spyOn(console, 'error')
+          .mockName('console.error')
+          .mockImplementation(() => {});
 
-          await render(() => (
-            <Toolbar.Root>
+        await render(() => (
+          <Toolbar.Root>
+            <Toolbar.Button
+              data-testid="button"
+              render={(props) => <Switch.Root {...(props as Switch.Root.Props)} />}
+            />
+          </Toolbar.Root>
+        ));
+
+        expect(console.error).toHaveBeenCalledTimes(1);
+        expect(console.error).toHaveBeenCalledWith(
+          expect.stringContaining(
+            'Base UI: A component that acts as a button expected a native <button> because ' +
+              'the `nativeButton` prop is true. Rendering a non-<button> removes native button semantics, ' +
+              'which can impact forms and accessibility. Use a real <button> in the `render` prop, or ' +
+              'set `nativeButton` to `false`.',
+          ),
+        );
+
+        expect(screen.getByTestId('button')).toBe(screen.getByRole('switch'));
+      });
+
+      it('handles interactions', async () => {
+        vi.spyOn(console, 'error')
+          .mockName('console.error')
+          .mockImplementation(() => {});
+
+        const handleCheckedChange = vi.fn();
+        const handleClick = vi.fn();
+        const { user } = await render(() => (
+          <Toolbar.Root>
+            <Toolbar.Button
+              onClick={handleClick}
+              render={(props) => (
+                <Switch.Root
+                  {...(props as Switch.Root.Props)}
+                  defaultChecked={false}
+                  onCheckedChange={handleCheckedChange}
+                />
+              )}
+            />
+          </Toolbar.Root>
+        ));
+
+        expect(console.error).toHaveBeenCalledTimes(1);
+        expect(console.error).toHaveBeenCalledWith(
+          expect.stringContaining(
+            'Base UI: A component that acts as a button expected a native <button> because ' +
+              'the `nativeButton` prop is true. Rendering a non-<button> removes native button semantics, ' +
+              'which can impact forms and accessibility. Use a real <button> in the `render` prop, or ' +
+              'set `nativeButton` to `false`.',
+          ),
+        );
+
+        const switchElement = screen.getByRole('switch');
+        expect(switchElement).toHaveAttribute('data-unchecked');
+
+        await user.keyboard('[Tab]');
+        expect(switchElement).toHaveAttribute('tabindex', '0');
+
+        await user.click(switchElement);
+        expect(handleCheckedChange).toHaveBeenCalledTimes(1);
+        expect(handleClick).toHaveBeenCalledTimes(1);
+        expect(switchElement).toHaveAttribute('data-checked');
+
+        await user.keyboard('[Enter]');
+        expect(handleCheckedChange).toHaveBeenCalledTimes(2);
+        expect(handleClick).toHaveBeenCalledTimes(2);
+        expect(switchElement).toHaveAttribute('data-unchecked');
+
+        await user.keyboard('[Space]');
+        expect(handleCheckedChange).toHaveBeenCalledTimes(3);
+        expect(handleClick).toHaveBeenCalledTimes(3);
+        expect(switchElement).toHaveAttribute('data-checked');
+      });
+
+      it('disabled state', async () => {
+        vi.spyOn(console, 'error')
+          .mockName('console.error')
+          .mockImplementation(() => {});
+
+        const handleCheckedChange = vi.fn();
+        const handleClick = vi.fn();
+        const { user } = await render(() => (
+          <Toolbar.Root>
+            <Toolbar.Button
+              disabled
+              onClick={handleClick}
+              render={(props) => (
+                <Switch.Root
+                  {...(props as Switch.Root.Props)}
+                  onCheckedChange={handleCheckedChange}
+                />
+              )}
+            />
+          </Toolbar.Root>
+        ));
+
+        expect(console.error).toHaveBeenCalledTimes(1);
+        expect(console.error).toHaveBeenCalledWith(
+          expect.stringContaining(
+            'Base UI: A component that acts as a button expected a native <button> because ' +
+              'the `nativeButton` prop is true. Rendering a non-<button> removes native button semantics, ' +
+              'which can impact forms and accessibility. Use a real <button> in the `render` prop, or ' +
+              'set `nativeButton` to `false`.',
+          ),
+        );
+
+        const switchElement = screen.getByRole('switch');
+
+        expect(switchElement).not.toHaveAttribute('disabled');
+        expect(switchElement).toHaveAttribute('data-disabled');
+        expect(switchElement).toHaveAttribute('aria-disabled', 'true');
+
+        await user.keyboard('[Tab]');
+        expect(switchElement).toHaveAttribute('tabindex', '0');
+
+        await user.keyboard('[Enter]');
+        expect(handleCheckedChange).toHaveBeenCalledTimes(0);
+        expect(handleClick).toHaveBeenCalledTimes(0);
+
+        await user.keyboard('[Space]');
+        expect(handleCheckedChange).toHaveBeenCalledTimes(0);
+        expect(handleClick).toHaveBeenCalledTimes(0);
+
+        await user.click(switchElement);
+        expect(handleCheckedChange).toHaveBeenCalledTimes(0);
+        expect(handleClick).toHaveBeenCalledTimes(0);
+      });
+    });
+
+    describe('Menu', () => {
+      it('renders a menu trigger', async () => {
+        await render(() => (
+          <Toolbar.Root>
+            <Menu.Root>
               <Toolbar.Button
                 data-testid="button"
-                render={(props) => <Switch.Root {...(props as Switch.Root.Props)} />}
-              />
-            </Toolbar.Root>
-          ));
-
-          expect(console.error).toHaveBeenCalledTimes(1);
-          expect(console.error).toHaveBeenCalledWith(
-            expect.stringContaining(
-              'Base UI: A component that acts as a button expected a native <button> because ' +
-                'the `nativeButton` prop is true. Rendering a non-<button> removes native button semantics, ' +
-                'which can impact forms and accessibility. Use a real <button> in the `render` prop, or ' +
-                'set `nativeButton` to `false`.',
-            ),
-          );
-
-          expect(screen.getByTestId('button')).toBe(screen.getByRole('switch'));
-        });
-
-        it('handles interactions', async () => {
-          vi.spyOn(console, 'error')
-            .mockName('console.error')
-            .mockImplementation(() => {});
-
-          const handleCheckedChange = vi.fn();
-          const handleClick = vi.fn();
-          const { user } = await render(() => (
-            <Toolbar.Root>
-              <Toolbar.Button
-                onClick={handleClick}
                 render={(props) => (
-                  <Switch.Root
-                    {...(props as Switch.Root.Props)}
-                    defaultChecked={false}
-                    onCheckedChange={handleCheckedChange}
-                  />
+                  <Menu.Trigger {...(props as Menu.Trigger.Props)}>Toggle</Menu.Trigger>
                 )}
               />
-            </Toolbar.Root>
-          ));
+              <Menu.Portal>
+                <Menu.Positioner>
+                  <Menu.Popup>
+                    <Menu.Item data-testid="item-1">1</Menu.Item>
+                    <Menu.Item data-testid="item-2">2</Menu.Item>
+                    <Menu.Item data-testid="item-3">3</Menu.Item>
+                  </Menu.Popup>
+                </Menu.Positioner>
+              </Menu.Portal>
+            </Menu.Root>
+          </Toolbar.Root>
+        ));
 
-          expect(console.error).toHaveBeenCalledTimes(1);
-          expect(console.error).toHaveBeenCalledWith(
-            expect.stringContaining(
-              'Base UI: A component that acts as a button expected a native <button> because ' +
-                'the `nativeButton` prop is true. Rendering a non-<button> removes native button semantics, ' +
-                'which can impact forms and accessibility. Use a real <button> in the `render` prop, or ' +
-                'set `nativeButton` to `false`.',
-            ),
-          );
+        expect(screen.getByTestId('button')).toHaveAttribute('aria-haspopup', 'menu');
+      });
 
-          const switchElement = screen.getByRole('switch');
-          expect(switchElement).toHaveAttribute('data-unchecked');
+      it('handles interactions', async () => {
+        const handleOpenChange = vi.fn();
+        const handleClick = vi.fn();
+        const { user } = await render(() => (
+          <Toolbar.Root>
+            <Menu.Root onOpenChange={handleOpenChange}>
+              <Toolbar.Button
+                data-testid="button"
+                onClick={handleClick}
+                render={(props) => (
+                  <Menu.Trigger {...(props as Menu.Trigger.Props)}>Toggle</Menu.Trigger>
+                )}
+              />
+              <Menu.Portal>
+                <Menu.Positioner>
+                  <Menu.Popup>
+                    <Menu.Item data-testid="item-1">1</Menu.Item>
+                    <Menu.Item data-testid="item-2">2</Menu.Item>
+                    <Menu.Item data-testid="item-3">3</Menu.Item>
+                  </Menu.Popup>
+                </Menu.Positioner>
+              </Menu.Portal>
+            </Menu.Root>
+          </Toolbar.Root>
+        ));
 
-          await user.keyboard('[Tab]');
-          expect(switchElement).toHaveAttribute('tabindex', '0');
+        expect(screen.queryByRole('menu')).toBe(null);
 
-          await user.click(switchElement);
-          expect(handleCheckedChange).toHaveBeenCalledTimes(1);
-          expect(handleClick).toHaveBeenCalledTimes(1);
-          expect(switchElement).toHaveAttribute('data-checked');
+        const trigger = screen.getByRole('button', { name: 'Toggle' });
 
-          await user.keyboard('[Enter]');
-          expect(handleCheckedChange).toHaveBeenCalledTimes(2);
-          expect(handleClick).toHaveBeenCalledTimes(2);
-          expect(switchElement).toHaveAttribute('data-unchecked');
+        await user.keyboard('[Tab]');
+        expect(trigger).toHaveFocus();
 
-          await user.keyboard('[Space]');
-          expect(handleCheckedChange).toHaveBeenCalledTimes(3);
-          expect(handleClick).toHaveBeenCalledTimes(3);
-          expect(switchElement).toHaveAttribute('data-checked');
+        await user.keyboard('[Enter]');
+        expect(handleClick).toHaveBeenCalledTimes(1);
+        expect(handleOpenChange).toHaveBeenCalledTimes(1);
+        expect(screen.queryByRole('menu')).not.toBe(null);
+
+        await waitFor(() => {
+          expect(screen.getByTestId('item-1')).toHaveFocus();
         });
 
-        it('disabled state', async () => {
-          vi.spyOn(console, 'error')
-            .mockName('console.error')
-            .mockImplementation(() => {});
+        await user.keyboard('[ArrowDown]');
+        await waitFor(() => {
+          expect(screen.getByTestId('item-2')).toHaveFocus();
+        });
 
-          const handleCheckedChange = vi.fn();
-          const handleClick = vi.fn();
-          const { user } = await render(() => (
-            <Toolbar.Root>
+        await user.keyboard('[ArrowDown]');
+        await waitFor(() => {
+          expect(screen.getByTestId('item-3')).toHaveFocus();
+        });
+
+        await user.keyboard('[ArrowUp]');
+        await waitFor(() => {
+          expect(screen.getByTestId('item-2')).toHaveFocus();
+        });
+
+        await user.keyboard('[Escape]');
+        await waitFor(() => {
+          expect(screen.queryByRole('menu')).toBe(null);
+        });
+
+        expect(handleOpenChange).toHaveBeenCalledTimes(2);
+
+        await waitFor(() => {
+          expect(trigger).toHaveFocus();
+        });
+      });
+
+      it('disabled state', async () => {
+        const handleOpenChange = vi.fn();
+        const handleClick = vi.fn();
+        const { user } = await render(() => (
+          <Toolbar.Root>
+            <Menu.Root onOpenChange={handleOpenChange}>
               <Toolbar.Button
+                data-testid="button"
                 disabled
                 onClick={handleClick}
                 render={(props) => (
-                  <Switch.Root
-                    {...(props as Switch.Root.Props)}
-                    onCheckedChange={handleCheckedChange}
-                  />
+                  <Menu.Trigger {...(props as Menu.Trigger.Props)}>Toggle</Menu.Trigger>
                 )}
               />
-            </Toolbar.Root>
-          ));
+              <Menu.Portal>
+                <Menu.Positioner>
+                  <Menu.Popup>
+                    <Menu.Item data-testid="item-1">1</Menu.Item>
+                    <Menu.Item data-testid="item-2">2</Menu.Item>
+                    <Menu.Item data-testid="item-3">3</Menu.Item>
+                  </Menu.Popup>
+                </Menu.Positioner>
+              </Menu.Portal>
+            </Menu.Root>
+          </Toolbar.Root>
+        ));
 
-          expect(console.error).toHaveBeenCalledTimes(1);
-          expect(console.error).toHaveBeenCalledWith(
-            expect.stringContaining(
-              'Base UI: A component that acts as a button expected a native <button> because ' +
-                'the `nativeButton` prop is true. Rendering a non-<button> removes native button semantics, ' +
-                'which can impact forms and accessibility. Use a real <button> in the `render` prop, or ' +
-                'set `nativeButton` to `false`.',
-            ),
-          );
+        const trigger = screen.getByRole('button', { name: 'Toggle' });
+        expect(trigger).not.toHaveAttribute('disabled');
+        expect(trigger).toHaveAttribute('data-disabled');
+        expect(trigger).toHaveAttribute('aria-disabled', 'true');
 
-          const switchElement = screen.getByRole('switch');
+        expect(screen.queryByRole('menu')).toBe(null);
 
-          expect(switchElement).not.toHaveAttribute('disabled');
-          expect(switchElement).toHaveAttribute('data-disabled');
-          expect(switchElement).toHaveAttribute('aria-disabled', 'true');
+        await user.keyboard('[Tab]');
+        expect(trigger).toHaveFocus();
 
-          await user.keyboard('[Tab]');
-          expect(switchElement).toHaveAttribute('tabindex', '0');
+        await user.keyboard('[Enter]');
+        await user.keyboard('[Space]');
+        await user.keyboard('[ArrowUp]');
+        await user.keyboard('[ArrowDown]');
 
-          await user.keyboard('[Enter]');
-          expect(handleCheckedChange).toHaveBeenCalledTimes(0);
-          expect(handleClick).toHaveBeenCalledTimes(0);
+        expect(handleClick).toHaveBeenCalledTimes(0);
+        expect(handleOpenChange).toHaveBeenCalledTimes(0);
+        expect(screen.queryByRole('menu')).toBe(null);
+      });
+    });
 
-          await user.keyboard('[Space]');
-          expect(handleCheckedChange).toHaveBeenCalledTimes(0);
-          expect(handleClick).toHaveBeenCalledTimes(0);
+    describe('Select', () => {
+      it('renders a select trigger', async () => {
+        await render(() => (
+          <Toolbar.Root>
+            <Select.Root defaultValue="a">
+              <Toolbar.Button
+                data-testid="button"
+                render={(props) => <Select.Trigger {...(props as Select.Trigger.Props)} />}
+              />
+              <Select.Portal>
+                <Select.Positioner>
+                  <Select.Popup>
+                    <Select.Item value="a">a</Select.Item>
+                    <Select.Item value="b">b</Select.Item>
+                  </Select.Popup>
+                </Select.Positioner>
+              </Select.Portal>
+            </Select.Root>
+          </Toolbar.Root>
+        ));
 
-          await user.click(switchElement);
-          expect(handleCheckedChange).toHaveBeenCalledTimes(0);
-          expect(handleClick).toHaveBeenCalledTimes(0);
-        });
+        const trigger = screen.getByTestId('button');
+        expect(trigger).toBe(screen.getByRole('combobox'));
+        expect(trigger).toHaveAttribute('aria-haspopup', 'listbox');
       });
 
-      describe('Menu', () => {
-        it('renders a menu trigger', async () => {
-          await render(() => (
-            <Toolbar.Root>
-              <Menu.Root>
-                <Toolbar.Button
-                  data-testid="button"
-                  render={(props) => (
-                    <Menu.Trigger {...(props as Menu.Trigger.Props)}>Toggle</Menu.Trigger>
-                  )}
-                />
-                <Menu.Portal>
-                  <Menu.Positioner>
-                    <Menu.Popup>
-                      <Menu.Item data-testid="item-1">1</Menu.Item>
-                      <Menu.Item data-testid="item-2">2</Menu.Item>
-                      <Menu.Item data-testid="item-3">3</Menu.Item>
-                    </Menu.Popup>
-                  </Menu.Positioner>
-                </Menu.Portal>
-              </Menu.Root>
-            </Toolbar.Root>
-          ));
+      it.skipIf(!isJSDOM)('handles interactions', async () => {
+        const handleValueChange = vi.fn();
+        const { user } = await render(() => (
+          <Toolbar.Root>
+            <Select.Root defaultValue="a" onValueChange={handleValueChange}>
+              <Toolbar.Button
+                data-testid="button"
+                render={(props) => <Select.Trigger {...(props as Select.Trigger.Props)} />}
+              />
+              <Select.Portal>
+                <Select.Positioner>
+                  <Select.Popup data-testid="popup">
+                    <Select.Item value="a" data-testid="item-a">
+                      a
+                    </Select.Item>
+                    <Select.Item value="b" data-testid="item-b">
+                      b
+                    </Select.Item>
+                  </Select.Popup>
+                </Select.Positioner>
+              </Select.Portal>
+            </Select.Root>
+          </Toolbar.Root>
+        ));
 
-          expect(screen.getByTestId('button')).toHaveAttribute('aria-haspopup', 'menu');
+        expect(screen.queryByRole('listbox')).toBe(null);
+
+        const trigger = screen.getByTestId('button');
+        await user.keyboard('[Tab]');
+        expect(trigger).toHaveFocus();
+
+        await user.keyboard('[ArrowDown]');
+        expect(screen.queryByRole('listbox')).toBe(screen.getByTestId('popup'));
+        await waitFor(() => {
+          expect(screen.getByRole('option', { name: 'a' })).toHaveFocus();
         });
 
-        it('handles interactions', async () => {
-          const handleOpenChange = vi.fn();
-          const handleClick = vi.fn();
-          const { user } = await render(() => (
-            <Toolbar.Root>
-              <Menu.Root onOpenChange={handleOpenChange}>
-                <Toolbar.Button
-                  data-testid="button"
-                  onClick={handleClick}
-                  render={(props) => (
-                    <Menu.Trigger {...(props as Menu.Trigger.Props)}>Toggle</Menu.Trigger>
-                  )}
-                />
-                <Menu.Portal>
-                  <Menu.Positioner>
-                    <Menu.Popup>
-                      <Menu.Item data-testid="item-1">1</Menu.Item>
-                      <Menu.Item data-testid="item-2">2</Menu.Item>
-                      <Menu.Item data-testid="item-3">3</Menu.Item>
-                    </Menu.Popup>
-                  </Menu.Positioner>
-                </Menu.Portal>
-              </Menu.Root>
-            </Toolbar.Root>
-          ));
+        await user.keyboard('[ArrowDown]');
+        await waitFor(() => {
+          expect(screen.getByRole('option', { name: 'b' })).toHaveFocus();
+        });
 
-          expect(screen.queryByRole('menu')).toBe(null);
+        await user.keyboard('[Enter]');
+        await waitFor(() => {
+          expect(screen.queryByRole('listbox')).toBe(null);
+        });
 
-          const trigger = screen.getByRole('button', { name: 'Toggle' });
-
-          await user.keyboard('[Tab]');
+        await waitFor(() => {
           expect(trigger).toHaveFocus();
-
-          await user.keyboard('[Enter]');
-          expect(handleClick).toHaveBeenCalledTimes(1);
-          expect(handleOpenChange).toHaveBeenCalledTimes(1);
-          expect(screen.queryByRole('menu')).not.toBe(null);
-
-          await waitFor(() => {
-            expect(screen.getByTestId('item-1')).toHaveFocus();
-          });
-
-          await user.keyboard('[ArrowDown]');
-          await waitFor(() => {
-            expect(screen.getByTestId('item-2')).toHaveFocus();
-          });
-
-          await user.keyboard('[ArrowDown]');
-          await waitFor(() => {
-            expect(screen.getByTestId('item-3')).toHaveFocus();
-          });
-
-          await user.keyboard('[ArrowUp]');
-          await waitFor(() => {
-            expect(screen.getByTestId('item-2')).toHaveFocus();
-          });
-
-          await user.keyboard('[Escape]');
-          await waitFor(() => {
-            expect(screen.queryByRole('menu')).toBe(null);
-          });
-
-          expect(handleOpenChange).toHaveBeenCalledTimes(2);
-
-          await waitFor(() => {
-            expect(trigger).toHaveFocus();
-          });
         });
 
-        it('disabled state', async () => {
-          const handleOpenChange = vi.fn();
-          const handleClick = vi.fn();
+        expect(handleValueChange).toHaveBeenCalledTimes(1);
+        expect(handleValueChange).toHaveBeenCalledWith('b', expect.anything());
+      });
+
+      it('disabled state', async () => {
+        const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+        try {
+          const onValueChange = vi.fn();
+          const onOpenChange = vi.fn();
           const { user } = await render(() => (
             <Toolbar.Root>
-              <Menu.Root onOpenChange={handleOpenChange}>
+              <Select.Root
+                defaultValue="a"
+                onValueChange={onValueChange}
+                onOpenChange={onOpenChange}
+              >
                 <Toolbar.Button
-                  data-testid="button"
                   disabled
-                  onClick={handleClick}
                   render={(props) => (
-                    <Menu.Trigger {...(props as Menu.Trigger.Props)}>Toggle</Menu.Trigger>
+                    <Select.Trigger {...(props as Select.Trigger.Props)} nativeButton={false} />
                   )}
-                />
-                <Menu.Portal>
-                  <Menu.Positioner>
-                    <Menu.Popup>
-                      <Menu.Item data-testid="item-1">1</Menu.Item>
-                      <Menu.Item data-testid="item-2">2</Menu.Item>
-                      <Menu.Item data-testid="item-3">3</Menu.Item>
-                    </Menu.Popup>
-                  </Menu.Positioner>
-                </Menu.Portal>
-              </Menu.Root>
-            </Toolbar.Root>
-          ));
-
-          const trigger = screen.getByRole('button', { name: 'Toggle' });
-          expect(trigger).not.toHaveAttribute('disabled');
-          expect(trigger).toHaveAttribute('data-disabled');
-          expect(trigger).toHaveAttribute('aria-disabled', 'true');
-
-          expect(screen.queryByRole('menu')).toBe(null);
-
-          await user.keyboard('[Tab]');
-          expect(trigger).toHaveFocus();
-
-          await user.keyboard('[Enter]');
-          await user.keyboard('[Space]');
-          await user.keyboard('[ArrowUp]');
-          await user.keyboard('[ArrowDown]');
-
-          expect(handleClick).toHaveBeenCalledTimes(0);
-          expect(handleOpenChange).toHaveBeenCalledTimes(0);
-          expect(screen.queryByRole('menu')).toBe(null);
-        });
-      });
-
-      describe('Select', () => {
-        it('renders a select trigger', async () => {
-          await render(() => (
-            <Toolbar.Root>
-              <Select.Root defaultValue="a">
-                <Toolbar.Button
-                  data-testid="button"
-                  render={(props) => <Select.Trigger {...(props as Select.Trigger.Props)} />}
                 />
                 <Select.Portal>
                   <Select.Positioner>
                     <Select.Popup>
-                      <Select.Item value="a">a</Select.Item>
-                      <Select.Item value="b">b</Select.Item>
-                    </Select.Popup>
-                  </Select.Positioner>
-                </Select.Portal>
-              </Select.Root>
-            </Toolbar.Root>
-          ));
-
-          const trigger = screen.getByTestId('button');
-          expect(trigger).toBe(screen.getByRole('combobox'));
-          expect(trigger).toHaveAttribute('aria-haspopup', 'listbox');
-        });
-
-        it.skipIf(!isJSDOM)('handles interactions', async () => {
-          const handleValueChange = vi.fn();
-          const { user } = await render(() => (
-            <Toolbar.Root>
-              <Select.Root defaultValue="a" onValueChange={handleValueChange}>
-                <Toolbar.Button
-                  data-testid="button"
-                  render={(props) => <Select.Trigger {...(props as Select.Trigger.Props)} />}
-                />
-                <Select.Portal>
-                  <Select.Positioner>
-                    <Select.Popup data-testid="popup">
-                      <Select.Item value="a" data-testid="item-a">
-                        a
-                      </Select.Item>
-                      <Select.Item value="b" data-testid="item-b">
-                        b
-                      </Select.Item>
+                      <Select.Item value="a" />
+                      <Select.Item value="b" />
                     </Select.Popup>
                   </Select.Positioner>
                 </Select.Portal>
@@ -624,767 +683,706 @@ describe('upstream coverage additions', () => {
 
           expect(screen.queryByRole('listbox')).toBe(null);
 
-          const trigger = screen.getByTestId('button');
-          await user.keyboard('[Tab]');
-          expect(trigger).toHaveFocus();
-
-          await user.keyboard('[ArrowDown]');
-          expect(screen.queryByRole('listbox')).toBe(screen.getByTestId('popup'));
-          await waitFor(() => {
-            expect(screen.getByRole('option', { name: 'a' })).toHaveFocus();
-          });
-
-          await user.keyboard('[ArrowDown]');
-          await waitFor(() => {
-            expect(screen.getByRole('option', { name: 'b' })).toHaveFocus();
-          });
-
-          await user.keyboard('[Enter]');
-          await waitFor(() => {
-            expect(screen.queryByRole('listbox')).toBe(null);
-          });
-
-          await waitFor(() => {
-            expect(trigger).toHaveFocus();
-          });
-
-          expect(handleValueChange).toHaveBeenCalledTimes(1);
-          expect(handleValueChange).toHaveBeenCalledWith('b', expect.anything());
-        });
-
-        it('disabled state', async () => {
-          const error = vi.spyOn(console, 'error').mockImplementation(() => {});
-          try {
-            const onValueChange = vi.fn();
-            const onOpenChange = vi.fn();
-            const { user } = await render(() => (
-              <Toolbar.Root>
-                <Select.Root
-                  defaultValue="a"
-                  onValueChange={onValueChange}
-                  onOpenChange={onOpenChange}
-                >
-                  <Toolbar.Button
-                    disabled
-                    render={(props) => (
-                      <Select.Trigger {...(props as Select.Trigger.Props)} nativeButton={false} />
-                    )}
-                  />
-                  <Select.Portal>
-                    <Select.Positioner>
-                      <Select.Popup>
-                        <Select.Item value="a" />
-                        <Select.Item value="b" />
-                      </Select.Popup>
-                    </Select.Positioner>
-                  </Select.Portal>
-                </Select.Root>
-              </Toolbar.Root>
-            ));
-
-            expect(screen.queryByRole('listbox')).toBe(null);
-
-            const trigger = screen.getByRole('combobox');
-            expect(trigger).not.toHaveAttribute('disabled');
-            expect(trigger).toHaveAttribute('data-disabled');
-            expect(trigger).toHaveAttribute('aria-disabled', 'true');
-
-            await user.keyboard('[Tab]');
-            expect(trigger).toHaveFocus();
-
-            expect(onOpenChange).toHaveBeenCalledTimes(0);
-            expect(onValueChange).toHaveBeenCalledTimes(0);
-
-            await user.keyboard('[ArrowUp]');
-            await user.keyboard('[ArrowDown]');
-            await user.keyboard('[Enter]');
-            await user.keyboard('[Space]');
-
-            expect(onOpenChange).toHaveBeenCalledTimes(0);
-            expect(onValueChange).toHaveBeenCalledTimes(0);
-            expect(error).toHaveBeenCalledWith(
-              expect.stringContaining(
-                'Base UI: A component that acts as a button expected a non-<button> because ' +
-                  'the `nativeButton` prop is false. Rendering a <button> keeps native behavior while Base UI ' +
-                  'applies non-native attributes and handlers, which can add unintended extra attributes ' +
-                  '(such as `role` or `aria-disabled`). Use a non-<button> in the `render` prop, or set ' +
-                  '`nativeButton` to `true`.',
-              ),
-            );
-          } finally {
-            error.mockRestore();
-          }
-        });
-      });
-
-      describe('Dialog', () => {
-        it('renders a dialog trigger', async () => {
-          await render(() => (
-            <Toolbar.Root>
-              <Dialog.Root modal={false}>
-                <Toolbar.Button
-                  render={(props) => (
-                    <Dialog.Trigger {...(props as Dialog.Trigger.Props)} data-testid="trigger" />
-                  )}
-                />
-                <Dialog.Portal>
-                  <Dialog.Backdrop />
-                  <Dialog.Popup>
-                    <Dialog.Title>title text</Dialog.Title>
-                  </Dialog.Popup>
-                </Dialog.Portal>
-              </Dialog.Root>
-            </Toolbar.Root>
-          ));
-
-          expect(screen.getByTestId('trigger')).toBe(screen.getByRole('button'));
-        });
-
-        it('handles interactions', async () => {
-          const onOpenChange = vi.fn();
-          const { user } = await render(() => (
-            <Toolbar.Root>
-              <Dialog.Root modal={false} onOpenChange={onOpenChange}>
-                <Toolbar.Button
-                  render={(props) => <Dialog.Trigger {...(props as Dialog.Trigger.Props)} />}
-                />
-                <Dialog.Portal>
-                  <Dialog.Backdrop />
-                  <Dialog.Popup>
-                    <Dialog.Title>title text</Dialog.Title>
-                  </Dialog.Popup>
-                </Dialog.Portal>
-              </Dialog.Root>
-            </Toolbar.Root>
-          ));
-
-          expect(screen.queryByText('title text')).toBe(null);
-
-          const trigger = screen.getByRole('button');
-          await user.keyboard('[Tab]');
-          expect(trigger).toHaveFocus();
-          expect(onOpenChange).toHaveBeenCalledTimes(0);
-
-          await user.keyboard('[Enter]');
-          expect(screen.queryByText('title text')).not.toBe(null);
-          expect(onOpenChange).toHaveBeenCalledTimes(1);
-          expect(onOpenChange).toHaveBeenNthCalledWith(1, true, expect.anything());
-
-          await user.keyboard('[Escape]');
-          expect(screen.queryByText('title text')).toBe(null);
-          expect(onOpenChange).toHaveBeenCalledTimes(2);
-          expect(onOpenChange).toHaveBeenNthCalledWith(2, false, expect.anything());
-
-          await waitFor(() => {
-            expect(trigger).toHaveFocus();
-          });
-        });
-
-        it('disabled state', async () => {
-          const onOpenChange = vi.fn();
-          const { user } = await render(() => (
-            <Toolbar.Root>
-              <Dialog.Root modal={false} onOpenChange={onOpenChange}>
-                <Toolbar.Button
-                  disabled
-                  render={(props) => <Dialog.Trigger {...(props as Dialog.Trigger.Props)} />}
-                />
-                <Dialog.Portal>
-                  <Dialog.Backdrop />
-                  <Dialog.Popup>
-                    <Dialog.Title>title text</Dialog.Title>
-                  </Dialog.Popup>
-                </Dialog.Portal>
-              </Dialog.Root>
-            </Toolbar.Root>
-          ));
-
-          expect(screen.queryByText('title text')).toBe(null);
-
-          const trigger = screen.getByRole('button');
+          const trigger = screen.getByRole('combobox');
           expect(trigger).not.toHaveAttribute('disabled');
           expect(trigger).toHaveAttribute('data-disabled');
           expect(trigger).toHaveAttribute('aria-disabled', 'true');
 
           await user.keyboard('[Tab]');
           expect(trigger).toHaveFocus();
-          expect(onOpenChange).toHaveBeenCalledTimes(0);
 
-          await user.keyboard('[Enter]');
-          await user.keyboard('[Space]');
+          expect(onOpenChange).toHaveBeenCalledTimes(0);
+          expect(onValueChange).toHaveBeenCalledTimes(0);
+
           await user.keyboard('[ArrowUp]');
           await user.keyboard('[ArrowDown]');
+          await user.keyboard('[Enter]');
+          await user.keyboard('[Space]');
+
           expect(onOpenChange).toHaveBeenCalledTimes(0);
-        });
+          expect(onValueChange).toHaveBeenCalledTimes(0);
+          expect(error).toHaveBeenCalledWith(
+            expect.stringContaining(
+              'Base UI: A component that acts as a button expected a non-<button> because ' +
+                'the `nativeButton` prop is false. Rendering a <button> keeps native behavior while Base UI ' +
+                'applies non-native attributes and handlers, which can add unintended extra attributes ' +
+                '(such as `role` or `aria-disabled`). Use a non-<button> in the `render` prop, or set ' +
+                '`nativeButton` to `true`.',
+            ),
+          );
+        } finally {
+          error.mockRestore();
+        }
+      });
+    });
 
-        it('prevents composite keydowns from escaping', async () => {
-          const { user } = await render(() => (
-            <Toolbar.Root>
-              <Dialog.Root modal={false}>
-                <Toolbar.Button
-                  render={(props) => <Dialog.Trigger {...(props as Dialog.Trigger.Props)} />}
-                >
-                  dialog
-                </Toolbar.Button>
-                <Dialog.Portal>
-                  <Dialog.Popup />
-                </Dialog.Portal>
-              </Dialog.Root>
+    describe('Dialog', () => {
+      it('renders a dialog trigger', async () => {
+        await render(() => (
+          <Toolbar.Root>
+            <Dialog.Root modal={false}>
+              <Toolbar.Button
+                render={(props) => (
+                  <Dialog.Trigger {...(props as Dialog.Trigger.Props)} data-testid="trigger" />
+                )}
+              />
+              <Dialog.Portal>
+                <Dialog.Backdrop />
+                <Dialog.Popup>
+                  <Dialog.Title>title text</Dialog.Title>
+                </Dialog.Popup>
+              </Dialog.Portal>
+            </Dialog.Root>
+          </Toolbar.Root>
+        ));
 
-              <Toolbar.Button>empty</Toolbar.Button>
-            </Toolbar.Root>
-          ));
+        expect(screen.getByTestId('trigger')).toBe(screen.getByRole('button'));
+      });
 
-          expect(screen.queryByRole('dialog')).toBe(null);
+      it('handles interactions', async () => {
+        const onOpenChange = vi.fn();
+        const { user } = await render(() => (
+          <Toolbar.Root>
+            <Dialog.Root modal={false} onOpenChange={onOpenChange}>
+              <Toolbar.Button
+                render={(props) => <Dialog.Trigger {...(props as Dialog.Trigger.Props)} />}
+              />
+              <Dialog.Portal>
+                <Dialog.Backdrop />
+                <Dialog.Popup>
+                  <Dialog.Title>title text</Dialog.Title>
+                </Dialog.Popup>
+              </Dialog.Portal>
+            </Dialog.Root>
+          </Toolbar.Root>
+        ));
 
-          const trigger = screen.getByRole('button', { name: 'dialog' });
-          await user.click(trigger);
+        expect(screen.queryByText('title text')).toBe(null);
 
-          await waitFor(() => {
-            expect(screen.queryByRole('dialog')).toHaveFocus();
-          });
+        const trigger = screen.getByRole('button');
+        await user.keyboard('[Tab]');
+        expect(trigger).toHaveFocus();
+        expect(onOpenChange).toHaveBeenCalledTimes(0);
 
-          await user.keyboard('{ArrowRight}');
+        await user.keyboard('[Enter]');
+        expect(screen.queryByText('title text')).not.toBe(null);
+        expect(onOpenChange).toHaveBeenCalledTimes(1);
+        expect(onOpenChange).toHaveBeenNthCalledWith(1, true, expect.anything());
 
-          expect(screen.getByRole('dialog')).toHaveFocus();
-          expect(screen.getByRole('button', { name: 'empty' })).not.toHaveFocus();
+        await user.keyboard('[Escape]');
+        expect(screen.queryByText('title text')).toBe(null);
+        expect(onOpenChange).toHaveBeenCalledTimes(2);
+        expect(onOpenChange).toHaveBeenNthCalledWith(2, false, expect.anything());
+
+        await waitFor(() => {
+          expect(trigger).toHaveFocus();
         });
       });
 
-      describe('AlertDialog', () => {
-        // AlertDialog.Trigger is Dialog.Trigger, so rendering and the disabled state are covered by the
-        // Dialog block. That block uses `modal={false}`, so the modal cases live here: opening moves
-        // focus into a modal popup, and closing must return it to the Toolbar.Button trigger.
-        it('handles interactions', async () => {
-          const onOpenChange = vi.fn();
-          const { user } = await render(() => (
-            <Toolbar.Root>
-              <AlertDialog.Root onOpenChange={onOpenChange}>
-                <Toolbar.Button
-                  render={(props) => (
-                    <AlertDialog.Trigger {...(props as AlertDialog.Trigger.Props)} />
-                  )}
-                />
-                <AlertDialog.Portal>
-                  <AlertDialog.Backdrop />
-                  <AlertDialog.Popup>
-                    <AlertDialog.Title>title text</AlertDialog.Title>
-                  </AlertDialog.Popup>
-                </AlertDialog.Portal>
-              </AlertDialog.Root>
-            </Toolbar.Root>
-          ));
+      it('disabled state', async () => {
+        const onOpenChange = vi.fn();
+        const { user } = await render(() => (
+          <Toolbar.Root>
+            <Dialog.Root modal={false} onOpenChange={onOpenChange}>
+              <Toolbar.Button
+                disabled
+                render={(props) => <Dialog.Trigger {...(props as Dialog.Trigger.Props)} />}
+              />
+              <Dialog.Portal>
+                <Dialog.Backdrop />
+                <Dialog.Popup>
+                  <Dialog.Title>title text</Dialog.Title>
+                </Dialog.Popup>
+              </Dialog.Portal>
+            </Dialog.Root>
+          </Toolbar.Root>
+        ));
 
-          expect(screen.queryByText('title text')).toBe(null);
+        expect(screen.queryByText('title text')).toBe(null);
 
-          const trigger = screen.getByRole('button');
-          await user.keyboard('[Tab]');
-          expect(trigger).toHaveFocus();
-          expect(onOpenChange).toHaveBeenCalledTimes(0);
+        const trigger = screen.getByRole('button');
+        expect(trigger).not.toHaveAttribute('disabled');
+        expect(trigger).toHaveAttribute('data-disabled');
+        expect(trigger).toHaveAttribute('aria-disabled', 'true');
 
-          await user.keyboard('[Enter]');
-          expect(screen.queryByText('title text')).not.toBe(null);
-          expect(onOpenChange).toHaveBeenCalledTimes(1);
-          expect(onOpenChange).toHaveBeenNthCalledWith(1, true, expect.anything());
+        await user.keyboard('[Tab]');
+        expect(trigger).toHaveFocus();
+        expect(onOpenChange).toHaveBeenCalledTimes(0);
 
-          await waitFor(() => {
-            expect(screen.getByRole('alertdialog')).toHaveFocus();
-          });
+        await user.keyboard('[Enter]');
+        await user.keyboard('[Space]');
+        await user.keyboard('[ArrowUp]');
+        await user.keyboard('[ArrowDown]');
+        expect(onOpenChange).toHaveBeenCalledTimes(0);
+      });
 
-          await user.keyboard('[Escape]');
-          expect(screen.queryByText('title text')).toBe(null);
-          expect(onOpenChange).toHaveBeenCalledTimes(2);
-          expect(onOpenChange).toHaveBeenNthCalledWith(2, false, expect.anything());
+      it('prevents composite keydowns from escaping', async () => {
+        const { user } = await render(() => (
+          <Toolbar.Root>
+            <Dialog.Root modal={false}>
+              <Toolbar.Button
+                render={(props) => <Dialog.Trigger {...(props as Dialog.Trigger.Props)} />}
+              >
+                dialog
+              </Toolbar.Button>
+              <Dialog.Portal>
+                <Dialog.Popup />
+              </Dialog.Portal>
+            </Dialog.Root>
 
-          await waitFor(() => {
-            expect(trigger).toHaveFocus();
-          });
+            <Toolbar.Button>empty</Toolbar.Button>
+          </Toolbar.Root>
+        ));
+
+        expect(screen.queryByRole('dialog')).toBe(null);
+
+        const trigger = screen.getByRole('button', { name: 'dialog' });
+        await user.click(trigger);
+
+        await waitFor(() => {
+          expect(screen.queryByRole('dialog')).toHaveFocus();
         });
 
-        it('prevents composite keydowns from escaping', async () => {
-          const { user } = await render(() => (
-            <Toolbar.Root>
-              <AlertDialog.Root>
-                <Toolbar.Button
-                  render={(props) => (
-                    <AlertDialog.Trigger {...(props as AlertDialog.Trigger.Props)} />
-                  )}
-                >
-                  dialog
-                </Toolbar.Button>
-                <AlertDialog.Portal>
-                  <AlertDialog.Popup />
-                </AlertDialog.Portal>
-              </AlertDialog.Root>
+        await user.keyboard('{ArrowRight}');
 
-              <Toolbar.Button>empty</Toolbar.Button>
-            </Toolbar.Root>
-          ));
+        expect(screen.getByRole('dialog')).toHaveFocus();
+        expect(screen.getByRole('button', { name: 'empty' })).not.toHaveFocus();
+      });
+    });
 
-          expect(screen.queryByRole('alertdialog')).toBe(null);
+    describe('AlertDialog', () => {
+      // AlertDialog.Trigger is Dialog.Trigger, so rendering and the disabled state are covered by the
+      // Dialog block. That block uses `modal={false}`, so the modal cases live here: opening moves
+      // focus into a modal popup, and closing must return it to the Toolbar.Button trigger.
+      it('handles interactions', async () => {
+        const onOpenChange = vi.fn();
+        const { user } = await render(() => (
+          <Toolbar.Root>
+            <AlertDialog.Root onOpenChange={onOpenChange}>
+              <Toolbar.Button
+                render={(props) => (
+                  <AlertDialog.Trigger {...(props as AlertDialog.Trigger.Props)} />
+                )}
+              />
+              <AlertDialog.Portal>
+                <AlertDialog.Backdrop />
+                <AlertDialog.Popup>
+                  <AlertDialog.Title>title text</AlertDialog.Title>
+                </AlertDialog.Popup>
+              </AlertDialog.Portal>
+            </AlertDialog.Root>
+          </Toolbar.Root>
+        ));
 
-          const trigger = screen.getByRole('button', { name: 'dialog' });
-          await user.click(trigger);
+        expect(screen.queryByText('title text')).toBe(null);
 
-          await waitFor(() => {
-            expect(screen.queryByRole('alertdialog')).toHaveFocus();
-          });
+        const trigger = screen.getByRole('button');
+        await user.keyboard('[Tab]');
+        expect(trigger).toHaveFocus();
+        expect(onOpenChange).toHaveBeenCalledTimes(0);
 
-          await user.keyboard('{ArrowRight}');
+        await user.keyboard('[Enter]');
+        expect(screen.queryByText('title text')).not.toBe(null);
+        expect(onOpenChange).toHaveBeenCalledTimes(1);
+        expect(onOpenChange).toHaveBeenNthCalledWith(1, true, expect.anything());
 
+        await waitFor(() => {
           expect(screen.getByRole('alertdialog')).toHaveFocus();
-          expect(screen.getByRole('button', { name: 'empty', hidden: true })).not.toHaveFocus();
+        });
+
+        await user.keyboard('[Escape]');
+        expect(screen.queryByText('title text')).toBe(null);
+        expect(onOpenChange).toHaveBeenCalledTimes(2);
+        expect(onOpenChange).toHaveBeenNthCalledWith(2, false, expect.anything());
+
+        await waitFor(() => {
+          expect(trigger).toHaveFocus();
         });
       });
 
-      describe('Popover', () => {
-        it('renders a popover trigger', async () => {
-          await render(() => (
-            <Toolbar.Root>
-              <Popover.Root>
-                <Toolbar.Button
-                  render={(props) => (
-                    <Popover.Trigger {...(props as Popover.Trigger.Props)} data-testid="trigger" />
-                  )}
-                />
-                <Popover.Portal>
-                  <Popover.Positioner>
-                    <Popover.Popup>Content</Popover.Popup>
-                  </Popover.Positioner>
-                </Popover.Portal>
-              </Popover.Root>
-            </Toolbar.Root>
-          ));
+      it('prevents composite keydowns from escaping', async () => {
+        const { user } = await render(() => (
+          <Toolbar.Root>
+            <AlertDialog.Root>
+              <Toolbar.Button
+                render={(props) => (
+                  <AlertDialog.Trigger {...(props as AlertDialog.Trigger.Props)} />
+                )}
+              >
+                dialog
+              </Toolbar.Button>
+              <AlertDialog.Portal>
+                <AlertDialog.Popup />
+              </AlertDialog.Portal>
+            </AlertDialog.Root>
 
-          expect(screen.getByTestId('trigger')).toBe(screen.getByRole('button'));
-          expect(screen.getByRole('button')).toHaveAttribute('aria-haspopup', 'dialog');
+            <Toolbar.Button>empty</Toolbar.Button>
+          </Toolbar.Root>
+        ));
+
+        expect(screen.queryByRole('alertdialog')).toBe(null);
+
+        const trigger = screen.getByRole('button', { name: 'dialog' });
+        await user.click(trigger);
+
+        await waitFor(() => {
+          expect(screen.queryByRole('alertdialog')).toHaveFocus();
         });
 
-        it('handles interactions', async () => {
-          const onOpenChange = vi.fn();
-          const { user } = await render(() => (
-            <Toolbar.Root>
-              <Popover.Root onOpenChange={onOpenChange}>
-                <Toolbar.Button
-                  render={(props) => <Popover.Trigger {...(props as Popover.Trigger.Props)} />}
-                />
-                <Popover.Portal>
-                  <Popover.Positioner>
-                    <Popover.Popup>Content</Popover.Popup>
-                  </Popover.Positioner>
-                </Popover.Portal>
-              </Popover.Root>
-            </Toolbar.Root>
-          ));
+        await user.keyboard('{ArrowRight}');
 
-          expect(screen.queryByText('Content')).toBe(null);
+        expect(screen.getByRole('alertdialog')).toHaveFocus();
+        expect(screen.getByRole('button', { name: 'empty', hidden: true })).not.toHaveFocus();
+      });
+    });
 
-          const trigger = screen.getByRole('button');
-          await user.keyboard('[Tab]');
+    describe('Popover', () => {
+      it('renders a popover trigger', async () => {
+        await render(() => (
+          <Toolbar.Root>
+            <Popover.Root>
+              <Toolbar.Button
+                render={(props) => (
+                  <Popover.Trigger {...(props as Popover.Trigger.Props)} data-testid="trigger" />
+                )}
+              />
+              <Popover.Portal>
+                <Popover.Positioner>
+                  <Popover.Popup>Content</Popover.Popup>
+                </Popover.Positioner>
+              </Popover.Portal>
+            </Popover.Root>
+          </Toolbar.Root>
+        ));
+
+        expect(screen.getByTestId('trigger')).toBe(screen.getByRole('button'));
+        expect(screen.getByRole('button')).toHaveAttribute('aria-haspopup', 'dialog');
+      });
+
+      it('handles interactions', async () => {
+        const onOpenChange = vi.fn();
+        const { user } = await render(() => (
+          <Toolbar.Root>
+            <Popover.Root onOpenChange={onOpenChange}>
+              <Toolbar.Button
+                render={(props) => <Popover.Trigger {...(props as Popover.Trigger.Props)} />}
+              />
+              <Popover.Portal>
+                <Popover.Positioner>
+                  <Popover.Popup>Content</Popover.Popup>
+                </Popover.Positioner>
+              </Popover.Portal>
+            </Popover.Root>
+          </Toolbar.Root>
+        ));
+
+        expect(screen.queryByText('Content')).toBe(null);
+
+        const trigger = screen.getByRole('button');
+        await user.keyboard('[Tab]');
+        expect(trigger).toHaveFocus();
+        expect(onOpenChange).toHaveBeenCalledTimes(0);
+
+        await user.keyboard('[Enter]');
+        expect(screen.queryByText('Content')).not.toBe(null);
+        expect(onOpenChange).toHaveBeenCalledTimes(1);
+        expect(onOpenChange).toHaveBeenNthCalledWith(1, true, expect.anything());
+
+        await user.keyboard('[Escape]');
+        expect(onOpenChange).toHaveBeenCalledTimes(2);
+        expect(onOpenChange).toHaveBeenNthCalledWith(2, false, expect.anything());
+        await waitFor(() => {
           expect(trigger).toHaveFocus();
-          expect(onOpenChange).toHaveBeenCalledTimes(0);
-
-          await user.keyboard('[Enter]');
-          expect(screen.queryByText('Content')).not.toBe(null);
-          expect(onOpenChange).toHaveBeenCalledTimes(1);
-          expect(onOpenChange).toHaveBeenNthCalledWith(1, true, expect.anything());
-
-          await user.keyboard('[Escape]');
-          expect(onOpenChange).toHaveBeenCalledTimes(2);
-          expect(onOpenChange).toHaveBeenNthCalledWith(2, false, expect.anything());
-          await waitFor(() => {
-            expect(trigger).toHaveFocus();
-          });
-        });
-
-        it('disabled state', async () => {
-          const onOpenChange = vi.fn();
-          const { user } = await render(() => (
-            <Toolbar.Root>
-              <Popover.Root onOpenChange={onOpenChange}>
-                <Toolbar.Button
-                  disabled
-                  render={(props) => <Popover.Trigger {...(props as Popover.Trigger.Props)} />}
-                />
-                <Popover.Portal>
-                  <Popover.Positioner>
-                    <Popover.Popup>Content</Popover.Popup>
-                  </Popover.Positioner>
-                </Popover.Portal>
-              </Popover.Root>
-            </Toolbar.Root>
-          ));
-
-          expect(screen.queryByText('Content')).toBe(null);
-
-          const trigger = screen.getByRole('button');
-          expect(trigger).not.toHaveAttribute('disabled');
-          expect(trigger).toHaveAttribute('data-disabled');
-          expect(trigger).toHaveAttribute('aria-disabled', 'true');
-
-          await user.keyboard('[Tab]');
-          expect(trigger).toHaveFocus();
-          expect(onOpenChange).toHaveBeenCalledTimes(0);
-
-          await user.keyboard('[Enter]');
-          await user.keyboard('[Space]');
-          await user.keyboard('[ArrowUp]');
-          await user.keyboard('[ArrowDown]');
-          expect(onOpenChange).toHaveBeenCalledTimes(0);
         });
       });
 
-      describe('Toggle and ToggleGroup', () => {
-        it('renders toggle and toggle group', async () => {
-          await render(() => (
-            <Toolbar.Root>
+      it('disabled state', async () => {
+        const onOpenChange = vi.fn();
+        const { user } = await render(() => (
+          <Toolbar.Root>
+            <Popover.Root onOpenChange={onOpenChange}>
+              <Toolbar.Button
+                disabled
+                render={(props) => <Popover.Trigger {...(props as Popover.Trigger.Props)} />}
+              />
+              <Popover.Portal>
+                <Popover.Positioner>
+                  <Popover.Popup>Content</Popover.Popup>
+                </Popover.Positioner>
+              </Popover.Portal>
+            </Popover.Root>
+          </Toolbar.Root>
+        ));
+
+        expect(screen.queryByText('Content')).toBe(null);
+
+        const trigger = screen.getByRole('button');
+        expect(trigger).not.toHaveAttribute('disabled');
+        expect(trigger).toHaveAttribute('data-disabled');
+        expect(trigger).toHaveAttribute('aria-disabled', 'true');
+
+        await user.keyboard('[Tab]');
+        expect(trigger).toHaveFocus();
+        expect(onOpenChange).toHaveBeenCalledTimes(0);
+
+        await user.keyboard('[Enter]');
+        await user.keyboard('[Space]');
+        await user.keyboard('[ArrowUp]');
+        await user.keyboard('[ArrowDown]');
+        expect(onOpenChange).toHaveBeenCalledTimes(0);
+      });
+    });
+
+    describe('Toggle and ToggleGroup', () => {
+      it('renders toggle and toggle group', async () => {
+        await render(() => (
+          <Toolbar.Root>
+            <Toolbar.Button
+              render={(props) => <Toggle {...(props as Toggle.Props)} />}
+              value="apple"
+            />
+            <ToggleGroup>
               <Toolbar.Button
                 render={(props) => <Toggle {...(props as Toggle.Props)} />}
-                value="apple"
+                value="one"
               />
-              <ToggleGroup>
-                <Toolbar.Button
-                  render={(props) => <Toggle {...(props as Toggle.Props)} />}
-                  value="one"
-                />
-                <Toolbar.Button
-                  render={(props) => <Toggle {...(props as Toggle.Props)} />}
-                  value="two"
-                />
-              </ToggleGroup>
-            </Toolbar.Root>
-          ));
+              <Toolbar.Button
+                render={(props) => <Toggle {...(props as Toggle.Props)} />}
+                value="two"
+              />
+            </ToggleGroup>
+          </Toolbar.Root>
+        ));
 
-          expect(screen.getAllByRole('button').length).toBe(3);
-          screen.getAllByRole('button').forEach((button) => {
-            expect(button).toHaveAttribute('aria-pressed');
-          });
+        expect(screen.getAllByRole('button').length).toBe(3);
+        screen.getAllByRole('button').forEach((button) => {
+          expect(button).toHaveAttribute('aria-pressed');
         });
+      });
 
-        it('handles interactions', async () => {
-          const onPressedChange = vi.fn();
-          const { user } = await render(() => (
-            <Toolbar.Root>
+      it('handles interactions', async () => {
+        const onPressedChange = vi.fn();
+        const { user } = await render(() => (
+          <Toolbar.Root>
+            <Toolbar.Button
+              render={(props) => (
+                <Toggle {...(props as Toggle.Props)} onPressedChange={onPressedChange} />
+              )}
+              value="apple"
+            />
+            <ToggleGroup>
               <Toolbar.Button
                 render={(props) => (
                   <Toggle {...(props as Toggle.Props)} onPressedChange={onPressedChange} />
                 )}
-                value="apple"
+                value="one"
               />
-              <ToggleGroup>
-                <Toolbar.Button
-                  render={(props) => (
-                    <Toggle {...(props as Toggle.Props)} onPressedChange={onPressedChange} />
-                  )}
-                  value="one"
-                />
-                <Toolbar.Button
-                  render={(props) => (
-                    <Toggle {...(props as Toggle.Props)} onPressedChange={onPressedChange} />
-                  )}
-                  value="two"
-                />
-              </ToggleGroup>
-            </Toolbar.Root>
-          ));
+              <Toolbar.Button
+                render={(props) => (
+                  <Toggle {...(props as Toggle.Props)} onPressedChange={onPressedChange} />
+                )}
+                value="two"
+              />
+            </ToggleGroup>
+          </Toolbar.Root>
+        ));
 
-          const [button1, button2, button3] = screen.getAllByRole('button');
+        const [button1, button2, button3] = screen.getAllByRole('button');
 
-          [button1, button2, button3].forEach((button) => {
-            expect(button).toHaveAttribute('aria-pressed', 'false');
-          });
-          expect(onPressedChange).toHaveBeenCalledTimes(0);
+        [button1, button2, button3].forEach((button) => {
+          expect(button).toHaveAttribute('aria-pressed', 'false');
+        });
+        expect(onPressedChange).toHaveBeenCalledTimes(0);
 
-          await user.keyboard('[Tab]');
-          await waitFor(() => {
-            expect(button1).toHaveFocus();
-          });
-
-          await user.keyboard('[Enter]');
-          expect(onPressedChange).toHaveBeenCalledTimes(1);
-          expect(button1).toHaveAttribute('aria-pressed', 'true');
-
-          await user.keyboard('[ArrowRight]');
-          await waitFor(() => {
-            expect(button2).toHaveFocus();
-          });
-
-          await user.keyboard('[Space]');
-          expect(onPressedChange).toHaveBeenCalledTimes(2);
-          expect(button2).toHaveAttribute('aria-pressed', 'true');
-
-          await user.keyboard('[ArrowRight]');
-          await waitFor(() => {
-            expect(button3).toHaveFocus();
-          });
-
-          await user.keyboard('[Enter]');
-          expect(onPressedChange).toHaveBeenCalledTimes(3);
-          expect(button3).toHaveAttribute('aria-pressed', 'true');
+        await user.keyboard('[Tab]');
+        await waitFor(() => {
+          expect(button1).toHaveFocus();
         });
 
-        it('disabled state', async () => {
-          const onPressedChange = vi.fn();
-          const { user } = await render(() => (
-            <Toolbar.Root>
+        await user.keyboard('[Enter]');
+        expect(onPressedChange).toHaveBeenCalledTimes(1);
+        expect(button1).toHaveAttribute('aria-pressed', 'true');
+
+        await user.keyboard('[ArrowRight]');
+        await waitFor(() => {
+          expect(button2).toHaveFocus();
+        });
+
+        await user.keyboard('[Space]');
+        expect(onPressedChange).toHaveBeenCalledTimes(2);
+        expect(button2).toHaveAttribute('aria-pressed', 'true');
+
+        await user.keyboard('[ArrowRight]');
+        await waitFor(() => {
+          expect(button3).toHaveFocus();
+        });
+
+        await user.keyboard('[Enter]');
+        expect(onPressedChange).toHaveBeenCalledTimes(3);
+        expect(button3).toHaveAttribute('aria-pressed', 'true');
+      });
+
+      it('disabled state', async () => {
+        const onPressedChange = vi.fn();
+        const { user } = await render(() => (
+          <Toolbar.Root>
+            <Toolbar.Button
+              disabled
+              render={(props) => (
+                <Toggle {...(props as Toggle.Props)} onPressedChange={onPressedChange} />
+              )}
+              value="apple"
+            />
+            <ToggleGroup>
               <Toolbar.Button
                 disabled
                 render={(props) => (
                   <Toggle {...(props as Toggle.Props)} onPressedChange={onPressedChange} />
                 )}
-                value="apple"
+                value="one"
               />
-              <ToggleGroup>
-                <Toolbar.Button
-                  disabled
-                  render={(props) => (
-                    <Toggle {...(props as Toggle.Props)} onPressedChange={onPressedChange} />
-                  )}
-                  value="one"
-                />
-                <Toolbar.Button
-                  disabled
-                  render={(props) => (
-                    <Toggle {...(props as Toggle.Props)} onPressedChange={onPressedChange} />
-                  )}
-                  value="two"
-                />
-              </ToggleGroup>
-            </Toolbar.Root>
-          ));
-          const [button1, button2, button3] = screen.getAllByRole('button');
+              <Toolbar.Button
+                disabled
+                render={(props) => (
+                  <Toggle {...(props as Toggle.Props)} onPressedChange={onPressedChange} />
+                )}
+                value="two"
+              />
+            </ToggleGroup>
+          </Toolbar.Root>
+        ));
+        const [button1, button2, button3] = screen.getAllByRole('button');
 
-          [button1, button2, button3].forEach((button) => {
-            expect(button).toHaveAttribute('aria-pressed', 'false');
-            expect(button).not.toHaveAttribute('disabled');
-            expect(button).toHaveAttribute('data-disabled');
-            expect(button).toHaveAttribute('aria-disabled', 'true');
-          });
-          expect(onPressedChange).toHaveBeenCalledTimes(0);
+        [button1, button2, button3].forEach((button) => {
+          expect(button).toHaveAttribute('aria-pressed', 'false');
+          expect(button).not.toHaveAttribute('disabled');
+          expect(button).toHaveAttribute('data-disabled');
+          expect(button).toHaveAttribute('aria-disabled', 'true');
+        });
+        expect(onPressedChange).toHaveBeenCalledTimes(0);
 
-          await user.keyboard('[Tab]');
-          await waitFor(() => {
-            expect(button1).toHaveFocus();
-          });
-          await user.keyboard('[Enter]');
-          await user.keyboard('[Space]');
-          expect(onPressedChange).toHaveBeenCalledTimes(0);
+        await user.keyboard('[Tab]');
+        await waitFor(() => {
+          expect(button1).toHaveFocus();
+        });
+        await user.keyboard('[Enter]');
+        await user.keyboard('[Space]');
+        expect(onPressedChange).toHaveBeenCalledTimes(0);
 
-          await user.keyboard('[ArrowRight]');
-          await waitFor(() => {
-            expect(button2).toHaveFocus();
-          });
-          await user.keyboard('[Enter]');
-          await user.keyboard('[Space]');
-          expect(onPressedChange).toHaveBeenCalledTimes(0);
+        await user.keyboard('[ArrowRight]');
+        await waitFor(() => {
+          expect(button2).toHaveFocus();
+        });
+        await user.keyboard('[Enter]');
+        await user.keyboard('[Space]');
+        expect(onPressedChange).toHaveBeenCalledTimes(0);
 
-          await user.keyboard('[ArrowRight]');
-          await waitFor(() => {
-            expect(button3).toHaveFocus();
-          });
-          await user.keyboard('[Enter]');
-          await user.keyboard('[Space]');
-          expect(onPressedChange).toHaveBeenCalledTimes(0);
+        await user.keyboard('[ArrowRight]');
+        await waitFor(() => {
+          expect(button3).toHaveFocus();
+        });
+        await user.keyboard('[Enter]');
+        await user.keyboard('[Space]');
+        expect(onPressedChange).toHaveBeenCalledTimes(0);
+      });
+
+      it('navigates and selects direct ToggleGroup > Toggle children', async () => {
+        const onValueChange = vi.fn();
+        const { user } = await render(() => (
+          <Toolbar.Root>
+            <ToggleGroup defaultValue={['one']} onValueChange={onValueChange}>
+              <Toggle value="one" data-testid="one" />
+              <Toggle value="two" data-testid="two" />
+              <Toggle value="three" data-testid="three" />
+            </ToggleGroup>
+          </Toolbar.Root>
+        ));
+
+        const one = screen.getByTestId('one');
+        const two = screen.getByTestId('two');
+        const three = screen.getByTestId('three');
+
+        expect(one).toHaveAttribute('aria-pressed', 'true');
+
+        await user.keyboard('[Tab]');
+        await waitFor(() => {
+          expect(one).toHaveFocus();
         });
 
-        it('navigates and selects direct ToggleGroup > Toggle children', async () => {
-          const onValueChange = vi.fn();
-          const { user } = await render(() => (
+        // toggles past the first must be reachable (previously treated as disabled)
+        await user.keyboard('[ArrowRight]');
+        await waitFor(() => {
+          expect(two).toHaveFocus();
+        });
+
+        await user.keyboard('[ArrowRight]');
+        await waitFor(() => {
+          expect(three).toHaveFocus();
+        });
+
+        await user.keyboard('[Enter]');
+        expect(onValueChange).toHaveBeenCalledTimes(1);
+        // exclusive selection replaces the previous value
+        expect(onValueChange.mock.calls[0][0]).toEqual(['three']);
+        expect(one).toHaveAttribute('aria-pressed', 'false');
+        expect(three).toHaveAttribute('aria-pressed', 'true');
+      });
+
+      it.skipIf(isJSDOM)('skips disabled direct ToggleGroup > Toggle children', async () => {
+        const { user } = await render(() => (
+          <Toolbar.Root>
+            <ToggleGroup>
+              <Toggle value="one" data-testid="one" />
+              <Toggle value="two" data-testid="two" disabled />
+              <Toggle value="three" data-testid="three" />
+            </ToggleGroup>
+          </Toolbar.Root>
+        ));
+
+        const one = screen.getByTestId('one');
+        const two = screen.getByTestId('two');
+        const three = screen.getByTestId('three');
+
+        expect(two).toBeDisabled();
+
+        await user.keyboard('[Tab]');
+        await waitFor(() => {
+          expect(one).toHaveFocus();
+        });
+
+        await user.keyboard('[ArrowRight]');
+        await waitFor(() => {
+          expect(three).toHaveFocus();
+        });
+        expect(two).not.toHaveAttribute('tabindex', '0');
+      });
+
+      it('supports multiple selection for direct ToggleGroup > Toggle children', async () => {
+        const onValueChange = vi.fn();
+        const { user } = await render(() => (
+          <Toolbar.Root>
+            <ToggleGroup multiple defaultValue={['one']} onValueChange={onValueChange}>
+              <Toggle value="one" data-testid="one" />
+              <Toggle value="two" data-testid="two" />
+            </ToggleGroup>
+          </Toolbar.Root>
+        ));
+
+        const one = screen.getByTestId('one');
+        const two = screen.getByTestId('two');
+
+        await user.keyboard('[Tab]');
+        await waitFor(() => {
+          expect(one).toHaveFocus();
+        });
+
+        await user.keyboard('[ArrowRight]');
+        await waitFor(() => {
+          expect(two).toHaveFocus();
+        });
+
+        await user.keyboard('[Enter]');
+        expect(onValueChange.mock.calls[0][0]).toEqual(['one', 'two']);
+        expect(one).toHaveAttribute('aria-pressed', 'true');
+        expect(two).toHaveAttribute('aria-pressed', 'true');
+      });
+
+      it('supports a controlled ToggleGroup value', async () => {
+        function App() {
+          const [value, setValue] = createSignal<string[]>([], { ownedWrite: true });
+          return (
             <Toolbar.Root>
-              <ToggleGroup defaultValue={['one']} onValueChange={onValueChange}>
+              <ToggleGroup value={value()} onValueChange={setValue}>
                 <Toggle value="one" data-testid="one" />
                 <Toggle value="two" data-testid="two" />
-                <Toggle value="three" data-testid="three" />
               </ToggleGroup>
             </Toolbar.Root>
-          ));
-
-          const one = screen.getByTestId('one');
-          const two = screen.getByTestId('two');
-          const three = screen.getByTestId('three');
-
-          expect(one).toHaveAttribute('aria-pressed', 'true');
-
-          await user.keyboard('[Tab]');
-          await waitFor(() => {
-            expect(one).toHaveFocus();
-          });
-
-          // toggles past the first must be reachable (previously treated as disabled)
-          await user.keyboard('[ArrowRight]');
-          await waitFor(() => {
-            expect(two).toHaveFocus();
-          });
-
-          await user.keyboard('[ArrowRight]');
-          await waitFor(() => {
-            expect(three).toHaveFocus();
-          });
-
-          await user.keyboard('[Enter]');
-          expect(onValueChange).toHaveBeenCalledTimes(1);
-          // exclusive selection replaces the previous value
-          expect(onValueChange.mock.calls[0][0]).toEqual(['three']);
-          expect(one).toHaveAttribute('aria-pressed', 'false');
-          expect(three).toHaveAttribute('aria-pressed', 'true');
-        });
-
-        it.skipIf(isJSDOM)('skips disabled direct ToggleGroup > Toggle children', async () => {
-          const { user } = await render(() => (
-            <Toolbar.Root>
-              <ToggleGroup>
-                <Toggle value="one" data-testid="one" />
-                <Toggle value="two" data-testid="two" disabled />
-                <Toggle value="three" data-testid="three" />
-              </ToggleGroup>
-            </Toolbar.Root>
-          ));
-
-          const one = screen.getByTestId('one');
-          const two = screen.getByTestId('two');
-          const three = screen.getByTestId('three');
-
-          expect(two).toBeDisabled();
-
-          await user.keyboard('[Tab]');
-          await waitFor(() => {
-            expect(one).toHaveFocus();
-          });
-
-          await user.keyboard('[ArrowRight]');
-          await waitFor(() => {
-            expect(three).toHaveFocus();
-          });
-          expect(two).not.toHaveAttribute('tabindex', '0');
-        });
-
-        it('supports multiple selection for direct ToggleGroup > Toggle children', async () => {
-          const onValueChange = vi.fn();
-          const { user } = await render(() => (
-            <Toolbar.Root>
-              <ToggleGroup multiple defaultValue={['one']} onValueChange={onValueChange}>
-                <Toggle value="one" data-testid="one" />
-                <Toggle value="two" data-testid="two" />
-              </ToggleGroup>
-            </Toolbar.Root>
-          ));
-
-          const one = screen.getByTestId('one');
-          const two = screen.getByTestId('two');
-
-          await user.keyboard('[Tab]');
-          await waitFor(() => {
-            expect(one).toHaveFocus();
-          });
-
-          await user.keyboard('[ArrowRight]');
-          await waitFor(() => {
-            expect(two).toHaveFocus();
-          });
-
-          await user.keyboard('[Enter]');
-          expect(onValueChange.mock.calls[0][0]).toEqual(['one', 'two']);
-          expect(one).toHaveAttribute('aria-pressed', 'true');
-          expect(two).toHaveAttribute('aria-pressed', 'true');
-        });
-
-        it('supports a controlled ToggleGroup value', async () => {
-          function App() {
-            const [value, setValue] = createSignal<string[]>([], { ownedWrite: true });
-            return (
-              <Toolbar.Root>
-                <ToggleGroup value={value()} onValueChange={setValue}>
-                  <Toggle value="one" data-testid="one" />
-                  <Toggle value="two" data-testid="two" />
-                </ToggleGroup>
-              </Toolbar.Root>
-            );
-          }
-
-          const { user } = await render(() => <App />);
-          const one = screen.getByTestId('one');
-
-          expect(one).toHaveAttribute('aria-pressed', 'false');
-
-          await user.keyboard('[Tab]');
-          await waitFor(() => {
-            expect(one).toHaveFocus();
-          });
-
-          await user.keyboard('[Enter]');
-          expect(one).toHaveAttribute('aria-pressed', 'true');
-        });
-
-        it('disables direct ToggleGroup children when Toolbar.Group is disabled', async () => {
-          const { user } = await render(() => (
-            <Toolbar.Root>
-              <Toolbar.Button data-testid="before" />
-              <Toolbar.Group disabled>
-                <ToggleGroup>
-                  <Toggle value="one" data-testid="one" />
-                  <Toggle value="two" data-testid="two" />
-                </ToggleGroup>
-              </Toolbar.Group>
-              <Toolbar.Button data-testid="after" />
-            </Toolbar.Root>
-          ));
-
-          const before = screen.getByTestId('before');
-          const one = screen.getByTestId('one');
-          const two = screen.getByTestId('two');
-          const after = screen.getByTestId('after');
-
-          [one, two].forEach((toggle) => {
-            expect(toggle).toBeDisabled();
-            expect(toggle).toHaveAttribute('data-disabled');
-          });
-
-          await user.keyboard('[Tab]');
-          await waitFor(() => {
-            expect(before).toHaveFocus();
-          });
-
-          await user.keyboard('[ArrowRight]');
-          await waitFor(() => {
-            expect(after).toHaveFocus();
-          });
-          expect(one).not.toHaveAttribute('tabindex', '0');
-          expect(two).not.toHaveAttribute('tabindex', '0');
-        });
-
-        it.skipIf(isJSDOM)('skips a direct Toggle that becomes disabled at runtime', async () => {
-          function App(props: { twoDisabled?: boolean }) {
-            return (
-              <Toolbar.Root>
-                <ToggleGroup>
-                  <Toggle value="one" data-testid="one" />
-                  <Toggle value="two" data-testid="two" disabled={props.twoDisabled} />
-                  <Toggle value="three" data-testid="three" />
-                </ToggleGroup>
-              </Toolbar.Root>
-            );
-          }
-
-          const { user, setProps } = await renderWithProps<Parameters<typeof App>[0]>(
-            render,
-            App,
-            {},
           );
+        }
 
-          const one = screen.getByTestId('one');
-          const three = screen.getByTestId('three');
+        const { user } = await render(() => <App />);
+        const one = screen.getByTestId('one');
 
-          await user.keyboard('[Tab]');
-          await waitFor(() => {
-            expect(one).toHaveFocus();
-          });
+        expect(one).toHaveAttribute('aria-pressed', 'false');
 
-          await setProps({ twoDisabled: true });
+        await user.keyboard('[Tab]');
+        await waitFor(() => {
+          expect(one).toHaveFocus();
+        });
 
-          await user.keyboard('[ArrowRight]');
-          await waitFor(() => {
-            expect(three).toHaveFocus();
-          });
+        await user.keyboard('[Enter]');
+        expect(one).toHaveAttribute('aria-pressed', 'true');
+      });
+
+      it('disables direct ToggleGroup children when Toolbar.Group is disabled', async () => {
+        const { user } = await render(() => (
+          <Toolbar.Root>
+            <Toolbar.Button data-testid="before" />
+            <Toolbar.Group disabled>
+              <ToggleGroup>
+                <Toggle value="one" data-testid="one" />
+                <Toggle value="two" data-testid="two" />
+              </ToggleGroup>
+            </Toolbar.Group>
+            <Toolbar.Button data-testid="after" />
+          </Toolbar.Root>
+        ));
+
+        const before = screen.getByTestId('before');
+        const one = screen.getByTestId('one');
+        const two = screen.getByTestId('two');
+        const after = screen.getByTestId('after');
+
+        [one, two].forEach((toggle) => {
+          expect(toggle).toBeDisabled();
+          expect(toggle).toHaveAttribute('data-disabled');
+        });
+
+        await user.keyboard('[Tab]');
+        await waitFor(() => {
+          expect(before).toHaveFocus();
+        });
+
+        await user.keyboard('[ArrowRight]');
+        await waitFor(() => {
+          expect(after).toHaveFocus();
+        });
+        expect(one).not.toHaveAttribute('tabindex', '0');
+        expect(two).not.toHaveAttribute('tabindex', '0');
+      });
+
+      it.skipIf(isJSDOM)('skips a direct Toggle that becomes disabled at runtime', async () => {
+        function App(props: { twoDisabled?: boolean }) {
+          return (
+            <Toolbar.Root>
+              <ToggleGroup>
+                <Toggle value="one" data-testid="one" />
+                <Toggle value="two" data-testid="two" disabled={props.twoDisabled} />
+                <Toggle value="three" data-testid="three" />
+              </ToggleGroup>
+            </Toolbar.Root>
+          );
+        }
+
+        const { user, setProps } = await renderWithProps<Parameters<typeof App>[0]>(
+          render,
+          App,
+          {},
+        );
+
+        const one = screen.getByTestId('one');
+        const three = screen.getByTestId('three');
+
+        await user.keyboard('[Tab]');
+        await waitFor(() => {
+          expect(one).toHaveFocus();
+        });
+
+        await setProps({ twoDisabled: true });
+
+        await user.keyboard('[ArrowRight]');
+        await waitFor(() => {
+          expect(three).toHaveFocus();
         });
       });
     });

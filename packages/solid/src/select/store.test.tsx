@@ -105,6 +105,10 @@ describe('select store synchronization', () => {
     expect(handleOpenChange.mock.calls[0][0]).toBe(true);
   });
 
+  // React re-runs descendant refs before synchronizing the root. Solid keeps the ref attached
+  // and publishes the new disabled state directly, which the following test covers.
+  it.todo('synchronizes an updated disabled prop after descendant ref callbacks');
+
   it('makes an updated disabled prop visible to items immediately', async () => {
     const handleValueChange = vi.fn();
     const [disabled, setDisabled] = createSignal(false);

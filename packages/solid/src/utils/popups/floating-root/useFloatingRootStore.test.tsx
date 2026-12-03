@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createSignal, flush } from 'solid-js';
+import { Show, createSignal, flush } from 'solid-js';
 import { render } from '@solidjs/testing-library';
 import { PopupTreeContext, PopupTreeNode } from '../tree/PopupTree';
 import { PopupTreeRegistry } from '../tree/PopupTreeRegistry';
@@ -95,7 +95,7 @@ describe('useFloatingRootStore', () => {
       expect(store?.select('popupNodeId')).toBe('second');
     });
 
-    it('follows the parent node it renders in', () => {
+    it('follows the tree and parent it renders in', () => {
       let store: FloatingRootStore | undefined;
       function Membership() {
         store = useFloatingRootStore({});
@@ -103,24 +103,32 @@ describe('useFloatingRootStore', () => {
       }
       function Test2(props: { tree: PopupTreeRegistry; parentId: string }) {
         return (
-          <PopupTreeContext value={props.tree}>
-            <PopupTreeNode id={props.parentId}>
-              <Membership />
-            </PopupTreeNode>
-          </PopupTreeContext>
+          <Show when={props.tree} keyed>
+            {(tree) => (
+              <PopupTreeContext value={tree}>
+                <PopupTreeNode id={props.parentId}>
+                  <Membership />
+                </PopupTreeNode>
+              </PopupTreeContext>
+            )}
+          </Show>
         );
       }
       const first = new PopupTreeRegistry();
+      const second = new PopupTreeRegistry();
+      const [tree, setTree] = createSignal(first);
       const [parentId, setParentId] = createSignal('first-parent');
 
-      render(() => <Test2 tree={first} parentId={parentId()} />);
+      render(() => <Test2 tree={tree()} parentId={parentId()} />);
       flush();
       expect(store?.select('popupTree')).toBe(first);
       expect(store?.select('popupParentNodeId')).toBe('first-parent');
 
+      setTree(second);
       setParentId('second-parent');
       flush();
 
+      expect(store?.select('popupTree')).toBe(second);
       expect(store?.select('popupParentNodeId')).toBe('second-parent');
     });
   });

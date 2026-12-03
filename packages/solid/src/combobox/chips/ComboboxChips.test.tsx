@@ -1,3 +1,4 @@
+import { Field } from '@base-ui/solid/field';
 import { createRenderer, describeConformance } from '#test-utils';
 import { waitFor, fireEvent, render, screen } from '@solidjs/testing-library';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -431,5 +432,33 @@ describe('<Combobox.Chips />', () => {
     input.setSelectionRange(0, 0);
     await user.keyboard('{ArrowLeft}');
     expect(screen.getByTestId('chip')).toHaveFocus();
+  });
+
+  it('does not focus or open when disabled by Field.Root', async () => {
+    await renderUpstream(() => (
+      <Field.Root disabled>
+        <Combobox.Root items={['apple', 'banana']} multiple defaultValue={['apple']}>
+          <Combobox.Chips data-testid="chips">
+            <Combobox.Chip>apple</Combobox.Chip>
+            <Combobox.Input data-testid="input" />
+          </Combobox.Chips>
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.List>
+                  <Combobox.Item value="apple">apple</Combobox.Item>
+                  <Combobox.Item value="banana">banana</Combobox.Item>
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>
+      </Field.Root>
+    ));
+
+    fireEvent.mouseDown(screen.getByTestId('chips'));
+
+    expect(screen.getByTestId('input')).not.toHaveFocus();
+    expect(screen.queryByRole('listbox')).toBe(null);
   });
 });

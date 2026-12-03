@@ -99,6 +99,7 @@ export function CompositeRoot<Metadata extends {}, State extends Record<string, 
   const contextValue: CompositeRootContext = {
     highlightedIndex,
     onHighlightedIndexChange,
+    elementsRef,
     highlightItemOnHover: () => componentProps.highlightItemOnHover ?? false,
     relayKeyboardEvent,
   };

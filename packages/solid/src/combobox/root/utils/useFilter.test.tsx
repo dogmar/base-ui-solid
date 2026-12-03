@@ -1,4 +1,4 @@
-import { createRenderer } from '#test-utils';
+import { renderWithProps, createRenderer } from '#test-utils';
 import { screen } from '@solidjs/testing-library';
 import { describe, expect, it } from 'vitest';
 import { useComboboxFilter, useCoreFilter } from './useFilter';
@@ -86,6 +86,34 @@ describe('useComboboxFilter', () => {
     expect(screen.getByTestId('ends-empty')).toHaveTextContent('true');
     expect(screen.getByTestId('ends-longer')).toHaveTextContent('false');
     expect(screen.getByTestId('object-item')).toHaveTextContent('true');
+  });
+
+  it('filters selected and unselected items in single and multiple modes', async () => {
+    function TestFilter(props: { multiple: boolean }) {
+      const filter = useComboboxFilter({
+        locale: 'en',
+        get multiple() {
+          return props.multiple;
+        },
+        value: 'Apple',
+      });
+      return (
+        <div>
+          <span data-testid="selected-match">{String(filter.contains('Banana', 'apple'))}</span>
+          <span data-testid="item-match">{String(filter.contains('Banana', 'nan'))}</span>
+        </div>
+      );
+    }
+
+    const { setProps } = await renderWithProps(renderUpstream, TestFilter, { multiple: false });
+
+    expect(screen.getByTestId('selected-match')).toHaveTextContent('true');
+    expect(screen.getByTestId('item-match')).toHaveTextContent('true');
+
+    await setProps({ multiple: true });
+
+    expect(screen.getByTestId('selected-match')).toHaveTextContent('false');
+    expect(screen.getByTestId('item-match')).toHaveTextContent('true');
   });
 });
 

@@ -28,7 +28,7 @@ describe('<Combobox.Label />', () => {
   );
 
   // Solid has no React.captureOwnerStack; retain the upstream external-input warning contract.
-  it('warns when labeling an external input', async () => {
+  it('warns without relying on React.captureOwnerStack when labeling an external input', async () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     await render(() => (
       <Combobox.Root>

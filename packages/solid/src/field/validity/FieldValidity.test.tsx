@@ -144,6 +144,40 @@ describe('<Field.Validity />', () => {
     expect(screen.queryByText('Invalid number')).toBe(null);
   });
 
+  describe('validationMode=onSubmit', () => {
+    it('should pass validity data', async () => {
+      const handleValidity = vi.fn();
+
+      await renderUpstream(() => (
+        <Form>
+          <Field.Root>
+            <Field.Control required />
+            <Field.Validity>{handleValidity}</Field.Validity>
+          </Field.Root>
+          <button type="submit">submit</button>
+        </Form>
+      ));
+
+      const input = screen.getByRole<HTMLInputElement>('textbox');
+
+      expect(handleValidity.mock.lastCall?.[0].validity.valid).toBe(null);
+
+      fireEvent.click(screen.getByText('submit'));
+      flush();
+
+      expect(handleValidity.mock.lastCall?.[0].validity.valid).toBe(false);
+      expect(handleValidity.mock.lastCall?.[0].validity.valueMissing).toBe(true);
+      expect(handleValidity.mock.lastCall?.[0]).toHaveProperty('transitionStatus');
+
+      fireEvent.focus(input);
+      fireEvent.input(input, { target: { value: 'test' } });
+      flush();
+
+      expect(handleValidity.mock.lastCall?.[0].value).toBe('test');
+      expect(handleValidity.mock.lastCall?.[0].validity.valid).toBe(true);
+      expect(handleValidity.mock.lastCall?.[0].validity.valueMissing).toBe(false);
+    });
+  });
   describe('validationMode=onBlur', () => {
     it('should pass validity data', async () => {
       const handleValidity = vi.fn();

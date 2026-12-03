@@ -573,6 +573,7 @@ describe('<PreviewCard.Root />', () => {
           false,
           expect.objectContaining({ reason: REASONS.imperativeAction }),
         );
+        expect(screen.getByTestId('trigger')).not.toHaveAttribute('data-popup-open');
       });
     });
 

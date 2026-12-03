@@ -1,7 +1,7 @@
 import { Dynamic } from '@solidjs/web';
-import { vi, beforeEach, afterEach, test , describe, it, expect } from 'vitest';
-import { fireEvent , screen, render } from '@solidjs/testing-library';
-import { act, flushMicrotasks , isJSDOM, useTestInteractions } from '#test-utils';
+import { vi, beforeEach, afterEach, test, describe, it, expect } from 'vitest';
+import { fireEvent, screen, render } from '@solidjs/testing-library';
+import { act, flushMicrotasks, isJSDOM, useTestInteractions } from '#test-utils';
 import { createSignal, flush } from 'solid-js';
 import userEvent from '@testing-library/user-event';
 import { useFloating } from '../../../../test/floating-ui-tests/useFloating';

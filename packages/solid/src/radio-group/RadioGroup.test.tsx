@@ -646,9 +646,9 @@ describe('<RadioGroup />', () => {
       expect(newRef.current).toBe(null);
     });
 
-    it.each([{ returnsCleanup: false }, { returnsCleanup: true }])(
-      'detaches the previous callback inputRef when it changes (cleanup: $returnsCleanup)',
-      async ({ returnsCleanup }) => {
+    it.each([false, true])(
+      'detaches the previous callback inputRef when it changes (cleanup: %s)',
+      async (returnsCleanup) => {
         const cleanup = vi.fn();
         const oldRef = vi.fn((input: HTMLInputElement | null) =>
           input && returnsCleanup ? cleanup : undefined,
@@ -1611,6 +1611,48 @@ describe('<RadioGroup />', () => {
     });
 
     describe('Field.Label', () => {
+      it('associates explicitly', async () => {
+        const changeSpy = vi.fn((newValue) => newValue);
+        await renderUpstream(() => (
+          <Field.Root name="options">
+            <RadioGroup onValueChange={changeSpy}>
+              <Field.Item>
+                <Radio.Root value="apple" />
+                <Field.Label data-testid="label">Apple</Field.Label>
+                <Field.Description data-testid="description">
+                  An apple is the round, edible fruit of an apple tree
+                </Field.Description>
+              </Field.Item>
+              <Field.Item>
+                <Radio.Root value="banana" />
+                <Field.Label data-testid="label">Banana</Field.Label>
+                <Field.Description data-testid="description">
+                  A banana is an elongated, edible fruit
+                </Field.Description>
+              </Field.Item>
+            </RadioGroup>
+          </Field.Root>
+        ));
+
+        const radios = screen.getAllByRole('radio');
+        const labels = screen.getAllByTestId('label');
+        const descriptions = screen.getAllByTestId('description');
+        const inputs = document.querySelectorAll('input[type="radio"]');
+
+        radios.forEach((radio, index) => {
+          const label = labels[index];
+          const description = descriptions[index];
+          const input = inputs[index];
+
+          expect(label.getAttribute('for')).not.toBe(null);
+          expect(label.getAttribute('for')).toBe(input?.getAttribute('id'));
+          expect(description.getAttribute('id')).not.toBe(null);
+          expect(description.getAttribute('id')).toBe(radio.getAttribute('aria-describedby'));
+        });
+
+        fireEvent.click(screen.getByText('Banana'));
+        expect(changeSpy.mock.results.at(-1)?.value).toBe('banana');
+      });
       it('associates implicitly', async () => {
         const changeSpy = vi.fn((newValue) => newValue);
         await renderUpstream(() => (

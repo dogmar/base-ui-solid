@@ -2,6 +2,9 @@
 import { EMPTY_ARRAY } from '../../../base-utils/empty';
 import type { CompositeListContextValue, CompositeListRegistration } from './CompositeListContext';
 
+type Registrations<Metadata> =
+  CompositeListRegistration<Metadata> | CompositeListRegistration<Metadata>[];
+
 export type CompositeMetadata<CustomMetadata> = {
   index: number;
 } & CustomMetadata;
@@ -49,7 +52,7 @@ export class CompositeListModel<Metadata> {
 
   #contextValue: CompositeListContextValue<Metadata> | null = null;
 
-  #registrations: Map<Element, CompositeListRegistration<Metadata>> | null = null;
+  #registrations: Map<Element, Registrations<Metadata>> | null = null;
 
   /** Allocated by the first subscription. */
   #listeners: Set<(map: Map<Element, CompositeMetadata<Metadata>>) => void> | null = null;
@@ -77,19 +80,34 @@ export class CompositeListModel<Metadata> {
     this.#contextValue ??= {
       register: (node, registration) => {
         this.#registrations ??= new Map();
-        const shadowed = this.#registrations.get(node);
-        this.#registrations.set(
-          node,
-          shadowed && shadowed.setIndex !== registration.setIndex
-            ? shareIndex(shadowed, registration)
-            : registration,
-        );
+        const existing = this.#registrations.get(node);
+        if (Array.isArray(existing)) {
+          // The attachment order decides which item publishes metadata. Updating a
+          // shadowed item must preserve its position in that order.
+          const index = existing.findIndex((item) => item.setIndex === registration.setIndex);
+          if (index === -1) {
+            existing.push(registration);
+          } else {
+            existing[index] = registration;
+          }
+        } else if (existing && existing.setIndex !== registration.setIndex) {
+          this.#registrations.set(node, [existing, registration]);
+        } else {
+          this.#registrations.set(node, registration);
+        }
         this.#markDirty();
       },
-      unregister: (node) => {
-        if (this.#registrations?.delete(node)) {
-          this.#markDirty();
+      unregister: (node, setIndex) => {
+        const existing = this.#registrations?.get(node);
+        if (Array.isArray(existing)) {
+          const remaining = existing.filter((item) => item.setIndex !== setIndex);
+          this.#registrations!.set(node, remaining.length === 1 ? remaining[0] : remaining);
+        } else if (existing?.setIndex === setIndex) {
+          this.#registrations!.delete(node);
+        } else {
+          return;
         }
+        this.#markDirty();
       },
       subscribeMapChange: (fn) => {
         this.#listeners ??= new Set();
@@ -350,17 +368,16 @@ function createMetadataMap<Metadata>(items: readonly CompositeListItem<Metadata>
   return map;
 }
 
-function getCompositeListSnapshot<Metadata>(
-  registrations: Map<Element, CompositeListRegistration<Metadata>>,
-) {
+function getCompositeListSnapshot<Metadata>(registrations: Map<Element, Registrations<Metadata>>) {
   const items: CompositeListItem<Metadata>[] = [];
   const automaticItems: CompositeListItem<Metadata>[] = [];
 
-  registrations.forEach((registration, node) => {
+  registrations.forEach((entries, node) => {
     if (!node.isConnected) {
       return;
     }
 
+    const registration = Array.isArray(entries) ? entries.reduce(shareIndex) : entries;
     const index = registration.index;
     const item = {
       index: index ?? -1,

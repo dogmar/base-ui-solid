@@ -38,10 +38,12 @@ describe('<Drawer.IndentBackground />', () => {
 
     const background = screen.getByTestId('background');
     expect(background).toHaveAttribute('data-inactive');
+    expect(background).not.toHaveAttribute('data-active');
 
     fireEvent.click(screen.getByTestId('trigger'));
     await settle();
 
     expect(background).toHaveAttribute('data-active');
+    expect(background).not.toHaveAttribute('data-inactive');
   });
 });

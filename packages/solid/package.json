@@ -28,7 +28,11 @@
     "./internals/*": "./src/internals/*.ts"
   },
   "imports": {
-    "#test-utils": "./test/index.ts"
+    "#test-utils": "./test/index.ts",
+    "#prehydration/slider/thumb": {
+      "browser": "./src/internals/prehydrationScript.stub.ts",
+      "default": "./src/slider/thumb/prehydrationScript.min.ts"
+    }
   },
   "scripts": {
     "typescript": "tsc -p tsconfig.json",

@@ -1,4 +1,14 @@
-import { isJSDOM, isScrollLocked, pressWithTouch, resetBrowserPointer, wait , captureRenderError, createRenderer, act, describeConformance } from '#test-utils';
+import {
+  isJSDOM,
+  isScrollLocked,
+  pressWithTouch,
+  resetBrowserPointer,
+  wait,
+  captureRenderError,
+  createRenderer,
+  act,
+  describeConformance,
+} from '#test-utils';
 import { DirectionProvider } from '@base-ui/solid/direction-provider';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSignal, flush } from 'solid-js';
@@ -1279,44 +1289,42 @@ describe('<Menubar />', () => {
     }),
   );
 
-  describe('when using $name', () => {
-    describe('role', () => {
-      it('moves between triggers with the main-axis arrow keys when vertical', async () => {
-        const { user } = await renderUpstream(() => (
-          <Menubar orientation="vertical">
-            <Menu.Root>
-              <Menu.Trigger data-testid="first-trigger">File</Menu.Trigger>
-              <Menu.Portal>
-                <Menu.Positioner>
-                  <Menu.Popup>
-                    <Menu.Item>New</Menu.Item>
-                  </Menu.Popup>
-                </Menu.Positioner>
-              </Menu.Portal>
-            </Menu.Root>
-            <Menu.Root>
-              <Menu.Trigger data-testid="second-trigger">Edit</Menu.Trigger>
-              <Menu.Portal>
-                <Menu.Positioner>
-                  <Menu.Popup>
-                    <Menu.Item>Undo</Menu.Item>
-                  </Menu.Popup>
-                </Menu.Positioner>
-              </Menu.Portal>
-            </Menu.Root>
-          </Menubar>
-        ));
+  describe('role', () => {
+    it('moves between triggers with the main-axis arrow keys when vertical', async () => {
+      const { user } = await renderUpstream(() => (
+        <Menubar orientation="vertical">
+          <Menu.Root>
+            <Menu.Trigger data-testid="first-trigger">File</Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Positioner>
+                <Menu.Popup>
+                  <Menu.Item>New</Menu.Item>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+          <Menu.Root>
+            <Menu.Trigger data-testid="second-trigger">Edit</Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Positioner>
+                <Menu.Popup>
+                  <Menu.Item>Undo</Menu.Item>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+        </Menubar>
+      ));
 
-        const firstTrigger = screen.getByTestId('first-trigger');
-        await act(async () => {
-          firstTrigger.focus();
-        });
-
-        await user.keyboard('[ArrowDown]');
-
-        expect(screen.getByTestId('second-trigger')).toHaveFocus();
-        expect(screen.queryByRole('menu')).toBe(null);
+      const firstTrigger = screen.getByTestId('first-trigger');
+      await act(async () => {
+        firstTrigger.focus();
       });
+
+      await user.keyboard('[ArrowDown]');
+
+      expect(screen.getByTestId('second-trigger')).toHaveFocus();
+      expect(screen.queryByRole('menu')).toBe(null);
     });
   });
 

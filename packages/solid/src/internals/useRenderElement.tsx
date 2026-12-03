@@ -168,15 +168,6 @@ export function useRenderElement<
     return dispatcher;
   }
 
-  // Read once, under this component's owner, with each top-level function child in its own memo.
-  // Solid resolves an array of function children in one computation and re-invokes all of them
-  // when any one changes, so without per-child memos a toggling sibling (a focus guard) would
-  // re-create the others or re-insert their nodes, losing focus. The memos also make a render
-  // function that reads `props.children` twice get the same nodes.
-  const resolvedChildren = untrack(() => chain.childrenEntry() !== undefined)
-    ? createStableChildren(() => chain.childrenEntry()?.children)
-    : undefined;
-
   // Only the enabled state, render override, or default tag can replace the rendered element.
   return createMemo(() => {
     if (!enabled()) {
@@ -184,6 +175,12 @@ export function useRenderElement<
     }
 
     const renderProp = resolvedRender();
+
+    // Siblings keep their identity during prop updates. Their owners are disposed
+    // together when the containing element is disabled or replaced.
+    const resolvedChildren = untrack(() => chain.childrenEntry() !== undefined)
+      ? createStableChildren(() => chain.childrenEntry()?.children)
+      : undefined;
 
     const tag = renderedTag();
     // A render branch can disappear while its component remains mounted. Release only
