@@ -1,6 +1,11 @@
 import { lazy, Loading, flush } from 'solid-js';
 import type { Component } from 'solid-js';
-import { createRenderer, captureRenderError, describeConformance } from '#test-utils';
+import {
+  createRenderer,
+  captureRenderError,
+  describeConformance,
+  portalConformanceTests,
+} from '#test-utils';
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -109,5 +114,13 @@ describe('<Dialog.Portal />', () => {
       resolve({ default: () => <p>Greetings</p> });
       expect(await screen.findByText('Greetings')).not.toBe(null);
     });
+  });
+
+  portalConformanceTests({
+    createComponent: (children, open) => (
+      <Dialog.Root open={open}>
+        <Dialog.Portal>{children()}</Dialog.Portal>
+      </Dialog.Root>
+    ),
   });
 });

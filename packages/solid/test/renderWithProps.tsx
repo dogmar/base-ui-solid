@@ -1,6 +1,5 @@
-import { createStore } from 'solid-js';
+import { $PROXY, createStore } from 'solid-js';
 import type { Component } from 'solid-js';
-import { createView } from '../src/internals/propsChain';
 import type { createRenderer } from './createRenderer';
 import { act } from './wait';
 
@@ -30,4 +29,39 @@ export async function renderWithProps<P extends object>(
         });
       }),
   };
+}
+
+/**
+ * A read-only object view over a key set and a getter, usable with object spread, `in`,
+ * `for...in` and Solid's `merge`/`spread`. Key and value reads are both tracked.
+ */
+function createView(source: {
+  keys: () => Set<string>;
+  get: (key: string) => any;
+}): Record<string, any> {
+  return new Proxy(
+    {},
+    {
+      get(_target, key) {
+        return typeof key === 'string' ? source.get(key) : undefined;
+      },
+      has(_target, key) {
+        // `$PROXY` makes Solid's `merge`/`spread` walk the keys on every run, so props added
+        // by `setProps` apply.
+        if (key === $PROXY) {
+          return true;
+        }
+        return typeof key === 'string' && source.keys().has(key);
+      },
+      ownKeys() {
+        return [...source.keys()];
+      },
+      getOwnPropertyDescriptor(_target, key) {
+        if (typeof key !== 'string' || !source.keys().has(key)) {
+          return undefined;
+        }
+        return { configurable: true, enumerable: true, get: () => source.get(key) };
+      },
+    },
+  );
 }

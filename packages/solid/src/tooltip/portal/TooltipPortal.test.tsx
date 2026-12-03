@@ -4,7 +4,7 @@ import { flush } from 'solid-js';
 
 import { render, screen } from '@solidjs/testing-library';
 
-import { describeConformance } from '#test-utils';
+import { describeConformance, portalConformanceTests } from '#test-utils';
 
 import { Tooltip } from '..';
 
@@ -55,4 +55,12 @@ describe('<Tooltip.Portal />', () => {
       },
     }),
   );
+
+  portalConformanceTests({
+    createComponent: (children, open) => (
+      <Tooltip.Root open={open}>
+        <Tooltip.Portal>{children()}</Tooltip.Portal>
+      </Tooltip.Root>
+    ),
+  });
 });

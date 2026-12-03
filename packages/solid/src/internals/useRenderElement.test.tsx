@@ -581,6 +581,30 @@ describe('useRenderElement', () => {
     expect(element?.getAttribute('style')).toBe('padding: 10px;');
   });
 
+  it('updates a style property that the style object reads through a getter', async () => {
+    function StyleComponent(props: UseRenderElementComponentProps<{}>) {
+      return useRenderElement('div', props, { props: { id: 'styled' } });
+    }
+    const [color, setColor] = createSignal('rgb(255, 0, 0)');
+
+    const { container } = await renderUpstream(() => (
+      <StyleComponent
+        style={{
+          get color() {
+            return color();
+          },
+        }}
+      />
+    ));
+    const element = container.firstElementChild as HTMLElement;
+    expect(element.style.color).toBe('rgb(255, 0, 0)');
+
+    setColor('rgb(0, 0, 255)');
+    flush();
+
+    expect(element.style.color).toBe('rgb(0, 0, 255)');
+  });
+
   it('makes single prop objects preventable', async () => {
     const handleMouseDown = vi.fn((event) => {
       event.preventBaseUIHandler();

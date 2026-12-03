@@ -4,7 +4,6 @@ import type { BaseUIComponentProps } from '../../internals/types';
 import { useMenuRootContext } from '../root/MenuRootContext';
 import { MenuPortalContext } from './MenuPortalContext';
 import { FloatingPortal } from '../../utils/popups/portal/FloatingPortal';
-import { IsolateChildren } from '../../solid-utils/isolateChildren';
 import type { RefObject } from '../../solid-utils/refs';
 
 /**
@@ -29,16 +28,14 @@ export function MenuPortal(props: MenuPortal.Props): JSX.Element {
   // its own.
   const portalOwnerRole = parent.type === 'menu' || parent.type === 'menubar' ? 'group' : undefined;
 
-  // Isolate the portal's reactive focus guards from the surrounding provider's child resolution.
   // The full portal supplies the focus-manager context needed to tab across a portalled menu.
   return (
-    <MenuPortalContext value={keepMounted}>
-      <IsolateChildren>
-        <FloatingPortal {...portalProps} portalOwnerRole={portalOwnerRole}>
-          <Show when={shouldRender()}>{props.children}</Show>
-        </FloatingPortal>
-      </IsolateChildren>
-    </MenuPortalContext>
+    <Show when={shouldRender()}>
+      {/* The hidden `aria-owns` owner needs `group` only under role-constrained parents. */}
+      <FloatingPortal {...portalProps} portalOwnerRole={portalOwnerRole}>
+        <MenuPortalContext value={keepMounted}>{props.children}</MenuPortalContext>
+      </FloatingPortal>
+    </Show>
   );
 }
 

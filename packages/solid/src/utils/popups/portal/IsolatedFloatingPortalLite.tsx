@@ -5,7 +5,6 @@ import type { BaseUIComponentProps, HTMLProps } from '../../../internals/types';
 import { useRenderElement } from '../../../internals/useRenderElement';
 import type { UseRenderElementComponentProps } from '../../../internals/useRenderElement';
 import { useBaseUiId } from '../../../internals/useBaseUiId';
-import { IsolateChildren } from '../../../solid-utils/isolateChildren';
 import { createRef } from '../../../solid-utils/refs';
 import type { RefObject } from '../../../solid-utils/refs';
 import { usePortalContext } from './FloatingPortal';
@@ -19,14 +18,15 @@ function isNode(value: unknown): value is Node {
 }
 
 /**
- * A fork of the committed `FloatingPortalLite` whose portalled children are wrapped in
- * `IsolateChildren`.
+ * A fork of the committed `FloatingPortalLite`.
  *
  * The portal element itself needs no wrapper: `useRenderElement` returns a memo that creates the
  * element once, so `<Portal>`'s insertion effect re-reads it instead of re-creating it. The
- * children are evaluated lazily inside `IsolateChildren`, so a part rendered outside its required
- * context (e.g. `Tooltip.Popup` without `Tooltip.Positioner`) reports its error through the
- * reactive system instead of throwing out of the caller's `render`.
+ * children are resolved in `<Portal>`'s own content memo, so a part that throws while mounting
+ * (e.g. `Tooltip.Popup` without `Tooltip.Positioner`) fails that memo before Solid inserts the
+ * portal's markers. Resolving them lazily inside the insertion instead leaves the markers
+ * uninserted, and `<Portal>`'s cleanup then throws `NotFoundError` while the error boundary
+ * disposes it (Solid 2.0.4).
  *
  * Used by popup components in place of `FloatingPortalLite`.
  * @internal
@@ -129,11 +129,7 @@ export function IsolatedFloatingPortalLite(
         {(container) => <Portal mount={container() as HTMLElement}>{portalElement}</Portal>}
       </Show>
       <Show when={portalNode()}>
-        {(node) => (
-          <Portal mount={node()}>
-            <IsolateChildren>{componentProps.children}</IsolateChildren>
-          </Portal>
-        )}
+        {(node) => <Portal mount={node()}>{componentProps.children}</Portal>}
       </Show>
     </>
   );
