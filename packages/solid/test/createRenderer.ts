@@ -21,6 +21,27 @@ configure({
   },
 });
 
+type FakeTimerOptions = Parameters<typeof vi.useFakeTimers>[0];
+
+/** Options of the fake clock that `clock.withFakeTimers()` installed for the current test. */
+let activeClockOptions: FakeTimerOptions | null = null;
+
+/**
+ * user-event waits for a `setTimeout(delay)` between steps. Under fake timers that wait only ends
+ * when the fake clock moves, so it must be advanced manually, unless the clock already follows
+ * real time (`shouldAdvanceTime`). In that case, leave the clock alone like the React test
+ * renderer does: each step then takes a real tick of the clock, so faked animation frames (such
+ * as the one a trigger waits for before opening on mousedown) run between steps. Advancing by
+ * the step's 0ms delay instead would never reach the next frame, so whether it ran would depend
+ * on how much real time the test happened to take.
+ */
+function getUserEventTimerOptions(): Parameters<typeof userEvent.setup>[0] {
+  if (!vi.isFakeTimers() || activeClockOptions?.shouldAdvanceTime) {
+    return undefined;
+  }
+  return { advanceTimers: vi.advanceTimersByTimeAsync };
+}
+
 /** Render under a Solid owner and settle effects before returning, like the React test renderer. */
 export function createRenderer(
   config: {
@@ -41,7 +62,7 @@ export function createRenderer(
       await flushMicrotasks();
     }
     const user = userEvent.setup({
-      ...(vi.isFakeTimers() ? { advanceTimers: vi.advanceTimersByTimeAsync } : undefined),
+      ...getUserEventTimerOptions(),
       ...config.userEventOptions,
     });
     return { ...result, user };
@@ -50,8 +71,12 @@ export function createRenderer(
     withFakeTimers() {
       beforeEach(() => {
         vi.useFakeTimers(config.clockOptions);
+        activeClockOptions = config.clockOptions ?? {};
       });
-      afterEach(() => vi.useRealTimers());
+      afterEach(() => {
+        vi.useRealTimers();
+        activeClockOptions = null;
+      });
     },
     tick(ms: number) {
       vi.advanceTimersByTime(ms);
