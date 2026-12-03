@@ -1,4 +1,4 @@
-import { createRenderer, describeConformance } from '#test-utils';
+import { renderWithProps, createRenderer, describeConformance } from '#test-utils';
 import { describe, it, expect } from 'vitest';
 import { createSignal, flush, Show } from 'solid-js';
 import { render, screen, within } from '@solidjs/testing-library';
@@ -149,6 +149,17 @@ describe('<Field.Label />', () => {
 
       setId('second');
       flush();
+
+      expect(screen.getByText('Label')).toHaveAttribute('id', 'second');
+      expect(screen.getByRole('textbox')).toHaveAttribute('aria-labelledby', 'second');
+    });
+
+    it('labels the control with the new id when the id changes', async () => {
+      const { setProps } = await renderWithProps(renderUpstream, TestLabel, { id: 'first' });
+
+      expect(screen.getByRole('textbox')).toHaveAttribute('aria-labelledby', 'first');
+
+      await setProps({ id: 'second' });
 
       expect(screen.getByText('Label')).toHaveAttribute('id', 'second');
       expect(screen.getByRole('textbox')).toHaveAttribute('aria-labelledby', 'second');
@@ -343,6 +354,22 @@ describe('<Field.Label />', () => {
         errorSpy.mockRestore();
       }
     });
+
+    it('does not warn when the render function returns no element', async () => {
+      const errorSpy = vi
+        .spyOn(console, 'error')
+        .mockName('console.error')
+        .mockImplementation(() => {});
+
+      await renderUpstream(() => (
+        <Field.Root>
+          <Field.Label render={() => null}>Label</Field.Label>
+        </Field.Root>
+      ));
+
+      expect(errorSpy).not.toHaveBeenCalled();
+      errorSpy.mockRestore();
+    });
   });
 
   describeConformance(
@@ -401,5 +428,27 @@ describe('<Field.Label />', () => {
       expect(screen.getByText('Label')).not.toHaveAttribute('id');
       expect(screen.getByRole('textbox')).not.toHaveAttribute('aria-labelledby');
     });
+
+    it('labels the control with the id prop when the render element id goes away', async () => {
+      const { setProps } = await renderWithProps(renderUpstream, TestLabel, {
+        id: 'temporary',
+      });
+
+      expect(screen.getByRole('textbox')).toHaveAttribute('aria-labelledby', 'temporary');
+
+      await setProps({ id: 'fallback' });
+
+      expect(screen.getByText('Label')).toHaveAttribute('id', 'fallback');
+      expect(screen.getByRole('textbox')).toHaveAttribute('aria-labelledby', 'fallback');
+    });
   });
 });
+
+function TestLabel(props: Field.Label.Props) {
+  return (
+    <Field.Root>
+      <Field.Control />
+      <Field.Label {...props}>Label</Field.Label>
+    </Field.Root>
+  );
+}

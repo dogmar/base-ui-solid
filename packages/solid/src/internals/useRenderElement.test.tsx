@@ -15,6 +15,30 @@ import { useRender } from '../use-render';
 import { useRenderElement } from './useRenderElement';
 
 describe('useRenderElement children', () => {
+  it('resolves forwarded children inside each mounted render target', () => {
+    const [visible, setVisible] = createSignal(true);
+    const [label, setLabel] = createSignal('first');
+    const { container } = render(() => (
+      <Separator render={(props) => <section>{visible() && <div>{props.children}</div>}</section>}>
+        <span>{label()}</span>
+      </Separator>
+    ));
+    const first = container.querySelector('span')!;
+    expect(first).toHaveTextContent('first');
+    setLabel('second');
+    flush();
+    expect(container.querySelector('span')).toBe(first);
+    expect(first).toHaveTextContent('second');
+    setVisible(false);
+    flush();
+    expect(container.querySelector('span')).toBe(null);
+    setVisible(true);
+    flush();
+    setLabel('third');
+    flush();
+    expect(container.querySelector('span')).toHaveTextContent('third');
+  });
+
   it('updates a bare reactive text child', () => {
     const [label, setLabel] = createSignal('first');
     const { container } = render(() => <Separator>{label()}</Separator>);

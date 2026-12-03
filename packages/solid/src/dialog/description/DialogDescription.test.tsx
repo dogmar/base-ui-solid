@@ -1,4 +1,4 @@
-import { createRenderer, describeConformance } from '#test-utils';
+import { renderWithProps, createRenderer, describeConformance } from '#test-utils';
 
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -62,6 +62,36 @@ describe('<Dialog.Description />', () => {
 
       setWithOld(false);
       await settle();
+      expect(popup).toHaveAttribute('aria-describedby', 'new-description');
+    });
+
+    function Fixture(props: { oldRender?: Dialog.Description.Props['render'] | undefined }) {
+      return (
+        <Dialog.Root open modal={false}>
+          <Dialog.Portal>
+            <Dialog.Popup>
+              <Dialog.Description id="old-description" render={props.oldRender}>
+                Old
+              </Dialog.Description>
+              <Dialog.Description id="new-description">New</Dialog.Description>
+            </Dialog.Popup>
+          </Dialog.Portal>
+        </Dialog.Root>
+      );
+    }
+
+    it('does not let an older description without an id clear the newer description', async () => {
+      const { setProps } = await renderWithProps<Parameters<typeof Fixture>[0]>(
+        renderUpstream,
+        Fixture,
+        {},
+      );
+
+      const popup = screen.getByRole('dialog');
+      expect(popup).toHaveAttribute('aria-describedby', 'new-description');
+
+      await setProps({ oldRender: (props) => <p {...props} id={undefined} /> });
+      expect(screen.getByText('Old')).not.toHaveAttribute('id');
       expect(popup).toHaveAttribute('aria-describedby', 'new-description');
     });
   });

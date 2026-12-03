@@ -1,4 +1,4 @@
-import { createRenderer, describeConformance } from '#test-utils';
+import { renderWithProps, createRenderer, describeConformance } from '#test-utils';
 
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -114,6 +114,39 @@ describe('<Popover.Title />', () => {
 
       setWithOld(false);
       await settle();
+      expect(popup).toHaveAttribute('aria-labelledby', 'new-title');
+    });
+
+    function Fixture(props: { oldRender?: Popover.Title.Props['render'] | undefined }) {
+      return (
+        <Popover.Root open>
+          <Popover.Trigger>Trigger</Popover.Trigger>
+          <Popover.Portal>
+            <Popover.Positioner>
+              <Popover.Popup>
+                <Popover.Title id="old-title" render={props.oldRender}>
+                  Old
+                </Popover.Title>
+                <Popover.Title id="new-title">New</Popover.Title>
+              </Popover.Popup>
+            </Popover.Positioner>
+          </Popover.Portal>
+        </Popover.Root>
+      );
+    }
+
+    it('does not let an older title without an id clear the newer title', async () => {
+      const { setProps } = await renderWithProps<Parameters<typeof Fixture>[0]>(
+        renderUpstream,
+        Fixture,
+        {},
+      );
+
+      const popup = screen.getByRole('dialog');
+      expect(popup).toHaveAttribute('aria-labelledby', 'new-title');
+
+      await setProps({ oldRender: (props) => <h2 {...props} id={undefined} /> });
+      expect(screen.getByText('Old')).not.toHaveAttribute('id');
       expect(popup).toHaveAttribute('aria-labelledby', 'new-title');
     });
   });

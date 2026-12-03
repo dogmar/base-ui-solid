@@ -205,6 +205,9 @@ export function useRenderElement<
     }
     void onCleanup(() => clearRef(refs, elementRef));
 
+    // A composed component can introduce a context provider of its own. Resolve
+    // forwarded children at the point it reads them, inside that provider.
+    let forwardedChildren: typeof resolvedChildren;
     const renderProps = createView({
       keys: () => {
         const keys = new Set(elementPropKeys());
@@ -219,6 +222,15 @@ export function useRenderElement<
           return composedRef;
         }
         if (key === 'children') {
+          if (typeof renderProp === 'function' && resolvedChildren) {
+            if (!forwardedChildren) {
+              forwardedChildren = createStableChildren(() => chain.childrenEntry()?.children);
+              onCleanup(() => {
+                forwardedChildren = undefined;
+              });
+            }
+            return forwardedChildren();
+          }
           return resolvedChildren?.();
         }
         return resolveElementProp(key);

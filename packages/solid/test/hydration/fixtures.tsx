@@ -1,3 +1,4 @@
+import { For, createRenderEffect, createSignal } from 'solid-js';
 import { Collapsible } from '@base-ui/solid/collapsible';
 import { Accordion } from '@base-ui/solid/accordion';
 import { NavigationMenu } from '@base-ui/solid/navigation-menu';
@@ -11,7 +12,6 @@ import { Field } from '@base-ui/solid/field';
 import { Input } from '@base-ui/solid/input';
 import { Menu } from '@base-ui/solid/menu';
 import { Slider } from '@base-ui/solid/slider';
-import { createRenderEffect, createSignal } from 'solid-js';
 import { Tooltip } from '@base-ui/solid/tooltip';
 import { Dialog } from '@base-ui/solid/dialog';
 import { Autocomplete } from '@base-ui/solid/autocomplete';
@@ -249,6 +249,7 @@ export function OtpSlots(props: {
 }
 
 function FixtureCheckbox(props: {
+  id?: string | undefined;
   nativeButton: boolean;
   parent?: boolean;
   value?: string;
@@ -258,6 +259,21 @@ function FixtureCheckbox(props: {
     <Checkbox.Root {...props} render="button" />
   ) : (
     <Checkbox.Root {...props} />
+  );
+}
+
+export function CheckboxFieldId(props: {
+  nativeButton: boolean;
+  checkboxKey?: string;
+  checkboxId?: string | undefined;
+}) {
+  return (
+    <Field.Root>
+      <Field.Label data-testid="label">Label</Field.Label>
+      <For each={[props.checkboxKey]}>
+        {() => <FixtureCheckbox id={props.checkboxId} nativeButton={props.nativeButton} />}
+      </For>
+    </Field.Root>
   );
 }
 

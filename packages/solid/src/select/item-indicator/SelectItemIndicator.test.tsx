@@ -1,4 +1,4 @@
-import { createRenderer, describeConformance } from '#test-utils';
+import { renderWithProps, createRenderer, describeConformance } from '#test-utils';
 import { waitFor, fireEvent, render, screen } from '@solidjs/testing-library';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { flush } from 'solid-js';
@@ -130,5 +130,71 @@ describe('<Select.ItemIndicator />', () => {
     await waitFor(() => {
       expect(indicator).not.toHaveAttribute('data-ending-style');
     });
+  });
+
+  function TestComponent(props: { value: string; keepMounted?: boolean }) {
+    return (
+      <Select.Root value={props.value} open>
+        <Select.Trigger />
+        <Select.Positioner>
+          <Select.Popup>
+            <Select.Item value="a">
+              a
+              <Select.ItemIndicator keepMounted={props.keepMounted} data-testid="indicator" />
+            </Select.Item>
+            <Select.Item value="b">b</Select.Item>
+          </Select.Popup>
+        </Select.Positioner>
+      </Select.Root>
+    );
+  }
+
+  it('mounts only while selected when keepMounted is false', async () => {
+    const { setProps } = await renderWithProps(renderUpstream, TestComponent, { value: 'b' });
+
+    expect(screen.queryByTestId('indicator')).toBe(null);
+
+    await setProps({ value: 'a' });
+
+    const indicator = screen.getByTestId('indicator');
+    expect(indicator).toHaveAttribute('data-selected');
+    expect(indicator).toHaveAttribute('aria-hidden', 'true');
+    expect(indicator).not.toHaveAttribute('selected');
+
+    await setProps({ value: 'b' });
+
+    expect(screen.queryByTestId('indicator')).toBe(null);
+
+    await setProps({ value: 'a' });
+
+    expect(screen.getByTestId('indicator')).toHaveAttribute('data-selected');
+  });
+
+  it('preserves the kept-mounted element across selection changes', async () => {
+    const { setProps } = await renderWithProps(renderUpstream, TestComponent, {
+      value: 'b',
+      keepMounted: true,
+    });
+    const indicator = screen.getByTestId('indicator');
+
+    expect(indicator).not.toHaveAttribute('data-selected');
+
+    await setProps({ value: 'a' });
+
+    expect(screen.getByTestId('indicator')).toBe(indicator);
+    expect(indicator).toHaveAttribute('data-selected');
+
+    await setProps({ value: 'b' });
+
+    expect(screen.getByTestId('indicator')).toBe(indicator);
+    expect(indicator).not.toHaveAttribute('data-selected');
+    await waitFor(() => {
+      expect(indicator).not.toHaveAttribute('data-ending-style');
+    });
+
+    await setProps({ value: 'a' });
+
+    expect(screen.getByTestId('indicator')).toBe(indicator);
+    expect(indicator).toHaveAttribute('data-selected');
   });
 });

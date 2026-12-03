@@ -1,6 +1,11 @@
-import { captureRenderError, createRenderer, describeConformance } from '#test-utils';
-import { beforeEach, describe, expect, it } from 'vitest';
-import { flush } from 'solid-js';
+import { Show, flush } from 'solid-js';
+import {
+  renderWithProps,
+  captureRenderError,
+  createRenderer,
+  describeConformance,
+} from '#test-utils';
+import { vi, beforeEach, describe, expect, it } from 'vitest';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
 import { Select } from '..';
 
@@ -165,5 +170,110 @@ describe('<Select.GroupLabel />', () => {
       expect(screen.getByText('Fruits')).not.toHaveAttribute('id');
       expect(screen.getByRole('group')).not.toHaveAttribute('aria-labelledby');
     });
+  });
+
+  it('removes the group aria-labelledby attribute when unmounted', async () => {
+    function Test(props: { labelMounted: boolean }) {
+      return (
+        <Select.Root open>
+          <Select.Group>
+            {props.labelMounted && <Select.GroupLabel id="group-label">Fruits</Select.GroupLabel>}
+          </Select.Group>
+        </Select.Root>
+      );
+    }
+
+    const { setProps } = await renderWithProps(renderUpstream, Test, { labelMounted: true });
+
+    const group = screen.getByRole('group');
+    expect(group).toHaveAttribute('aria-labelledby', 'group-label');
+
+    await setProps({ labelMounted: false });
+
+    expect(screen.queryByText('Fruits')).toBe(null);
+    expect(group).not.toHaveAttribute('aria-labelledby');
+  });
+
+  it('does not let an older label cleanup clear a newer label', async () => {
+    function Test(props: { labels: 'old' | 'both' | 'new' }) {
+      return (
+        <Select.Root open>
+          <Select.Group>
+            {props.labels !== 'new' && <Select.GroupLabel id="old-label">Old</Select.GroupLabel>}
+            {props.labels !== 'old' && <Select.GroupLabel id="new-label">New</Select.GroupLabel>}
+          </Select.Group>
+        </Select.Root>
+      );
+    }
+
+    const { setProps } = await renderWithProps(renderUpstream, Test, { labels: 'old' });
+
+    const group = screen.getByRole('group');
+    expect(group).toHaveAttribute('aria-labelledby', 'old-label');
+
+    await setProps({ labels: 'both' });
+    expect(group).toHaveAttribute('aria-labelledby', 'new-label');
+
+    await setProps({ labels: 'new' });
+    expect(group).toHaveAttribute('aria-labelledby', 'new-label');
+  });
+
+  it('updates explicit and generated ids independently of ref churn', async () => {
+    const firstRef = vi.fn();
+    const secondRef = vi.fn();
+
+    function Test(props: { id?: string | undefined; labelRef: Select.GroupLabel.Props['ref'] }) {
+      return (
+        <Select.Root open>
+          <Select.Group>
+            <Select.GroupLabel id={props.id} ref={props.labelRef}>
+              Fruits
+            </Select.GroupLabel>
+          </Select.Group>
+        </Select.Root>
+      );
+    }
+
+    const { setProps } = await renderWithProps<Parameters<typeof Test>[0]>(renderUpstream, Test, {
+      labelRef: firstRef,
+    });
+
+    const group = screen.getByRole('group');
+    const label = screen.getByText('Fruits');
+    const generatedId = label.id;
+    expect(group).toHaveAttribute('aria-labelledby', generatedId);
+
+    await setProps({ id: 'custom-label', labelRef: secondRef });
+    expect(group).toHaveAttribute('aria-labelledby', 'custom-label');
+    // Solid assigns a ref when the element mounts. Label registration follows the id signal.
+
+    await setProps({ id: undefined, labelRef: secondRef });
+    expect(group).toHaveAttribute('aria-labelledby', generatedId);
+  });
+
+  it('replaces and unregisters its label in Strict Mode', async () => {
+    function Test(props: { labelId?: string | undefined }) {
+      return (
+        <Select.Root open>
+          <Select.Group>
+            {/* Exercise replacement through a keyed Solid branch. */}
+            <Show when={props.labelId} keyed>
+              {(id) => <Select.GroupLabel id={id}>{id}</Select.GroupLabel>}
+            </Show>
+          </Select.Group>
+        </Select.Root>
+      );
+    }
+
+    const { setProps } = await renderWithProps(renderUpstream, Test, { labelId: 'first-label' });
+
+    const group = screen.getByRole('group');
+    expect(group).toHaveAttribute('aria-labelledby', 'first-label');
+
+    await setProps({ labelId: 'second-label' });
+    expect(group).toHaveAttribute('aria-labelledby', 'second-label');
+
+    await setProps({ labelId: undefined });
+    expect(group).not.toHaveAttribute('aria-labelledby');
   });
 });

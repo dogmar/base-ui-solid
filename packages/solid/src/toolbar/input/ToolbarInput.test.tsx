@@ -1,4 +1,6 @@
-import { createRenderer, isJSDOM, describeConformance } from '#test-utils';
+import { renderWithProps, createRenderer, isJSDOM, describeConformance } from '#test-utils';
+import { NumberField } from '@base-ui/solid/number-field';
+import { DirectionProvider } from '@base-ui/solid/direction-provider';
 import { expect, vi, describe, it } from 'vitest';
 import { createSignal, flush } from 'solid-js';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
@@ -192,6 +194,53 @@ describe('<Toolbar.Input />', () => {
       await flushMicrotasks();
       expect(button2).toHaveFocus();
     });
+
+    it.skipIf(isJSDOM).each([
+      ['ltr', ARROW_RIGHT, ARROW_LEFT],
+      ['rtl', ARROW_LEFT, ARROW_RIGHT],
+    ] as const)(
+      'respects caret and selection boundaries in horizontal %s toolbars',
+      async (direction, nextKey, previousKey) => {
+        const { user } = await renderUpstream(() => (
+          <DirectionProvider direction={direction}>
+            <Toolbar.Root orientation="horizontal">
+              <Toolbar.Button data-testid="before" />
+              <Toolbar.Input defaultValue="abcd" />
+              <Toolbar.Button data-testid="after" />
+            </Toolbar.Root>
+          </DirectionProvider>
+        ));
+        const input = screen.getByRole('textbox') as HTMLInputElement;
+        const before = screen.getByTestId('before');
+        const after = screen.getByTestId('after');
+
+        await user.keyboard('[Tab]');
+        await user.keyboard(`[${nextKey}]`);
+        expect(input).toHaveFocus();
+
+        input.setSelectionRange(1, 3);
+        await user.keyboard(`[${nextKey}]`);
+        expect(input).toHaveFocus();
+
+        input.setSelectionRange(2, 2);
+        await user.keyboard(`[ShiftLeft>][${nextKey}][/ShiftLeft]`);
+        expect(input).toHaveFocus();
+
+        const nextBoundary =
+          direction === 'rtl' || nextKey === ARROW_RIGHT ? input.value.length : 0;
+        input.setSelectionRange(nextBoundary, nextBoundary);
+        await user.keyboard(`[${nextKey}]`);
+        expect(after).toHaveFocus();
+
+        await user.keyboard(`[${previousKey}]`);
+        expect(input).toHaveFocus();
+        const previousBoundary =
+          direction === 'rtl' || previousKey === ARROW_LEFT ? 0 : input.value.length;
+        input.setSelectionRange(previousBoundary, previousBoundary);
+        await user.keyboard(`[${previousKey}]`);
+        expect(before).toHaveFocus();
+      },
+    );
   });
 
   describe('rendering a callback ref', () => {
@@ -321,6 +370,116 @@ describe('<Toolbar.Input />', () => {
         await user.keyboard(`[${ARROW_UP}]`);
         expect(button1).toHaveFocus();
       });
+    });
+  });
+
+  describe('pointer interactions', () => {
+    it('does not steal focus while disabled and becomes pointer-focusable when enabled', async () => {
+      function TestInput(props: { disabled: boolean }) {
+        return (
+          <Toolbar.Root>
+            <Toolbar.Button data-testid="button" />
+            <Toolbar.Input data-testid="input" disabled={props.disabled} />
+          </Toolbar.Root>
+        );
+      }
+
+      const { setProps, user } = await renderWithProps(renderUpstream, TestInput, {
+        disabled: true,
+      });
+      const button = screen.getByTestId('button');
+      const input = screen.getByTestId('input');
+
+      await user.keyboard('[Tab]');
+      expect(button).toHaveFocus();
+
+      await user.click(input);
+      expect(button).toHaveFocus();
+
+      await setProps({ disabled: false });
+      await user.click(input);
+      expect(input).toHaveFocus();
+    });
+  });
+
+  describe('rendering NumberField', () => {
+    it('renders NumberField.Input', async () => {
+      await renderUpstream(() => (
+        <Toolbar.Root>
+          <NumberField.Root>
+            <NumberField.Group>
+              <Toolbar.Input
+                render={(props) => <NumberField.Input {...(props as NumberField.Input.Props)} />}
+              />
+            </NumberField.Group>
+          </NumberField.Root>
+        </Toolbar.Root>
+      ));
+
+      expect(screen.getByRole('textbox')).toHaveAttribute('aria-roledescription', 'Number field');
+    });
+
+    it('handles interactions', async () => {
+      const onValueChange = vi.fn();
+      const { user } = await renderUpstream(() => (
+        <Toolbar.Root>
+          <NumberField.Root min={1} max={10} defaultValue={5} onValueChange={onValueChange}>
+            <NumberField.Group>
+              <NumberField.Decrement />
+              <Toolbar.Input
+                render={(props) => <NumberField.Input {...(props as NumberField.Input.Props)} />}
+              />
+              <NumberField.Increment />
+            </NumberField.Group>
+          </NumberField.Root>
+        </Toolbar.Root>
+      ));
+
+      const input = screen.getByRole('textbox');
+
+      await user.keyboard('[Tab]');
+      expect(input).toHaveAttribute('tabindex', '0');
+      expect(input).toHaveFocus();
+
+      await user.keyboard(`[${ARROW_UP}]`);
+      expect(onValueChange.mock.calls.length).toBe(1);
+      expect(onValueChange.mock.calls[0][0]).toBe(6);
+
+      await user.keyboard(`[${ARROW_DOWN}]`);
+      expect(onValueChange.mock.calls.length).toBe(2);
+      expect(onValueChange.mock.calls[1][0]).toBe(5);
+    });
+
+    it('disabled state', async () => {
+      const onValueChange = vi.fn();
+      const { user } = await renderUpstream(() => (
+        <Toolbar.Root>
+          <NumberField.Root min={1} max={10} defaultValue={5} onValueChange={onValueChange}>
+            <NumberField.Group>
+              <NumberField.Decrement />
+              <Toolbar.Input
+                disabled
+                render={(props) => <NumberField.Input {...(props as NumberField.Input.Props)} />}
+              />
+              <NumberField.Increment />
+            </NumberField.Group>
+          </NumberField.Root>
+        </Toolbar.Root>
+      ));
+
+      const input = screen.getByRole('textbox');
+
+      expect(input).not.toHaveAttribute('disabled');
+      expect(input).toHaveAttribute('data-disabled');
+      expect(input).toHaveAttribute('aria-disabled', 'true');
+
+      await user.keyboard('[Tab]');
+      expect(input).toHaveAttribute('tabindex', '0');
+      expect(input).toHaveFocus();
+
+      await user.keyboard(`[${ARROW_UP}]`);
+      await user.keyboard(`[${ARROW_DOWN}]`);
+      expect(onValueChange.mock.calls.length).toBe(0);
     });
   });
 });

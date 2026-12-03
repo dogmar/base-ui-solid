@@ -1,7 +1,12 @@
+import { vi, describe, it, expect } from 'vitest';
+import { Portal } from '@solidjs/web';
+import { For, Show, createSignal, flush } from 'solid-js';
+import { Checkbox } from '@base-ui/solid/checkbox';
+import { Fieldset } from '@base-ui/solid/fieldset';
+import { NumberField } from '@base-ui/solid/number-field';
+import { Switch } from '@base-ui/solid/switch';
+import { within, render, screen, fireEvent, waitFor } from '@solidjs/testing-library';
 import { createRenderer, flushMicrotasks, describeConformance } from '#test-utils';
-import { describe, it, expect } from 'vitest';
-import { createSignal, flush } from 'solid-js';
-import { render, screen, fireEvent, waitFor } from '@solidjs/testing-library';
 import { Field } from '../field';
 import { createRef } from '../solid-utils/refs';
 import { Form } from './Form';
@@ -332,6 +337,169 @@ describe('<Form />', () => {
       expect(validateSpy.mock.calls.length).toBe(1);
       expect(screen.getByTestId('name-error')).toHaveTextContent('field error');
     });
+
+    it('focuses asynchronously replaced external errors and clears only the changed own property', async () => {
+      function App() {
+        const [errors, setErrors] = createSignal<Form.Props['errors']>();
+
+        return (
+          <Form
+            errors={errors()}
+            onFormSubmit={() => {
+              const nextErrors = Object.create(null) as Record<string, string>;
+              nextErrors.first = 'First error';
+              nextErrors.second = 'Second error';
+              Promise.resolve().then(() => setErrors(nextErrors));
+            }}
+          >
+            <Field.Root name="first">
+              <Field.Control data-testid="first" />
+              <Field.Error data-testid="first-error" />
+            </Field.Root>
+            <Field.Root name="second">
+              <Field.Control data-testid="second" />
+              <Field.Error data-testid="second-error" />
+            </Field.Root>
+            <button type="submit">Submit</button>
+          </Form>
+        );
+      }
+
+      const { user } = await renderUpstream(() => <App />);
+
+      await user.click(screen.getByRole('button', { name: 'Submit' }));
+      await waitFor(() => expect(screen.getByTestId('first')).toHaveFocus());
+      expect(screen.getByTestId('first-error')).toHaveTextContent('First error');
+      expect(screen.getByTestId('second-error')).toHaveTextContent('Second error');
+
+      await user.type(screen.getByTestId('first'), 'a');
+
+      expect(screen.queryByTestId('first-error')).toBe(null);
+      expect(screen.getByTestId('second-error')).toHaveTextContent('Second error');
+    });
+
+    function App() {
+      const [errors, setErrors] = createSignal<Form.Props['errors']>({});
+
+      return (
+        <Form
+          errors={errors()}
+          onSubmit={(event) => {
+            event.preventDefault();
+            const formData = new FormData(event.currentTarget);
+            const name = formData.get('name') as string;
+            const age = formData.get('age') as string;
+
+            setErrors({
+              ...(name === '' && { name: 'Name is required' }),
+              ...(age === '' && { age: 'Age is required' }),
+            });
+          }}
+        >
+          <Field.Root name="name">
+            <Field.Control data-testid="name" />
+            <Field.Error data-testid="name-error" />
+          </Field.Root>
+          <Field.Root name="age">
+            <Field.Control data-testid="age" />
+            <Field.Error data-testid="age-error" />
+          </Field.Root>
+          <button type="submit">Submit</button>
+        </Form>
+      );
+    }
+
+    it('focuses the first invalid field only on submit', async () => {
+      const { user } = await renderUpstream(() => <App />);
+
+      const submit = screen.getByRole('button');
+      const name = screen.getByTestId('name');
+      const age = screen.getByTestId('age');
+
+      await user.click(submit);
+
+      expect(name).toHaveFocus();
+
+      await user.type(name, 'John');
+
+      expect(age).not.toHaveFocus();
+
+      await user.click(submit);
+
+      expect(age).toHaveFocus();
+
+      await user.type(age, '42');
+
+      await user.click(submit);
+
+      expect(age).not.toHaveFocus();
+    });
+
+    it('does not swap focus immediately on change after two submissions', async () => {
+      const { user } = await renderUpstream(() => <App />);
+
+      const submit = screen.getByRole('button');
+      const name = screen.getByTestId('name');
+      const age = screen.getByTestId('age');
+
+      await user.click(submit);
+
+      expect(name).toHaveFocus();
+
+      await user.click(submit);
+
+      await user.type(name, 'John');
+
+      expect(age).not.toHaveFocus();
+    });
+
+    it('removes errors for every field that changes within a single commit', async () => {
+      const errors = { a: 'A error', b: 'B error', c: 'C error' };
+
+      function MultiChangeApp() {
+        const [a, setA] = createSignal(false);
+        const [b, setB] = createSignal(false);
+        const [c, setC] = createSignal(false);
+
+        return (
+          <Form errors={errors}>
+            <Field.Root name="a">
+              <Switch.Root checked={a()} onCheckedChange={setA} />
+              <Field.Error data-testid="a-error" />
+            </Field.Root>
+            <Field.Root name="b">
+              <Switch.Root checked={b()} onCheckedChange={setB} />
+              <Field.Error data-testid="b-error" />
+            </Field.Root>
+            <Field.Root name="c">
+              <Switch.Root checked={c()} onCheckedChange={setC} />
+              <Field.Error data-testid="c-error" />
+            </Field.Root>
+            <button
+              type="button"
+              onClick={() => {
+                setA(true);
+                setB(true);
+              }}
+            >
+              Change both
+            </button>
+          </Form>
+        );
+      }
+
+      await renderUpstream(() => <MultiChangeApp />);
+
+      expect(screen.queryByTestId('a-error')).not.toBe(null);
+      expect(screen.queryByTestId('b-error')).not.toBe(null);
+      expect(screen.queryByTestId('c-error')).not.toBe(null);
+
+      fireEvent.click(screen.getByText('Change both'));
+
+      expect(screen.queryByTestId('a-error')).toBe(null);
+      expect(screen.queryByTestId('b-error')).toBe(null);
+      expect(screen.queryByTestId('c-error')).not.toBe(null);
+    });
   });
 
   describe('prop: onFormSubmit', () => {
@@ -377,6 +545,37 @@ describe('<Form />', () => {
 
       expect(submitSpy).not.toHaveBeenCalled();
       expect(screen.queryByTestId('error')).not.toBe(null);
+    });
+
+    it('runs when the form is submitted', async () => {
+      const submitSpy = vi.fn((formValues, eventDetails) => ({ formValues, eventDetails }));
+
+      function App() {
+        return (
+          <Form onFormSubmit={submitSpy}>
+            <Field.Root name="username">
+              <Field.Control defaultValue="alice132" />
+            </Field.Root>
+            <Field.Root name="quantity">
+              <NumberField.Root defaultValue={5}>
+                <NumberField.Input />
+              </NumberField.Root>
+            </Field.Root>
+            <button type="submit">submit</button>
+          </Form>
+        );
+      }
+
+      await renderUpstream(() => <App />);
+
+      fireEvent.click(screen.getByText('submit'));
+
+      expect(submitSpy.mock.calls.length).toBe(1);
+      expect(submitSpy.mock.results.at(-1)?.value.formValues).toEqual({
+        username: 'alice132',
+        quantity: 5,
+      });
+      expect(submitSpy.mock.results.at(-1)?.value.eventDetails.event.defaultPrevented).toBe(true);
     });
   });
 
@@ -459,6 +658,71 @@ describe('<Form />', () => {
 
       expect(screen.queryByTestId('username-error')).toBe(null);
       expect(screen.getByTestId('quantity-error')).toHaveTextContent('quantity error');
+    });
+
+    it('targets only the current Strict Mode registration after name, id, and control replacement', async () => {
+      const initialValidate = vi.fn(() => null);
+      const renamedValidate = vi.fn(() => null);
+      const replacementValidate = vi.fn(() => null);
+
+      function App() {
+        const actionsRef = createRef<Form.Actions>(null);
+        const [step, setStep] = createSignal(0);
+
+        return (
+          <>
+            <Form actionsRef={actionsRef}>
+              <Show keyed when={step() !== 2 && { index: step() }}>
+                {({ index }) => (
+                  <Field.Root
+                    name={index === 0 ? 'initial' : 'current'}
+                    validate={
+                      [initialValidate, renamedValidate, replacementValidate, replacementValidate][
+                        index
+                      ]
+                    }
+                  >
+                    <Field.Control id={`control-${index}`} />
+                  </Field.Root>
+                )}
+              </Show>
+            </Form>
+            <button type="button" onClick={() => setStep(1)}>
+              Rename
+            </button>
+            <button type="button" onClick={() => setStep(2)}>
+              Unmount
+            </button>
+            <button type="button" onClick={() => setStep(3)}>
+              Replace
+            </button>
+            <button type="button" onClick={() => actionsRef.current?.validate('initial')}>
+              Validate initial
+            </button>
+            <button type="button" onClick={() => actionsRef.current?.validate('current')}>
+              Validate current
+            </button>
+          </>
+        );
+      }
+
+      const { user } = await renderUpstream(() => <App />);
+
+      await user.click(screen.getByRole('button', { name: 'Rename' }));
+      await user.click(screen.getByRole('button', { name: 'Validate initial' }));
+      await user.click(screen.getByRole('button', { name: 'Validate current' }));
+
+      expect(initialValidate).not.toHaveBeenCalled();
+      expect(renamedValidate).toHaveBeenCalledTimes(1);
+
+      await user.click(screen.getByRole('button', { name: 'Unmount' }));
+      await user.click(screen.getByRole('button', { name: 'Validate current' }));
+      expect(renamedValidate).toHaveBeenCalledTimes(1);
+
+      await user.click(screen.getByRole('button', { name: 'Replace' }));
+      await user.click(screen.getByRole('button', { name: 'Validate current' }));
+
+      expect(replacementValidate).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -661,5 +925,427 @@ describe('<Form />', () => {
 
     expect(submitSpy.mock.calls.length).toBe(0);
     expect(input).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('keeps focusing the first invalid field after a control value changes', async () => {
+    const { user } = await renderUpstream(() => (
+      <Form>
+        <Field.Root name="a">
+          <Checkbox.Root required data-testid="a" />
+        </Field.Root>
+        <Field.Root name="b">
+          <Checkbox.Root required data-testid="b" />
+        </Field.Root>
+        <button type="submit">Submit</button>
+      </Form>
+    ));
+
+    const checkboxA = screen.getByTestId('a');
+    const submit = screen.getByRole('button', { name: 'Submit' });
+
+    await user.click(submit);
+    expect(checkboxA).toHaveFocus();
+
+    // Toggling the checkbox updates its field control registration.
+    await user.click(checkboxA);
+    await user.click(checkboxA);
+
+    await user.click(submit);
+    expect(checkboxA).toHaveFocus();
+  });
+
+  it('keeps the registration-order focus fallback stable across disconnected trees', async () => {
+    const firstHost = document.createElement('div');
+    const secondHost = document.createElement('div');
+    const firstContainer = document.createElement('div');
+    const secondContainer = document.createElement('div');
+    const firstRoot = firstHost.attachShadow({ mode: 'open' });
+    const secondRoot = secondHost.attachShadow({ mode: 'open' });
+    firstRoot.append(firstContainer);
+    secondRoot.append(secondContainer);
+    document.body.append(firstHost, secondHost);
+
+    try {
+      const { unmount } = await renderUpstream(() => (
+        <Form>
+          <Portal mount={firstContainer}>
+            <Field.Root name="a">
+              <Checkbox.Root required data-testid="a" />
+            </Field.Root>
+          </Portal>
+          <Portal mount={secondContainer}>
+            <Field.Root name="b">
+              <Checkbox.Root required data-testid="b" />
+            </Field.Root>
+          </Portal>
+          <button type="submit">Submit</button>
+        </Form>
+      ));
+
+      try {
+        const checkboxA = within(firstContainer).getByTestId('a');
+        const submit = screen.getByRole('button', { name: 'Submit' });
+        const form = submit.closest('form');
+        if (!form) {
+          throw new Error('Expected submit button to be inside a form');
+        }
+
+        fireEvent.submit(form);
+        expect(firstRoot.activeElement).toBe(checkboxA);
+
+        fireEvent.click(checkboxA);
+        fireEvent.click(checkboxA);
+        fireEvent.submit(form);
+
+        expect(firstRoot.activeElement).toBe(checkboxA);
+      } finally {
+        unmount();
+      }
+    } finally {
+      firstHost.remove();
+      secondHost.remove();
+    }
+  });
+
+  it('focuses the first invalid field in document order when keyed fields are reordered', async () => {
+    function App() {
+      const [names, setNames] = createSignal(['a', 'b']);
+      return (
+        <>
+          <button type="button" onClick={() => setNames(['b', 'a'])}>
+            Reorder
+          </button>
+          <Form>
+            <For each={names()}>
+              {(name) => (
+                <Field.Root name={name}>
+                  <Checkbox.Root required data-testid={name} />
+                </Field.Root>
+              )}
+            </For>
+            <button type="submit">Submit</button>
+          </Form>
+        </>
+      );
+    }
+
+    const { user } = await renderUpstream(() => <App />);
+
+    // Keyed reorder moves the DOM nodes without remounting, so the internal
+    // registration Map keeps the original order while the DOM order flips.
+    await user.click(screen.getByRole('button', { name: 'Reorder' }));
+
+    await user.click(screen.getByRole('button', { name: 'Submit' }));
+    expect(screen.getByTestId('b')).toHaveFocus();
+  });
+
+  it('re-runs an onBlur cross-field validator on submit', async () => {
+    const onFormSubmit = vi.fn();
+    const validate = vi.fn((value: unknown, formValues: Form.Values) =>
+      value !== formValues.password ? 'Passwords do not match' : null,
+    );
+
+    await renderUpstream(() => (
+      <Form onFormSubmit={onFormSubmit}>
+        <Field.Root name="password" validationMode="onBlur">
+          <Field.Control data-testid="password" />
+        </Field.Root>
+        <Field.Root name="confirmPassword" validationMode="onBlur" validate={validate}>
+          <Field.Control data-testid="confirm" />
+          <Field.Error data-testid="confirm-error" />
+        </Field.Root>
+        <button type="submit">Submit</button>
+      </Form>
+    ));
+
+    const password = screen.getByTestId('password');
+    const confirm = screen.getByTestId('confirm');
+
+    fireEvent.change(password, { target: { value: 'secret' } });
+    fireEvent.change(confirm, { target: { value: 'typo' } });
+    fireEvent.blur(confirm);
+
+    expect(validate).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('confirm-error')).toHaveTextContent('Passwords do not match');
+
+    fireEvent.change(password, { target: { value: 'typo' } });
+    fireEvent.blur(password);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+
+    expect(validate).toHaveBeenCalledTimes(2);
+    expect(screen.queryByTestId('confirm-error')).toBe(null);
+    expect(onFormSubmit).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not submit if an unnamed registered field control is invalid', async () => {
+    const onSubmit = vi.fn((event: SubmitEvent) => {
+      event.preventDefault();
+    });
+
+    const { user } = await renderUpstream(() => (
+      <Form onSubmit={onSubmit}>
+        <Field.Root>
+          <Switch.Root required />
+          <Field.Error data-testid="error" />
+        </Field.Root>
+        <button type="submit">Submit</button>
+      </Form>
+    ));
+
+    await user.click(screen.getByRole('button', { name: 'Submit' }));
+
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(screen.getByRole('switch')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByTestId('error')).toBeInTheDocument();
+  });
+
+  it('clears invalid state for an unnamed registered field control on change', async () => {
+    const onSubmit = vi.fn((event: SubmitEvent) => {
+      event.preventDefault();
+    });
+
+    const { user } = await renderUpstream(() => (
+      <Form onSubmit={onSubmit}>
+        <Field.Root>
+          <Switch.Root required />
+          <Field.Error data-testid="error" />
+        </Field.Root>
+        <button type="submit">Submit</button>
+      </Form>
+    ));
+
+    const submit = screen.getByRole('button', { name: 'Submit' });
+    const switchControl = screen.getByRole('switch');
+
+    await user.click(submit);
+
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(switchControl).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByTestId('error')).toBeInTheDocument();
+
+    await user.click(switchControl);
+
+    expect(switchControl).not.toHaveAttribute('aria-invalid');
+    expect(screen.queryByTestId('error')).toBe(null);
+
+    await user.click(submit);
+
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps same-name field validity scoped on submit', async () => {
+    const onSubmit = vi.fn((event: SubmitEvent) => {
+      event.preventDefault();
+    });
+
+    const { user } = await renderUpstream(() => (
+      <Form onSubmit={onSubmit}>
+        <Field.Root name="shared">
+          <Switch.Root required data-testid="first" />
+          <Field.Error data-testid="first-error" />
+        </Field.Root>
+        <Field.Root name="shared">
+          <Switch.Root required defaultChecked data-testid="second" />
+          <Field.Error data-testid="second-error" />
+        </Field.Root>
+        <button type="submit">Submit</button>
+      </Form>
+    ));
+
+    await user.click(screen.getByRole('button', { name: 'Submit' }));
+
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(screen.getByTestId('first')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByTestId('first-error')).toBeInTheDocument();
+    expect(screen.getByTestId('second')).not.toHaveAttribute('aria-invalid');
+    expect(screen.queryByTestId('second-error')).toBe(null);
+  });
+
+  it('removes the previous registered field id when another control takes over', async () => {
+    const onSubmit = vi.fn((event: SubmitEvent) => {
+      event.preventDefault();
+    });
+
+    const { user } = await renderUpstream(() => (
+      <Form onSubmit={onSubmit}>
+        <Field.Root>
+          <Switch.Root required data-testid="first" />
+          <Switch.Root required defaultChecked data-testid="second" />
+          <Field.Error data-testid="error" />
+        </Field.Root>
+        <button type="submit">Submit</button>
+      </Form>
+    ));
+
+    const submit = screen.getByRole('button', { name: 'Submit' });
+
+    await user.click(submit);
+
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('error')).toBe(null);
+    expect(screen.getByTestId('first')).not.toHaveAttribute('aria-invalid');
+    expect(screen.getByTestId('second')).not.toHaveAttribute('aria-invalid');
+  });
+
+  it('excludes disabled fieldset fields from validation and onFormSubmit values', async () => {
+    const handleSubmit = vi.fn();
+
+    await renderUpstream(() => (
+      <Form onFormSubmit={handleSubmit}>
+        <Fieldset.Root disabled>
+          <Field.Root name="disabled">
+            <Field.Control required data-testid="disabled" />
+          </Field.Root>
+        </Fieldset.Root>
+        <Field.Root name="enabled">
+          <Field.Control defaultValue="sent" />
+        </Field.Root>
+        <button type="submit">Submit</button>
+      </Form>
+    ));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+
+    expect(handleSubmit).toHaveBeenCalledTimes(1);
+    expect(handleSubmit.mock.lastCall?.[0]).toEqual({ enabled: 'sent' });
+    expect(screen.getByTestId('disabled')).not.toHaveAttribute('aria-invalid');
+  });
+
+  it('clears invalid UI when a fieldset field becomes disabled', async () => {
+    const handleSubmit = vi.fn();
+
+    function App() {
+      const [disabled, setDisabled] = createSignal(false);
+
+      return (
+        <Form onFormSubmit={handleSubmit}>
+          <Fieldset.Root disabled={disabled()}>
+            <Field.Root name="disabled">
+              <Field.Control required data-testid="control" />
+              <Field.Error data-testid="error" />
+            </Field.Root>
+          </Fieldset.Root>
+          <button type="button" onClick={() => setDisabled(true)}>
+            Disable
+          </button>
+          <button type="button" onClick={() => setDisabled(false)}>
+            Enable
+          </button>
+          <button type="submit">Submit</button>
+        </Form>
+      );
+    }
+
+    const { user } = await renderUpstream(() => <App />);
+
+    await user.click(screen.getByRole('button', { name: 'Submit' }));
+
+    expect(handleSubmit).not.toHaveBeenCalled();
+    expect(screen.getByTestId('control')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByTestId('error')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Disable' }));
+
+    expect(screen.getByTestId('control')).toBeDisabled();
+    expect(screen.getByTestId('control')).not.toHaveAttribute('aria-invalid');
+    expect(screen.queryByTestId('error')).toBe(null);
+
+    await user.click(screen.getByRole('button', { name: 'Submit' }));
+
+    expect(handleSubmit).toHaveBeenCalledTimes(1);
+    expect(handleSubmit.mock.lastCall?.[0]).toEqual({});
+
+    await user.click(screen.getByRole('button', { name: 'Enable' }));
+    await user.click(screen.getByRole('button', { name: 'Submit' }));
+
+    expect(handleSubmit).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('control')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByTestId('error')).toBeInTheDocument();
+  });
+
+  it('clears invalid attributes when a field control becomes disabled', async () => {
+    const handleSubmit = vi.fn();
+
+    function App() {
+      const [disabled, setDisabled] = createSignal(false);
+
+      return (
+        <Form onFormSubmit={handleSubmit}>
+          <Field.Root name="disabled">
+            <Field.Control disabled={disabled()} required data-testid="control" />
+          </Field.Root>
+          <button type="button" onClick={() => setDisabled(true)}>
+            Disable
+          </button>
+          <button type="submit">Submit</button>
+        </Form>
+      );
+    }
+
+    const { user } = await renderUpstream(() => <App />);
+
+    await user.click(screen.getByRole('button', { name: 'Submit' }));
+
+    expect(screen.getByTestId('control')).toHaveAttribute('aria-invalid', 'true');
+
+    await user.click(screen.getByRole('button', { name: 'Disable' }));
+
+    expect(screen.getByTestId('control')).toBeDisabled();
+    expect(screen.getByTestId('control')).not.toHaveAttribute('aria-invalid');
+
+    await user.click(screen.getByRole('button', { name: 'Submit' }));
+
+    expect(handleSubmit).toHaveBeenCalledTimes(1);
+    expect(handleSubmit.mock.lastCall?.[0]).toEqual({});
+  });
+
+  it('re-registers field controls when they become enabled again', async () => {
+    const handleSubmit = vi.fn();
+
+    function App() {
+      const [disabled, setDisabled] = createSignal(false);
+
+      return (
+        <Form onFormSubmit={handleSubmit}>
+          <Field.Root name="control">
+            <Field.Control disabled={disabled()} required data-testid="control" />
+          </Field.Root>
+          <button type="button" onClick={() => setDisabled(true)}>
+            Disable
+          </button>
+          <button type="button" onClick={() => setDisabled(false)}>
+            Enable
+          </button>
+          <button type="submit">Submit</button>
+        </Form>
+      );
+    }
+
+    const { user } = await renderUpstream(() => <App />);
+    const submit = screen.getByRole('button', { name: 'Submit' });
+
+    await user.click(submit);
+
+    expect(handleSubmit).not.toHaveBeenCalled();
+    expect(screen.getByTestId('control')).toHaveAttribute('aria-invalid', 'true');
+
+    await user.click(screen.getByRole('button', { name: 'Disable' }));
+    await user.click(submit);
+
+    expect(handleSubmit).toHaveBeenCalledTimes(1);
+    expect(handleSubmit.mock.lastCall?.[0]).toEqual({});
+
+    await user.click(screen.getByRole('button', { name: 'Enable' }));
+    await user.click(submit);
+
+    expect(handleSubmit).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('control')).toHaveAttribute('aria-invalid', 'true');
+
+    await user.type(screen.getByTestId('control'), 'sent');
+    await user.click(submit);
+
+    expect(handleSubmit).toHaveBeenCalledTimes(2);
+    expect(handleSubmit.mock.lastCall?.[0]).toEqual({ control: 'sent' });
   });
 });

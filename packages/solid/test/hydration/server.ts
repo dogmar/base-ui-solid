@@ -8,6 +8,7 @@ import {
   AnimatedOpenAccordion,
   CachedAvatar,
   CheckboxSharedField,
+  CheckboxFieldId,
   CheckboxFieldItem,
   CheckboxFieldGroup,
   FocusedFieldControl,
@@ -39,6 +40,9 @@ import {
 export function renderFixtures() {
   const checkboxFixtures: Record<string, string> = {};
   for (const nativeButton of [false, true]) {
+    checkboxFixtures[`CheckboxFieldId-${nativeButton}`] = renderToString(() =>
+      createComponent(CheckboxFieldId, { nativeButton, checkboxId: 'explicit' }),
+    );
     checkboxFixtures[`CheckboxShared-${nativeButton}`] = renderToString(() =>
       createComponent(CheckboxSharedField, { nativeButton }),
     );
