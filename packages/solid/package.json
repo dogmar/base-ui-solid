@@ -35,6 +35,7 @@
     }
   },
   "scripts": {
+    "prepare": "git -C ../.. rev-parse --git-dir >/dev/null 2>&1 && git -C ../.. config core.hooksPath .githooks || true",
     "typescript": "tsc -p tsconfig.json",
     "test": "vitest",
     "test:ssr": "vitest --config vitest.ssr.config.mts"

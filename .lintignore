@@ -22,3 +22,4 @@ routeTree.gen.ts
 /playground/vite-app/dist
 /playground/solid-vite-app/dist
 /playground/solid-vite-app/test-results
+/packages/solid/CLAUDE.md

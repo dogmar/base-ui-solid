@@ -1,0 +1,3 @@
+#!/bin/sh
+# Enabled by `pnpm install` (the `prepare` script of packages/solid), which sets core.hooksPath.
+exec node packages/solid/scripts/preCommit.mjs
