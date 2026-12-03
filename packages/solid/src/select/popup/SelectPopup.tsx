@@ -8,6 +8,7 @@ import { platform } from '../../base-utils/platform';
 import { ownerDocument, ownerWindow } from '../../base-utils/owner';
 import type { InteractionType } from '../../base-utils/useEnhancedClickHandler';
 import { clamp } from '../../base-utils/clamp';
+import { fastObjectShallowCompare } from '../../base-utils/fastObjectShallowCompare';
 import { FloatingFocusManager } from '../../utils/popups/focus/FloatingFocusManager';
 import type { FloatingFocusManagerProps } from '../../utils/popups/focus/FloatingFocusManager';
 import type { BaseUIComponentProps, HTMLProps } from '../../internals/types';
@@ -263,6 +264,11 @@ export function SelectPopupPlain(componentProps: SelectPopupPlainProps): JSX.Ele
     },
   );
 
+  // Place the popup only when an input changes, as React's dependency array does. Solid can
+  // re-run this apply phase with unchanged inputs (PORTING.md rule 20a), and a second pass would
+  // measure the selected item where the first pass moved it, then size the popup from that.
+  let lastPlacementInputs: Record<string, unknown> | null = null;
+
   createRenderEffect(
     () => ({
       open: open(),
@@ -275,6 +281,11 @@ export function SelectPopupPlain(componentProps: SelectPopupPlainProps): JSX.Ele
       isPositioned: isPositioned(),
     }),
     (current) => {
+      if (fastObjectShallowCompare(lastPlacementInputs, current)) {
+        return;
+      }
+      lastPlacementInputs = current;
+
       const popupElement = store.context.popupRef.current;
       const currentPositionerElement = current.positionerElement;
       const currentTriggerElement = current.triggerElement;
