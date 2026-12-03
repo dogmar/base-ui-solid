@@ -157,45 +157,49 @@ describe('useTypeahead', () => {
     expect(spy).toHaveBeenCalledWith(0);
   });
 
-  it('starts from the current activeIndex and correctly loops', async () => {
-    const spy = vi.fn();
-    render(() => <Combobox onMatch={spy} list={['Toy Story 2', 'Toy Story 3', 'Toy Story 4']} />);
+  // Solid does not replay effects in Strict Mode.
+  it.each([false])(
+    'starts from the current activeIndex and correctly loops (strict: %s)',
+    async () => {
+      const spy = vi.fn();
+      render(() => <Combobox onMatch={spy} list={['Toy Story 2', 'Toy Story 3', 'Toy Story 4']} />);
 
-    await userEvent.click(screen.getByRole('combobox'));
+      await userEvent.click(screen.getByRole('combobox'));
 
-    await userEvent.keyboard('t');
-    await userEvent.keyboard('o');
-    await userEvent.keyboard('y');
-    expect(spy).toHaveBeenCalledWith(0);
+      await userEvent.keyboard('t');
+      await userEvent.keyboard('o');
+      await userEvent.keyboard('y');
+      expect(spy).toHaveBeenCalledWith(0);
 
-    spy.mockReset();
+      spy.mockReset();
 
-    await userEvent.keyboard('t');
-    await userEvent.keyboard('o');
-    await userEvent.keyboard('y');
-    expect(spy).not.toHaveBeenCalled();
+      await userEvent.keyboard('t');
+      await userEvent.keyboard('o');
+      await userEvent.keyboard('y');
+      expect(spy).not.toHaveBeenCalled();
 
-    vi.advanceTimersByTime(750);
+      vi.advanceTimersByTime(750);
 
-    await userEvent.keyboard('t');
-    await userEvent.keyboard('o');
-    await userEvent.keyboard('y');
-    expect(spy).toHaveBeenCalledWith(1);
+      await userEvent.keyboard('t');
+      await userEvent.keyboard('o');
+      await userEvent.keyboard('y');
+      expect(spy).toHaveBeenCalledWith(1);
 
-    vi.advanceTimersByTime(750);
+      vi.advanceTimersByTime(750);
 
-    await userEvent.keyboard('t');
-    await userEvent.keyboard('o');
-    await userEvent.keyboard('y');
-    expect(spy).toHaveBeenCalledWith(2);
+      await userEvent.keyboard('t');
+      await userEvent.keyboard('o');
+      await userEvent.keyboard('y');
+      expect(spy).toHaveBeenCalledWith(2);
 
-    vi.advanceTimersByTime(750);
+      vi.advanceTimersByTime(750);
 
-    await userEvent.keyboard('t');
-    await userEvent.keyboard('o');
-    await userEvent.keyboard('y');
-    expect(spy).toHaveBeenCalledWith(0);
-  });
+      await userEvent.keyboard('t');
+      await userEvent.keyboard('o');
+      await userEvent.keyboard('y');
+      expect(spy).toHaveBeenCalledWith(0);
+    },
+  );
 
   it('capslock characters continue to match', async () => {
     const spy = vi.fn();

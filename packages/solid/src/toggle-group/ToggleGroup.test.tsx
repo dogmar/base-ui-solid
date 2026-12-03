@@ -1,4 +1,5 @@
-import { createRenderer, isJSDOM, act, describeConformance } from '#test-utils';
+import { renderWithProps, createRenderer, isJSDOM, act, describeConformance } from '#test-utils';
+import { Toolbar } from '@base-ui/solid/toolbar';
 import { expect, vi, describe, it } from 'vitest';
 import { createSignal, flush } from 'solid-js';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
@@ -177,6 +178,32 @@ describe('<ToggleGroup />', () => {
 
       expect(button1).toHaveAttribute('aria-pressed', 'false');
       expect(button2).toHaveAttribute('aria-pressed', 'true');
+    });
+
+    it('prop: value', async () => {
+      const { setProps } = await renderWithProps<ToggleGroup.Props>(renderUpstream, ToggleGroup, {
+        value: ['two'],
+        get children() {
+          return (
+            <>
+              <Toggle value="one" />
+              <Toggle value="two" />
+            </>
+          );
+        },
+      });
+
+      const [button1, button2] = screen.getAllByRole('button');
+
+      expect(button2).toHaveAttribute('aria-pressed', 'true');
+      expect(button2).toHaveAttribute('data-pressed');
+      expect(button1).toHaveAttribute('aria-pressed', 'false');
+
+      await setProps({ value: ['one'] });
+
+      expect(button1).toHaveAttribute('aria-pressed', 'true');
+      expect(button1).toHaveAttribute('data-pressed');
+      expect(button2).toHaveAttribute('aria-pressed', 'false');
     });
   });
 
@@ -846,6 +873,68 @@ describe('<ToggleGroup />', () => {
           expect(button1).toHaveAttribute('aria-pressed', 'false');
         },
       );
+    });
+  });
+
+  describe.skipIf(isJSDOM)('prop: multiple transitions', () => {
+    it.each([
+      ['standalone', false],
+      ['nested in Toolbar.Group', true],
+    ] as const)('preserves selection and roving focus when %s', async (_label, inToolbar) => {
+      function TestToggleGroup(props: { multiple: boolean }) {
+        const group = (
+          <ToggleGroup data-testid="toggle-group" defaultValue={['one']} multiple={props.multiple}>
+            <Toggle value="one">One</Toggle>
+            <Toggle value="two">Two</Toggle>
+          </ToggleGroup>
+        );
+
+        return inToolbar ? (
+          <Toolbar.Root>
+            <Toolbar.Group>{group}</Toolbar.Group>
+          </Toolbar.Root>
+        ) : (
+          group
+        );
+      }
+
+      const { user, setProps } = await renderWithProps(renderUpstream, TestToggleGroup, {
+        multiple: false,
+      });
+      const group = screen.getByTestId('toggle-group');
+      const [button1, button2] = screen.getAllByRole('button');
+
+      expect(group).not.toHaveAttribute('data-multiple');
+      expect(button1).toHaveAttribute('aria-pressed', 'true');
+      expect(button2).toHaveAttribute('aria-pressed', 'false');
+
+      await user.keyboard('[Tab][ArrowRight]');
+      expect(button2).toHaveFocus();
+
+      await user.click(button2);
+      expect(button1).toHaveAttribute('aria-pressed', 'false');
+      expect(button2).toHaveAttribute('aria-pressed', 'true');
+
+      await setProps({ multiple: true });
+      expect(group).toHaveAttribute('data-multiple');
+
+      await user.click(button1);
+      expect(button1).toHaveAttribute('aria-pressed', 'true');
+      expect(button2).toHaveAttribute('aria-pressed', 'true');
+
+      await user.click(button2);
+      expect(button1).toHaveAttribute('aria-pressed', 'true');
+      expect(button2).toHaveAttribute('aria-pressed', 'false');
+
+      await setProps({ multiple: false });
+      expect(group).not.toHaveAttribute('data-multiple');
+
+      await user.click(button2);
+      expect(button1).toHaveAttribute('aria-pressed', 'false');
+      expect(button2).toHaveAttribute('aria-pressed', 'true');
+
+      await user.keyboard('[ArrowLeft]');
+      expect(button1).toHaveFocus();
     });
   });
 });

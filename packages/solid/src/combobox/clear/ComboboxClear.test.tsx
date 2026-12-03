@@ -1,3 +1,4 @@
+import { Autocomplete } from '@base-ui/solid/autocomplete';
 import { createRenderer, isJSDOM, describeConformance } from '#test-utils';
 import { waitFor, fireEvent, render, screen } from '@solidjs/testing-library';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -427,5 +428,22 @@ describe('<Combobox.Clear />', () => {
         });
       });
     });
+  });
+
+  it('renders and clears the typed value in no-selection mode', async () => {
+    const { user } = await renderUpstream(() => (
+      <Autocomplete.Root defaultValue="apple">
+        <Autocomplete.Input />
+        <Autocomplete.Clear data-testid="clear" />
+      </Autocomplete.Root>
+    ));
+
+    const input = screen.getByRole<HTMLInputElement>('combobox');
+    expect(input.value).toBe('apple');
+
+    await user.click(screen.getByTestId('clear'));
+
+    expect(input.value).toBe('');
+    expect(input).toHaveFocus();
   });
 });

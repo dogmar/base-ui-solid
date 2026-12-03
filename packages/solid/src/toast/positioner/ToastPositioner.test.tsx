@@ -1,7 +1,8 @@
-import { captureRenderError, describeConformance } from '#test-utils';
+import { waitFor, fireEvent, render, screen } from '@solidjs/testing-library';
+import { createRenderer, isJSDOM, captureRenderError, describeConformance } from '#test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flush, For } from 'solid-js';
-import { fireEvent, render, screen } from '@solidjs/testing-library';
+import { createRef } from '../../solid-utils/refs';
 import { Toast } from '..';
 import type { ToastRoot } from '../root/ToastRoot';
 import type { ToastManagerAddOptions } from '../useToastManager';
@@ -52,9 +53,6 @@ describe('<Toast.Positioner />', () => {
   beforeEach(() => {
     (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = true;
   });
-
-  // The React suite's `positions an anchored toast against its anchor element`
-  // test requires real layout measurements and is not ported to the jsdom run.
 
   it('falls back to the viewport when no anchor is provided', async () => {
     render(() => (
@@ -175,4 +173,59 @@ describe('<Toast.Positioner />', () => {
       },
     }),
   );
+
+  const { render: renderUpstream } = createRenderer();
+
+  it.skipIf(isJSDOM)('positions an anchored toast against its anchor element', async () => {
+    function App() {
+      const anchorRef = createRef<HTMLButtonElement | null>(null);
+      const { add } = Toast.useToastManager();
+      return (
+        <>
+          <button
+            type="button"
+            ref={(el) => {
+              anchorRef.current = el;
+            }}
+            style={{
+              position: 'absolute',
+              top: '200px',
+              left: '100px',
+              width: '80px',
+              height: '20px',
+            }}
+            onClick={() =>
+              add({
+                id: 'anchored',
+                title: 'title',
+                positionerProps: { anchor: anchorRef.current, side: 'bottom', sideOffset: 8 },
+              })
+            }
+          >
+            anchor
+          </button>
+          <Toast.Viewport>
+            <AnchoredList />
+          </Toast.Viewport>
+        </>
+      );
+    }
+
+    const { user } = await renderUpstream(() => (
+      <Toast.Provider>
+        <App />
+      </Toast.Provider>
+    ));
+
+    const anchor = screen.getByRole('button', { name: 'anchor' });
+    await user.click(anchor);
+
+    const positioner = screen.getByTestId('anchored');
+    await waitFor(() => expect(positioner).toHaveAttribute('data-side', 'bottom'));
+
+    const anchorRect = anchor.getBoundingClientRect();
+    await waitFor(() => {
+      expect(positioner.getBoundingClientRect().top).toBeCloseTo(anchorRect.bottom + 8, 0);
+    });
+  });
 });

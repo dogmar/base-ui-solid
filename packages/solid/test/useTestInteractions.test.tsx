@@ -91,5 +91,5 @@ describe('useTestInteractions', () => {
 
   // React rerender/useEffect dependency identity has no Solid counterpart: these getters
   // are allocated once when the owning Solid component is initialized.
-  it.todo('prop getters are memoized (React rerender identity)');
+  it.todo('prop getters are memoized');
 });

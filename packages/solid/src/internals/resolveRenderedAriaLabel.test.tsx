@@ -9,13 +9,13 @@ describe('resolveRenderedAriaLabel', () => {
   it('uses the aria-label prop', () => {
     expect(resolveRenderedAriaLabel({ 'aria-label': 'Prop' })).toBe('Prop');
   });
-  it('uses the aria-label passed directly alongside render', () => {
+  it("prefers a render element's own aria-label", () => {
     expect(resolveRenderedAriaLabel({ 'aria-label': 'Rendered', render: 'span' })).toBe('Rendered');
   });
-  it('treats an undefined aria-label as no aria-label', () => {
+  it('treats an undefined aria-label on a render element as no aria-label', () => {
     expect(resolveRenderedAriaLabel({ 'aria-label': undefined, render: 'span' })).toBe(undefined);
   });
-  // Deliberately omitted: "reads a server-created render element's aria-label".
+  it.todo("reads a server-created render element's aria-label");
   // React.lazy Server Component payload inspection has no Solid counterpart.
   it('ignores a render element that does not set an aria-label', () => {
     expect(resolveRenderedAriaLabel({ 'aria-label': 'Prop', render: 'span' })).toBe('Prop');

@@ -1,6 +1,6 @@
+import { For, createSignal, flush } from 'solid-js';
 import { createRenderer, describeConformance } from '#test-utils';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { flush } from 'solid-js';
 import { render, screen, fireEvent } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
 import { Select } from '..';
@@ -436,6 +436,48 @@ describe('<Select.Value />', () => {
 
       expect(screen.getByTestId('value')).toHaveTextContent('Null');
     });
+
+    it('updates the label when value changes with items object', async () => {
+      const items = {
+        sans: 'Sans-serif',
+        serif: 'Serif',
+        mono: 'Monospace',
+      };
+
+      function App() {
+        const [value, setValue] = createSignal<string | null>('sans');
+        return (
+          <div>
+            <button onClick={() => setValue('serif')}>serif</button>
+            <button onClick={() => setValue('mono')}>mono</button>
+            <Select.Root value={value()} onValueChange={setValue} items={items}>
+              <Select.Trigger>
+                <Select.Value data-testid="value" />
+              </Select.Trigger>
+              <Select.Portal>
+                <Select.Positioner>
+                  <Select.Popup>
+                    <Select.Item value="sans">Sans-serif</Select.Item>
+                    <Select.Item value="serif">Serif</Select.Item>
+                    <Select.Item value="mono">Monospace</Select.Item>
+                  </Select.Popup>
+                </Select.Positioner>
+              </Select.Portal>
+            </Select.Root>
+          </div>
+        );
+      }
+
+      const { user } = await renderUpstream(() => <App />);
+
+      expect(screen.getByTestId('value')).toHaveTextContent('Sans-serif');
+
+      await user.click(screen.getByRole('button', { name: 'serif' }));
+      expect(screen.getByTestId('value')).toHaveTextContent('Serif');
+
+      await user.click(screen.getByRole('button', { name: 'mono' }));
+      expect(screen.getByTestId('value')).toHaveTextContent('Monospace');
+    });
   });
 
   describe('prop: items (array format)', () => {
@@ -494,6 +536,99 @@ describe('<Select.Value />', () => {
       ));
 
       expect(screen.getByTestId('value').querySelector('strong')).toHaveTextContent('Bold Text');
+    });
+
+    it('updates the label when value changes with items array', async () => {
+      const items = [
+        { value: 'sans', label: 'Sans-serif' },
+        { value: 'serif', label: 'Serif' },
+        { value: 'mono', label: 'Monospace' },
+      ];
+
+      function App() {
+        const [value, setValue] = createSignal<string | null>('sans');
+        return (
+          <div>
+            <button onClick={() => setValue('serif')}>serif</button>
+            <button onClick={() => setValue('mono')}>mono</button>
+            <Select.Root value={value()} onValueChange={setValue} items={items}>
+              <Select.Trigger>
+                <Select.Value data-testid="value" />
+              </Select.Trigger>
+              <Select.Portal>
+                <Select.Positioner>
+                  <Select.Popup>
+                    <Select.Item value="sans">Sans-serif</Select.Item>
+                    <Select.Item value="serif">Serif</Select.Item>
+                    <Select.Item value="mono">Monospace</Select.Item>
+                  </Select.Popup>
+                </Select.Positioner>
+              </Select.Portal>
+            </Select.Root>
+          </div>
+        );
+      }
+
+      const { user } = await renderUpstream(() => <App />);
+
+      expect(screen.getByTestId('value')).toHaveTextContent('Sans-serif');
+
+      await user.click(screen.getByRole('button', { name: 'serif' }));
+      expect(screen.getByTestId('value')).toHaveTextContent('Serif');
+
+      await user.click(screen.getByRole('button', { name: 'mono' }));
+      expect(screen.getByTestId('value')).toHaveTextContent('Monospace');
+    });
+
+    it('is not stale after being updated', async () => {
+      function App() {
+        const [value, setValue] = createSignal<string | null>('a');
+        const [items, setItems] = createSignal([
+          { value: 'a', label: 'a' },
+          { value: 'b', label: 'b' },
+        ]);
+
+        function updateItems() {
+          setItems([
+            { value: 'a', label: 'a new' },
+            { value: 'b', label: 'b new' },
+            { value: 'c', label: 'c' },
+          ]);
+        }
+
+        return (
+          <div>
+            <button onClick={updateItems}>update</button>
+            <button onClick={() => setValue('c')}>select c</button>
+            <Select.Root value={value()} onValueChange={setValue} items={items()}>
+              <Select.Trigger>
+                <Select.Value data-testid="value" />
+              </Select.Trigger>
+              <Select.Portal>
+                <Select.Positioner>
+                  <Select.Popup>
+                    <For each={items()}>
+                      {(item) => <Select.Item value={item.value}>{item.label}</Select.Item>}
+                    </For>
+                  </Select.Popup>
+                </Select.Positioner>
+              </Select.Portal>
+            </Select.Root>
+          </div>
+        );
+      }
+
+      const { user } = await renderUpstream(() => <App />);
+
+      expect(screen.getByTestId('value')).toHaveTextContent('a');
+
+      await user.click(screen.getByRole('button', { name: 'update' }));
+
+      expect(screen.getByTestId('value')).toHaveTextContent('a new');
+
+      await user.click(screen.getByRole('button', { name: 'select c' }));
+
+      expect(screen.getByTestId('value')).toHaveTextContent('c');
     });
   });
 
@@ -736,5 +871,45 @@ describe('<Select.Value />', () => {
 
       expect(renderValue.mock.calls[0]?.[0]).toEqual([]);
     });
+  });
+
+  it('changes text when the value changes', async () => {
+    function App() {
+      const [value, setValue] = createSignal<string | null>(null);
+      return (
+        <div>
+          <button onClick={() => setValue('1')}>1</button>
+          <button onClick={() => setValue('2')}>2</button>
+          <button onClick={() => setValue(null)}>null</button>
+          <Select.Root value={value()} onValueChange={setValue}>
+            <Select.Trigger>
+              <Select.Value data-testid="value">{(val) => val ?? 'initial'}</Select.Value>
+            </Select.Trigger>
+            <Select.Portal>
+              <Select.Positioner>
+                <Select.Popup>
+                  <Select.Item value="1">1</Select.Item>
+                  <Select.Item value="2">2</Select.Item>
+                </Select.Popup>
+              </Select.Positioner>
+            </Select.Portal>
+          </Select.Root>
+        </div>
+      );
+    }
+
+    const { user } = await renderUpstream(() => <App />);
+
+    await user.click(screen.getByText('initial'));
+    await flushMicrotasks();
+
+    await user.click(screen.getByRole('button', { name: '1' }));
+    expect(screen.getByTestId('value')).toHaveTextContent('1');
+
+    await user.click(screen.getByRole('button', { name: '2' }));
+    expect(screen.getByTestId('value')).toHaveTextContent('2');
+
+    await user.click(screen.getByRole('button', { name: 'null' }));
+    expect(screen.getByTestId('value')).toHaveTextContent('initial');
   });
 });

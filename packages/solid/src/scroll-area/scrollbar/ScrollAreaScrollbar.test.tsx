@@ -203,7 +203,7 @@ describe('<ScrollArea.Scrollbar />', () => {
       expect(scrollbar).not.toHaveAttribute('data-hovering');
     });
 
-    it('adds [data-hovering] when the pointer target differs from the composed path', async () => {
+    it('adds [data-hovering] when the synthetic pointer target differs from the native path', async () => {
       await renderUpstream(() => (
         <ScrollArea.Root data-testid="root" style={{ width: '200px', height: '200px' }}>
           <ScrollArea.Viewport data-testid="viewport" style={{ width: '100%', height: '100%' }}>

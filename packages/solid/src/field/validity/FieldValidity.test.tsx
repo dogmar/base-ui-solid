@@ -1,5 +1,6 @@
+import { vi, describe, it, expect } from 'vitest';
+import { Form } from '@base-ui/solid/form';
 import { isJSDOM, createRenderer, act } from '#test-utils';
-import { describe, it, expect } from 'vitest';
 import { flush } from 'solid-js';
 import { render, screen, fireEvent } from '@solidjs/testing-library';
 import { Field } from '../index';
@@ -205,4 +206,70 @@ describe('<Field.Validity />', () => {
       expect(handleValidity.mock.lastCall?.[0].errors).toEqual(['1', '2']);
     });
   });
+
+  it.each([{ validationMode: 'onBlur' as const }, { validationMode: 'onSubmit' as const }])(
+    'surfaces valueMissing immediately after a stale custom error in $validationMode mode',
+    async ({ validationMode }) => {
+      const handleValidity = vi.fn();
+      const validate = vi.fn(() => 'custom error');
+
+      await renderUpstream(() => (
+        <Form>
+          <Field.Root validationMode={validationMode} validate={validate}>
+            <Field.Control required />
+            <Field.Error match="valueMissing">Required</Field.Error>
+            <Field.Validity>
+              {(state) => {
+                handleValidity({ value: state.value, validity: { ...state.validity } });
+                return null;
+              }}
+            </Field.Validity>
+          </Field.Root>
+          <button type="submit">submit</button>
+        </Form>
+      ));
+
+      const input = screen.getByRole<HTMLInputElement>('textbox');
+      const establishInvalidState = () => {
+        if (validationMode === 'onBlur') {
+          fireEvent.blur(input);
+        } else {
+          fireEvent.click(screen.getByText('submit'));
+        }
+      };
+
+      fireEvent.focus(input);
+      fireEvent.input(input, { target: { value: 'invalid' } });
+      establishInvalidState();
+
+      expect(handleValidity.mock.lastCall?.[0].value).toBe('invalid');
+      expect(handleValidity.mock.lastCall?.[0].validity.customError).toBe(true);
+      expect(handleValidity.mock.lastCall?.[0].validity.valueMissing).toBe(false);
+      expect(validate).toHaveBeenCalledTimes(1);
+
+      fireEvent.focus(input);
+      fireEvent.input(input, { target: { value: '' } });
+
+      expect(handleValidity.mock.lastCall?.[0].value).toBe('');
+      expect(handleValidity.mock.lastCall?.[0].validity.customError).toBe(
+        validationMode === 'onSubmit',
+      );
+      expect(handleValidity.mock.lastCall?.[0].validity.valueMissing).toBe(true);
+      expect(screen.getByText('Required')).toBeVisible();
+      expect(validate).toHaveBeenCalledTimes(validationMode === 'onBlur' ? 1 : 2);
+
+      if (validationMode === 'onBlur') {
+        fireEvent.blur(input);
+      } else {
+        fireEvent.click(screen.getByText('submit'));
+      }
+
+      expect(handleValidity.mock.lastCall?.[0].value).toBe('');
+      expect(handleValidity.mock.lastCall?.[0].validity.customError).toBe(
+        validationMode === 'onSubmit',
+      );
+      expect(handleValidity.mock.lastCall?.[0].validity.valueMissing).toBe(true);
+      expect(screen.getByText('Required')).toBeVisible();
+    },
+  );
 });

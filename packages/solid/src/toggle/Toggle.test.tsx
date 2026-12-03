@@ -1,8 +1,10 @@
+import { vi, describe, it, expect } from 'vitest';
 import { createRenderer, act, describeConformance } from '#test-utils';
-import { describe, it, expect } from 'vitest';
 import { createSignal, flush } from 'solid-js';
 import { screen, render } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
+import type { HTMLProps } from '../internals/types';
+import { ToggleGroup } from '../toggle-group/ToggleGroup';
 import { Toggle } from '.';
 
 describe('<Toggle />', () => {
@@ -122,6 +124,35 @@ describe('<Toggle />', () => {
 
       expect(button).toHaveAttribute('aria-pressed', 'false');
     });
+
+    it('controlled', async () => {
+      function App() {
+        const [pressed, setPressed] = createSignal(false);
+        return (
+          <div>
+            <input type="checkbox" checked={pressed()} onChange={() => setPressed(!pressed())} />
+            <Toggle pressed={pressed()} />;
+          </div>
+        );
+      }
+
+      await renderUpstream(() => <App />);
+      const checkbox = screen.getByRole('checkbox');
+      const button = screen.getByRole('button');
+
+      expect(button).toHaveAttribute('aria-pressed', 'false');
+      await act(async () => {
+        checkbox.click();
+      });
+
+      expect(button).toHaveAttribute('aria-pressed', 'true');
+
+      await act(async () => {
+        checkbox.click();
+      });
+
+      expect(button).toHaveAttribute('aria-pressed', 'false');
+    });
   });
 
   describe('prop: onPressedChange', () => {
@@ -158,6 +189,31 @@ describe('<Toggle />', () => {
 
       expect(button).toHaveAttribute('aria-pressed', 'false');
     });
+
+    it('canceling in a grouped Toggle prevents the group value from changing', async () => {
+      const onValueChange = vi.fn();
+
+      await renderUpstream(() => (
+        <ToggleGroup onValueChange={onValueChange}>
+          <Toggle
+            value="one"
+            onPressedChange={(_pressed, eventDetails) => {
+              eventDetails.cancel();
+            }}
+          />
+          <Toggle value="two" />
+        </ToggleGroup>
+      ));
+
+      const [button1] = screen.getAllByRole('button');
+
+      await act(async () => {
+        button1.click();
+      });
+
+      expect(button1).toHaveAttribute('aria-pressed', 'false');
+      expect(onValueChange.mock.calls.length).toBe(0);
+    });
   });
 
   describe('prop: disabled', () => {
@@ -177,6 +233,25 @@ describe('<Toggle />', () => {
 
       expect(handlePressed.mock.calls.length).toBe(0);
       expect(button).toHaveAttribute('aria-pressed', 'false');
+    });
+  });
+
+  describe('prop: render', () => {
+    it('should pass composite props', async () => {
+      const renderSpy = vi.fn();
+
+      function ToggleRenderComponent(props: { renderProps: HTMLProps<HTMLButtonElement> }) {
+        renderSpy(props.renderProps);
+        return <button type="button" {...props.renderProps} />;
+      }
+
+      await renderUpstream(() => (
+        <ToggleGroup defaultValue={['left']}>
+          <Toggle value="left" render={(props) => <ToggleRenderComponent renderProps={props} />} />
+        </ToggleGroup>
+      ));
+
+      expect(renderSpy.mock.lastCall?.[0]).toHaveProperty('tabindex', 0);
     });
   });
 });

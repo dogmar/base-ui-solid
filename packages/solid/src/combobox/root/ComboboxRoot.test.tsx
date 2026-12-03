@@ -13745,80 +13745,86 @@ describe('<Combobox.Root />', () => {
     });
 
     // React also runs this case under StrictMode, which Solid does not implement.
-    it('does not force-mount the list when controlled value changes externally', async () => {
-      const items = ['apple', 'banana'];
-      const labels: Record<string, string> = {
-        apple: 'Apple',
-        banana: 'Banana',
-      };
+    // Solid does not replay effects in Strict Mode.
+    it.each([false])(
+      'does not force-mount the list when controlled value changes externally (strict: %s)',
+      async () => {
+        const items = ['apple', 'banana'];
+        const labels: Record<string, string> = {
+          apple: 'Apple',
+          banana: 'Banana',
+        };
 
-      function App() {
-        const [withItems, setWithItems] = createSignal<string | null>(null, {
-          ownedWrite: true,
-        });
-        const [withoutItems, setWithoutItems] = createSignal<string | null>(null, {
-          ownedWrite: true,
-        });
+        function App() {
+          const [withItems, setWithItems] = createSignal<string | null>(null, {
+            ownedWrite: true,
+          });
+          const [withoutItems, setWithoutItems] = createSignal<string | null>(null, {
+            ownedWrite: true,
+          });
 
-        return (
-          <div>
-            <button
-              type="button"
-              onClick={() => {
-                setWithItems('banana');
-                setWithoutItems('banana');
-              }}
-            >
-              Set
-            </button>
-            <Combobox.Root
-              items={items}
-              value={withItems()}
-              onValueChange={setWithItems}
-              itemToStringLabel={(item) => labels[item]}
-            >
-              <Combobox.Input data-testid="items-input" />
-              <Combobox.Portal>
-                <Combobox.Positioner>
-                  <Combobox.Popup>
-                    <Combobox.List>
-                      {(item: string) => <Combobox.Item value={item}>{labels[item]}</Combobox.Item>}
-                    </Combobox.List>
-                  </Combobox.Popup>
-                </Combobox.Positioner>
-              </Combobox.Portal>
-            </Combobox.Root>
-            <Combobox.Root
-              value={withoutItems()}
-              onValueChange={setWithoutItems}
-              itemToStringLabel={(item) => labels[item]}
-            >
-              <Combobox.Input data-testid="plain-input" />
-              <Combobox.Portal>
-                <Combobox.Positioner>
-                  <Combobox.Popup>
-                    <Combobox.List>
-                      <Combobox.Item value="apple">Apple</Combobox.Item>
-                      <Combobox.Item value="banana">Banana</Combobox.Item>
-                    </Combobox.List>
-                  </Combobox.Popup>
-                </Combobox.Positioner>
-              </Combobox.Portal>
-            </Combobox.Root>
-          </div>
-        );
-      }
+          return (
+            <div>
+              <button
+                type="button"
+                onClick={() => {
+                  setWithItems('banana');
+                  setWithoutItems('banana');
+                }}
+              >
+                Set
+              </button>
+              <Combobox.Root
+                items={items}
+                value={withItems()}
+                onValueChange={setWithItems}
+                itemToStringLabel={(item) => labels[item]}
+              >
+                <Combobox.Input data-testid="items-input" />
+                <Combobox.Portal>
+                  <Combobox.Positioner>
+                    <Combobox.Popup>
+                      <Combobox.List>
+                        {(item: string) => (
+                          <Combobox.Item value={item}>{labels[item]}</Combobox.Item>
+                        )}
+                      </Combobox.List>
+                    </Combobox.Popup>
+                  </Combobox.Positioner>
+                </Combobox.Portal>
+              </Combobox.Root>
+              <Combobox.Root
+                value={withoutItems()}
+                onValueChange={setWithoutItems}
+                itemToStringLabel={(item) => labels[item]}
+              >
+                <Combobox.Input data-testid="plain-input" />
+                <Combobox.Portal>
+                  <Combobox.Positioner>
+                    <Combobox.Popup>
+                      <Combobox.List>
+                        <Combobox.Item value="apple">Apple</Combobox.Item>
+                        <Combobox.Item value="banana">Banana</Combobox.Item>
+                      </Combobox.List>
+                    </Combobox.Popup>
+                  </Combobox.Positioner>
+                </Combobox.Portal>
+              </Combobox.Root>
+            </div>
+          );
+        }
 
-      const { user } = await renderUpstream(() => <App />);
+        const { user } = await renderUpstream(() => <App />);
 
-      expect(screen.queryAllByRole('listbox', { hidden: true })).toHaveLength(0);
+        expect(screen.queryAllByRole('listbox', { hidden: true })).toHaveLength(0);
 
-      await user.click(screen.getByRole('button', { name: 'Set' }));
+        await user.click(screen.getByRole('button', { name: 'Set' }));
 
-      expect(screen.queryAllByRole('listbox', { hidden: true })).toHaveLength(0);
-      expect(screen.getByTestId('items-input')).toHaveValue('Banana');
-      expect(screen.getByTestId('plain-input')).toHaveValue('Banana');
-    });
+        expect(screen.queryAllByRole('listbox', { hidden: true })).toHaveLength(0);
+        expect(screen.getByTestId('items-input')).toHaveValue('Banana');
+        expect(screen.getByTestId('plain-input')).toHaveValue('Banana');
+      },
+    );
 
     it('re-derives input when items array changes', async () => {
       const initialItems = [

@@ -571,6 +571,8 @@ export function NumberFieldRoot(componentProps: NumberFieldRoot.Props): JSX.Elem
         type="number"
         form={componentProps.form}
         name={name()}
+        // HTML uses the value attribute as the step base when min is absent.
+        defaultValue={value() ?? ''}
         value={value() ?? ''}
         min={min()}
         max={max()}

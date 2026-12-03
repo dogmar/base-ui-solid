@@ -14,12 +14,12 @@ describe('resolveRenderedId', () => {
   it('treats an explicitly empty id prop as no id', () => {
     expect(resolveRenderedId({ id: '' }, 'fallback')).toBe('');
   });
-  it('uses the id passed directly alongside render', () => {
+  it("prefers a render element's own id", () => {
     expect(resolveRenderedId({ id: 'rendered', render: 'div' }, 'fallback')).toBe('rendered');
   });
-  // Deliberately omitted: "treats an undefined id on a render element as no id".
+  it.todo('treats an undefined id on a render element as no id');
   // Solid callbacks are opaque; use id="" directly to suppress the generated id.
-  // Deliberately omitted: "reads a server-created render element's id".
+  it.todo("reads a server-created render element's id");
   // React.lazy Server Component payload inspection has no Solid counterpart.
   it('ignores a render element that does not set an id', () => {
     expect(resolveRenderedId({ id: 'explicit', render: 'div' }, 'fallback')).toBe('explicit');

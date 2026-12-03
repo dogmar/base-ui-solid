@@ -1,4 +1,11 @@
-import { captureRenderError, describeConformance } from '#test-utils';
+import { Toolbar } from '@base-ui/solid/toolbar';
+import {
+  createRenderer,
+  isJSDOM,
+  resetBrowserPointer,
+  captureRenderError,
+  describeConformance,
+} from '#test-utils';
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -229,5 +236,51 @@ describe('<Tooltip.Trigger />', () => {
         return render(() => <Tooltip.Root>{node()}</Tooltip.Root>);
       },
     }),
+  );
+
+  // Tests here hover triggers with the real pointer and leave it resting on one, which the next
+  // render would put a fresh trigger under, opening the tooltip before the test interacts.
+  beforeEach(resetBrowserPointer);
+
+  const { render: renderUpstream } = createRenderer();
+
+  it.skipIf(isJSDOM)(
+    'opens on delayed hover when rendered as a disabled toolbar button',
+    async () => {
+      const { user } = await renderUpstream(() => (
+        <Toolbar.Root>
+          <Tooltip.Root>
+            <Tooltip.Trigger
+              delay={20}
+              render={(props) => (
+                <Toolbar.Button
+                  {...(props as Toolbar.Button.Props)}
+                  disabled
+                  data-testid="trigger"
+                />
+              )}
+            >
+              Push
+            </Tooltip.Trigger>
+            <Tooltip.Portal>
+              <Tooltip.Positioner>
+                <Tooltip.Popup data-testid="popup">Nothing to push</Tooltip.Popup>
+              </Tooltip.Positioner>
+            </Tooltip.Portal>
+          </Tooltip.Root>
+        </Toolbar.Root>
+      ));
+
+      const trigger = screen.getByTestId('trigger');
+
+      expect(trigger).not.toHaveAttribute('disabled');
+      expect(trigger).toHaveAttribute('aria-disabled', 'true');
+
+      await user.hover(trigger);
+
+      await waitFor(() => {
+        expect(screen.getByTestId('popup')).not.toBe(null);
+      });
+    },
   );
 });

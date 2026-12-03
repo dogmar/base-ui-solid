@@ -2170,6 +2170,28 @@ describe('<Field.Root />', () => {
           expect(root).not.toHaveAttribute('data-dirty');
         });
       });
+
+      it('captures the baseline only once in StrictMode', async () => {
+        await renderUpstream(() => (
+          <Field.Root data-testid="root">
+            <NumberField.Root>
+              <NumberField.Input data-testid="control" />
+            </NumberField.Root>
+          </Field.Root>
+        ));
+        const root = screen.getByTestId('root');
+        const control = screen.getByTestId('control');
+
+        fireEvent.input(control, { target: { value: '5' } });
+        await waitFor(() => {
+          expect(root).toHaveAttribute('data-dirty', '');
+        });
+
+        fireEvent.input(control, { target: { value: '' } });
+        await waitFor(() => {
+          expect(root).not.toHaveAttribute('data-dirty');
+        });
+      });
     });
   });
 

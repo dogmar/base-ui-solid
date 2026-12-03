@@ -1,15 +1,14 @@
-import { captureRenderError, describeConformance } from '#test-utils';
+import { For } from 'solid-js';
+import { screen, waitFor, render } from '@solidjs/testing-library';
+import { createRenderer, isJSDOM, captureRenderError, describeConformance } from '#test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render } from '@solidjs/testing-library';
+import { createRef } from '../../solid-utils/refs';
 import { Toast } from '..';
 
 describe('<Toast.Arrow />', () => {
   beforeEach(() => {
     (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = true;
   });
-
-  // The React suite's `mirrors the resolved side of its positioner` test
-  // requires real layout measurements and is not ported to the jsdom run.
 
   it('throws a descriptive error when rendered outside <Toast.Positioner>', async () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -44,4 +43,62 @@ describe('<Toast.Arrow />', () => {
       },
     }),
   );
+
+  const { render: renderUpstream } = createRenderer();
+
+  it.skipIf(isJSDOM)('mirrors the resolved side of its positioner', async () => {
+    function App() {
+      const anchorRef = createRef<HTMLButtonElement | null>(null);
+      const manager = Toast.useToastManager();
+      return (
+        <>
+          <button
+            type="button"
+            ref={(el) => {
+              anchorRef.current = el;
+            }}
+            style={{
+              position: 'absolute',
+              top: '200px',
+              left: '100px',
+              width: '80px',
+              height: '20px',
+            }}
+            onClick={() =>
+              manager.add({
+                title: 'title',
+                positionerProps: { anchor: anchorRef.current, side: 'bottom' },
+              })
+            }
+          >
+            anchor
+          </button>
+          <Toast.Viewport>
+            <For each={manager.toasts} keyed={(item) => item.id}>
+              {(toastItem) => (
+                <Toast.Positioner toast={toastItem()}>
+                  <Toast.Root toast={toastItem()}>
+                    <Toast.Arrow data-testid="arrow" />
+                    <Toast.Title />
+                  </Toast.Root>
+                </Toast.Positioner>
+              )}
+            </For>
+          </Toast.Viewport>
+        </>
+      );
+    }
+
+    const { user } = await renderUpstream(() => (
+      <Toast.Provider>
+        <App />
+      </Toast.Provider>
+    ));
+
+    await user.click(screen.getByRole('button', { name: 'anchor' }));
+
+    const arrow = screen.getByTestId('arrow');
+    await waitFor(() => expect(arrow).toHaveAttribute('data-side', 'bottom'));
+    expect(arrow).toHaveAttribute('aria-hidden', 'true');
+  });
 });

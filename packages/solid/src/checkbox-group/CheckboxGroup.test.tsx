@@ -255,7 +255,7 @@ describe('<CheckboxGroup />', () => {
     });
 
     // Solid creates each group once. This exercises the isolation checked under React StrictMode upstream.
-    it('keeps omitted defaults isolated between groups', async () => {
+    it('keeps omitted defaults isolated between groups in Strict Mode', async () => {
       render(() => (
         <div>
           <CheckboxGroup allValues={['a-1', 'a-2']}>
@@ -955,9 +955,9 @@ describe('<CheckboxGroup />', () => {
       expect(new Set(ids).size).toBe(ids.length);
     }
 
-    it.each([{ nativeButton: false }, { nativeButton: true }])(
-      'keeps checkbox ids unique when the group shares one Field.Root (nativeButton=$nativeButton)',
-      async ({ nativeButton }) => {
+    it.each([false, true])(
+      'keeps checkbox ids unique when the group shares one Field.Root (nativeButton=%s)',
+      async (nativeButton) => {
         render(() => <CheckboxSharedField nativeButton={nativeButton} />);
 
         await waitFor(() => {
@@ -974,9 +974,9 @@ describe('<CheckboxGroup />', () => {
       },
     );
 
-    it.each([{ nativeButton: false }, { nativeButton: true }])(
-      'keeps ids unique without allValues in a shared Field.Root (nativeButton=$nativeButton)',
-      async ({ nativeButton }) => {
+    it.each([false, true])(
+      'keeps ids unique without allValues in a shared Field.Root (nativeButton=%s)',
+      async (nativeButton) => {
         render(() => (
           <Field.Root name="apples">
             <Field.Label>Apples</Field.Label>

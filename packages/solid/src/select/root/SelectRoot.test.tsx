@@ -3080,76 +3080,80 @@ describe('<Select.Root />', () => {
     });
 
     // Upstream repeats this test in React Strict Mode.
-    it('clears scroll arrow visibility when manually unmounted', async () => {
-      const actionsRef = {
-        current: {
-          unmount: vi.fn(),
-          close: vi.fn(),
-        },
-      };
+    // Solid does not replay effects in Strict Mode.
+    it.each([false])(
+      'clears scroll arrow visibility when manually unmounted (strict: %s)',
+      async () => {
+        const actionsRef = {
+          current: {
+            unmount: vi.fn(),
+            close: vi.fn(),
+          },
+        };
 
-      const { user } = await renderUpstream(() => (
-        <Select.Root
-          actionsRef={actionsRef}
-          onOpenChange={(_, details) => details.preventUnmountOnClose()}
-        >
-          <Select.Trigger>Open</Select.Trigger>
-          <Select.Portal>
-            <Select.Positioner alignItemWithTrigger={false}>
-              <Select.Popup>
-                <Select.ScrollUpArrow keepMounted />
-                <Select.List
-                  ref={(node) => {
-                    if (!node) {
-                      return;
-                    }
-                    Object.defineProperties(node, {
-                      scrollTop: { configurable: true, value: 20, writable: true },
-                      scrollHeight: { configurable: true, value: 100 },
-                      clientHeight: { configurable: true, value: 50 },
-                    });
-                  }}
-                >
-                  <Select.Item value="one">One</Select.Item>
-                  <Select.Item value="two">Two</Select.Item>
-                </Select.List>
-                <Select.ScrollDownArrow keepMounted />
-              </Select.Popup>
-            </Select.Positioner>
-          </Select.Portal>
-        </Select.Root>
-      ));
+        const { user } = await renderUpstream(() => (
+          <Select.Root
+            actionsRef={actionsRef}
+            onOpenChange={(_, details) => details.preventUnmountOnClose()}
+          >
+            <Select.Trigger>Open</Select.Trigger>
+            <Select.Portal>
+              <Select.Positioner alignItemWithTrigger={false}>
+                <Select.Popup>
+                  <Select.ScrollUpArrow keepMounted />
+                  <Select.List
+                    ref={(node) => {
+                      if (!node) {
+                        return;
+                      }
+                      Object.defineProperties(node, {
+                        scrollTop: { configurable: true, value: 20, writable: true },
+                        scrollHeight: { configurable: true, value: 100 },
+                        clientHeight: { configurable: true, value: 50 },
+                      });
+                    }}
+                  >
+                    <Select.Item value="one">One</Select.Item>
+                    <Select.Item value="two">Two</Select.Item>
+                  </Select.List>
+                  <Select.ScrollDownArrow keepMounted />
+                </Select.Popup>
+              </Select.Positioner>
+            </Select.Portal>
+          </Select.Root>
+        ));
 
-      await user.click(screen.getByRole('combobox'));
+        await user.click(screen.getByRole('combobox'));
 
-      const list = await screen.findByRole('listbox');
-      fireEvent.scroll(list);
+        const list = await screen.findByRole('listbox');
+        fireEvent.scroll(list);
 
-      const upArrow = screen.getByText('▲');
-      const downArrow = screen.getByText('▼');
+        const upArrow = screen.getByText('▲');
+        const downArrow = screen.getByText('▼');
 
-      await waitFor(() => {
-        expect(upArrow).toHaveAttribute('data-visible');
-      });
-      await waitFor(() => {
-        expect(downArrow).toHaveAttribute('data-visible');
-      });
-
-      await user.click(screen.getByRole('combobox'));
-      await act(async () => {
-        await new Promise((resolve) => {
-          requestAnimationFrame(resolve);
+        await waitFor(() => {
+          expect(upArrow).toHaveAttribute('data-visible');
         });
-        actionsRef.current.unmount();
-      });
+        await waitFor(() => {
+          expect(downArrow).toHaveAttribute('data-visible');
+        });
 
-      await waitFor(() => {
-        expect(upArrow).not.toHaveAttribute('data-visible');
-      });
-      await waitFor(() => {
-        expect(downArrow).not.toHaveAttribute('data-visible');
-      });
-    });
+        await user.click(screen.getByRole('combobox'));
+        await act(async () => {
+          await new Promise((resolve) => {
+            requestAnimationFrame(resolve);
+          });
+          actionsRef.current.unmount();
+        });
+
+        await waitFor(() => {
+          expect(upArrow).not.toHaveAttribute('data-visible');
+        });
+        await waitFor(() => {
+          expect(downArrow).not.toHaveAttribute('data-visible');
+        });
+      },
+    );
 
     it('does not leave a tabbable option while closed and kept mounted after tabbing out', async () => {
       const actionsRef = {

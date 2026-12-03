@@ -22,31 +22,31 @@ describe('<Popover.Backdrop />', () => {
     (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = true;
   });
 
-  it.each([
-    { name: 'uncontrolled', controlled: false },
-    { name: 'controlled', controlled: true },
-  ])('does not start an entry phase when initially open ($name)', async ({ controlled }) => {
-    const statuses = new Set<Popover.Backdrop.State['transitionStatus']>();
+  it.each([false, true])(
+    'does not start an entry phase when initially open (controlled=%s)',
+    async (controlled) => {
+      const statuses = new Set<Popover.Backdrop.State['transitionStatus']>();
 
-    render(() => (
-      <Popover.Root open={controlled ? true : undefined} defaultOpen={!controlled}>
-        <Popover.Backdrop
-          render={(props, state) => {
-            createRenderEffect(
-              () => state.transitionStatus,
-              (status) => {
-                statuses.add(status);
-              },
-            );
-            return <div {...props} />;
-          }}
-        />
-      </Popover.Root>
-    ));
-    await settle();
+      render(() => (
+        <Popover.Root open={controlled ? true : undefined} defaultOpen={!controlled}>
+          <Popover.Backdrop
+            render={(props, state) => {
+              createRenderEffect(
+                () => state.transitionStatus,
+                (status) => {
+                  statuses.add(status);
+                },
+              );
+              return <div {...props} />;
+            }}
+          />
+        </Popover.Root>
+      ));
+      await settle();
 
-    expect(statuses).toEqual(new Set([undefined]));
-  });
+      expect(statuses).toEqual(new Set([undefined]));
+    },
+  );
 
   it('renders a presentational backdrop while the popover is mounted', async () => {
     render(() => (

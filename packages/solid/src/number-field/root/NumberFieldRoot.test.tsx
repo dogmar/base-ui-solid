@@ -1236,6 +1236,74 @@ describe('<NumberField />', () => {
       flush();
       expect(input).toHaveValue('4');
     });
+
+    it('advances by a step finer than 3 fraction digits', async () => {
+      const onValueChange = vi.fn();
+
+      function Controlled() {
+        const [value, setValue] = createSignal<number | null>(0);
+        return (
+          <NumberField
+            value={value()}
+            step={0.0001}
+            onValueChange={(val) => {
+              onValueChange(val);
+              setValue(val);
+            }}
+          />
+        );
+      }
+
+      const { user } = await renderUpstream(() => <Controlled />);
+      const input = screen.getByRole('textbox');
+      const increase = screen.getByLabelText('Increase');
+
+      // A step smaller than the old 3-digit default used to round back to 0, making this a no-op.
+      await user.click(increase);
+      expect(onValueChange.mock.lastCall?.[0]).toBe(0.0001);
+      expect(input).toHaveValue('0');
+
+      await user.click(increase);
+      expect(onValueChange.mock.lastCall?.[0]).toBe(0.0002);
+      expect(input).toHaveValue('0');
+    });
+
+    it('cleans binary floating point noise introduced by stepping', async () => {
+      const onValueChange = vi.fn();
+
+      await renderUpstream(() => (
+        <NumberField defaultValue={0.7} step={0.1} onValueChange={onValueChange} />
+      ));
+
+      fireEvent.click(screen.getByLabelText('Increase'));
+
+      // 0.7 + 0.1 === 0.7999999999999999 in binary floating point.
+      expect(onValueChange.mock.lastCall?.[0]).toBe(0.8);
+    });
+
+    it('preserves large fractional values when stepping cleanup would be too coarse', async () => {
+      const onValueChange = vi.fn();
+
+      function Controlled() {
+        const [value, setValue] = createSignal<number | null>(100000000000000.1);
+        return (
+          <NumberField
+            value={value()}
+            step={0.1}
+            onValueChange={(val) => {
+              onValueChange(val);
+              setValue(val);
+            }}
+          />
+        );
+      }
+
+      const { user } = await renderUpstream(() => <Controlled />);
+
+      await user.click(screen.getByLabelText('Increase'));
+
+      expect(onValueChange.mock.lastCall?.[0]).toBe(100000000000000.1 + 0.1);
+    });
   });
 
   describe('prop: largeStep', () => {
@@ -1265,6 +1333,19 @@ describe('<NumberField />', () => {
       flush();
       expect(input).toHaveValue('10');
     });
+
+    it.skipIf(isJSDOM)(
+      'should not use the `largeStep` prop if no longer holding the shift key',
+      async () => {
+        await renderUpstream(() => <NumberField defaultValue={5} largeStep={5} />);
+        const input = screen.getByRole('textbox');
+        fireEvent.pointerDown(screen.getByLabelText('Increase'), { shiftKey: true });
+        expect(input).toHaveValue('10');
+        fireEvent.keyUp(input, { shiftKey: true });
+        fireEvent.pointerDown(screen.getByLabelText('Increase'), { shiftKey: true });
+        expect(input).toHaveValue('15');
+      },
+    );
   });
 
   describe('prop: smallStep', () => {
@@ -1285,6 +1366,30 @@ describe('<NumberField />', () => {
       flush();
       expect(input).toHaveValue((5.5).toLocaleString());
     });
+
+    it.skipIf(isJSDOM)(
+      'should decrement the value by the default `smallStep` prop of 0.1 while holding the alt key',
+      async () => {
+        await renderUpstream(() => <NumberField defaultValue={6} />);
+        const input = screen.getByRole('textbox');
+        fireEvent.pointerDown(screen.getByLabelText('Decrease'), { altKey: true });
+        expect(input).toHaveValue((5.9).toLocaleString());
+      },
+    );
+
+    it.skipIf(isJSDOM)(
+      'should not use the `smallStep` prop if no longer holding the alt key',
+      async () => {
+        await renderUpstream(() => <NumberField defaultValue={5} smallStep={0.5} />);
+        const input = screen.getByRole('textbox');
+        const button = screen.getByLabelText('Increase');
+        fireEvent.pointerDown(button, { altKey: true });
+        expect(input).toHaveValue((5.5).toLocaleString());
+        fireEvent.keyUp(input, { altKey: false });
+        fireEvent.pointerDown(button);
+        expect(input).toHaveValue((6.5).toLocaleString());
+      },
+    );
   });
 
   describe('prop: format', () => {
@@ -1880,6 +1985,109 @@ describe('<NumberField />', () => {
         expect(screen.getByTestId('error')).toHaveTextContent('test');
       },
     );
+
+    it('should not include formatting in the submitted value', async ({ skip }) => {
+      if (isJSDOM) {
+        // FormData is not available in JSDOM
+        skip();
+      }
+
+      const format: Intl.NumberFormatOptions = {
+        style: 'currency',
+        currency: 'EUR',
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      };
+
+      let fieldValue = '';
+
+      await renderUpstream(() => (
+        <Form
+          onSubmit={(event) => {
+            event.preventDefault();
+            const formData = new FormData(event.currentTarget);
+            fieldValue = formData.get('test') as string;
+          }}
+        >
+          <Field.Root name="test">
+            <NumberFieldBase.Root defaultValue={54.5} format={format} locale="de-DE">
+              <NumberFieldBase.Input />
+            </NumberFieldBase.Root>
+            <button type="submit">Submit</button>
+          </Field.Root>
+        </Form>
+      ));
+
+      const input = screen.getByRole('textbox');
+      const expectedValue = new Intl.NumberFormat('de-DE', format).format(54.5);
+      expect(input).toHaveValue(expectedValue);
+
+      const submitButton = screen.getByText('Submit');
+
+      await act(async () => submitButton.click());
+
+      expect(fieldValue).toBe('54.5');
+    });
+
+    it.skipIf(isJSDOM)('submits to an external form when `form` is provided', async () => {
+      let fieldValue = '';
+
+      await renderUpstream(() => (
+        <>
+          <form
+            id="external-form"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const formData = new FormData(event.currentTarget);
+              fieldValue = formData.get('test') as string;
+            }}
+          >
+            <button type="submit">Submit</button>
+          </form>
+          <NumberFieldBase.Root name="test" form="external-form" defaultValue={54.5}>
+            <NumberFieldBase.Input />
+          </NumberFieldBase.Root>
+        </>
+      ));
+
+      await act(async () => screen.getByText('Submit').click());
+
+      expect(fieldValue).toBe('54.5');
+    });
+
+    it.skipIf(isJSDOM)('only validates the form specified by `form`', async () => {
+      const onParentSubmit = vi.fn((event: SubmitEvent) => {
+        event.preventDefault();
+      });
+      const onExternalSubmit = vi.fn((event: SubmitEvent) => {
+        event.preventDefault();
+        return new FormData(event.currentTarget as HTMLFormElement).getAll('quantity');
+      });
+      const { user } = await renderUpstream(() => (
+        <>
+          <form id="external-form" onSubmit={onExternalSubmit}>
+            <button type="submit">Submit external</button>
+          </form>
+          <form onSubmit={onParentSubmit}>
+            <NumberFieldBase.Root name="quantity" form="external-form" required>
+              <NumberFieldBase.Input />
+            </NumberFieldBase.Root>
+            <button type="submit">Submit parent</button>
+          </form>
+        </>
+      ));
+
+      await user.click(screen.getByRole('button', { name: 'Submit parent' }));
+      expect(onParentSubmit).toHaveBeenCalledOnce();
+
+      await user.click(screen.getByRole('button', { name: 'Submit external' }));
+      expect(onExternalSubmit).not.toHaveBeenCalled();
+
+      await user.type(screen.getByRole('textbox'), '12');
+      await user.click(screen.getByRole('button', { name: 'Submit external' }));
+      expect(onExternalSubmit).toHaveBeenCalledOnce();
+      expect(onExternalSubmit).toHaveReturnedWith(['12']);
+    });
   });
 
   describe('Field', () => {
@@ -3058,6 +3266,34 @@ describe('<NumberField />', () => {
 
     const form = screen.getByTestId<HTMLFormElement>('form');
     expect(form.checkValidity()).toBe(false);
+  });
+
+  describe.skipIf(isJSDOM)('pasting', () => {
+    it('should allow pasting a valid number', async () => {
+      await renderUpstream(() => <NumberField />);
+      const input = screen.getByRole('textbox');
+
+      const dataTransfer = new DataTransfer();
+      dataTransfer.setData('text/plain', '123');
+
+      fireEvent.paste(input, { clipboardData: dataTransfer });
+      fireEvent.input(input, { target: { value: '123' } });
+      expect(input).toHaveValue('123');
+    });
+
+    it('should not allow pasting an invalid number', async () => {
+      await renderUpstream(() => <NumberField />);
+      const input = screen.getByRole('textbox');
+
+      const dataTransfer = new DataTransfer();
+      dataTransfer.setData('text/plain', 'abc');
+
+      fireEvent.paste(input, { clipboardData: dataTransfer });
+      fireEvent.input(input, { target: { value: 'abc' } });
+      expect(input).toHaveValue('');
+      fireEvent.blur(input);
+      expect(input).toHaveValue('');
+    });
   });
 });
 

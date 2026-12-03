@@ -1,6 +1,13 @@
-import { captureRenderError, isJSDOM, createRenderer, describeConformance } from '#test-utils';
+import { vi, beforeEach, describe, expect, it } from 'vitest';
+import {
+  wait,
+  act,
+  captureRenderError,
+  isJSDOM,
+  createRenderer,
+  describeConformance,
+} from '#test-utils';
 import { waitFor, fireEvent, render, screen } from '@solidjs/testing-library';
-import { beforeEach, describe, expect, it } from 'vitest';
 import { flush } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { Select } from '..';
@@ -457,6 +464,179 @@ describe('<Select.Trigger />', () => {
 
       const trigger = screen.getByTestId('trigger');
       expect(trigger).toHaveAttribute('aria-required', 'true');
+    });
+  });
+
+  it.skipIf(isJSDOM)(
+    'closes an aligned popup when focus lands on the trigger so it is not obscured',
+    async () => {
+      // Focusing the trigger starts its deferred `forceMount` timer, which settles after the
+      // assertions below.
+      const onOpenChange = vi.fn();
+
+      await renderUpstream(() => (
+        <div style={{ 'padding-top': '200px', 'min-height': '600px' }}>
+          <Select.Root defaultOpen defaultValue="a" onOpenChange={onOpenChange}>
+            <Select.Trigger data-testid="trigger">
+              <Select.Value />
+            </Select.Trigger>
+            <Select.Portal>
+              <Select.Positioner data-testid="positioner" alignItemWithTrigger>
+                <Select.Popup>
+                  <Select.Item value="a">a</Select.Item>
+                  <Select.Item value="b">b</Select.Item>
+                </Select.Popup>
+              </Select.Positioner>
+            </Select.Portal>
+          </Select.Root>
+        </div>
+      ));
+
+      const trigger = screen.getByTestId('trigger');
+
+      // `data-side="none"` proves the popup is still item-aligned over the trigger.
+      await waitFor(() => {
+        expect(screen.getByTestId('positioner')).toHaveAttribute('data-side', 'none');
+      });
+
+      fireEvent.focus(trigger);
+
+      await waitFor(() => {
+        expect(trigger).toHaveAttribute('aria-expanded', 'false');
+      });
+
+      expect(onOpenChange).toHaveBeenCalledWith(false, expect.objectContaining({ reason: 'none' }));
+    },
+  );
+
+  it('keeps a non-aligned popup open when focus lands on the trigger', async () => {
+    // Focusing the trigger starts its deferred `forceMount` timer, which settles after the
+    // assertions below.
+    const onOpenChange = vi.fn();
+
+    await renderUpstream(() => (
+      <Select.Root defaultOpen onOpenChange={onOpenChange}>
+        <Select.Trigger data-testid="trigger">
+          <Select.Value />
+        </Select.Trigger>
+        <Select.Portal>
+          <Select.Positioner alignItemWithTrigger={false}>
+            <Select.Popup>
+              <Select.Item value="a">a</Select.Item>
+            </Select.Popup>
+          </Select.Positioner>
+        </Select.Portal>
+      </Select.Root>
+    ));
+
+    const trigger = screen.getByTestId('trigger');
+
+    fireEvent.focus(trigger);
+
+    await waitFor(() => {
+      expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
+  describe('releasing the opening press', () => {
+    async function pressTrigger(
+      options: {
+        container?: ShadowRoot;
+        onOpenChange?: Select.Root.Props<string>['onOpenChange'];
+        release?: boolean;
+      } = {},
+    ) {
+      await renderUpstream(() => (
+        <Select.Root onOpenChange={options.onOpenChange}>
+          <Select.Trigger data-testid="trigger">
+            <Select.Value />
+          </Select.Trigger>
+          <Select.Portal container={options.container}>
+            <Select.Positioner alignItemWithTrigger={false}>
+              <Select.Popup>
+                <Select.Item value="a">a</Select.Item>
+              </Select.Popup>
+            </Select.Positioner>
+          </Select.Portal>
+        </Select.Root>
+      ));
+
+      const trigger = screen.getByTestId('trigger');
+      trigger.getBoundingClientRect = () =>
+        DOMRect.fromRect({ x: 100, y: 100, width: 100, height: 40 });
+
+      fireEvent.pointerDown(trigger, { pointerType: 'mouse', button: 0 });
+      fireEvent.mouseDown(trigger, { button: 0 });
+      if (options.release) {
+        fireEvent.mouseUp(trigger, { button: 0, clientX: 150, clientY: 120 });
+      }
+      await waitFor(() => {
+        expect(trigger).toHaveAttribute('aria-expanded', 'true');
+      });
+      return trigger;
+    }
+
+    it('ignores a later release when the opening press was released immediately', async () => {
+      const onOpenChange = vi.fn();
+      const trigger = await pressTrigger({ onOpenChange, release: true });
+      await act(async () => {
+        await wait(20);
+      });
+      onOpenChange.mockClear();
+      expect(trigger).toHaveAttribute('aria-expanded', 'true');
+
+      // e.g. a press that started inside the popup and was dragged off it
+      fireEvent.mouseUp(document.body, { button: 0, clientX: 10, clientY: 10 });
+      await act(async () => {
+        await wait(20);
+      });
+
+      expect(trigger).toHaveAttribute('aria-expanded', 'true');
+      expect(onOpenChange).not.toHaveBeenCalled();
+    });
+
+    it('keeps the popup open when the press slips up to 5px off the trigger', async () => {
+      const trigger = await pressTrigger();
+
+      fireEvent.mouseUp(document.body, { button: 0, clientX: 96, clientY: 120 });
+      await act(async () => {
+        await wait(20);
+      });
+
+      expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    it('closes the popup when the press is dragged off the trigger and released', async () => {
+      const trigger = await pressTrigger();
+
+      fireEvent.mouseUp(document.body, { button: 0, clientX: 94, clientY: 120 });
+
+      await waitFor(() => {
+        expect(trigger).toHaveAttribute('aria-expanded', 'false');
+      });
+    });
+
+    it('keeps the popup open when the press is released inside a popup in a shadow root', async () => {
+      const host = document.createElement('div');
+      document.body.append(host);
+      const shadowRoot = host.attachShadow({ mode: 'open' });
+
+      try {
+        const trigger = await pressTrigger({ container: shadowRoot });
+        const popup = shadowRoot.querySelector('[role="listbox"]');
+        expect(popup).not.toBe(null);
+
+        fireEvent.mouseUp(popup!, { button: 0, clientX: 500, clientY: 500 });
+        await act(async () => {
+          await wait(20);
+        });
+
+        expect(trigger).toHaveAttribute('aria-expanded', 'true');
+      } finally {
+        host.remove();
+      }
     });
   });
 });

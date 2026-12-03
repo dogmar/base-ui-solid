@@ -493,7 +493,7 @@ describe('<Field.Control />', () => {
   });
 
   // Solid updates the controlled value without re-running the render prop.
-  it('updates the controlled input for every keystroke without re-rendering the control', async () => {
+  it('renders once per keystroke for controlled input changes', async () => {
     const renderCountRef = { current: 0 };
 
     function App() {

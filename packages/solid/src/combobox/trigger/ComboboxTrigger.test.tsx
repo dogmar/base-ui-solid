@@ -897,45 +897,49 @@ describe('<Combobox.Trigger />', () => {
       expect(screen.queryByRole('listbox')).toBe(null);
     });
 
-    it('selects item when typing after the popup has been opened and closed (items prop)', async () => {
-      const { user } = await renderUpstream(() => (
-        <Combobox.Root items={['apple', 'banana', 'cherry']}>
-          <Combobox.Trigger data-testid="trigger">
-            <Combobox.Value data-testid="value" />
-          </Combobox.Trigger>
-          <Combobox.Portal>
-            <Combobox.Positioner>
-              <Combobox.Popup>
-                <Combobox.List>
-                  {(item: string) => <Combobox.Item value={item}>{item}</Combobox.Item>}
-                </Combobox.List>
-              </Combobox.Popup>
-            </Combobox.Positioner>
-          </Combobox.Portal>
-        </Combobox.Root>
-      ));
+    // Solid does not replay effects in Strict Mode.
+    it.each([false])(
+      'selects item when typing after the popup has been opened and closed (items prop, strict: %s)',
+      async () => {
+        const { user } = await renderUpstream(() => (
+          <Combobox.Root items={['apple', 'banana', 'cherry']}>
+            <Combobox.Trigger data-testid="trigger">
+              <Combobox.Value data-testid="value" />
+            </Combobox.Trigger>
+            <Combobox.Portal>
+              <Combobox.Positioner>
+                <Combobox.Popup>
+                  <Combobox.List>
+                    {(item: string) => <Combobox.Item value={item}>{item}</Combobox.Item>}
+                  </Combobox.List>
+                </Combobox.Popup>
+              </Combobox.Positioner>
+            </Combobox.Portal>
+          </Combobox.Root>
+        ));
 
-      const trigger = screen.getByTestId('trigger');
+        const trigger = screen.getByTestId('trigger');
 
-      // Opening mounts the list (rendered labels overwrite the derived ones) and closing
-      // unmounts it, clearing the registered labels. Typeahead must still work afterwards.
-      await user.click(trigger);
-      await screen.findByRole('listbox');
-      await user.keyboard('{Escape}');
-      await waitFor(() => {
-        expect(screen.queryByRole('listbox')).toBe(null);
-      });
-      // Focus returns to the trigger asynchronously after close.
-      await waitFor(() => {
-        expect(trigger).toHaveFocus();
-      });
+        // Opening mounts the list (rendered labels overwrite the derived ones) and closing
+        // unmounts it, clearing the registered labels. Typeahead must still work afterwards.
+        await user.click(trigger);
+        await screen.findByRole('listbox');
+        await user.keyboard('{Escape}');
+        await waitFor(() => {
+          expect(screen.queryByRole('listbox')).toBe(null);
+        });
+        // Focus returns to the trigger asynchronously after close.
+        await waitFor(() => {
+          expect(trigger).toHaveFocus();
+        });
 
-      await user.keyboard('b');
+        await user.keyboard('b');
 
-      await waitFor(() => {
-        expect(trigger).toHaveTextContent('banana');
-      });
-    });
+        await waitFor(() => {
+          expect(trigger).toHaveTextContent('banana');
+        });
+      },
+    );
 
     it.each([false, true])(
       'cycles to the next matching item when typing after open/close (no items prop, keepMounted %s)',

@@ -1,4 +1,11 @@
-import { captureRenderError, describeConformance } from '#test-utils';
+import {
+  renderWithProps,
+  act,
+  flushMicrotasks,
+  createRenderer,
+  captureRenderError,
+  describeConformance,
+} from '#test-utils';
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -87,4 +94,54 @@ describe('<NavigationMenu.List />', () => {
       },
     }),
   );
+
+  const { render: renderUpstream } = createRenderer();
+
+  describe('item removal', () => {
+    function App(props: { showFirst: boolean }) {
+      return (
+        <NavigationMenu.Root>
+          <NavigationMenu.List>
+            {props.showFirst && (
+              <NavigationMenu.Item>
+                <NavigationMenu.Trigger data-testid="first">One</NavigationMenu.Trigger>
+              </NavigationMenu.Item>
+            )}
+            <NavigationMenu.Item>
+              <NavigationMenu.Trigger data-testid="middle">Two</NavigationMenu.Trigger>
+            </NavigationMenu.Item>
+            <NavigationMenu.Item>
+              <NavigationMenu.Trigger data-testid="last">Three</NavigationMenu.Trigger>
+            </NavigationMenu.Item>
+          </NavigationMenu.List>
+        </NavigationMenu.Root>
+      );
+    }
+
+    it('navigates from the focused trigger after an earlier item is removed', async () => {
+      const { setProps } = await renderWithProps(renderUpstream, App, { showFirst: true });
+
+      const first = screen.getByTestId('first');
+      await act(async () => {
+        first.focus();
+      });
+
+      fireEvent.keyDown(first, { key: 'ArrowRight' });
+      await flushMicrotasks();
+
+      const middle = screen.getByTestId('middle');
+      fireEvent.keyDown(middle, { key: 'ArrowRight' });
+      await flushMicrotasks();
+
+      const last = screen.getByTestId('last');
+      expect(last).toHaveFocus();
+
+      await setProps({ showFirst: false });
+
+      fireEvent.keyDown(last, { key: 'ArrowLeft' });
+      await flushMicrotasks();
+
+      expect(middle).toHaveFocus();
+    });
+  });
 });

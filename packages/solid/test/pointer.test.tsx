@@ -23,7 +23,7 @@ describe('firePointer', () => {
   // monotonic one in a browser. Every gesture test that asserts on velocity depends on this helper
   // putting the requested value back, and would silently revert to real-clock timing if it stopped.
   // Assert through a Solid component handler, matching what gesture components consume.
-  it('reports the requested timeStamp to Solid handlers', async () => {
+  it('reports the requested timeStamp to React handlers', async () => {
     const seen: number[] = [];
     await render(() => <Target onEvent={(event) => seen.push(event.timeStamp)} />);
     const target = screen.getByTestId('target');

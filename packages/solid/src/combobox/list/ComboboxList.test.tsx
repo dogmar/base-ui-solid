@@ -1,3 +1,4 @@
+import { Autocomplete } from '@base-ui/solid/autocomplete';
 import { createRenderer, act, describeConformance } from '#test-utils';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { flush } from 'solid-js';
@@ -256,4 +257,22 @@ describe('<Combobox.List />', () => {
       expect(onValueChange).not.toHaveBeenCalled();
     },
   );
+
+  it('sets aria-readonly on the Autocomplete listbox when the root is readOnly', async () => {
+    await renderUpstream(() => (
+      <Autocomplete.Root readOnly defaultOpen>
+        <Autocomplete.Portal>
+          <Autocomplete.Positioner>
+            <Autocomplete.Popup>
+              <Autocomplete.List>
+                <Autocomplete.Item value="a">a</Autocomplete.Item>
+              </Autocomplete.List>
+            </Autocomplete.Popup>
+          </Autocomplete.Positioner>
+        </Autocomplete.Portal>
+      </Autocomplete.Root>
+    ));
+
+    expect(screen.getByRole('listbox')).toHaveAttribute('aria-readonly', 'true');
+  });
 });

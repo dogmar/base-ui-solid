@@ -1,4 +1,10 @@
-import { describeConformance, viewportConformanceTests, createRenderer } from '#test-utils';
+import { expect, vi, describe, it } from 'vitest';
+import {
+  captureRenderError,
+  describeConformance,
+  viewportConformanceTests,
+  createRenderer,
+} from '#test-utils';
 import { Show } from 'solid-js';
 import { PreviewCard } from '..';
 
@@ -48,3 +54,25 @@ describeConformance(
     },
   }),
 );
+
+describe('<PreviewCard.Viewport />', () => {
+  it('throws a descriptive error when rendered outside <PreviewCard.Positioner>', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    try {
+      expect(
+        await captureRenderError(() => (
+          <PreviewCard.Root open>
+            <PreviewCard.Portal>
+              <PreviewCard.Viewport />
+            </PreviewCard.Portal>
+          </PreviewCard.Root>
+        )),
+      ).toThrow(
+        'Base UI: PreviewCardPositionerContext is missing. PreviewCardPositioner parts must be placed within <PreviewCard.Positioner>.',
+      );
+    } finally {
+      errorSpy.mockRestore();
+    }
+  });
+});

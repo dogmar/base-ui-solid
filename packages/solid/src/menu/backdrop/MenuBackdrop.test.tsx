@@ -1,7 +1,7 @@
+import { createRenderEffect, flush } from 'solid-js';
 import { createRenderer, describeConformance } from '#test-utils';
 import { waitFor, fireEvent, render, screen } from '@solidjs/testing-library';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { flush } from 'solid-js';
 import { Menu } from '..';
 
 async function flushMicrotasks() {
@@ -95,4 +95,35 @@ describe('<Menu.Backdrop />', () => {
       expect(screen.getByTestId('backdrop').style.pointerEvents).not.toBe('none');
     });
   });
+
+  it.each([false, true])(
+    'does not start an entry phase when initially open (controlled=%s)',
+    async (controlled) => {
+      const statuses = new Set<Menu.Backdrop.State['transitionStatus']>();
+
+      function RecordState(props: { state: Menu.Backdrop.State }) {
+        createRenderEffect(
+          () => props.state.transitionStatus,
+          (status) => {
+            statuses.add(status);
+          },
+        );
+        return null;
+      }
+
+      await renderUpstream(() => (
+        <Menu.Root open={controlled ? true : undefined} defaultOpen={!controlled}>
+          <Menu.Backdrop
+            render={(props, state) => (
+              <div {...props}>
+                <RecordState state={state} />
+              </div>
+            )}
+          />
+        </Menu.Root>
+      ));
+
+      expect(statuses).toEqual(new Set([undefined]));
+    },
+  );
 });

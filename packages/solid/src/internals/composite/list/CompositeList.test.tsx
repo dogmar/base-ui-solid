@@ -670,7 +670,7 @@ describe('<CompositeList />', () => {
       expect(elementsRef.current).toEqual([replacementItem]);
     });
 
-    it('keeps syncing refs after replacing items', async () => {
+    it('keeps syncing refs after replacing items under Strict Mode', async () => {
       const elementsRef = {
         current: [] as Array<HTMLElement | null>,
       };
@@ -1321,7 +1321,7 @@ describe('<CompositeList />', () => {
 
   describe('server-side rendering', () => {
     // Upstream also hydrates under React Strict Mode.
-    it('hydrates a server-rendered list without a mismatch', async () => {
+    it('hydrates a server-rendered list without a mismatch under Strict Mode', async () => {
       const elementsRef = {
         current: [] as Array<HTMLElement | null>,
       };

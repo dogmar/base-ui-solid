@@ -48,8 +48,8 @@ describe('useRegisteredLabelId', () => {
     await setProps({ labels: 'new' });
     expect(target).toHaveAttribute('aria-labelledby', 'new-label');
   });
-  // Deliberately omitted: "releases its id when the render element removes the id"
-  // and "does not let an older label without an id clear a newer label".
+  it.todo('releases its id when the render element removes the id');
+  it.todo('does not let an older label without an id clear a newer label');
   // Those cases inspect render={<span id={undefined} />}. Solid callbacks are
   // opaque, and this hook accepts an ID accessor rather than a render element.
 });

@@ -1,6 +1,6 @@
-import { captureRenderError, createRenderer, isJSDOM, describeConformance } from '#test-utils';
+import { createMemo, Loading, createSignal, flush, Show } from 'solid-js';
+import { act, captureRenderError, createRenderer, isJSDOM, describeConformance } from '#test-utils';
 import { expect, vi, describe, it } from 'vitest';
-import { createSignal, flush, Show } from 'solid-js';
 import { render, screen, waitFor } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
 import { Tabs } from '..';
@@ -270,6 +270,71 @@ describe('<Tabs.Panel />', () => {
           expect(screen.queryByTestId('panel-one')).toBeNull();
         });
       });
+    });
+  });
+
+  describe('Suspense integration', () => {
+    it('renders a panel that suspends when opened with the boundary outside the root', async () => {
+      function createSuspensePromise() {
+        let resolvePromise: ((value: string) => void) | null = null;
+        const promise = new Promise<string>((resolve) => {
+          resolvePromise = resolve;
+        });
+
+        return {
+          promise,
+          resolve(value: string) {
+            if (!resolvePromise) {
+              throw new Error('Suspense promise resolver not initialized.');
+            }
+            resolvePromise(value);
+          },
+        };
+      }
+
+      const suspender = createSuspensePromise();
+
+      const loadPanel = vi.fn(() => suspender.promise);
+      function SuspendingChild() {
+        const value = createMemo(loadPanel);
+        return <div>{value()}</div>;
+      }
+
+      const handleValueChange = vi.fn();
+
+      await renderUpstream(() => (
+        <Loading fallback={<div>Loading…</div>}>
+          <Tabs.Root defaultValue="a" onValueChange={handleValueChange}>
+            <Tabs.List>
+              <Tabs.Tab value="a">Tab A</Tabs.Tab>
+              <Tabs.Tab value="b">Tab B</Tabs.Tab>
+            </Tabs.List>
+            <Tabs.Panel value="a">Panel A</Tabs.Panel>
+            <Tabs.Panel value="b">
+              <SuspendingChild />
+            </Tabs.Panel>
+          </Tabs.Root>
+        </Loading>
+      ));
+
+      const tabB = screen.getByRole('tab', { name: 'Tab B' });
+      await act(async () => {
+        tabB.click();
+      });
+
+      // Solid keeps the previous content visible after a Loading boundary has revealed.
+      await waitFor(() => expect(loadPanel).toHaveBeenCalled());
+      expect(screen.queryByText('Panel B')).toBeNull();
+
+      await act(async () => {
+        suspender.resolve('Panel B');
+        await Promise.resolve();
+      });
+
+      await screen.findByText('Panel B');
+      expect(handleValueChange.mock.calls).toHaveLength(1);
+      expect(handleValueChange.mock.calls[0][0]).toBe('b');
+      expect(handleValueChange.mock.calls[0][1].reason).toBe('none');
     });
   });
 });

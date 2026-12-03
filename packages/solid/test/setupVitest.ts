@@ -10,6 +10,10 @@ import '@testing-library/jest-dom/vitest';
 // MouseEvent subclass, mirroring @mui/internal-test-utils.
 if (typeof globalThis.PointerEvent === 'undefined') {
   class PointerEventPolyfill extends MouseEvent {
+    declare movementX: number;
+
+    declare movementY: number;
+
     declare pointerId: number;
 
     declare pointerType: string;
@@ -28,6 +32,8 @@ if (typeof globalThis.PointerEvent === 'undefined') {
 
     constructor(type: string, params: PointerEventInit = {}) {
       super(type, params);
+      this.movementX = params.movementX ?? 0;
+      this.movementY = params.movementY ?? 0;
       this.pointerId = params.pointerId ?? 0;
       this.pointerType = params.pointerType ?? '';
       this.isPrimary = params.isPrimary ?? false;

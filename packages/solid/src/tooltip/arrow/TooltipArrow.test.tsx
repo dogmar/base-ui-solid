@@ -1,10 +1,9 @@
+import { createRenderer, isJSDOM, describeConformance } from '#test-utils';
 import { describe, expect, it } from 'vitest';
 
 import { flush } from 'solid-js';
 
 import { render, screen } from '@solidjs/testing-library';
-
-import { describeConformance } from '#test-utils';
 
 import { Tooltip } from '..';
 
@@ -64,4 +63,18 @@ describe('<Tooltip.Arrow />', () => {
       },
     }),
   );
+
+  const { render: renderUpstream } = createRenderer();
+
+  it.skipIf(isJSDOM)('is marked uncentered when it cannot point at the anchor', async () => {
+    await renderUpstream(() => <ArrowTooltip arrowPadding={40} />);
+
+    expect(screen.getByTestId('arrow')).toHaveAttribute('data-uncentered');
+  });
+
+  it.skipIf(isJSDOM)('is not marked uncentered when it can point at the anchor', async () => {
+    await renderUpstream(() => <ArrowTooltip arrowPadding={0} triggerWidth={200} />);
+
+    expect(screen.getByTestId('arrow')).not.toHaveAttribute('data-uncentered');
+  });
 });

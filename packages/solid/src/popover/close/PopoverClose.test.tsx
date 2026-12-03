@@ -175,12 +175,9 @@ describe('<Popover.Close />', () => {
     expect(handleOpenChange.mock.calls[0][1].trigger).toBe(undefined);
   });
 
-  it.each([
-    { name: 'true', modal: true as const },
-    { name: 'trap-focus', modal: 'trap-focus' as const },
-  ])(
-    'enables modal focus management when `modal=$name` and close is rendered',
-    async ({ modal }) => {
+  it.each([true, 'trap-focus'] as const)(
+    'enables modal focus management when `modal=%s` and close is rendered',
+    async (modal) => {
       render(() => (
         <div>
           <button data-testid="outside">Outside</button>

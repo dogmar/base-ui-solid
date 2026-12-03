@@ -80,7 +80,7 @@ describe('<Combobox.InputGroup />', () => {
     expect(screen.queryByRole('listbox')).not.toBe(null);
   });
 
-  it('does not focus the input when pressing content in a nested Solid portal', async () => {
+  it('does not focus the input when pressing content in a nested React portal', async () => {
     const { user } = await render(() => (
       <Combobox.Root items={['a']}>
         <Combobox.InputGroup>

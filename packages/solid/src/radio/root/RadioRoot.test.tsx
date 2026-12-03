@@ -1,7 +1,7 @@
+import { createSignal, flush } from 'solid-js';
+import { waitFor, fireEvent, render, screen } from '@solidjs/testing-library';
 import { hiddenInputSizeTests, createRenderer, describeConformance } from '#test-utils';
 import { expect, vi, describe, it } from 'vitest';
-import { flush } from 'solid-js';
-import { fireEvent, render, screen } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
 import { Radio } from '../../radio';
 import { RadioGroup } from '../../radio-group';
@@ -421,6 +421,43 @@ describe('<Radio.Root />', () => {
     const radio = screen.getByRole('radio');
     expect(radio).not.toHaveAttribute('aria-labelledby');
     expect(radio).toHaveAccessibleName('Apple');
+  });
+
+  it('updates fallback `aria-labelledby` when the hidden input id changes', async () => {
+    function TestCase() {
+      const [id, setId] = createSignal('radio-input-a');
+
+      return (
+        <>
+          <label for="radio-input-a">Label A</label>
+          <label for="radio-input-b">Label B</label>
+          <RadioGroup>
+            <Radio.Root value="a" id={id()} />
+          </RadioGroup>
+          <button type="button" onClick={() => setId('radio-input-b')}>
+            Toggle
+          </button>
+        </>
+      );
+    }
+
+    await renderUpstream(() => <TestCase />);
+
+    const radio = screen.getByRole('radio');
+    const labelA = screen.getByText('Label A');
+
+    expect(labelA.id).not.toBe('');
+    expect(radio).toHaveAttribute('aria-labelledby', labelA.id);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Toggle' }));
+
+    const labelB = screen.getByText('Label B');
+
+    await waitFor(() => {
+      expect(radio).toHaveAttribute('aria-labelledby', labelB.id);
+    });
+    expect(labelB.id).not.toBe('');
+    expect(labelB.id).not.toBe(labelA.id);
   });
 });
 

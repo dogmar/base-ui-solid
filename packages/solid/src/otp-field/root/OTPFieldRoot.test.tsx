@@ -626,7 +626,7 @@ describe('<OTPField.Root />', () => {
       expect(onValueInvalid.mock.calls[0]?.[1].reason).toBe(REASONS.inputChange);
     });
 
-    it('fires when pasted text is normalized before the OTP value updates', async () => {
+    it('fires `input-paste` when pasted text is normalized before the OTP value updates', async () => {
       const onValueInvalid = vi.fn();
       render(() => <Otp onValueInvalid={onValueInvalid} />);
       await flushMicrotasks();
@@ -658,7 +658,7 @@ describe('<OTPField.Root />', () => {
       expect(onValueComplete.mock.calls[0]?.[1].reason).toBe(REASONS.inputChange);
     });
 
-    it('fires when pasting completes the OTP', async () => {
+    it('fires `input-paste` when pasting completes the OTP', async () => {
       const onValueComplete = vi.fn();
       render(() => <Otp onValueComplete={onValueComplete} />);
       await flushMicrotasks();
@@ -1714,7 +1714,7 @@ describe('<OTPField.Root />', () => {
   });
 
   describe('[data-focused] without a blur event', () => {
-    it('is removed when the focused OTP field becomes disabled', async () => {
+    it('is removed when the focused field becomes disabled', async () => {
       const [disabled, setDisabled] = createSignal(false);
       render(() => (
         <Field.Root data-testid="field">
@@ -1736,7 +1736,7 @@ describe('<OTPField.Root />', () => {
       expect(screen.getByTestId('first')).not.toHaveAttribute('data-focused');
     });
 
-    it('is removed when the focused OTP field unmounts', async () => {
+    it('is removed when the focused field unmounts', async () => {
       const [mounted, setMounted] = createSignal(true);
       render(() => (
         <Field.Root data-testid="field">

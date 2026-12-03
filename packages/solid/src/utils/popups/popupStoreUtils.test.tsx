@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Show, createRenderEffect, createSignal, flush } from 'solid-js';
 import { screen, render } from '@solidjs/testing-library';
+import { PopupTriggerMap } from './popupTriggerMap';
 import type { Store } from '../../solid-utils/store';
 import type { PopupStoreContext, PopupStoreState, PopupStoreSelectors } from './store';
 import { usePopupInteractionProps, useTriggerRegistration } from './popupStoreUtils';
@@ -27,6 +28,44 @@ function PopupInteractionPropsTest(props: {
 
   return null;
 }
+
+describe('PopupTriggerMap', () => {
+  it('stores and retrieves elements by id', () => {
+    const map = new PopupTriggerMap();
+    const button = document.createElement('button');
+
+    map.add('trigger', button);
+
+    expect(map.getById('trigger')).toBe(button);
+    expect(map.hasElement(button)).toBe(true);
+    expect(map.hasMatchingElement((element) => element === button)).toBe(true);
+  });
+
+  it('replaces a registered element when the id is reused', () => {
+    const map = new PopupTriggerMap();
+    const first = document.createElement('button');
+    const second = document.createElement('button');
+
+    map.add('trigger', first);
+    map.add('trigger', second);
+
+    expect(map.getById('trigger')).toBe(second);
+    expect(map.hasElement(first)).toBe(false);
+    expect(map.hasElement(second)).toBe(true);
+  });
+
+  it('deletes an element and no longer matches it', () => {
+    const map = new PopupTriggerMap();
+    const button = document.createElement('button');
+
+    map.add('trigger', button);
+    map.delete('trigger');
+
+    expect(map.getById('trigger')).toBeUndefined();
+    expect(map.hasElement(button)).toBe(false);
+    expect(map.hasMatchingElement((element) => element === button)).toBe(false);
+  });
+});
 
 describe('useTriggerRegistration', () => {
   it('registers and unregisters closed triggers through the context map without notifying the store', () => {
@@ -78,6 +117,9 @@ describe('useTriggerRegistration', () => {
     expect(store.state.triggerCount).toBe(0);
     expect(spy).not.toHaveBeenCalled();
   });
+
+  // In Solid the trigger scope owns its store. The following case exercises replacement.
+  it.todo('returns a stable callback that unregisters from the store it registered in');
 
   it('unregisters from the store it registered in when the trigger scope migrates stores', () => {
     // Solid port note: the React version keeps one stable callback across a store prop change.
@@ -156,7 +198,7 @@ describe('useTriggerRegistration', () => {
       );
     }
 
-    it('registers once the id resolves after the first render', () => {
+    it('registers once the id resolves after the first commit', () => {
       const store = createTestPopupStore();
       const [id, setId] = createSignal<string | undefined>(undefined);
 

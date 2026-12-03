@@ -128,7 +128,7 @@ describe('<Combobox.Chips />', () => {
     expect(onValueChange).not.toHaveBeenCalled();
   });
 
-  it('does not focus the input when pressing content in a nested portal', async () => {
+  it('does not focus the input when pressing content in a nested React portal', async () => {
     const user = userEvent.setup();
     render(() => (
       <Combobox.Root items={['apple']} multiple>

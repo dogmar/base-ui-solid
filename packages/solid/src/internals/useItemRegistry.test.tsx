@@ -27,13 +27,14 @@ function setupRegistry(items: Accessor<string[]>) {
 }
 
 describe('useItemRegistry', () => {
-  it('publishes one immutable snapshot for all registrations in a pass', () => {
+  it('publishes one immutable snapshot for all registrations in a commit', () => {
     const [items, setItems] = createSignal(['a', 'b', 'c']);
     const snapshots = setupRegistry(items);
     const latest = () => snapshots[snapshots.length - 1];
 
     expect(Array.from(latest().keys())).toEqual(['a', 'b', 'c']);
     expect(latest().get('b')).toBe('value-b');
+    expect(snapshots.map((snapshot) => Array.from(snapshot.keys()))).toEqual([[], ['a', 'b', 'c']]);
     const firstFull = latest();
 
     setItems(['b', 'd']);
@@ -44,6 +45,9 @@ describe('useItemRegistry', () => {
     // Earlier snapshots are not mutated by later registrations.
     expect(Array.from(firstFull.keys())).toEqual(['a', 'b', 'c']);
   });
+
+  // Solid tracks the keyed items through disposal without a StrictMode effect replay.
+  it.todo('publishes every registration under StrictMode double effects');
 
   it('publishes an empty snapshot once the last item unregisters', () => {
     const [items, setItems] = createSignal(['a', 'b']);
