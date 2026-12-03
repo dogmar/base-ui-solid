@@ -1,3 +1,4 @@
+import { Collapsible } from '@base-ui/solid/collapsible';
 import { Accordion } from '@base-ui/solid/accordion';
 import { NavigationMenu } from '@base-ui/solid/navigation-menu';
 import { Avatar } from '@base-ui/solid/avatar';
@@ -519,6 +520,67 @@ export function AnimatedOpenAccordion() {
           </Accordion.Panel>
         </Accordion.Item>
       </Accordion.Root>
+    </>
+  );
+}
+
+export function AnimatedOpenCollapsible() {
+  return (
+    <>
+      <style>{`
+            @keyframes panel-slide-down {
+              from {
+                height: 0;
+              }
+
+              to {
+                height: var(--collapsible-panel-height);
+              }
+            }
+
+            .animation-test-panel[data-open] {
+              animation: panel-slide-down 100ms linear;
+            }
+          `}</style>
+
+      <Collapsible.Root defaultOpen>
+        <Collapsible.Trigger>Trigger</Collapsible.Trigger>
+        <Collapsible.Panel className="animation-test-panel" data-testid="panel">
+          Panel content
+        </Collapsible.Panel>
+      </Collapsible.Root>
+    </>
+  );
+}
+
+export function InlineAnimatedOpenCollapsible() {
+  return (
+    <>
+      <style>{`
+            @keyframes panel-slide-down {
+              from {
+                height: 0;
+              }
+
+              to {
+                height: var(--collapsible-panel-height);
+              }
+            }
+          `}</style>
+
+      <Collapsible.Root defaultOpen>
+        <Collapsible.Trigger>Trigger</Collapsible.Trigger>
+        <Collapsible.Panel
+          data-testid="panel"
+          style={{
+            'animation-duration': '100ms',
+            'animation-name': 'panel-slide-down',
+            'animation-timing-function': 'linear',
+          }}
+        >
+          Panel content
+        </Collapsible.Panel>
+      </Collapsible.Root>
     </>
   );
 }

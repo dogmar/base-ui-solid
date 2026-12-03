@@ -1,14 +1,18 @@
-import { captureRenderError } from '#test-utils';
-import { describe, it, expect } from 'vitest';
-import { createSignal, flush } from 'solid-js';
-import { fireEvent, render, screen } from '@solidjs/testing-library';
+import { createRenderer, renderWithProps, captureRenderError } from '#test-utils';
+import { omit, lazy, Loading, createSignal, flush } from 'solid-js';
+import { waitFor, fireEvent, render, screen } from '@solidjs/testing-library';
+import { vi, describe, it, expect } from 'vitest';
+import { createRef, useMergedRefs } from '../solid-utils/refs';
+import { EMPTY_OBJECT } from '../base-utils/empty';
+import type { RefInput } from '../solid-utils/refs';
+import type { UseRenderElementComponentProps } from './useRenderElement';
+import type { ComponentRenderFn, HTMLProps } from './types';
 import { Separator } from '../separator';
 import { Switch } from '../switch';
 import { Popover } from '../popover';
 import { Toolbar } from '../toolbar';
 import { useRender } from '../use-render';
 import { useRenderElement } from './useRenderElement';
-import type { HTMLProps } from './types';
 
 describe('useRenderElement children', () => {
   it('updates a bare reactive text child', () => {
@@ -372,5 +376,442 @@ describe('invalid render values', () => {
     } finally {
       errorSpy.mockRestore();
     }
+  });
+});
+
+describe('useRenderElement', () => {
+  const { render: renderUpstream } = createRenderer();
+  type State = { active?: boolean | undefined };
+  type Props = UseRenderElementComponentProps<State> &
+    Pick<HTMLProps<HTMLDivElement>, 'children'> &
+    State;
+  function TestComponent(props: Props) {
+    return useRenderElement('div', props, {
+      state: {
+        get active() {
+          return props.active;
+        },
+      },
+      props: [
+        omit(props, 'ref', 'render', 'className', 'class', 'style', 'active'),
+        { class: 'test-component', style: { padding: '10px' } },
+      ],
+    });
+  }
+  function DirectPropsTestComponent(props: HTMLProps) {
+    return useRenderElement('div', {}, { props });
+  }
+  function ArrayPropsTestComponent(props: HTMLProps) {
+    return useRenderElement('div', {}, { props: [props, { class: 'test-component' }] });
+  }
+  function DisabledPropsTestComponent(props: { propsGetter: () => HTMLProps }) {
+    return useRenderElement('div', {}, { enabled: false, props: [props.propsGetter] });
+  }
+  function RerenderTestComponent(props: {
+    enabled?: boolean;
+    refs: RefInput<HTMLDivElement>;
+    onClick: () => void;
+  }) {
+    return useRenderElement(
+      'div',
+      {},
+      {
+        enabled: () => props.enabled !== false,
+        get ref() {
+          return props.refs;
+        },
+        props: {
+          id: 'rerender-target',
+          get onClick() {
+            return props.onClick;
+          },
+        },
+      },
+    );
+  }
+
+  it('accepts className as function', async () => {
+    const { container } = await renderUpstream(() => (
+      <TestComponent
+        active
+        className={(state) => (state.active ? 'active-class' : 'inactive-class')}
+      />
+    ));
+
+    const element = container.firstElementChild;
+
+    expect(element).toHaveAttribute('class', 'active-class test-component');
+  });
+
+  it('accepts className as function that returns undefined', async () => {
+    const { container } = await renderUpstream(() => (
+      <TestComponent className={(state) => (state.active ? 'active-class' : undefined)} />
+    ));
+
+    const element = container.firstElementChild;
+
+    expect(element).toHaveAttribute('class', 'test-component');
+  });
+
+  it('accepts style as function', async () => {
+    const { container } = await renderUpstream(() => (
+      <TestComponent
+        active
+        style={(state) => ({ color: state.active ? 'rgb(255,0,0)' : 'rgb(0,255,0)' })}
+      />
+    ));
+
+    const element = container.firstElementChild;
+
+    expect(element?.getAttribute('style')).toBe('padding: 10px; color: rgb(255, 0, 0);');
+  });
+
+  it('accepts style as function that returns undefined', async () => {
+    const { container } = await renderUpstream(() => (
+      <TestComponent style={(state) => (state.active ? { color: 'rgb(255,0,0)' } : undefined)} />
+    ));
+
+    const element = container.firstElementChild;
+
+    expect(element?.getAttribute('style')).toBe('padding: 10px;');
+  });
+
+  it('makes single prop objects preventable', async () => {
+    const handleMouseDown = vi.fn((event) => {
+      event.preventBaseUIHandler();
+    });
+
+    const { container } = await renderUpstream(() => (
+      <DirectPropsTestComponent onMouseDown={handleMouseDown} />
+    ));
+
+    const element = container.firstElementChild as HTMLDivElement;
+
+    expect(() =>
+      element.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })),
+    ).not.toThrow();
+    expect(handleMouseDown).toHaveBeenCalledTimes(1);
+  });
+
+  it('makes multi-prop arrays preventable when the event handler is first', async () => {
+    const handleMouseDown = vi.fn((event) => {
+      event.preventBaseUIHandler();
+    });
+
+    const { container } = await renderUpstream(() => (
+      <ArrayPropsTestComponent onMouseDown={handleMouseDown} />
+    ));
+
+    const element = container.firstElementChild as HTMLDivElement;
+
+    expect(() =>
+      element.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })),
+    ).not.toThrow();
+    expect(handleMouseDown).toHaveBeenCalledTimes(1);
+  });
+
+  it('makes obscure single-prop events preventable', async () => {
+    const handleContextMenu = vi.fn((event) => {
+      event.preventBaseUIHandler();
+    });
+
+    const { container } = await renderUpstream(() => (
+      <DirectPropsTestComponent onContextMenu={handleContextMenu} />
+    ));
+
+    const element = container.firstElementChild as HTMLDivElement;
+
+    expect(() =>
+      element.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true })),
+    ).not.toThrow();
+    expect(handleContextMenu).toHaveBeenCalledTimes(1);
+  });
+
+  it('makes obscure multi-prop array events preventable when the event handler is first', async () => {
+    const handleContextMenu = vi.fn((event) => {
+      event.preventBaseUIHandler();
+    });
+
+    const { container } = await renderUpstream(() => (
+      <ArrayPropsTestComponent onContextMenu={handleContextMenu} />
+    ));
+
+    const element = container.firstElementChild as HTMLDivElement;
+
+    expect(() =>
+      element.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true })),
+    ).not.toThrow();
+    expect(handleContextMenu).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not resolve props when disabled', async () => {
+    const propsGetter = vi.fn(() => ({
+      onMouseDown() {},
+    }));
+
+    const { container } = await renderUpstream(() => (
+      <DisabledPropsTestComponent propsGetter={propsGetter} />
+    ));
+
+    expect(container.firstElementChild).toBeNull();
+    expect(propsGetter).not.toHaveBeenCalled();
+  });
+
+  it('handles enabled toggles across rerenders', async () => {
+    const ref = createRef<HTMLDivElement>();
+    const handleClick = vi.fn();
+    const { setProps } = await renderWithProps(renderUpstream, RerenderTestComponent, {
+      enabled: false,
+      refs: ref,
+      onClick: handleClick,
+    });
+
+    expect(document.getElementById('rerender-target')).toBeNull();
+    expect(ref.current).toBeNull();
+
+    await setProps({ enabled: true, refs: ref, onClick: handleClick });
+
+    const element = document.getElementById('rerender-target') as HTMLDivElement;
+
+    expect(element).not.toBeNull();
+    expect(ref.current).toBe(element);
+
+    element.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(handleClick).toHaveBeenCalledTimes(1);
+
+    await setProps({ enabled: false, refs: ref, onClick: handleClick });
+
+    expect(document.getElementById('rerender-target')).toBeNull();
+    expect(ref.current).toBeNull();
+  });
+
+  // Solid binds refs at element creation. The host lifetime and live event
+  // handlers are exercised in the enabled-toggle and render-form suites.
+  it.todo('updates merged refs and event handlers when ref shape changes across rerenders');
+
+  describe('prop: render', () => {
+    it('accepts render as a function that receives props and state', async () => {
+      const renderCalls: Array<[HTMLProps, { active?: boolean }]> = [];
+      const renderFn: ComponentRenderFn<HTMLProps, { active?: boolean }> = (props, state) => {
+        renderCalls.push([props, state]);
+        return <span {...props} data-active={String(state.active)} />;
+      };
+
+      const { container } = await renderUpstream(() => (
+        <TestComponent active render={renderFn} data-testid="custom" />
+      ));
+
+      const element = container.firstElementChild;
+
+      expect(renderCalls.length).toBeGreaterThan(0);
+      const [firstCallProps, firstCallState] = renderCalls[0];
+      expect(firstCallProps).toMatchObject({
+        class: 'test-component',
+        'data-testid': 'custom',
+      });
+      expect(firstCallProps.style).toEqual({ padding: '10px' });
+      expect(firstCallState).toEqual({ active: true });
+      expect(element?.tagName).toBe('SPAN');
+      expect(element).toHaveAttribute('data-testid', 'custom');
+      expect(element).toHaveAttribute('data-active', 'true');
+    });
+
+    // Component references are a supported Solid render form.
+    it.todo('warns when render is passed a function with an uppercase name');
+    it.todo('warns when render is passed a function with an uppercase acronym prefix');
+
+    it('does not warn when render is passed a lowercase callback', async () => {
+      const warnSpy = vi
+        .spyOn(console, 'warn')
+        .mockName('console.warn')
+        .mockImplementation(() => {});
+
+      const renderFn = (props: HTMLProps) => <span {...props} />;
+
+      await renderUpstream(() => <TestComponent render={renderFn} />);
+
+      expect(warnSpy.mock.calls.length).toBe(0);
+      warnSpy.mockRestore();
+    });
+
+    it('does not warn when render is passed a screaming snake case callback', async () => {
+      const warnSpy = vi
+        .spyOn(console, 'warn')
+        .mockName('console.warn')
+        .mockImplementation(() => {});
+
+      const renderFn = (props: HTMLProps) => <span {...props} />;
+      Object.defineProperty(renderFn, 'name', {
+        value: 'DEFAULT_RENDER',
+      });
+
+      await renderUpstream(() => <TestComponent render={renderFn} />);
+
+      expect(warnSpy.mock.calls.length).toBe(0);
+      warnSpy.mockRestore();
+    });
+
+    it('does not warn when render is passed a callback with an inferred useCallback name', async () => {
+      const warnSpy = vi
+        .spyOn(console, 'warn')
+        .mockName('console.warn')
+        .mockImplementation(() => {});
+
+      const renderFn = (props: HTMLProps) => <span {...props} />;
+      Object.defineProperty(renderFn, 'name', {
+        value: 'DropdownMenuExample.useCallback[renderSearchInput]',
+      });
+
+      await renderUpstream(() => <TestComponent render={renderFn} />);
+
+      expect(warnSpy.mock.calls.length).toBe(0);
+      warnSpy.mockRestore();
+    });
+
+    it('does not warn when render is passed as a React element', async () => {
+      // Solid accepts the component directly.
+      const warnSpy = vi.spyOn(console, 'warn');
+      function CustomElement(props: HTMLProps) {
+        return <span {...props} />;
+      }
+      await renderUpstream(() => <TestComponent render={CustomElement} />);
+      expect(warnSpy).not.toHaveBeenCalled();
+    });
+
+    it('accepts render as a React element and clones it with merged props', async () => {
+      const { container } = await renderUpstream(() => (
+        <TestComponent active render="span" data-active="true" data-testid="custom" />
+      ));
+      const element = container.firstElementChild;
+      expect(element?.tagName).toBe('SPAN');
+      expect(element).toHaveAttribute('data-testid', 'custom');
+      expect(element).toHaveAttribute('data-active', 'true');
+    });
+
+    it('forwards ref to render element', async () => {
+      const ref = createRef<HTMLDivElement>();
+      const { container } = await renderUpstream(() => <TestComponent ref={ref} render="div" />);
+      expect(ref.current).toBe(container.firstElementChild);
+    });
+
+    it('merges className from render element and component props', async () => {
+      const { container } = await renderUpstream(() => (
+        <TestComponent active className="component-class" render="div" class="render-class" />
+      ));
+
+      const element = container.firstElementChild;
+
+      expect(element?.className).toContain('component-class');
+      expect(element?.className).toContain('render-class');
+      expect(element?.className).toContain('test-component');
+    });
+
+    it('merges className function with render element', async () => {
+      const { container } = await renderUpstream(() => (
+        <TestComponent
+          active
+          className={(state) => (state.active ? 'active-class' : '')}
+          render="div"
+          class="render-class"
+        />
+      ));
+
+      const element = container.firstElementChild;
+
+      expect(element?.className).toContain('active-class');
+      expect(element?.className).toContain('render-class');
+      expect(element?.className).toContain('test-component');
+    });
+
+    it('merges style from render element and component props', async () => {
+      const { container } = await renderUpstream(() => (
+        <TestComponent
+          active
+          render="div"
+          style={{ color: 'rgb(255, 0, 0)', 'font-size': '16px' }}
+        />
+      ));
+
+      const element = container.firstElementChild as HTMLElement;
+      expect(element.style.padding).toBe('10px');
+      expect(element.style.color).toBe('rgb(255, 0, 0)');
+      expect(element.style.fontSize).toBe('16px');
+    });
+
+    it('merges style function with render element', async () => {
+      const { container } = await renderUpstream(() => (
+        <TestComponent
+          active
+          render="div"
+          style={(state) => ({
+            color: state.active ? 'rgb(255, 0, 0)' : 'rgb(0, 0, 0)',
+            'font-size': '16px',
+          })}
+        />
+      ));
+
+      const element = container.firstElementChild as HTMLElement;
+      expect(element.style.padding).toBe('10px');
+      expect(element.style.color).toBe('rgb(255, 0, 0)');
+      expect(element.style.fontSize).toBe('16px');
+    });
+
+    it('handles lazy elements', async () => {
+      const LazyComponent = lazy(async () => ({
+        default: (props: HTMLProps) => <div {...props} data-lazy="true" />,
+      }));
+      const { container } = await renderUpstream(() => (
+        <Loading fallback={<div>Loading…</div>}>
+          <TestComponent active render={LazyComponent} data-testid="lazy" />
+        </Loading>
+      ));
+      await waitFor(() => expect(container.firstElementChild).toHaveAttribute('data-lazy', 'true'));
+      expect(container.firstElementChild).toHaveAttribute('data-testid', 'lazy');
+      expect(container.firstElementChild).toHaveClass('test-component');
+    });
+
+    // Flight wrappers are React server component wire values. Solid lazy
+    // components are covered by the ordinary lazy render test above.
+    describe('lazy-wrapped render element (Flight shape)', () => {
+      it.todo('merges props with the same precedence as a plain render element');
+      it.todo('attaches the render element ref');
+      it.todo('does not unwrap a pending element when disabled');
+      it.todo('reports a wrapper that unwraps to %s as an invalid render element');
+    });
+
+    it('throws error for invalid render element in development', async () => {
+      expect(await captureRenderError(() => <TestComponent render={42 as never} />)).toThrow(
+        'The `render` prop was provided an invalid value',
+      );
+    });
+    it('handles render element with existing ref', async () => {
+      const renderRef = createRef<HTMLDivElement>();
+      const componentRef = createRef<HTMLDivElement>();
+      await renderUpstream(() => (
+        <TestComponent render="div" ref={useMergedRefs(componentRef, renderRef)} />
+      ));
+      expect(renderRef.current).toBeInstanceOf(HTMLDivElement);
+      expect(componentRef.current).toBe(renderRef.current);
+    });
+  });
+
+  describe('EMPTY_OBJECT mutation safety', () => {
+    function MinimalComponent(props: UseRenderElementComponentProps<Record<string, never>>) {
+      return useRenderElement('div', props, { state: EMPTY_OBJECT });
+    }
+    it('does not throw when className is provided with minimal props', async () => {
+      const { container } = await renderUpstream(() => <MinimalComponent className="test-class" />);
+      expect(container.firstElementChild).not.toBeNull();
+      expect(container.firstElementChild).toHaveAttribute('class', 'test-class');
+    });
+
+    it('does not throw when style is provided with minimal props', async () => {
+      const { container } = await renderUpstream(() => (
+        <MinimalComponent style={{ color: 'red' }} />
+      ));
+      expect(container.firstElementChild).not.toBeNull();
+      const element = container.firstElementChild as HTMLElement;
+      expect(element.style.color).toBe('red');
+    });
   });
 });

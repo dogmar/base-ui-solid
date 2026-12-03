@@ -3,6 +3,8 @@ import { renderToString, generateHydrationScript } from '@solidjs/web';
 import {
   NavigationMenuServerContent,
   AccordionAssociations,
+  AnimatedOpenCollapsible,
+  InlineAnimatedOpenCollapsible,
   AnimatedOpenAccordion,
   CachedAvatar,
   CheckboxSharedField,
@@ -52,6 +54,10 @@ export function renderFixtures() {
   return {
     ...checkboxFixtures,
     AnimatedOpenAccordion: renderToString(() => createComponent(AnimatedOpenAccordion, {})),
+    AnimatedOpenCollapsible: renderToString(() => createComponent(AnimatedOpenCollapsible, {})),
+    InlineAnimatedOpenCollapsible: renderToString(() =>
+      createComponent(InlineAnimatedOpenCollapsible, {}),
+    ),
     AccordionAssociations: renderToString(() => createComponent(AccordionAssociations, {})),
     KeptNavigationMenuContent: renderToString(() =>
       createComponent(NavigationMenuServerContent, { keepMounted: true }),

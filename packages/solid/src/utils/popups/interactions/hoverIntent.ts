@@ -366,7 +366,9 @@ export class HoverIntent {
     }
 
     const restMsValue = getRestMs(options.restMs.current);
-    if ((currentOpen && !isOverInactive) || restMsValue === 0) {
+    // A move over a nested trigger cannot start a delayed open for its parent.
+    // Leaving the nested trigger schedules the parent's own reopen.
+    if ((currentOpen && !isOverInactive) || restMsValue === 0 || !options.shouldOpen()) {
       return;
     }
 

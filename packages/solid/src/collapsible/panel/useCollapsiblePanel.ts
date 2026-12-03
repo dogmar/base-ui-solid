@@ -156,7 +156,9 @@ export function useCollapsiblePanel(
         shouldPreventMountAnimationRef = false;
       }
 
-      if (!panel) {
+      // A Solid render callback can remove its element without invoking its ref again.
+      // Wait for the closing branch to mount before measuring or completing the transition.
+      if (!panel || (!open && !panel.isConnected)) {
         return undefined;
       }
 
@@ -271,6 +273,23 @@ export function useCollapsiblePanel(
       }
 
       return undefined;
+    },
+  );
+
+  // Establish the measured pixel height as the transition's starting value after
+  // the style binding commits. Otherwise the next frame can go directly from
+  // auto to zero, which the browser cannot interpolate.
+  createEffect(
+    () =>
+      !parameters.open &&
+      parameters.mounted &&
+      parameters.transitionStatus !== 'ending' &&
+      dimensions().height !== undefined &&
+      panelElement(),
+    (panel) => {
+      if (panel && animationTypeRef === 'css-transition') {
+        void panel.offsetHeight;
+      }
     },
   );
 
