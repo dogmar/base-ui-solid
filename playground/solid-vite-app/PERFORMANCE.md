@@ -7,7 +7,7 @@ Measurements of the Solid port in `packages/solid` against the unchanged React i
 Median DOM-settle time per mount of 500 rows, 6 alternating rounds × 50 measured iterations per framework. "Before" is the Solid source at `95a24e8e5`; "after" is two independent sessions on this branch. The React side is unchanged in all runs.
 
 | Components  | Experiment | React (ms) | Solid before (ms) | Solid after (ms) | Solid / React before | Solid / React after (session 1, 2) |
-| ----------- | ---------- | ---------: | ----------------: | ---------------: | -------------------: | ---------------------------------: |
+| :---------- | :--------- | ---------: | ----------------: | ---------------: | -------------------: | ---------------------------------: |
 | All five    | contained  |       68.4 |             229.8 |            108.4 |                3.36× |                       1.58×, 1.58× |
 | All five    | detached   |       59.9 |             223.5 |            126.0 |                3.73× |                       2.10×, 2.12× |
 | Dialog      | contained  |        8.9 |              25.9 |             14.1 |                2.89× |                       1.58×, 1.57× |
@@ -61,19 +61,19 @@ This catches a regression of roughly a tenth of the Solid mount time. Ratios dep
 
 ## All results
 
-#### interaction: Dialog
+### interaction: Dialog
 
 | Session | Experiment | Metric       | React median (ms) | Solid median (ms) | Solid / React (median) | React CV | Solid CV | Solid / React per round (means)    |
-| ------- | ---------- | ------------ | ----------------: | ----------------: | ---------------------: | -------: | -------: | ---------------------------------- |
+| :------ | :--------- | :----------- | ----------------: | ----------------: | ---------------------: | -------: | -------: | :--------------------------------- |
 | after1  | contained  | open Dialog  |             16.70 |             14.20 |                  0.85× |       4% |       7% | 0.86, 0.88, 0.88, 0.87, 0.88, 0.87 |
 | after1  | contained  | close Dialog |             15.60 |             17.60 |                  1.13× |       5% |      29% | 1.10, 1.11, 1.05, 1.05, 1.05, 0.88 |
 | after1  | detached   | open Dialog  |             16.10 |             11.80 |                  0.73× |       9% |      10% | 0.73, 0.73, 0.67, 0.74, 0.83, 0.73 |
 | after1  | detached   | close Dialog |             16.00 |             20.90 |                  1.31× |      10% |       8% | 1.27, 1.28, 1.45, 1.27, 1.14, 1.30 |
 
-#### interaction: Dialog, Menu, Popover
+### interaction: Dialog, Menu, Popover
 
 | Session | Experiment | Metric        | React median (ms) | Solid median (ms) | Solid / React (median) | React CV | Solid CV | Solid / React per round (means)    |
-| ------- | ---------- | ------------- | ----------------: | ----------------: | ---------------------: | -------: | -------: | ---------------------------------- |
+| :------ | :--------- | :------------ | ----------------: | ----------------: | ---------------------: | -------: | -------: | :--------------------------------- |
 | after1  | contained  | open Dialog   |             17.50 |             14.30 |                  0.82× |       6% |       7% | 0.84, 0.83, 0.82, 0.83, 0.84, 0.84 |
 | after1  | contained  | close Dialog  |             14.40 |             17.50 |                  1.22× |       8% |      21% | 1.22, 1.20, 1.22, 1.18, 1.02, 1.14 |
 | after1  | contained  | open Menu     |             18.80 |             16.70 |                  0.89× |       6% |       5% | 0.89, 0.89, 0.89, 0.88, 0.92, 0.89 |
@@ -87,28 +87,28 @@ This catches a regression of roughly a tenth of the Solid mount time. Ratios dep
 | after1  | detached   | open Popover  |             17.40 |             12.80 |                  0.74× |       9% |      10% | 0.75, 0.72, 0.74, 0.76, 0.71, 0.78 |
 | after1  | detached   | close Popover |             19.50 |             21.80 |                  1.12× |       5% |       5% | 1.14, 1.11, 1.11, 1.11, 1.11, 1.13 |
 
-#### interaction: Menu
+### interaction: Menu
 
 | Session | Experiment | Metric     | React median (ms) | Solid median (ms) | Solid / React (median) | React CV | Solid CV | Solid / React per round (means)    |
-| ------- | ---------- | ---------- | ----------------: | ----------------: | ---------------------: | -------: | -------: | ---------------------------------- |
+| :------ | :--------- | :--------- | ----------------: | ----------------: | ---------------------: | -------: | -------: | :--------------------------------- |
 | after1  | contained  | open Menu  |             18.40 |             16.80 |                  0.91× |       4% |       6% | 0.91, 0.91, 0.93, 0.92, 0.96, 0.91 |
 | after1  | contained  | close Menu |             18.60 |             18.50 |                  0.99× |       3% |       6% | 0.99, 0.99, 1.00, 1.00, 1.04, 0.99 |
 | after1  | detached   | open Menu  |             19.20 |             18.00 |                  0.94× |       5% |       4% | 0.96, 0.96, 0.88, 0.97, 0.93, 0.93 |
 | after1  | detached   | close Menu |             18.70 |             21.90 |                  1.17× |       4% |       3% | 1.19, 1.19, 1.11, 1.18, 1.15, 1.14 |
 
-#### interaction: Popover
+### interaction: Popover
 
 | Session | Experiment | Metric        | React median (ms) | Solid median (ms) | Solid / React (median) | React CV | Solid CV | Solid / React per round (means)    |
-| ------- | ---------- | ------------- | ----------------: | ----------------: | ---------------------: | -------: | -------: | ---------------------------------- |
+| :------ | :--------- | :------------ | ----------------: | ----------------: | ---------------------: | -------: | -------: | :--------------------------------- |
 | after1  | contained  | open Popover  |             15.95 |             14.00 |                  0.88× |      10% |       9% | 0.86, 0.89, 0.86, 0.88, 0.84, 0.88 |
 | after1  | contained  | close Popover |             18.90 |             18.20 |                  0.96× |       5% |       6% | 0.97, 0.96, 0.97, 0.96, 0.97, 0.96 |
 | after1  | detached   | open Popover  |             15.00 |             13.15 |                  0.88× |      10% |       9% | 0.89, 0.91, 0.85, 0.90, 0.87, 0.89 |
 | after1  | detached   | close Popover |             19.60 |             21.75 |                  1.11× |       6% |       4% | 1.13, 1.12, 1.13, 1.09, 1.13, 1.10 |
 
-#### mount: Dialog
+### mount: Dialog
 
 | Session | Experiment | Metric | React median (ms) | Solid median (ms) | Solid / React (median) | React CV | Solid CV | Solid / React per round (means)    |
-| ------- | ---------- | ------ | ----------------: | ----------------: | ---------------------: | -------: | -------: | ---------------------------------- |
+| :------ | :--------- | :----- | ----------------: | ----------------: | ---------------------: | -------: | -------: | :--------------------------------- |
 | after1  | contained  | mount  |              8.90 |             14.10 |                  1.58× |      13% |      13% | 1.60, 1.64, 1.66, 1.65, 1.66, 1.67 |
 | after1  | detached   | mount  |              8.05 |             20.10 |                  2.50× |      12% |       9% | 2.33, 2.33, 2.32, 2.32, 2.37, 2.32 |
 | after2  | contained  | mount  |              8.90 |             14.00 |                  1.57× |      13% |      13% | 1.65, 1.64, 1.66, 1.66, 1.65, 1.65 |
@@ -116,10 +116,10 @@ This catches a regression of roughly a tenth of the Solid mount time. Ratios dep
 | before  | contained  | mount  |              8.95 |             25.85 |                  2.89× |      13% |       6% | 2.88, 2.87, 2.92, 2.94, 2.91, 2.89 |
 | before  | detached   | mount  |              8.10 |             34.70 |                  4.28× |      12% |       5% | 4.22, 4.27, 4.24, 4.26, 4.22, 4.28 |
 
-#### mount: Dialog, Menu, Popover, PreviewCard, Tooltip
+### mount: Dialog, Menu, Popover, PreviewCard, Tooltip
 
 | Session | Experiment | Metric | React median (ms) | Solid median (ms) | Solid / React (median) | React CV | Solid CV | Solid / React per round (means)    |
-| ------- | ---------- | ------ | ----------------: | ----------------: | ---------------------: | -------: | -------: | ---------------------------------- |
+| :------ | :--------- | :----- | ----------------: | ----------------: | ---------------------: | -------: | -------: | :--------------------------------- |
 | after1  | contained  | mount  |             68.45 |            108.40 |                  1.58× |       9% |      34% | 1.60, 1.56, 1.58, 1.84, 1.55, 1.58 |
 | after1  | detached   | mount  |             59.90 |            126.00 |                  2.10× |       7% |       8% | 2.20, 2.14, 2.18, 2.28, 2.19, 2.19 |
 | after2  | contained  | mount  |             67.20 |            105.90 |                  1.58× |       9% |      16% | 1.60, 1.58, 1.62, 1.54, 1.63, 1.60 |
@@ -127,10 +127,10 @@ This catches a regression of roughly a tenth of the Solid mount time. Ratios dep
 | before  | contained  | mount  |             68.40 |            229.75 |                  3.36× |       9% |      13% | 3.43, 3.29, 3.40, 3.34, 3.34, 3.53 |
 | before  | detached   | mount  |             59.85 |            223.50 |                  3.73× |       7% |       6% | 3.92, 3.81, 3.81, 3.96, 3.96, 3.86 |
 
-#### mount: Menu
+### mount: Menu
 
 | Session | Experiment | Metric | React median (ms) | Solid median (ms) | Solid / React (median) | React CV | Solid CV | Solid / React per round (means)    |
-| ------- | ---------- | ------ | ----------------: | ----------------: | ---------------------: | -------: | -------: | ---------------------------------- |
+| :------ | :--------- | :----- | ----------------: | ----------------: | ---------------------: | -------: | -------: | :--------------------------------- |
 | after1  | contained  | mount  |             17.80 |             32.20 |                  1.81× |      11% |       8% | 1.85, 1.82, 1.82, 1.83, 1.83, 1.84 |
 | after1  | detached   | mount  |             10.00 |             26.80 |                  2.68× |      11% |       7% | 2.48, 2.50, 2.52, 2.52, 2.53, 2.55 |
 | after2  | contained  | mount  |             17.80 |             32.10 |                  1.80× |      12% |       8% | 1.82, 1.81, 1.82, 1.81, 1.83, 1.81 |
@@ -138,10 +138,10 @@ This catches a regression of roughly a tenth of the Solid mount time. Ratios dep
 | before  | contained  | mount  |             17.90 |             60.10 |                  3.36× |      12% |      10% | 3.42, 3.42, 3.42, 3.41, 3.41, 3.42 |
 | before  | detached   | mount  |             10.05 |             53.10 |                  5.28× |      10% |       2% | 5.08, 5.07, 5.14, 5.12, 5.08, 5.11 |
 
-#### mount: Popover
+### mount: Popover
 
 | Session | Experiment | Metric | React median (ms) | Solid median (ms) | Solid / React (median) | React CV | Solid CV | Solid / React per round (means)    |
-| ------- | ---------- | ------ | ----------------: | ----------------: | ---------------------: | -------: | -------: | ---------------------------------- |
+| :------ | :--------- | :----- | ----------------: | ----------------: | ---------------------: | -------: | -------: | :--------------------------------- |
 | after1  | contained  | mount  |              9.10 |             19.70 |                  2.16× |      13% |      12% | 2.02, 2.02, 2.03, 2.03, 2.04, 2.03 |
 | after1  | detached   | mount  |              9.30 |             25.70 |                  2.76× |      14% |      10% | 2.58, 2.63, 2.57, 2.61, 2.57, 2.58 |
 | after2  | contained  | mount  |              9.20 |             19.65 |                  2.14× |      13% |      12% | 1.99, 2.04, 2.02, 2.02, 2.02, 2.02 |
@@ -149,10 +149,10 @@ This catches a regression of roughly a tenth of the Solid mount time. Ratios dep
 | before  | contained  | mount  |              9.00 |             46.50 |                  5.17× |      12% |       5% | 4.83, 4.89, 4.91, 4.89, 4.86, 4.80 |
 | before  | detached   | mount  |              9.30 |             45.90 |                  4.94× |      14% |       3% | 4.61, 4.57, 4.58, 4.52, 4.59, 4.62 |
 
-#### mount: PreviewCard
+### mount: PreviewCard
 
 | Session | Experiment | Metric | React median (ms) | Solid median (ms) | Solid / React (median) | React CV | Solid CV | Solid / React per round (means)    |
-| ------- | ---------- | ------ | ----------------: | ----------------: | ---------------------: | -------: | -------: | ---------------------------------- |
+| :------ | :--------- | :----- | ----------------: | ----------------: | ---------------------: | -------: | -------: | :--------------------------------- |
 | after1  | contained  | mount  |              8.00 |             18.10 |                  2.26× |      10% |      16% | 2.11, 2.13, 2.15, 2.16, 2.19, 2.17 |
 | after1  | detached   | mount  |              8.20 |             18.25 |                  2.23× |       6% |       7% | 2.28, 2.27, 2.29, 2.27, 2.31, 2.25 |
 | after2  | contained  | mount  |              8.10 |             18.00 |                  2.22× |      10% |      16% | 2.13, 2.13, 2.18, 2.14, 2.14, 2.13 |
@@ -160,10 +160,10 @@ This catches a regression of roughly a tenth of the Solid mount time. Ratios dep
 | before  | contained  | mount  |              8.00 |             38.20 |                  4.78× |       9% |       5% | 4.64, 4.63, 4.67, 4.66, 4.68, 4.65 |
 | before  | detached   | mount  |              8.20 |             33.80 |                  4.12× |       6% |       5% | 4.20, 4.13, 4.10, 4.13, 4.16, 4.21 |
 
-#### mount: Tooltip
+### mount: Tooltip
 
 | Session | Experiment | Metric | React median (ms) | Solid median (ms) | Solid / React (median) | React CV | Solid CV | Solid / React per round (means)    |
-| ------- | ---------- | ------ | ----------------: | ----------------: | ---------------------: | -------: | -------: | ---------------------------------- |
+| :------ | :--------- | :----- | ----------------: | ----------------: | ---------------------: | -------: | -------: | :--------------------------------- |
 | after1  | contained  | mount  |              8.70 |             19.70 |                  2.26× |      14% |      12% | 2.06, 2.04, 2.10, 2.07, 2.06, 2.08 |
 | after1  | detached   | mount  |             10.30 |             24.10 |                  2.34× |      15% |      12% | 2.16, 2.14, 2.17, 2.14, 2.14, 2.14 |
 | after2  | contained  | mount  |              8.70 |             19.70 |                  2.26× |      14% |      12% | 2.07, 2.06, 2.10, 2.10, 2.08, 2.11 |
@@ -171,17 +171,17 @@ This catches a regression of roughly a tenth of the Solid mount time. Ratios dep
 | before  | contained  | mount  |              8.70 |             40.90 |                  4.70× |      14% |       7% | 4.39, 4.43, 4.42, 4.45, 4.34, 4.41 |
 | before  | detached   | mount  |             10.20 |             35.80 |                  3.51× |      15% |       2% | 3.27, 3.24, 3.23, 3.27, 3.26, 3.22 |
 
-#### mount: none
+### mount: none
 
 | Session | Experiment | Metric | React median (ms) | Solid median (ms) | Solid / React (median) | React CV | Solid CV | Solid / React per round (means)    |
-| ------- | ---------- | ------ | ----------------: | ----------------: | ---------------------: | -------: | -------: | ---------------------------------- |
+| :------ | :--------- | :----- | ----------------: | ----------------: | ---------------------: | -------: | -------: | :--------------------------------- |
 | after1  | contained  | mount  |              1.40 |              3.30 |                  2.36× |      13% |      10% | 2.29, 2.30, 2.36, 2.33, 2.32, 2.25 |
 | after1  | detached   | mount  |              1.50 |              3.30 |                  2.20× |      13% |      11% | 2.21, 2.34, 2.27, 2.13, 2.20, 2.14 |
 
-#### unmount: Dialog, Menu, Popover, PreviewCard, Tooltip
+### unmount: Dialog, Menu, Popover, PreviewCard, Tooltip
 
 | Session | Experiment | Metric  | React median (ms) | Solid median (ms) | Solid / React (median) | React CV | Solid CV | Solid / React per round (means)    |
-| ------- | ---------- | ------- | ----------------: | ----------------: | ---------------------: | -------: | -------: | ---------------------------------- |
+| :------ | :--------- | :------ | ----------------: | ----------------: | ---------------------: | -------: | -------: | :--------------------------------- |
 | after1  | contained  | unmount |             19.90 |             24.50 |                  1.23× |      11% |      12% | 1.22, 1.24, 1.26, 1.23, 1.22, 1.25 |
 | after1  | detached   | unmount |             11.85 |             17.50 |                  1.48× |       5% |       5% | 1.50, 1.49, 1.49, 1.49, 1.49, 1.49 |
 | after2  | contained  | unmount |             19.90 |             24.30 |                  1.22× |      11% |      10% | 1.23, 1.22, 1.25, 1.23, 1.24, 1.22 |

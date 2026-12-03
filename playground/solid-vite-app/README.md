@@ -87,6 +87,21 @@ pnpm -C playground/vite-app serve
 
 Record React Performance Tracks at `/perf/contained-triggers` or `/perf/detached-triggers`. Use framework tracks to diagnose work within each framework; use the following common DOM-settle metric for cross-framework comparisons.
 
+### Profiling from the command line
+
+`profile` records the mount benchmark (Run 10) in unminified production builds of both apps and prints compact tables, so a profile can be read without DevTools:
+
+```bash
+# CPU time inside the measured mounts, by innermost hook or part, and by function:
+pnpm -C playground/solid-vite-app profile --components Popover
+# The call tree under one function, three branching levels deep:
+pnpm -C playground/solid-vite-app profile --framework solid --under useRenderElement --depth 3
+# Allocations by hook or part, and by function:
+pnpm -C playground/solid-vite-app profile --mode heap --components Popover
+```
+
+`--framework` is `react`, `solid` or `both` (default); `--experiment` is `contained-triggers` (default) or `detached-triggers`; `--components` takes the same values as `compare`, defaulting to `Dialog`; `--top` limits table rows. `--skip-build` reuses the last build, which must be from `profile` rather than `compare`, since `compare` minifies. `--save <directory>` also writes the raw `.cpuprofile` or `.heapprofile` for Chrome DevTools. `--baseline <ref>` works as in `compare`.
+
 ## Comparing React and Solid
 
 From the repository root:
@@ -110,6 +125,8 @@ The command builds both sibling apps in normal production mode, launches isolate
 The `unmount` and `interaction` samples are timed in the page with the same DOM-settle metric. They start each action just after an animation frame, and CSS transitions and animations are disabled in both apps so the samples hold framework work rather than animation time. Popups position themselves and remove `data-starting-style` in animation frames, so interaction samples are frame-bound in both apps.
 
 The console and `playground/solid-vite-app/test-results/comparison/comparison.md` show the mean, median, standard deviation, coefficient of variation, and per-round means of each framework, and the Solid/React ratios of the means and medians. `comparison.json` retains every sample, settings, browser, platform, and capture time. `--output <directory>` changes the report directory, relative to the command's working directory. These files are local artifacts; the committed results for issue #23 are in PERFORMANCE.md and `perf-results/`.
+
+`--baseline <ref>` builds the Solid app from the `packages/solid` source of that commit, keeping the current benchmark harness, so a before/after comparison needs no change to the working tree: run once with `--baseline <ref>` and once without. The source is extracted to `packages/solid/.baseline/` for the build and removed afterwards; `comparison.json` records the commit as `solidSource`.
 
 `--max-ratio` turns a run into a check: the command exits with an error when a Solid/React median ratio exceeds it. Pass one ratio for both experiments, or one per experiment, such as `--max-ratio contained-triggers=1.9,detached-triggers=2.6`. PERFORMANCE.md lists tolerances derived from repeated runs. This is a local or scheduled check, not a CI gate: wall-clock ratios vary with the machine and its load.
 

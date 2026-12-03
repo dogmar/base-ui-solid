@@ -5,7 +5,14 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { chromium } from '@playwright/test';
-import { preview } from 'vite';
+import {
+  apps,
+  buildApps,
+  componentNames as names,
+  openExperiment,
+  solidRoot,
+  startPreviews,
+} from './apps.mjs';
 
 const { values } = parseArgs({
   options: {
@@ -15,6 +22,7 @@ const { values } = parseArgs({
     scenario: { type: 'string', default: 'mount' },
     output: { type: 'string', default: 'test-results/comparison' },
     'max-ratio': { type: 'string' },
+    baseline: { type: 'string' },
   },
 });
 const rounds = Number(values.rounds);
@@ -22,7 +30,6 @@ const iterations = Number(values.iterations);
 // `none` renders only the benchmark's rows: the baseline cost of each harness.
 const components = values.components === 'none' ? [] : values.components.split(',');
 const scenario = values.scenario;
-const names = ['Dialog', 'Menu', 'Popover', 'PreviewCard', 'Tooltip'];
 const experiments = ['contained-triggers', 'detached-triggers'];
 // Popups that open on a click, which the interaction scenario can drive without hover delays.
 const clickOpened = ['Dialog', 'Menu', 'Popover'];
@@ -44,64 +51,24 @@ if (scenario === 'interaction' && !components.some((name) => clickOpened.include
   throw new Error(`--scenario interaction needs at least one of ${clickOpened.join(',')}.`);
 }
 
-const settings = Object.fromEntries(
-  names.map((name) => [`render${name}`, components.includes(name)]),
-);
 const warmups = 5;
-const solidRoot = path.resolve(import.meta.dirname, '..');
-const apps = [
-  { name: 'React', root: path.resolve(solidRoot, '../vite-app'), port: 4180, prefix: '/perf/' },
-  { name: 'Solid', root: solidRoot, port: 4181, prefix: '/#/perf/' },
-];
 // Always rebuild normal production bundles. Profiling overhead must not contaminate comparisons.
-for (const app of apps) {
-  execFileSync('pnpm', ['build'], {
-    cwd: app.root,
-    stdio: 'inherit',
-    env: {
-      ...process.env,
-      NODE_ENV: 'production',
-      REACT_PROFILING: '0',
-      SOLID_PROFILING: '0',
-      PLAYGROUND_BASE: '/',
-      PLAYGROUND_OUT_DIR: 'dist',
-    },
-  });
-}
+// `--baseline <ref>` builds the Solid app from that commit's `packages/solid` source while
+// keeping the current harness, so a "before" run needs no changes to the working tree.
+const baseline = buildApps({ baseline: values.baseline });
 
-const servers = [];
+let servers = [];
 let browser;
 const runs = [];
 try {
-  // Vite's preview config must match the build, even if callers exported custom paths.
-  // eslint-disable-next-line mui/consistent-production-guard -- Configure the CLI preview process, not a bundled runtime guard.
-  process.env.NODE_ENV = 'production';
-  process.env.PLAYGROUND_BASE = '/';
-  process.env.PLAYGROUND_OUT_DIR = 'dist';
-  process.env.REACT_PROFILING = '0';
-  process.env.SOLID_PROFILING = '0';
-  for (const app of apps) {
-    servers.push(
-      await preview({
-        root: app.root,
-        preview: { port: app.port, strictPort: true, host: '127.0.0.1' },
-      }),
-    );
-  }
+  servers = await startPreviews();
   browser = await chromium.launch();
   for (const experiment of experiments) {
     for (let round = 0; round < rounds; round += 1) {
       // Reverse each round to reduce order bias, and isolate persisted state between runs.
       for (const app of round % 2 ? apps.toReversed() : apps) {
-        const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+        const { page, errors } = await openExperiment(browser, app, experiment, components);
         try {
-          await context.addInitScript((value) => {
-            localStorage.setItem('base-ui:perf-settings', JSON.stringify(value));
-          }, settings);
-          const page = await context.newPage();
-          const errors = [];
-          page.on('pageerror', (error) => errors.push(error.message));
-          await page.goto(`http://127.0.0.1:${app.port}${app.prefix}${experiment}`);
           const metrics =
             scenario === 'mount'
               ? { mount: await measureMounts(page) }
@@ -119,7 +86,7 @@ try {
             );
           }
         } finally {
-          await context.close();
+          await page.context().close();
         }
       }
     }
@@ -127,6 +94,7 @@ try {
   const metadata = {
     date: new Date().toISOString(),
     commit: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: solidRoot, encoding: 'utf8' }).trim(),
+    solidSource: baseline ? { baseline: values.baseline, commit: baseline.commit } : 'working tree',
     dirty: Boolean(
       execFileSync('git', ['status', '--porcelain'], { cwd: solidRoot, encoding: 'utf8' }).trim(),
     ),
@@ -146,7 +114,7 @@ try {
     rounds,
     iterations,
     warmups,
-    settings,
+    components,
     outlierFiltering: false,
     build: 'production (profiling disabled)',
     metric: 'DOM settle, ms; excludes the final 32 ms quiet window',
