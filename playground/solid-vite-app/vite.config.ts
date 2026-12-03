@@ -24,7 +24,10 @@ export default defineConfig(() => {
     resolve: {
       dedupe: ['solid-js', '@solidjs/web'],
       alias: {
-        '@base-ui/solid': path.resolve(import.meta.dirname, '..', '..', 'packages', 'solid', 'src'),
+        // `compare --baseline <ref>` points this at an older commit's source.
+        '@base-ui/solid':
+          process.env.BASE_UI_SOLID_SRC ??
+          path.resolve(import.meta.dirname, '..', '..', 'packages', 'solid', 'src'),
         docs: path.resolve(import.meta.dirname, '..', '..', 'docs'),
       },
     },
