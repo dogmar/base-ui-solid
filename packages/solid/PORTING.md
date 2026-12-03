@@ -291,8 +291,10 @@ If a port needs another pure module from `packages/utils/src`, vendor it into
     `IsolateChildren` remains in one place, `IsolatedFloatingPortalLite`'s portalled children,
     where lazy evaluation makes a part outside its required context report the error through
     the reactive system.
-32. Never conditionally `<Show>`-mount a portal or an interactions component —
-    mount it always and gate behavior inside (hook `enabled` flags). Use
+32. Keep interactions components mounted and gate behavior with their hook `enabled` flags.
+    Match the upstream lifetime of each portal container. For example, Dialog mounts
+    its portal when open or kept mounted. An empty sibling portal created before a modal
+    opens can inherit `aria-hidden` and hide a second dialog when it opens later. Use
     `IsolatedFloatingPortalLite` for portal parts; never wrap `FloatingPortal`
     directly in an element-less context provider (its focus-guard section
     livelocks the provider's children resolution — see MenuPortal for the

@@ -116,6 +116,7 @@ export function OTPFieldRoot(componentProps: OTPFieldRoot.Props): JSX.Element {
     eventDetails: OTPFieldRoot.CompleteEventDetails;
   } | null = null;
   // A read-only view over the first slot; nothing assigns through it.
+  const [firstInput, setFirstInput] = createSignal<HTMLElement | null>(null, { ownedWrite: true });
   const firstInputRef: { readonly current: HTMLInputElement | null } = {
     get current() {
       return (inputRefs.current[0] as HTMLInputElement | null) ?? null;
@@ -132,7 +133,7 @@ export function OTPFieldRoot(componentProps: OTPFieldRoot.Props): JSX.Element {
     ariaLabelledByProp,
     labelId,
     firstInputRef,
-    () => true,
+    () => firstInput() !== null,
     id,
   );
   const inputAriaLabelledBy = () => (ariaLabelledByProp() == null ? ariaLabelledBy() : undefined);
@@ -430,6 +431,7 @@ export function OTPFieldRoot(componentProps: OTPFieldRoot.Props): JSX.Element {
     <CompositeList
       elementsRef={inputRefs}
       onMapChange={(newMap) => {
+        setFirstInput(inputRefs.current[0] ?? null);
         setInputCount(newMap.size);
       }}
     >

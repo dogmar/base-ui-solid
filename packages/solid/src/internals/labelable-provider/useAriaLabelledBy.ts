@@ -45,9 +45,7 @@ export function useAriaLabelledBy(
           ? undefined
           : getAriaLabelledBy(labelSourceRef.current, current.generated);
 
-      if (fallbackAriaLabelledBy() !== nextAriaLabelledBy) {
-        setFallbackAriaLabelledBy(nextAriaLabelledBy);
-      }
+      setFallbackAriaLabelledBy(nextAriaLabelledBy);
     },
   );
 

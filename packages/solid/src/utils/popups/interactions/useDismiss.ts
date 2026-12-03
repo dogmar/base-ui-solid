@@ -826,7 +826,30 @@ export function useDismiss(
         }
       }
 
+      const shadowRoot = current.positionerElement?.getRootNode();
+      // Outside a closed root, the document only sees its host. Record the
+      // original target before a click can close and unmount a nested popup.
+      const markShadowPress = (event: Event) => {
+        recordPressLayer(event);
+        if (
+          markEventInsideTree(event) &&
+          (event.type === 'pointerdown' || event.type === 'mousedown')
+        ) {
+          markPressStartedInsideReactTree(event as MouseEvent);
+        }
+      };
       const unsubscribe = mergeCleanups(
+        isShadowRoot(shadowRoot) &&
+          shadowRoot.mode === 'closed' &&
+          mergeCleanups(
+            ...['click', 'mousedown', 'pointerdown', 'mouseup', 'touchmove', 'touchend'].map(
+              (type) =>
+                addEventListener(shadowRoot, type, markShadowPress, {
+                  capture: true,
+                  passive: true,
+                }),
+            ),
+          ),
         addEventListener(doc, 'pointerdown', recordPressLayer, true),
         addEventListener(doc, 'mousedown', recordPressLayer, true),
         addEventListener(doc, 'click', recordPressLayer, true),

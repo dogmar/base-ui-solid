@@ -183,7 +183,8 @@ describe('mergeProps', () => {
     expect(log).toEqual(['1', '3']);
   });
 
-  it('makes a lone DOM event handler preventable', () => {
+  // Upstream uses synthetic events. Solid extends native events with the same prevention API.
+  it('makes a lone synthetic event handler preventable', () => {
     let prevented = false;
 
     const mergedProps = mergeProps(
@@ -201,7 +202,7 @@ describe('mergeProps', () => {
     expect(prevented).toBe(true);
   });
 
-  it('makes a first-position DOM event handler preventable', () => {
+  it('makes a first-position synthetic event handler preventable', () => {
     let prevented = false;
 
     const mergedProps = mergeProps(
@@ -221,7 +222,7 @@ describe('mergeProps', () => {
     expect(prevented).toBe(true);
   });
 
-  it('makes a first-position DOM event handler preventable in mergePropsN', () => {
+  it('makes a first-position synthetic event handler preventable in mergePropsN', () => {
     let prevented = false;
 
     const mergedProps = mergePropsN([
@@ -241,7 +242,7 @@ describe('mergeProps', () => {
     expect(prevented).toBe(true);
   });
 
-  it('makes a lone obscure DOM event handler preventable', () => {
+  it('makes a lone obscure synthetic event handler preventable', () => {
     let prevented = false;
 
     const mergedProps = mergeProps(
@@ -295,7 +296,7 @@ describe('mergeProps', () => {
     expect(mergedProps.style).toBe(undefined);
   });
 
-  it('merges classs with rightmost first', () => {
+  it('merges classNames with rightmost first', () => {
     const theirProps = {
       class: 'external-class',
     };
@@ -307,7 +308,7 @@ describe('mergeProps', () => {
     expect(mergedProps.class).toEqual(['external-class', 'internal-class']);
   });
 
-  it('merges multiple classs', () => {
+  it('merges multiple classNames', () => {
     const mergedProps = mergeProps(
       {
         class: 'class-1',
@@ -323,7 +324,7 @@ describe('mergeProps', () => {
     expect(mergedProps.class).toEqual(['class-3', ['class-2', 'class-1']]);
   });
 
-  it('merges classs with undefined', () => {
+  it('merges classNames with undefined', () => {
     const theirProps = {
       class: 'external-class',
     };
@@ -334,7 +335,7 @@ describe('mergeProps', () => {
     expect(mergedProps.class).toBe('external-class');
   });
 
-  it('does not merge classs if both are undefined', () => {
+  it('does not merge classNames if both are undefined', () => {
     const theirProps = {};
     const ourProps = {};
     const mergedProps = mergeProps(ourProps, theirProps);
@@ -560,6 +561,128 @@ describe('mergeProps', () => {
         class: 'test-class',
       });
     });
+
+    it('does not automatically prevent handlers that are manually called by getter handlers', () => {
+      const log: string[] = [];
+
+      const mergedProps = mergeProps(
+        {
+          onClick() {
+            log.push('first-handler');
+          },
+        },
+        (props) => ({
+          onClick(event: BaseUIEvent<MouseEvent>) {
+            // Call preventBaseUIHandler to signal prevention
+            event.preventBaseUIHandler();
+            log.push('getter-handler');
+            // Manually calling the previous handler - this bypasses automatic prevention!
+            callEventHandler(props.onClick, new MouseEvent('click'));
+          },
+        }),
+        {
+          onClick() {
+            // This handler does NOT call preventBaseUIHandler, so getter-handler runs
+            log.push('last-handler');
+          },
+        },
+      );
+
+      callEventHandler(mergedProps.onClick, new MouseEvent('click'));
+
+      // last-handler runs first, then getter-handler (not prevented), then getter-handler
+      // manually calls first-handler which runs despite preventBaseUIHandler being called
+      expect(log).toEqual(['last-handler', 'getter-handler', 'first-handler']);
+    });
+
+    it('allows props getter handlers to check baseUIHandlerPrevented manually', () => {
+      const log: string[] = [];
+
+      const mergedProps = mergeProps(
+        {
+          onClick() {
+            log.push('first-handler');
+          },
+        },
+        (props) => ({
+          onClick(event: BaseUIEvent<MouseEvent>) {
+            // Call preventBaseUIHandler to signal prevention
+            event.preventBaseUIHandler();
+            log.push('getter-handler');
+            // Check the flag before manually calling previous handlers - this respects prevention
+            if (!event.baseUIHandlerPrevented) {
+              callEventHandler(props.onClick, new MouseEvent('click'));
+            }
+          },
+        }),
+        {
+          onClick() {
+            // This handler does NOT call preventBaseUIHandler, so getter-handler runs
+            log.push('last-handler');
+          },
+        },
+      );
+
+      callEventHandler(mergedProps.onClick, new MouseEvent('click'));
+
+      // first-handler does NOT run because getter-handler checks the flag before calling it
+      expect(log).toEqual(['last-handler', 'getter-handler']);
+    });
+  });
+
+  it('prevents handlers merged after event.preventBaseUIHandler() is called', () => {
+    const log: string[] = [];
+
+    const mergedProps = mergeProps(
+      {
+        onClick() {
+          log.push('2');
+        },
+      },
+      {
+        onClick(event: BaseUIEvent<MouseEvent>) {
+          event.preventBaseUIHandler();
+          log.push('1');
+        },
+      },
+      {
+        onClick() {
+          log.push('0');
+        },
+      },
+    );
+
+    callEventHandler(mergedProps.onClick, new MouseEvent('click'));
+
+    expect(log).toEqual(['0', '1']);
+  });
+
+  it('forwards additional arguments for synthetic event handlers', () => {
+    const log: Array<[string, string]> = [];
+
+    const mergedProps = mergeProps(
+      {
+        onMouseDown(_event: BaseUIEvent<MouseEvent>, details: { reason: string }) {
+          log.push(['ours', details.reason]);
+        },
+      },
+      {
+        onMouseDown(_event: BaseUIEvent<MouseEvent>, details: { reason: string }) {
+          log.push(['theirs', details.reason]);
+        },
+      },
+    );
+
+    const handler = mergedProps.onMouseDown;
+    if (typeof handler !== 'function') {
+      throw new Error('Expected a merged event handler');
+    }
+    Reflect.apply(handler, undefined, [new MouseEvent('mousedown'), { reason: 'pointer' }]);
+
+    expect(log).toEqual([
+      ['theirs', 'pointer'],
+      ['ours', 'pointer'],
+    ]);
   });
 });
 

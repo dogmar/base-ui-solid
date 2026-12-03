@@ -27,9 +27,9 @@ export function DialogPortal(props: DialogPortal.Props): JSX.Element {
   const shouldRender = () => mounted() || keepMounted();
 
   return (
-    <FloatingPortal {...portalProps}>
-      <DialogPortalContext value={keepMounted}>
-        <Show when={shouldRender()}>
+    <Show when={shouldRender()}>
+      <FloatingPortal {...portalProps}>
+        <DialogPortalContext value={keepMounted}>
           <IsolateChildren>
             <Show when={mounted() && modal() === true}>
               <InternalBackdrop
@@ -41,9 +41,9 @@ export function DialogPortal(props: DialogPortal.Props): JSX.Element {
             </Show>
             {props.children}
           </IsolateChildren>
-        </Show>
-      </DialogPortalContext>
-    </FloatingPortal>
+        </DialogPortalContext>
+      </FloatingPortal>
+    </Show>
   );
 }
 

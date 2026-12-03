@@ -185,7 +185,7 @@ export function DrawerRoot<Payload = unknown>(props: DrawerRoot.Props<Payload>):
         <DrawerProviderReporter />
         {typeof children === 'function'
           ? (children as PayloadChildRenderFunction<Payload>)(arg)
-          : (props.children as JSX.Element)}
+          : (children as JSX.Element)}
       </>
     );
   };
