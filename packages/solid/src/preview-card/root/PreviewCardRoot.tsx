@@ -34,7 +34,7 @@ function PreviewCardRootComponent<Payload>(props: PreviewCardRoot.Props<Payload>
     },
   );
 
-  // Detached triggers share this one Root, so keeping its interactions enabled eagerly is cheap.
+  // Detached triggers share this one Root, so mounting its interactions eagerly is cheap.
   // The trigger props they publish then stay stable, so opening and closing doesn't re-render
   // inactive triggers.
   const shouldRenderInteractions = () => open() || mounted() || props.handle != null;
@@ -60,7 +60,9 @@ function PreviewCardRootComponent<Payload>(props: PreviewCardRoot.Props<Payload>
         <Show when={props.handle}>
           {(handle) => <PopupHandleAttachment handle={handle()} store={store} />}
         </Show>
-        <PreviewCardInteractions store={store} enabled={shouldRenderInteractions()} />
+        <Show when={shouldRenderInteractions()}>
+          <PreviewCardInteractions store={store} />
+        </Show>
         {resolveChildren()}
       </>
     </PreviewCardRootContext>
@@ -69,20 +71,10 @@ function PreviewCardRootComponent<Payload>(props: PreviewCardRoot.Props<Payload>
 
 function PreviewCardInteractions<Payload>(props: {
   store: PreviewCardStore<Payload>;
-  /**
-   * Whether the interactions are active. The React version conditionally renders this
-   * component instead; Solid keeps it mounted (so sibling children stay stable) and
-   * gates the hook and forwarded props.
-   */
-  enabled: boolean;
 }): JSX.Element {
   const store = untrack(() => props.store);
 
-  const dismiss = useDismiss(store, {
-    get enabled() {
-      return props.enabled;
-    },
-  });
+  const dismiss = useDismiss(store);
 
   // `dismiss.trigger` is the same object as `dismiss.reference`.
   usePopupInteractionProps(store, {

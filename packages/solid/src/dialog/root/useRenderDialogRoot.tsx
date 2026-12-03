@@ -53,7 +53,7 @@ export function useRenderDialogRoot<Payload>(
 
   usePopupRootSync(store, open);
 
-  // Detached triggers share this one Root, so keeping its interactions enabled eagerly is cheap.
+  // Detached triggers share this one Root, so mounting its interactions eagerly is cheap.
   // The trigger props they publish then stay stable, so opening and closing doesn't re-render
   // inactive triggers.
   const shouldRenderInteractions = () => open() || mounted() || props.handle != null;
@@ -79,12 +79,13 @@ export function useRenderDialogRoot<Payload>(
         <Show when={props.handle}>
           {(handle) => <PopupHandleAttachment handle={handle()} store={store} />}
         </Show>
-        <DialogInteractions
-          store={store}
-          parentContext={parentStore?.context}
-          isDrawer={isDrawer}
-          enabled={shouldRenderInteractions()}
-        />
+        <Show when={shouldRenderInteractions()}>
+          <DialogInteractions
+            store={store}
+            parentContext={parentStore?.context}
+            isDrawer={isDrawer}
+          />
+        </Show>
         {resolveChildren()}
       </>
     </DialogRootContext>

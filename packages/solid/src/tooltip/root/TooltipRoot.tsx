@@ -134,12 +134,13 @@ export function TooltipRoot<Payload = unknown>(props: TooltipRoot.Props<Payload>
         <Show when={props.handle}>
           {(handle) => <PopupHandleAttachment handle={handle()} store={store} />}
         </Show>
-        <TooltipInteractions
-          store={store}
-          enabled={shouldRenderInteractions()}
-          disabled={disabled()}
-          trackCursorAxis={trackCursorAxis()}
-        />
+        <Show when={shouldRenderInteractions()}>
+          <TooltipInteractions
+            store={store}
+            disabled={disabled()}
+            trackCursorAxis={trackCursorAxis()}
+          />
+        </Show>
         {resolveChildren()}
       </>
     </TooltipRootContext>
@@ -247,12 +248,6 @@ export namespace TooltipRoot {
 
 function TooltipInteractions<Payload>(props: {
   store: TooltipStore<Payload>;
-  /**
-   * Whether the interactions are active. The React version conditionally renders this
-   * component instead; Solid keeps it mounted (so sibling children stay stable) and
-   * gates the hooks and forwarded props.
-   */
-  enabled: boolean;
   disabled: boolean;
   trackCursorAxis: 'none' | 'x' | 'y' | 'both';
 }): JSX.Element {
@@ -260,13 +255,13 @@ function TooltipInteractions<Payload>(props: {
 
   const dismiss = useDismiss(store, {
     get enabled() {
-      return props.enabled && !props.disabled;
+      return !props.disabled;
     },
     referencePress: () => store.select('closeOnClick'),
   });
   const clientPoint = useClientPoint(store, {
     get enabled() {
-      return props.enabled && !props.disabled && props.trackCursorAxis !== 'none';
+      return !props.disabled && props.trackCursorAxis !== 'none';
     },
     get axis() {
       return props.trackCursorAxis === 'none' ? undefined : props.trackCursorAxis;
@@ -278,7 +273,7 @@ function TooltipInteractions<Payload>(props: {
   // Memoized (like the React version's `useMemo`) so the synced store values keep a stable
   // identity between changes of the underlying hook outputs (PORTING.md rule 33).
   const triggerProps = createMemo((): HTMLProps =>
-    props.enabled ? mergeProps(clientPoint.reference, dismiss.reference) : EMPTY_OBJECT,
+    mergeProps(clientPoint.reference, dismiss.reference),
   );
   usePopupInteractionProps(store, {
     get activeTriggerProps() {
@@ -288,7 +283,7 @@ function TooltipInteractions<Payload>(props: {
       return triggerProps();
     },
     get popupProps(): HTMLProps {
-      return (props.enabled ? dismiss.floating : undefined) ?? EMPTY_OBJECT;
+      return dismiss.floating ?? EMPTY_OBJECT;
     },
   });
 

@@ -1865,12 +1865,7 @@ describe('<Dialog.Root />', () => {
     const { unmount } = await renderUpstream(() => (
       <>
         <PassiveEffectBoundary />
-        <DialogInteractions
-          store={childStore}
-          parentContext={parentStore.context}
-          enabled
-          isDrawer
-        />
+        <DialogInteractions store={childStore} parentContext={parentStore.context} isDrawer />
       </>
     ));
 

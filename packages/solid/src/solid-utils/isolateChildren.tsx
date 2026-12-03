@@ -34,10 +34,7 @@ function wrapItem(item: unknown): () => unknown {
  *
  * The children getter is tracked so a bare condition can mount and unmount; reactivity inside
  * each child is preserved through its per-child memo. `useRenderElement` creates its element
- * once inside a memo, so parts and providers no longer need this. It remains around
- * `IsolatedFloatingPortalLite`'s portalled children, where the lazy evaluation makes a part
- * rendered outside its required context report the error through the reactive system instead of
- * throwing out of the caller's `render`.
+ * once inside a memo, so parts and providers no longer need this.
  */
 export function IsolateChildren(props: { children: JSX.Element }): JSX.Element {
   const items = createMemo(() => {

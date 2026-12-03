@@ -22,20 +22,12 @@ export function PopoverPortal(props: PopoverPortal.Props): JSX.Element {
   const keepMounted = () => props.keepMounted ?? false;
   const shouldRender = () => mounted() || keepMounted();
 
-  // The portal stays mounted and the open/close gate lives inside its
-  // children (see the note in `TooltipPortal`). Deviation from React: the
-  // (empty) portal element remains in the DOM while the popover is closed,
-  // instead of being removed with the whole portal. The `keepMounted` context
-  // provider sits inside the portal rather than around it: an element-less
-  // provider directly wrapping `FloatingPortal` gets deep-resolved in a single
-  // isolating memo by the Root's children isolation, which re-creates the
-  // portal element on its own insertion signals and loops.
   return (
-    <FloatingPortal {...portalProps}>
-      <PopoverPortalContext value={keepMounted}>
-        <Show when={shouldRender()}>{props.children}</Show>
-      </PopoverPortalContext>
-    </FloatingPortal>
+    <Show when={shouldRender()}>
+      <FloatingPortal {...portalProps}>
+        <PopoverPortalContext value={keepMounted}>{props.children}</PopoverPortalContext>
+      </FloatingPortal>
+    </Show>
   );
 }
 

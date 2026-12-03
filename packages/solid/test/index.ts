@@ -45,6 +45,8 @@ export * from './viewportConformanceTests';
 
 export * from './popupConformanceTests';
 
+export * from './portalConformanceTests';
+
 export * from './detachedTriggersConformanceTests';
 
 export * from './renderWithProps';

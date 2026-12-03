@@ -11,21 +11,15 @@ import type { HTMLProps } from '../../internals/types';
 
 /**
  * Sets up the dialog's dismissal and nesting interactions.
- *
- * Solid port note: the React version is conditionally rendered by the root
- * while the dialog is open, mounted, or handle-backed; here it stays mounted
- * (so sibling children stay stable) and the `enabled` prop gates the hooks
- * instead.
+ * The root renders it while the dialog is open, mounted, or handle-backed.
  */
 export function DialogInteractions(props: {
   store: DialogStore<any>;
   parentContext: DialogStore<unknown>['context'] | undefined;
   isDrawer: boolean;
-  enabled: boolean;
 }): JSX.Element {
   const store = untrack(() => props.store);
   const parentContext = untrack(() => props.parentContext);
-  const enabled = () => props.enabled;
 
   const open = store.useState('open');
   const mounted = store.useState('mounted');
@@ -37,9 +31,6 @@ export function DialogInteractions(props: {
   const isTopmost = () => ownNestedOpenDialogs() === 0;
 
   const dismiss = useDismiss(store, {
-    get enabled() {
-      return enabled();
-    },
     outsidePressEvent() {
       if (store.context.internalBackdropRef.current || store.context.backdropRef.current) {
         return 'intentional';

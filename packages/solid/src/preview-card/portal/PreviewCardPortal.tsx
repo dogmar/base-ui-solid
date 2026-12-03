@@ -22,17 +22,12 @@ export function PreviewCardPortal(props: PreviewCardPortal.Props): JSX.Element {
   const keepMounted = () => props.keepMounted ?? false;
   const shouldRender = () => mounted() || keepMounted();
 
-  // The portal stays mounted and the open/close gate lives inside its
-  // children, matching the committed `FloatingPortal` usage pattern (see the
-  // note in `TooltipPortal`). Deviation from React: the (empty) portal element
-  // remains in the DOM while the preview card is closed, instead of being
-  // removed with the whole portal.
   return (
-    <PreviewCardPortalContext value={keepMounted}>
-      <IsolatedFloatingPortalLite {...portalProps}>
-        <Show when={shouldRender()}>{props.children}</Show>
-      </IsolatedFloatingPortalLite>
-    </PreviewCardPortalContext>
+    <Show when={shouldRender()}>
+      <PreviewCardPortalContext value={keepMounted}>
+        <IsolatedFloatingPortalLite {...portalProps}>{props.children}</IsolatedFloatingPortalLite>
+      </PreviewCardPortalContext>
+    </Show>
   );
 }
 

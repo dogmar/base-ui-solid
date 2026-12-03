@@ -22,19 +22,12 @@ export function TooltipPortal(props: TooltipPortal.Props): JSX.Element {
   const keepMounted = () => props.keepMounted ?? false;
   const shouldRender = () => mounted() || keepMounted();
 
-  // The portal stays mounted and the open/close gate lives inside its
-  // children, matching the committed `FloatingPortal` usage pattern: the
-  // toggle is then handled by the portal's own isolated insertion effect and
-  // never changes this component's in-tree value (which would re-resolve —
-  // and re-create — sibling elements in the surrounding insertion scope).
-  // Deviation from React: the (empty) portal element remains in the DOM while
-  // the tooltip is closed, instead of being removed with the whole portal.
   return (
-    <TooltipPortalContext value={keepMounted}>
-      <IsolatedFloatingPortalLite {...portalProps}>
-        <Show when={shouldRender()}>{props.children}</Show>
-      </IsolatedFloatingPortalLite>
-    </TooltipPortalContext>
+    <Show when={shouldRender()}>
+      <TooltipPortalContext value={keepMounted}>
+        <IsolatedFloatingPortalLite {...portalProps}>{props.children}</IsolatedFloatingPortalLite>
+      </TooltipPortalContext>
+    </Show>
   );
 }
 

@@ -45,7 +45,7 @@ function PopoverRootComponent<Payload>(props: PopoverRoot.Props<Payload>): JSX.E
     }
   });
 
-  // Detached triggers share this one Root, so keeping its interactions enabled eagerly is cheap.
+  // Detached triggers share this one Root, so mounting its interactions eagerly is cheap.
   // The trigger props they publish then stay stable, so opening and closing doesn't re-render
   // inactive triggers.
   const shouldRenderInteractions = () => open() || mounted() || props.handle != null;
@@ -71,7 +71,9 @@ function PopoverRootComponent<Payload>(props: PopoverRoot.Props<Payload>): JSX.E
         <Show when={props.handle}>
           {(handle) => <PopupHandleAttachment handle={handle()} store={store} />}
         </Show>
-        <PopoverInteractions store={store} enabled={shouldRenderInteractions()} modal={modal()} />
+        <Show when={shouldRenderInteractions()}>
+          <PopoverInteractions store={store} modal={modal()} />
+        </Show>
         {resolveChildren()}
       </>
     </PopoverRootContext>
@@ -198,20 +200,11 @@ export namespace PopoverRoot {
 
 function PopoverInteractions<Payload>(props: {
   store: PopoverStore<Payload>;
-  /**
-   * Whether the interactions are active. The React version conditionally renders this
-   * component instead; Solid keeps it mounted (so sibling children stay stable) and
-   * gates the hook and forwarded props.
-   */
-  enabled: boolean;
   modal: boolean | 'trap-focus';
 }): JSX.Element {
   const store = untrack(() => props.store);
 
   const dismiss = useDismiss(store, {
-    get enabled() {
-      return props.enabled;
-    },
     outsidePressEvent: () => ({
       // Ensure `aria-hidden` on outside elements is removed immediately
       // on outside press when trapping focus.

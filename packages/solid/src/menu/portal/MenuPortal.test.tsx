@@ -1,4 +1,4 @@
-import { describeConformance } from '#test-utils';
+import { describeConformance, portalConformanceTests } from '#test-utils';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createSignal, flush } from 'solid-js';
 import { render, screen, waitFor } from '@solidjs/testing-library';
@@ -166,4 +166,12 @@ describe('<Menu.Portal />', () => {
       },
     }),
   );
+
+  portalConformanceTests({
+    createComponent: (children) => (
+      <Menu.Root open>
+        <Menu.Portal>{children()}</Menu.Portal>
+      </Menu.Root>
+    ),
+  });
 });
