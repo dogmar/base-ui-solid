@@ -57,8 +57,8 @@ describe('<Tooltip.Portal />', () => {
   );
 
   portalConformanceTests({
-    createComponent: (children) => (
-      <Tooltip.Root open>
+    createComponent: (children, open) => (
+      <Tooltip.Root open={open}>
         <Tooltip.Portal>{children()}</Tooltip.Portal>
       </Tooltip.Root>
     ),

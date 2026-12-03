@@ -117,8 +117,8 @@ describe('<Dialog.Portal />', () => {
   });
 
   portalConformanceTests({
-    createComponent: (children) => (
-      <Dialog.Root open>
+    createComponent: (children, open) => (
+      <Dialog.Root open={open}>
         <Dialog.Portal>{children()}</Dialog.Portal>
       </Dialog.Root>
     ),

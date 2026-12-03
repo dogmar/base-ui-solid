@@ -17,8 +17,8 @@ describe('<PreviewCard.Portal />', () => {
   );
 
   portalConformanceTests({
-    createComponent: (children) => (
-      <PreviewCard.Root open>
+    createComponent: (children, open) => (
+      <PreviewCard.Root open={open}>
         <PreviewCard.Portal>{children()}</PreviewCard.Portal>
       </PreviewCard.Root>
     ),

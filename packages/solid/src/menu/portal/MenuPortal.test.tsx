@@ -168,8 +168,8 @@ describe('<Menu.Portal />', () => {
   );
 
   portalConformanceTests({
-    createComponent: (children) => (
-      <Menu.Root open>
+    createComponent: (children, open) => (
+      <Menu.Root open={open}>
         <Menu.Portal>{children()}</Menu.Portal>
       </Menu.Root>
     ),

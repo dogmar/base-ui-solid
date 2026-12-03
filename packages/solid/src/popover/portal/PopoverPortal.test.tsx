@@ -17,8 +17,8 @@ describe('<Popover.Portal />', () => {
   );
 
   portalConformanceTests({
-    createComponent: (children) => (
-      <Popover.Root open>
+    createComponent: (children, open) => (
+      <Popover.Root open={open}>
         <Popover.Portal>{children()}</Popover.Portal>
       </Popover.Root>
     ),
