@@ -949,7 +949,7 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): JSX.Elem
         if (pendingReturnFocusRef.current === job) {
           pendingReturnFocusRef.current = null;
         }
-        if (job.cancelled || (!wasOpen && store.select('open'))) {
+        if (job.cancelled || (!wasOpen && store.select('open') && !floatingEl?.isConnected)) {
           preventReturnFocusRef.current = false;
           return;
         }
