@@ -210,16 +210,18 @@ floating node ids that way).
     in reactive positions (`<Show>`, JSX expressions). There is no element form
     (`render={<hr />}`): it relied on `React.cloneElement`, which Solid lacks. Do not port checks
     that rely on element introspection.
-    26a. `useRenderElement` resolves element props lazily: each key folds the `props` entries on
-    read, with `mergePropsN`'s rules, and nothing is merged eagerly. A function entry (a props
-    getter such as `getButtonProps`) runs in its own memo over the entries to its left and
-    receives a plain copy it may mutate and return; it re-runs only when one of those keys
-    changes. The element is created once inside a memo that tracks only `enabled` and `render`,
-    so the engine's output never needs wrapping to stay stable.
+    26a. `useRenderElement` resolves an element's props in one lazy memo: state attributes, then
+    the `props` entries folded with `mergePropsN`'s rules (without reading `children`), then
+    class, style and tag defaults. A function entry (a props getter such as `getButtonProps`)
+    receives a plain copy of the props merged so far, which it may mutate and return. Event
+    handlers are replaced by stable dispatchers that call the current handler, so a props update
+    re-runs the memo without re-attaching listeners. A style object is copied in the memo so its
+    getters are tracked. The element is created once inside a memo that tracks only `enabled`
+    and `render`, so the engine's output never needs wrapping to stay stable.
     26b. An object you hand to Solid's `merge`/`spread` whose keys can change must answer
-    `$PROXY in obj` (see `createView` in `internals/propsChain.ts`). Solid treats any other
-    object as having a fixed key set, and a merge over one caches its key table: attributes
-    that appear later are never applied.
+    `$PROXY in obj` (see `createElementPropsView` in `internals/useRenderElement.tsx`). Solid
+    treats any other object as having a fixed key set, and a merge over one caches its key
+    table: attributes that appear later are never applied.
 
 ## Types
 
@@ -288,17 +290,22 @@ If a port needs another pure module from `packages/utils/src`, vendor it into
     part returns its `useRenderElement` result as is: each is a memo that creates its element
     once, so re-resolving the surrounding insertion point re-reads cached values. Wrap only
     plain function children (thunks that build JSX on every call) in a memo of their own.
-    `IsolateChildren` remains in one place, `IsolatedFloatingPortalLite`'s portalled children,
-    where lazy evaluation makes a part outside its required context report the error through
-    the reactive system.
-32. Keep interactions components mounted and gate behavior with their hook `enabled` flags.
-    Match the upstream lifetime of each portal container. For example, Dialog mounts
-    its portal when open or kept mounted. An empty sibling portal created before a modal
+    `IsolateChildren` remains around the portalled children of `FloatingPortal` and
+    `DialogPortal`. `IsolatedFloatingPortalLite` passes its children to `<Portal>` directly: a
+    part that throws while mounting must fail `<Portal>`'s content memo, because an error thrown
+    lazily inside its insertion leaves the markers uninserted and `<Portal>`'s cleanup throws
+    `NotFoundError` (Solid 2.0.4). `portalConformanceTests` covers this.
+32. Render a root's interactions component under the same condition as upstream (while the
+    popup is open, mounted, or handle-backed), not always-mounted behind `enabled` flags: a
+    closed root then sets up no interaction effects, as in React. Match the upstream lifetime of
+    each portal container too: a closed portal renders nothing unless kept mounted. For example,
+    Dialog mounts its portal when open or kept mounted. An empty sibling portal created before a modal
     opens can inherit `aria-hidden` and hide a second dialog when it opens later. Use
     `IsolatedFloatingPortalLite` for portal parts; never wrap `FloatingPortal`
     directly in an element-less context provider (its focus-guard section
-    livelocks the provider's children resolution — see MenuPortal for the
-    safe pattern).
+    livelocks the provider's children resolution). Put the portal's context provider inside
+    `FloatingPortal`, as `MenuPortal` and `PopoverPortal` do; `TooltipPortal` and
+    `PreviewCardPortal` keep theirs outside `IsolatedFloatingPortalLite`.
     32b. With a native render tag, the enabled element branch owns its children. Call
     `useRenderElement` inside any provider those children need (rule 24). A custom render
     function can capture its forwarded `props.children` during setup and insert them later.
@@ -336,8 +343,7 @@ Study these before porting anything:
 - `src/separator/Separator.tsx` — minimal component, render/class/style handling.
 - `src/toggle/Toggle.tsx` — interactive: `useControlled`, `useButton`, event
   details, state attributes, group context.
-- `src/internals/useRenderElement.tsx`, `src/internals/propsChain.ts`,
-  `src/merge-props/mergeProps.ts` — the engine.
+- `src/internals/useRenderElement.tsx`, `src/merge-props/mergeProps.ts` — the engine.
 
 ## Known divergences from the upstream mirror
 
