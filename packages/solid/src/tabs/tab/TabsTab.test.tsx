@@ -1,8 +1,17 @@
-import { captureRenderError, createRenderer, describeConformance } from '#test-utils';
+import {
+  renderWithProps,
+  act,
+  isJSDOM,
+  captureRenderError,
+  createRenderer,
+  describeConformance,
+} from '#test-utils';
 import { expect, vi, describe, it } from 'vitest';
-import { flush } from 'solid-js';
+import { createRenderEffect, flush } from 'solid-js';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
+import { createRef, applyRef } from '../../solid-utils/refs';
+import type { HTMLProps } from '../../internals/types';
 import { Tabs } from '..';
 
 async function settle() {
@@ -43,6 +52,34 @@ describe('<Tabs.Tab />', () => {
 
       expect(tabs[0]).toHaveAttribute('aria-selected', 'false');
       expect(tabs[1]).toHaveAttribute('aria-selected', 'true');
+    });
+
+    // React Router Link relies on a React router provider. Solid tests the custom anchor renderer below.
+    it.todo('renders a react-router Link');
+
+    it('settles when the rendered component recreates its merged ref', async () => {
+      await renderUpstream(() => (
+        <Tabs.Root defaultValue="overview">
+          <Tabs.List>
+            <Tabs.Tab
+              nativeButton={false}
+              render={(props) => <UnstableRefTab {...props} href="#overview" />}
+              value="overview"
+            >
+              Overview
+            </Tabs.Tab>
+            <Tabs.Tab
+              nativeButton={false}
+              render={(props) => <UnstableRefTab {...props} href="#details" />}
+              value="details"
+            >
+              Details
+            </Tabs.Tab>
+          </Tabs.List>
+        </Tabs.Root>
+      ));
+
+      expect(screen.getAllByRole('tab').map((tab) => tab.tabIndex)).toEqual([0, -1]);
     });
   });
 
@@ -195,6 +232,34 @@ describe('<Tabs.Tab />', () => {
       expect(secondTab).toHaveAttribute('aria-selected', 'true');
       expect(firstTab).toHaveAttribute('aria-selected', 'false');
     });
+
+    it.each([
+      ['Enter', '{Enter}'],
+      ['Space', ' '],
+    ])('activates the focused tab with %s when `activateOnFocus` is false', async (_label, key) => {
+      const { user } = await renderUpstream(() => (
+        <Tabs.Root defaultValue={0}>
+          <Tabs.List>
+            <Tabs.Tab value={0}>One</Tabs.Tab>
+            <Tabs.Tab value={1}>Two</Tabs.Tab>
+          </Tabs.List>
+        </Tabs.Root>
+      ));
+
+      const [firstTab, secondTab] = screen.getAllByRole('tab');
+      await act(async () => {
+        firstTab.focus();
+      });
+      await user.keyboard('{ArrowRight}');
+
+      expect(secondTab).toHaveFocus();
+      expect(secondTab).toHaveAttribute('aria-selected', 'false');
+
+      await user.keyboard(key);
+
+      expect(secondTab).toHaveAttribute('aria-selected', 'true');
+      expect(firstTab).toHaveAttribute('aria-selected', 'false');
+    });
   });
 
   describeConformance(
@@ -251,4 +316,71 @@ describe('<Tabs.Tab />', () => {
       expect(screen.getByRole('tabpanel')).not.toHaveAttribute('aria-labelledby');
     });
   });
+
+  describe('state', () => {
+    it.skipIf(isJSDOM)('exposes tab activation direction through the render prop', async () => {
+      const tabRenderMock = vi.fn();
+
+      const { setProps } = await renderWithProps<Tabs.Root.Props & { 'data-testid'?: string }>(
+        renderUpstream,
+        Tabs.Root,
+        {
+          value: 0,
+          get children() {
+            return (
+              <>
+                {' '}
+                <Tabs.List>
+                  <Tabs.Tab
+                    value={0}
+                    render={(props, state) => {
+                      createRenderEffect(
+                        () => ({ value: 0, ...state }),
+                        (snapshot) => {
+                          tabRenderMock(snapshot);
+                        },
+                      );
+                      return <button {...props} />;
+                    }}
+                  >
+                    Tab 0
+                  </Tabs.Tab>
+                  <Tabs.Tab
+                    value={1}
+                    render={(props, state) => {
+                      createRenderEffect(
+                        () => ({ value: 1, ...state }),
+                        (snapshot) => {
+                          tabRenderMock(snapshot);
+                        },
+                      );
+                      return <button {...props} />;
+                    }}
+                  >
+                    Tab 1
+                  </Tabs.Tab>
+                </Tabs.List>{' '}
+              </>
+            );
+          },
+        },
+      );
+
+      tabRenderMock.mockClear();
+
+      await setProps({ value: 1 });
+
+      expect(
+        tabRenderMock.mock.calls.some(
+          ([state]) =>
+            state.value === 1 && state.active === true && state.tabActivationDirection === 'right',
+        ),
+      ).toBe(true);
+    });
+  });
 });
+
+function UnstableRefTab(props: HTMLProps<HTMLAnchorElement>) {
+  const internalRef = createRef<HTMLAnchorElement>();
+  return <a {...props} ref={(node) => applyRef([props.ref, internalRef], node)} />;
+}

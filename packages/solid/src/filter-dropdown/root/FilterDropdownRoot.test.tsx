@@ -1,9 +1,12 @@
-import { describe, expect, it, vi } from 'vitest';
-import { createSignal, flush, omit } from 'solid-js';
+import { For, createSignal, flush, omit } from 'solid-js';
+import { renderWithProps, act, createRenderer, resetBrowserPointer } from '#test-utils';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { Menu } from '@base-ui/solid/menu';
 import type { JSX } from '@solidjs/web';
 import { Portal } from '@solidjs/web';
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
+import * as FilterDropdown from '../../../test/filterDropdown';
 import { NOOP } from '../../base-utils/empty';
 import { useBaseUiId } from '../../internals/useBaseUiId';
 import { resolvePopupLabel } from '../../internals/resolvePopupLabel';
@@ -362,6 +365,216 @@ describe('<FilterDropdown.Root />', () => {
     );
     await waitFor(() => {
       expect(input.value).toBe('ab');
+    });
+  });
+
+  beforeEach(resetBrowserPointer);
+
+  const { render: renderUpstream } = createRenderer();
+
+  it('does not focus a parent input when the pointer enters an inline nested popup', async () => {
+    const { user } = await renderUpstream(() => (
+      <TestFilterDropdownRoot open value="">
+        <FilterDropdown.Popup id={undefined} data-testid="parent-popup">
+          <FilterDropdown.Input aria-label="Filter parent items" />
+          <TestFilterDropdownRoot open value="">
+            <FilterDropdown.Popup id={undefined} data-testid="child-popup">
+              <FilterDropdown.Input aria-label="Filter child items" />
+            </FilterDropdown.Popup>
+          </TestFilterDropdownRoot>
+        </FilterDropdown.Popup>
+      </TestFilterDropdownRoot>
+    ));
+
+    const parentInput = screen.getByRole('searchbox', { name: 'Filter parent items' });
+    const childInput = screen.getByRole('searchbox', { name: 'Filter child items' });
+
+    await act(async () => {
+      parentInput.focus();
+    });
+    await user.hover(screen.getByTestId('child-popup'));
+
+    expect(childInput).toHaveFocus();
+  });
+
+  it('releases id overrides when their props are removed', async () => {
+    function App() {
+      const [customIds, setCustomIds] = createSignal(true);
+
+      return (
+        <TestFilterDropdownRoot open value="">
+          <FilterDropdown.Popup id={customIds() ? 'custom-popup' : undefined}>
+            <FilterDropdown.Input aria-label="Filter actions" />
+            <FilterDropdown.List id={customIds() ? 'custom-list' : undefined} />
+            <button type="button" onClick={() => setCustomIds(false)}>
+              Remove ids
+            </button>
+          </FilterDropdown.Popup>
+        </TestFilterDropdownRoot>
+      );
+    }
+
+    const { user } = await renderUpstream(() => <App />);
+    const popup = screen.getByRole('dialog');
+    const input = screen.getByRole('searchbox', { name: 'Filter actions' });
+    const list = screen.getByRole('menu');
+
+    await user.click(screen.getByRole('button', { name: 'Remove ids' }));
+
+    await waitFor(() => {
+      expect(popup).not.toHaveAttribute('id', 'custom-popup');
+    });
+    expect(list).not.toHaveAttribute('id', 'custom-list');
+    // Removing an explicit id must return the element to its generated one, not leave it dangling.
+    expect(popup.id).not.toBe('');
+    expect(input.getAttribute('aria-controls')).toBe(list.id);
+  });
+
+  describe('prop: filter with null', () => {
+    it('clears a stale highlight when the item set changes', async () => {
+      function ServerResults(props: { items: string[] }) {
+        return (
+          <Menu.FilterProvider filter={null}>
+            <Menu.Root defaultOpen>
+              <Menu.Trigger>Actions</Menu.Trigger>
+              <Menu.Portal>
+                <Menu.Positioner>
+                  <Menu.Popup>
+                    <Menu.Input aria-label="Filter actions" />
+                    <Menu.List>
+                      <For each={props.items}>{(item) => <Menu.Item>{item}</Menu.Item>}</For>
+                    </Menu.List>
+                  </Menu.Popup>
+                </Menu.Positioner>
+              </Menu.Portal>
+            </Menu.Root>
+          </Menu.FilterProvider>
+        );
+      }
+
+      const { user, setProps } = await renderWithProps(renderUpstream, ServerResults, {
+        items: ['A', 'B', 'C'],
+      });
+
+      const input = screen.getByRole('searchbox', { name: 'Filter actions' });
+      // `null` runs no match pass, but the query still has to change for the highlight to be
+      // reconciled against the new results.
+      fireEvent.input(input, { target: { value: 'q' } });
+      await waitFor(() => {
+        expect(input).toHaveFocus();
+      });
+      await user.keyboard('[ArrowDown][ArrowDown][ArrowDown]');
+
+      await waitFor(() => {
+        expect(input).toHaveAttribute(
+          'aria-activedescendant',
+          screen.getByRole('menuitem', { name: 'C' }).id,
+        );
+      });
+
+      // Results swap under the highlight. Leaving `activeIndex` alone would point the cursor at
+      // whatever moved into that slot, and Enter would run an item the user never chose.
+      await setProps({ items: ['X', 'Y', 'Z'] });
+
+      await waitFor(() => {
+        expect(input).not.toHaveAttribute('aria-activedescendant');
+      });
+    });
+
+    it('keeps autoHighlight seeding the first item', async () => {
+      function ServerResults(props: { items: string[] }) {
+        return (
+          <Menu.FilterProvider autoHighlight filter={null}>
+            <Menu.Root defaultOpen>
+              <Menu.Trigger>Actions</Menu.Trigger>
+              <Menu.Portal>
+                <Menu.Positioner>
+                  <Menu.Popup>
+                    <Menu.Input aria-label="Filter actions" />
+                    <Menu.List>
+                      <For each={props.items}>{(item) => <Menu.Item>{item}</Menu.Item>}</For>
+                    </Menu.List>
+                  </Menu.Popup>
+                </Menu.Positioner>
+              </Menu.Portal>
+            </Menu.Root>
+          </Menu.FilterProvider>
+        );
+      }
+
+      const { setProps } = await renderWithProps(renderUpstream, ServerResults, {
+        items: ['A', 'B'],
+      });
+      const input = screen.getByRole('searchbox', { name: 'Filter actions' });
+
+      // The consumer owns matching, so the rendered set never changes here. Seeding must still
+      // follow the query.
+      fireEvent.input(input, { target: { value: 'q' } });
+
+      await waitFor(() => {
+        expect(input).toHaveAttribute(
+          'aria-activedescendant',
+          screen.getByRole('menuitem', { name: 'A' }).id,
+        );
+      });
+
+      // A query that matches nothing, then results returning, must seed again rather than leave
+      // the list unhighlighted.
+      await setProps({ items: [] });
+      await waitFor(() => {
+        expect(input).not.toHaveAttribute('aria-activedescendant');
+      });
+
+      await setProps({ items: ['X', 'Y'] });
+
+      await waitFor(() => {
+        expect(input).toHaveAttribute(
+          'aria-activedescendant',
+          screen.getByRole('menuitem', { name: 'X' }).id,
+        );
+      });
+    });
+  });
+
+  it('clears a stale highlight when items change with an empty query', async () => {
+    function Results(props: { items: string[] }) {
+      return (
+        <Menu.FilterProvider>
+          <Menu.Root defaultOpen>
+            <Menu.Trigger>Actions</Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Positioner>
+                <Menu.Popup>
+                  <Menu.Input aria-label="Filter actions" />
+                  <Menu.List>
+                    <For each={props.items}>{(item) => <Menu.Item>{item}</Menu.Item>}</For>
+                  </Menu.List>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+        </Menu.FilterProvider>
+      );
+    }
+
+    const { user, setProps } = await renderWithProps(renderUpstream, Results, {
+      items: ['A', 'B'],
+    });
+    const input = screen.getByRole('searchbox', { name: 'Filter actions' });
+    await waitFor(() => {
+      expect(input).toHaveFocus();
+    });
+
+    await user.keyboard('[ArrowDown][ArrowDown]');
+    expect(input).toHaveAttribute(
+      'aria-activedescendant',
+      screen.getByRole('menuitem', { name: 'B' }).id,
+    );
+
+    await setProps({ items: ['B', 'A'] });
+
+    await waitFor(() => {
+      expect(input).not.toHaveAttribute('aria-activedescendant');
     });
   });
 });

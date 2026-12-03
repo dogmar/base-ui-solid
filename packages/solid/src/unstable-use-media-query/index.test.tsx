@@ -26,8 +26,7 @@ function createMatchMedia(initialMatches: boolean) {
   };
 }
 
-// The server-snapshot tests (`ssrMatchMedia`, `noSsr`) are not ported: the Solid port has no
-// server rendering/hydration pass.
+// The server snapshot cases run in index.ssr.test.tsx with Solid’s server renderer.
 describe('useMediaQuery', () => {
   function Test(props: { query: string; options: useMediaQuery.Options }) {
     const matches = useMediaQuery(props.query, props.options);

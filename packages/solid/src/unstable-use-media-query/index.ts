@@ -1,5 +1,7 @@
 import { createSignal, onCleanup } from 'solid-js';
 import type { Accessor } from 'solid-js';
+import { isServer } from '@solidjs/web';
+import { useIsHydrating } from '../utils/useIsHydrating';
 import { addEventListener } from '../base-utils/addEventListener';
 
 /**
@@ -19,11 +21,20 @@ export function useMediaQuery(query: string, options: useMediaQuery.Options): Ac
   const { defaultMatches = false, matchMedia = supportMatchMedia ? window.matchMedia : null } =
     options;
 
-  if (matchMedia === null) {
-    return () => defaultMatches;
+  const hydrating = useIsHydrating();
+  const mediaQueryList = !isServer || options.noSsr ? matchMedia?.(query) : undefined;
+  const serverMatch = () =>
+    options.noSsr && mediaQueryList
+      ? mediaQueryList.matches
+      : (options.ssrMatchMedia?.(query).matches ?? defaultMatches);
+  if (isServer) {
+    const match = serverMatch();
+    return () => match;
   }
-
-  const mediaQueryList = matchMedia(query);
+  const initial = hydrating() ? serverMatch() : defaultMatches;
+  if (!mediaQueryList) {
+    return () => (hydrating() ? initial : defaultMatches);
+  }
   const [matches, setMatches] = createSignal(mediaQueryList.matches, { ownedWrite: true });
 
   const removeListener = addEventListener(mediaQueryList, 'change', () => {
@@ -31,7 +42,7 @@ export function useMediaQuery(query: string, options: useMediaQuery.Options): Ac
   });
   void onCleanup(removeListener);
 
-  return matches;
+  return () => (hydrating() ? initial : matches());
 }
 
 export interface UseMediaQueryOptions {
@@ -47,8 +58,7 @@ export interface UseMediaQueryOptions {
    */
   matchMedia?: typeof window.matchMedia | undefined;
   /**
-   * Kept for API parity with the React version; has no effect in the Solid
-   * port (there is no double-pass hydration).
+   * Uses the supplied matchMedia result during server rendering and hydration.
    * @default false
    */
   noSsr?: boolean | undefined;

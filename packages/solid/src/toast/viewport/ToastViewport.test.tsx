@@ -1,7 +1,15 @@
-import { captureRenderError, createRenderer, act, describeConformance, isJSDOM } from '#test-utils';
+import { For, flush } from 'solid-js';
+import {
+  resetBrowserPointer,
+  wait,
+  captureRenderError,
+  createRenderer,
+  act,
+  describeConformance,
+  isJSDOM,
+} from '#test-utils';
 import { waitFor, fireEvent, render, screen, within } from '@solidjs/testing-library';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { flush } from 'solid-js';
 import { Portal } from '@solidjs/web';
 import userEvent from '@testing-library/user-event';
 import { Toast } from '..';
@@ -2021,6 +2029,272 @@ describe('<Toast.Viewport />', () => {
 
         expect(fireEvent.keyDown(viewport, { key: 'F6' })).toBe(true);
       });
+    });
+  });
+
+  describe.skipIf(isJSDOM)('real browser input', () => {
+    function TitleList() {
+      const manager = Toast.useToastManager();
+      return (
+        <For each={manager.toasts} keyed={(toast) => toast.id}>
+          {(item) => (
+            <Toast.Root toast={item()} data-testid={item().id}>
+              <Toast.Title data-testid={`${item().id}-title`} />
+            </Toast.Root>
+          )}
+        </For>
+      );
+    }
+
+    it('returns focus to the origin when onClose adds an unmounted replacement toast', async () => {
+      const { userEvent } = await import('vitest/browser');
+      const manager = Toast.createToastManager();
+      await renderUpstream(() => (
+        <Toast.Provider toastManager={manager} timeout={0}>
+          <button type="button">origin</button>
+          <Toast.Viewport data-testid="viewport">
+            <TitleList />
+          </Toast.Viewport>
+        </Toast.Provider>
+      ));
+      const origin = screen.getByRole('button', { name: 'origin' });
+      await act(async () => {
+        manager.add({
+          id: 'first',
+          title: 'first',
+          onClose: () => manager.add({ id: 'replacement', title: 'replacement' }),
+        });
+        origin.focus();
+      });
+      // eslint-disable-next-line testing-library/no-unnecessary-act
+      await act(async () => {
+        await userEvent.keyboard('{F6}{Tab}');
+      });
+      expect(screen.getByTestId('first')).toHaveFocus();
+      // eslint-disable-next-line testing-library/no-unnecessary-act
+      await act(async () => {
+        await userEvent.keyboard('{Escape}');
+      });
+      expect(await screen.findByTestId('replacement')).toBeInTheDocument();
+      expect(screen.queryByTestId('first')).not.toBeInTheDocument();
+      expect(origin).toHaveFocus();
+    });
+
+    it('keeps timers paused when a hovered toast is clicked while nothing had focus', async ({
+      onTestFinished,
+    }) => {
+      const { userEvent } = await import('vitest/browser');
+      onTestFinished(resetBrowserPointer);
+      const manager = Toast.createToastManager();
+
+      await renderUpstream(() => (
+        <Toast.Provider toastManager={manager} timeout={300}>
+          <Toast.Viewport>
+            <TitleList />
+          </Toast.Viewport>
+        </Toast.Provider>
+      ));
+
+      await act(async () => {
+        manager.add({ id: 'toast', title: 'title' });
+      });
+      expect(document.activeElement).toBe(document.body);
+
+      // Real browser input (vitest/browser) updates React state outside Testing Library's act.
+      // eslint-disable-next-line testing-library/no-unnecessary-act
+      await act(async () => {
+        await userEvent.click(screen.getByTestId('toast-title'));
+      });
+      expect(screen.getByTestId('toast')).toHaveFocus();
+
+      await act(async () => {
+        await wait(600);
+      });
+
+      expect(screen.getByTestId('toast')).toBeInTheDocument();
+    });
+
+    it('keeps timers paused when the window regains focus while a toast is hovered', async ({
+      onTestFinished,
+    }) => {
+      const { userEvent } = await import('vitest/browser');
+      onTestFinished(resetBrowserPointer);
+      const manager = Toast.createToastManager();
+
+      await renderUpstream(() => (
+        <Toast.Provider toastManager={manager} timeout={300}>
+          <Toast.Viewport data-testid="viewport">
+            <TitleList />
+          </Toast.Viewport>
+        </Toast.Provider>
+      ));
+
+      await act(async () => {
+        manager.add({ id: 'toast', title: 'title' });
+      });
+
+      // eslint-disable-next-line testing-library/no-unnecessary-act
+      await act(async () => {
+        await userEvent.hover(screen.getByTestId('toast'));
+      });
+      expect(screen.getByTestId('viewport')).toHaveAttribute('data-expanded');
+
+      // Focusing an element in the parent frame blurs this window for real.
+      const parentInput = window.parent.document.createElement('input');
+      // Keep the parent layout unchanged so the pointer stays over the toast.
+      parentInput.style.position = 'fixed';
+      parentInput.style.left = '-1000px';
+      window.parent.document.body.appendChild(parentInput);
+      onTestFinished(() => parentInput.remove());
+
+      await act(async () => {
+        parentInput.focus();
+        await wait(50);
+      });
+      expect(document.hasFocus()).toBe(false);
+
+      await act(async () => {
+        window.focus();
+        await wait(50);
+      });
+      expect(document.hasFocus()).toBe(true);
+
+      await act(async () => {
+        await wait(600);
+      });
+
+      expect(screen.getByTestId('toast')).toBeInTheDocument();
+    });
+
+    it('moves focus to a visible toast when the next one was limited', async () => {
+      const { userEvent } = await import('vitest/browser');
+      const manager = Toast.createToastManager();
+
+      await renderUpstream(() => (
+        <Toast.Provider toastManager={manager} limit={2} timeout={0}>
+          <Toast.Viewport data-testid="viewport">
+            <TitleList />
+          </Toast.Viewport>
+        </Toast.Provider>
+      ));
+
+      await act(async () => {
+        manager.add({ id: 'oldest', title: 'oldest' });
+        manager.add({ id: 'middle', title: 'middle' });
+        manager.add({ id: 'newest', title: 'newest' });
+      });
+
+      const middle = screen.getByTestId('middle');
+      expect(screen.getByTestId('oldest')).toHaveAttribute('inert');
+
+      // eslint-disable-next-line testing-library/no-unnecessary-act
+      await act(async () => {
+        await userEvent.keyboard('{F6}');
+      });
+      expect(screen.getByTestId('viewport')).toHaveFocus();
+
+      await act(async () => middle.focus());
+      expect(middle).toHaveFocus();
+      expect(middle.matches(':focus-visible')).toBe(true);
+
+      // eslint-disable-next-line testing-library/no-unnecessary-act
+      await act(async () => {
+        await userEvent.keyboard('{Escape}');
+      });
+      await waitFor(() => {
+        expect(middle).not.toBeInTheDocument();
+      });
+
+      expect(screen.getByTestId('newest')).toHaveFocus();
+    });
+
+    it('moves focus to a toast that stays open when onClose closes another', async () => {
+      const { userEvent } = await import('vitest/browser');
+      const manager = Toast.createToastManager();
+
+      await renderUpstream(() => (
+        <Toast.Provider toastManager={manager} timeout={0}>
+          <Toast.Viewport data-testid="viewport">
+            <TitleList />
+          </Toast.Viewport>
+        </Toast.Provider>
+      ));
+
+      await act(async () => {
+        manager.add({ id: 'oldest', title: 'oldest' });
+        manager.add({
+          id: 'middle',
+          title: 'middle',
+          onClose: () => manager.close('oldest'),
+        });
+        manager.add({ id: 'newest', title: 'newest' });
+      });
+
+      const middle = screen.getByTestId('middle');
+      const oldest = screen.getByTestId('oldest');
+
+      // eslint-disable-next-line testing-library/no-unnecessary-act
+      await act(async () => {
+        await userEvent.keyboard('{F6}');
+      });
+      await act(async () => middle.focus());
+      expect(middle.matches(':focus-visible')).toBe(true);
+
+      // eslint-disable-next-line testing-library/no-unnecessary-act
+      await act(async () => {
+        await userEvent.keyboard('{Escape}');
+      });
+      await waitFor(() => {
+        expect(middle).not.toBeInTheDocument();
+      });
+      await waitFor(() => {
+        expect(oldest).not.toBeInTheDocument();
+      });
+
+      expect(screen.getByTestId('newest')).toHaveFocus();
+    });
+
+    it('moves focus to the next toast when the closed toast adds one in onClose', async () => {
+      const { userEvent } = await import('vitest/browser');
+      const manager = Toast.createToastManager();
+
+      await renderUpstream(() => (
+        <Toast.Provider toastManager={manager} timeout={0}>
+          <Toast.Viewport data-testid="viewport">
+            <TitleList />
+          </Toast.Viewport>
+        </Toast.Provider>
+      ));
+
+      await act(async () => {
+        manager.add({ id: 'oldest', title: 'oldest' });
+        manager.add({
+          id: 'middle',
+          title: 'middle',
+          onClose: () => manager.add({ id: 'added', title: 'added' }),
+        });
+        manager.add({ id: 'newest', title: 'newest' });
+      });
+
+      const middle = screen.getByTestId('middle');
+
+      // eslint-disable-next-line testing-library/no-unnecessary-act
+      await act(async () => {
+        await userEvent.keyboard('{F6}');
+      });
+      await act(async () => middle.focus());
+      expect(middle.matches(':focus-visible')).toBe(true);
+
+      // eslint-disable-next-line testing-library/no-unnecessary-act
+      await act(async () => {
+        await userEvent.keyboard('{Escape}');
+      });
+      await waitFor(() => {
+        expect(middle).not.toBeInTheDocument();
+      });
+
+      expect(screen.getByTestId('added')).toBeInTheDocument();
+      expect(screen.getByTestId('oldest')).toHaveFocus();
     });
   });
 });

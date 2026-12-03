@@ -1,8 +1,10 @@
+import { createSignal, flush } from 'solid-js';
+import { Popover } from '@base-ui/solid/popover';
 import { captureRenderError, isJSDOM, createRenderer, act, describeConformance } from '#test-utils';
 import { waitFor, fireEvent, render, screen } from '@solidjs/testing-library';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { flush } from 'solid-js';
 import type { JSX } from '@solidjs/web';
+import { PATIENT_CLICK_THRESHOLD } from '../../internals/constants';
 import { Menu } from '..';
 
 async function flushMicrotasks() {
@@ -326,6 +328,53 @@ describe('<Menu.Trigger />', () => {
       expect(trigger).toHaveAttribute('data-popup-open');
       expect(trigger).toHaveAttribute('data-pressed');
     });
+
+    it('keeps the data-popup-open attribute and handle.isOpen when a controlled close is vetoed', async () => {
+      const handle = Menu.createHandle();
+
+      function TestCase() {
+        const [open, setOpen] = createSignal(false);
+
+        return (
+          <>
+            <Menu.Root
+              handle={handle}
+              open={open()}
+              onOpenChange={(nextOpen) => {
+                if (nextOpen) {
+                  setOpen(true);
+                }
+              }}
+            >
+              <Menu.Trigger>Actions</Menu.Trigger>
+              <Menu.Portal>
+                <Menu.Positioner>
+                  <Menu.Popup>
+                    <Menu.Item>Item</Menu.Item>
+                  </Menu.Popup>
+                </Menu.Positioner>
+              </Menu.Portal>
+            </Menu.Root>
+            <button type="button">Outside</button>
+          </>
+        );
+      }
+
+      const { user } = await renderUpstream(() => <TestCase />);
+
+      const trigger = screen.getByRole('button', { name: 'Actions' });
+      await user.click(trigger);
+
+      await screen.findByRole('menu');
+      expect(trigger).toHaveAttribute('data-popup-open');
+      expect(handle.isOpen).toBe(true);
+
+      await user.click(screen.getByRole('button', { name: 'Outside' }));
+
+      expect(screen.getByRole('menu')).toHaveAttribute('data-open');
+      expect(trigger).toHaveAttribute('data-popup-open');
+      expect(handle.isOpen).toBe(true);
+    });
   });
 
   it.skipIf(isJSDOM)(
@@ -402,5 +451,227 @@ describe('<Menu.Trigger />', () => {
 
       expect(screen.queryByRole('menu', { hidden: false })).toBe(null);
     });
+  });
+
+  describe.skipIf(isJSDOM)('tabbing backward from the open trigger', () => {
+    it.each([true, false])('focuses the preceding element when modal=%s', async (modal) => {
+      const { userEvent: nativeUser } = await import('vitest/browser');
+      globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
+
+      await renderUpstream(() => (
+        <div>
+          <button>Before</button>
+          <Menu.Root modal={modal}>
+            <Menu.Trigger>Toggle</Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Positioner>
+                <Menu.Popup>
+                  <Menu.Item>Item</Menu.Item>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+        </div>
+      ));
+
+      const trigger = screen.getByRole('button', { name: 'Toggle' });
+      await nativeUser.click(trigger);
+      await waitFor(() => {
+        expect(screen.getByRole('menu')).toHaveFocus();
+      });
+
+      // Menu normally closes on Shift+Tab from its content. Focus the trigger while it stays open.
+      await act(async () => trigger.focus());
+      expect(trigger).toHaveAttribute('aria-expanded', 'true');
+
+      await nativeUser.tab({ shift: true });
+
+      await waitFor(() => {
+        expect(screen.getByRole('button', { name: 'Before' })).toHaveFocus();
+      });
+      await waitFor(() => {
+        expect(screen.queryByRole('menu')).toBe(null);
+      });
+    });
+  });
+
+  describe('impatient clicks with `openOnHover=true`', () => {
+    const { clock, render: renderFakeTimers } = createRenderer();
+
+    clock.withFakeTimers();
+
+    it('does not close the menu if the user clicks too quickly', async () => {
+      await renderFakeTimers(() => (
+        <Menu.Root>
+          <Menu.Trigger delay={0} openOnHover />
+        </Menu.Root>
+      ));
+
+      const trigger = screen.getByRole('button');
+
+      fireEvent.mouseMove(trigger);
+
+      clock.tick(PATIENT_CLICK_THRESHOLD - 1);
+
+      fireEvent.click(trigger);
+
+      expect(trigger).toHaveAttribute('data-popup-open');
+    });
+
+    it('closes the menu if the user clicks patiently', async () => {
+      await renderFakeTimers(() => (
+        <Menu.Root>
+          <Menu.Trigger delay={0} openOnHover />
+          <Menu.Portal>
+            <Menu.Positioner>
+              <Menu.Popup />
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      ));
+
+      const trigger = screen.getByRole('button');
+
+      fireEvent.mouseEnter(trigger);
+
+      clock.tick(PATIENT_CLICK_THRESHOLD);
+
+      fireEvent.click(trigger);
+
+      expect(trigger).not.toHaveAttribute('data-popup-open');
+
+      // Leaving the trigger afterwards doesn't reopen it.
+      fireEvent.mouseLeave(trigger);
+
+      expect(trigger).not.toHaveAttribute('data-popup-open');
+    });
+
+    it('sticks if the user clicks impatiently', async () => {
+      await renderFakeTimers(() => (
+        <Menu.Root>
+          <Menu.Trigger delay={0} openOnHover />
+        </Menu.Root>
+      ));
+
+      const trigger = screen.getByRole('button');
+
+      fireEvent.mouseEnter(trigger);
+
+      clock.tick(PATIENT_CLICK_THRESHOLD - 1);
+
+      fireEvent.click(trigger);
+      fireEvent.mouseLeave(trigger);
+
+      expect(trigger).toHaveAttribute('data-popup-open');
+
+      clock.tick(1);
+
+      expect(trigger).toHaveAttribute('data-popup-open');
+    });
+
+    it('sticks when clicked before the hover delay completes', async () => {
+      await renderFakeTimers(() => (
+        <Menu.Root>
+          <Menu.Trigger openOnHover delay={300}>
+            Open
+          </Menu.Trigger>
+          <Menu.Portal>
+            <Menu.Positioner>
+              <Menu.Popup>Content</Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      ));
+
+      const trigger = screen.getByRole('button');
+
+      fireEvent.mouseEnter(trigger);
+      fireEvent.mouseMove(trigger);
+
+      clock.tick(100);
+
+      // User clicks impatiently to open
+      fireEvent.click(trigger);
+
+      expect(trigger).toHaveAttribute('data-popup-open');
+
+      fireEvent.mouseLeave(trigger);
+
+      expect(trigger).toHaveAttribute('data-popup-open');
+    });
+
+    it('should keep the menu open when re-hovered and clicked within the patient threshold', async () => {
+      await renderUpstream(() => (
+        <Menu.Root>
+          <Menu.Trigger openOnHover delay={100}>
+            Open
+          </Menu.Trigger>
+          <Menu.Portal>
+            <Menu.Positioner>
+              <Menu.Popup>Content</Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      ));
+
+      const trigger = screen.getByRole('button');
+
+      fireEvent.mouseEnter(trigger);
+      fireEvent.mouseMove(trigger);
+
+      clock.tick(100);
+      await flushMicrotasks();
+
+      expect(screen.getByText('Content')).not.toBe(null);
+
+      clock.tick(PATIENT_CLICK_THRESHOLD);
+
+      fireEvent.mouseLeave(trigger);
+      fireEvent.mouseEnter(trigger);
+      fireEvent.mouseMove(trigger);
+
+      fireEvent.click(trigger);
+      expect(screen.getByText('Content')).not.toBe(null);
+    });
+  });
+
+  it('does not have role prop inside a Popover', async () => {
+    await renderUpstream(() => (
+      <Popover.Root open>
+        <Popover.Trigger>Open</Popover.Trigger>
+        <Popover.Portal>
+          <Popover.Positioner>
+            <Popover.Popup>
+              <Menu.Root>
+                <Menu.Trigger data-testid="menu-trigger" />
+              </Menu.Root>
+            </Popover.Popup>
+          </Popover.Positioner>
+        </Popover.Portal>
+      </Popover.Root>
+    ));
+
+    const button = screen.getByTestId('menu-trigger');
+    expect(button).not.toHaveAttribute('role');
+  });
+
+  it('has a role prop inside a Popover when not a native button', async () => {
+    await renderUpstream(() => (
+      <Popover.Root open>
+        <Popover.Trigger>Open</Popover.Trigger>
+        <Popover.Portal>
+          <Popover.Positioner>
+            <Popover.Popup>
+              <Menu.Root>
+                <Menu.Trigger data-testid="menu-trigger" render="span" nativeButton={false} />
+              </Menu.Root>
+            </Popover.Popup>
+          </Popover.Positioner>
+        </Popover.Portal>
+      </Popover.Root>
+    ));
+
+    const button = screen.getByTestId('menu-trigger');
+    expect(button).toHaveAttribute('role', 'button');
   });
 });

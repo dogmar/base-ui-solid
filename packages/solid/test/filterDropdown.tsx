@@ -23,9 +23,11 @@ export function Popup(props: JSX.IntrinsicElements['div']) {
       {...mergeProps(
         { id: id(), role: 'dialog', 'aria-labelledby': context.triggerId },
         interactionProps,
-        omit(props, 'id'),
+        omit(props, 'id', 'children'),
       )}
-    />
+    >
+      {props.children}
+    </div>
   );
 }
 

@@ -42,12 +42,11 @@ export function useControlled<T = unknown>(
 export function useControlled<T = unknown>(
   props: UseControlledProps<T>,
 ): [Accessor<T | undefined>, ControlledSetter<T | undefined>];
-export function useControlled<T = unknown>({
-  controlled,
-  default: defaultProp,
-  name,
-  state = 'value',
-}: UseControlledProps<T>): [Accessor<T | undefined>, ControlledSetter<T | undefined>] {
+export function useControlled<T = unknown>(
+  props: UseControlledProps<T>,
+): [Accessor<T | undefined>, ControlledSetter<T | undefined>] {
+  const { controlled, name, state = 'value' } = props;
+  const defaultProp = untrack(() => props.default);
   const isControlled = untrack(controlled) !== undefined;
   // `createSignal` treats a function initial value as a compute function (a writable
   // memo). Some components accept arbitrary user values (e.g. a Tabs value can be a
@@ -67,6 +66,22 @@ export function useControlled<T = unknown>({
   };
 
   if (process.env.NODE_ENV !== 'production') {
+    createEffect(
+      () => props.default,
+      (next) => {
+        if (
+          !isControlled &&
+          !Object.is(defaultProp, next) &&
+          serializeToDevModeString(defaultProp) !== serializeToDevModeString(next)
+        ) {
+          error(
+            `A component is changing the default ${state} state of an uncontrolled ${name} after being initialized. ` +
+              `To suppress this warning opt to use a controlled ${name}.`,
+          );
+        }
+      },
+      { defer: true },
+    );
     createEffect(
       () => controlled(),
       (controlledValue) => {
@@ -99,4 +114,37 @@ export function useControlled<T = unknown>({
   };
 
   return [value, setValueIfUncontrolled];
+}
+
+function serializeToDevModeString(input: unknown) {
+  let nextId = 0;
+  const seen = new WeakMap<object, number>();
+
+  try {
+    const result = JSON.stringify(input, function replacer(key, value) {
+      if (key === '_owner' && this != null && typeof this === 'object' && '$$typeof' in this) {
+        return undefined;
+      }
+
+      if (typeof value === 'bigint') {
+        return `__bigint__:${value}`;
+      }
+
+      if (value !== null && typeof value === 'object') {
+        const id = seen.get(value);
+        if (id !== undefined) {
+          return `__object__:${id}`;
+        }
+
+        seen.set(value, nextId);
+        nextId += 1;
+      }
+
+      return value;
+    });
+
+    return result ?? `__top__:${typeof input}`;
+  } catch {
+    return '__unserializable__';
+  }
 }

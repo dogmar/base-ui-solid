@@ -45,9 +45,8 @@ export function TabsRoot(componentProps: TabsRoot.Props): JSX.Element {
   // Track whether the user explicitly provided a defined `defaultValue` prop.
   // Used to determine if we should honor a disabled tab selection.
   const hasExplicitDefaultValueProp = untrack(() => componentProps.defaultValue) !== undefined;
-  const defaultValueProp = untrack(() =>
-    componentProps.defaultValue === undefined ? 0 : componentProps.defaultValue,
-  );
+  const defaultValueProp = () =>
+    componentProps.defaultValue === undefined ? 0 : componentProps.defaultValue;
 
   const tabPanelRefs: { current: Array<HTMLElement | null> } = { current: [] };
   const [mountedTabPanels, setMountedTabPanels] = createSignal(new Map<TabsTab.Value, string>(), {
@@ -56,7 +55,9 @@ export function TabsRoot(componentProps: TabsRoot.Props): JSX.Element {
 
   const [value, setValue] = useControlled<TabsTab.Value>({
     controlled: () => componentProps.value,
-    default: defaultValueProp,
+    get default() {
+      return defaultValueProp();
+    },
     name: 'Tabs',
     state: 'value',
   });
@@ -240,7 +241,7 @@ export function TabsRoot(componentProps: TabsRoot.Props): JSX.Element {
   let shouldNotifyInitialValueChange = !hasExplicitDefaultValueProp;
   // The disabled-default honor policy below needs a stable initial value even if
   // `defaultValue` changes after mount.
-  const initialDefaultValue = defaultValueProp;
+  const initialDefaultValue = untrack(defaultValueProp);
   // An explicit defaultValue can intentionally point at a disabled tab on mount.
   // Once that selection becomes valid, later disabled states should fall back.
   let shouldHonorDisabledDefaultValue = hasExplicitDefaultValueProp;

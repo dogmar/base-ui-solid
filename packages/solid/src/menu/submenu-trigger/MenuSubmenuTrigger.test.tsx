@@ -1,9 +1,19 @@
-import { captureRenderError, isJSDOM, createRenderer, act, describeConformance } from '#test-utils';
+import {
+  renderWithProps,
+  captureRenderError,
+  isJSDOM,
+  createRenderer,
+  act,
+  describeConformance,
+} from '#test-utils';
+import { DirectionProvider } from '@base-ui/solid/direction-provider';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flush } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
+import type { MenuStore } from '../store/MenuStore';
+import { useMenuRootContext } from '../root/MenuRootContext';
 import { platform } from '../../base-utils/platform';
 import { Menu } from '..';
 
@@ -689,5 +699,276 @@ describe('<Menu.SubmenuTrigger />', () => {
       );
       expect(warnSpy.mock.lastCall?.[0]).not.toContain('undefined');
     });
+
+    it('should warn when a disabled element is detected via render prop with JSX element', async () => {
+      const warnSpy = vi
+        .spyOn(console, 'warn')
+        .mockName('console.warn')
+        .mockImplementation(() => {});
+      await renderUpstream(() => (
+        <Menu.Root open>
+          <Menu.Trigger>Open menu</Menu.Trigger>
+          <Menu.Portal>
+            <Menu.Positioner>
+              <Menu.Popup>
+                <Menu.Item>1</Menu.Item>
+                <Menu.SubmenuRoot>
+                  <Menu.SubmenuTrigger
+                    nativeButton
+                    render={(props) => <button {...props} type="button" disabled />}
+                  >
+                    Open submenu
+                  </Menu.SubmenuTrigger>
+                </Menu.SubmenuRoot>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      ));
+
+      expect(
+        warnSpy.mock.calls.filter(([message]) => String(message).startsWith('Base UI:')),
+      ).toHaveLength(1);
+      expect(warnSpy).toHaveBeenCalledWith(
+        expect.stringContaining(
+          'Base UI: A disabled element was detected on <Menu.SubmenuTrigger>. To properly disable the trigger, use the `disabled` prop on the component instead of setting it on the rendered element.',
+        ),
+      );
+      expect(warnSpy.mock.lastCall?.[0]).not.toContain('undefined');
+    });
+
+    // Solid does not expose React.captureOwnerStack.
+    it.todo('warns without an owner stack when React cannot provide one');
+
+    it.skipIf(!isJSDOM)('does not inspect rendered disabled elements in production', async () => {
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const originalNodeEnv = process.env.NODE_ENV;
+      process.env.NODE_ENV = 'production';
+
+      try {
+        await renderUpstream(() => (
+          <Menu.Root open>
+            <Menu.Portal>
+              <Menu.Positioner>
+                <Menu.Popup>
+                  <Menu.SubmenuRoot>
+                    <Menu.SubmenuTrigger
+                      nativeButton
+                      render={(props) => <button {...props} type="button" disabled />}
+                    >
+                      Open submenu
+                    </Menu.SubmenuTrigger>
+                  </Menu.SubmenuRoot>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+        ));
+
+        expect(warnSpy).not.toHaveBeenCalledWith(
+          expect.stringContaining('Base UI: A disabled element'),
+        );
+      } finally {
+        process.env.NODE_ENV = originalNodeEnv;
+      }
+    });
+  });
+
+  async function waitForAnimationFrame() {
+    await act(
+      () =>
+        new Promise<void>((resolve) => {
+          requestAnimationFrame(() => resolve());
+        }),
+    );
+  }
+
+  it.skipIf(isJSDOM).each(['Enter', 'Space'])(
+    'keeps a hover-opened submenu open when pressing %s',
+    async (key) => {
+      const { user } = await renderUpstream(() => (
+        <Menu.Root>
+          <Menu.Trigger>Actions</Menu.Trigger>
+          <Menu.Portal>
+            <Menu.Positioner>
+              <Menu.Popup data-testid="parent-menu">
+                <Menu.SubmenuRoot>
+                  <Menu.SubmenuTrigger>More</Menu.SubmenuTrigger>
+                  <Menu.Portal>
+                    <Menu.Positioner>
+                      <Menu.Popup data-testid="submenu">
+                        <Menu.Item>Alpha</Menu.Item>
+                      </Menu.Popup>
+                    </Menu.Positioner>
+                  </Menu.Portal>
+                </Menu.SubmenuRoot>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      ));
+
+      await user.click(screen.getByRole('button', { name: 'Actions' }));
+      const trigger = await screen.findByRole('menuitem', { name: 'More' });
+      await user.hover(trigger);
+      await screen.findByTestId('submenu');
+      await waitFor(() => {
+        expect(trigger).toHaveFocus();
+      });
+
+      await user.keyboard(`[${key}]`);
+      await waitForAnimationFrame();
+
+      expect(screen.getByTestId('submenu')).not.toBe(null);
+      expect(screen.getByTestId('parent-menu')).not.toBe(null);
+    },
+  );
+
+  it.skipIf(isJSDOM)('closes a touch-opened submenu on a second tap', async () => {
+    const { user } = await renderUpstream(() => (
+      <Menu.Root defaultOpen>
+        <Menu.Portal>
+          <Menu.Positioner>
+            <Menu.Popup data-testid="parent-menu">
+              <Menu.SubmenuRoot>
+                <Menu.SubmenuTrigger>More</Menu.SubmenuTrigger>
+                <Menu.Portal>
+                  <Menu.Positioner>
+                    <Menu.Popup data-testid="submenu">
+                      <Menu.Item>Alpha</Menu.Item>
+                    </Menu.Popup>
+                  </Menu.Positioner>
+                </Menu.Portal>
+              </Menu.SubmenuRoot>
+            </Menu.Popup>
+          </Menu.Positioner>
+        </Menu.Portal>
+      </Menu.Root>
+    ));
+
+    const trigger = screen.getByRole('menuitem', { name: 'More' });
+    await user.pointer({ target: trigger, keys: '[TouchA]' });
+    await screen.findByTestId('submenu');
+    await waitForAnimationFrame();
+
+    await user.pointer({ target: trigger, keys: '[TouchA]' });
+
+    await waitFor(() => {
+      expect(screen.queryByTestId('submenu')).toBe(null);
+    });
+    expect(screen.getByTestId('parent-menu')).not.toBe(null);
+  });
+
+  it('follows a submenu trigger id change', async () => {
+    const storeRef: { current: MenuStore<unknown> | null } = { current: null };
+
+    function StoreProbe() {
+      storeRef.current = useMenuRootContext().store;
+      return null;
+    }
+
+    function App(props: { id: string }) {
+      return (
+        <Menu.Root open>
+          <Menu.Portal>
+            <Menu.Positioner>
+              <Menu.Popup>
+                <Menu.SubmenuRoot>
+                  <StoreProbe />
+                  <Menu.SubmenuTrigger id={props.id}>More</Menu.SubmenuTrigger>
+                  <Menu.Portal>
+                    <Menu.Positioner>
+                      <Menu.Popup>
+                        <Menu.Item>Monthly</Menu.Item>
+                      </Menu.Popup>
+                    </Menu.Positioner>
+                  </Menu.Portal>
+                </Menu.SubmenuRoot>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      );
+    }
+
+    const { setProps } = await renderWithProps(renderUpstream, App, { id: 'first' });
+
+    const submenuTrigger = screen.getByText('More');
+    expect(storeRef.current!.context.triggerElements.getById('first')).toBe(submenuTrigger);
+
+    await setProps({ id: 'second' });
+
+    expect(storeRef.current!.context.triggerElements.getById('first')).toBeUndefined();
+    expect(storeRef.current!.context.triggerElements.getById('second')).toBe(submenuTrigger);
+    expect(storeRef.current!.context.triggerElements.size).toBe(1);
+  });
+
+  function TestComponent(props: { direction: TextDirection }) {
+    return (
+      <DirectionProvider direction={props.direction ?? 'ltr'}>
+        <Menu.Root open>
+          <Menu.Trigger>Open menu</Menu.Trigger>
+          <Menu.Portal>
+            <Menu.Positioner>
+              <Menu.Popup>
+                <Menu.Item>1</Menu.Item>
+                <Menu.SubmenuRoot>
+                  <Menu.SubmenuTrigger>2</Menu.SubmenuTrigger>
+                  <Menu.Portal>
+                    <Menu.Positioner>
+                      <Menu.Popup>
+                        <Menu.Item>2.1</Menu.Item>
+                        <Menu.Item>2.2</Menu.Item>
+                      </Menu.Popup>
+                    </Menu.Positioner>
+                  </Menu.Portal>
+                </Menu.SubmenuRoot>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      </DirectionProvider>
+    );
+  }
+
+  it.each([
+    { direction: 'ltr', openKey: 'ArrowRight' },
+    { direction: 'rtl', openKey: 'ArrowLeft' },
+  ] as const)(
+    'opens the submenu with $openKey and highlights a single item in $direction direction',
+    async ({ direction, openKey }) => {
+      await renderUpstream(() => <TestComponent direction={direction} />);
+      const submenuTrigger = screen.getByText('2');
+
+      fireEvent.focus(submenuTrigger);
+      fireEvent.keyDown(submenuTrigger, { key: openKey });
+
+      const submenuItems = await screen.findAllByRole('menuitem');
+      const submenuItem1 = submenuItems.find((item) => item.textContent === '2.1');
+
+      await waitFor(() => {
+        expect(submenuItem1).toHaveFocus();
+      });
+
+      // Only the first submenu item is highlighted; no other submenu or parent menu item is.
+      const highlightedItems = screen
+        .getAllByRole('menuitem')
+        .filter((item) => item.hasAttribute('data-highlighted'));
+      expect(highlightedItems).toEqual([submenuItem1]);
+    },
+  );
+
+  it('sets tabIndex to 0 on the submenu trigger after opening the submenu with a keydown event', async () => {
+    await renderUpstream(() => <TestComponent direction="ltr" />);
+    const submenuTrigger = screen.getByText('2');
+
+    fireEvent.focus(submenuTrigger);
+    fireEvent.keyDown(submenuTrigger, { key: 'ArrowRight' });
+
+    await waitFor(() => {
+      expect(submenuTrigger).toHaveAttribute('tabIndex', '0');
+    });
   });
 });
+
+type TextDirection = 'ltr' | 'rtl';

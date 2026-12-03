@@ -1,5 +1,11 @@
-import { createRenderer, act, describeConformance } from '#test-utils';
-import { beforeEach, describe, expect, it } from 'vitest';
+import {
+  renderWithProps,
+  resetBrowserPointer,
+  createRenderer,
+  act,
+  describeConformance,
+} from '#test-utils';
+import { vi, beforeEach, describe, expect, it } from 'vitest';
 import { createSignal, flush } from 'solid-js';
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
@@ -385,5 +391,279 @@ describe('<Menu.List /> in a plain menu', () => {
       expect(input).toHaveAttribute('aria-activedescendant', apple.id);
     });
     expect(input).toHaveFocus();
+  });
+
+  it('does not re-render an inactive trigger when the list mounts', async () => {
+    let secondTriggerPasses = 0;
+    function TwoTriggers() {
+      const handle = Menu.createHandle();
+      return (
+        <>
+          <Menu.Trigger handle={handle}>First</Menu.Trigger>
+          <Menu.Trigger
+            handle={handle}
+            render={(props) => {
+              secondTriggerPasses += 1;
+              return <button {...props} />;
+            }}
+          >
+            Second
+          </Menu.Trigger>
+          <Menu.Root handle={handle}>
+            <Menu.Portal>
+              <Menu.Positioner>
+                <Menu.Popup>
+                  <Menu.List data-testid="list">
+                    <Menu.Item>Rename</Menu.Item>
+                  </Menu.List>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+        </>
+      );
+    }
+
+    const { user } = await renderUpstream(() => <TwoTriggers />);
+    const first = screen.getByRole('button', { name: 'First' });
+    const passesBeforeOpen = secondTriggerPasses;
+
+    await user.click(first);
+    const list = await screen.findByTestId('list');
+    await waitFor(() => {
+      expect(first).toHaveAttribute('aria-controls', list.id);
+    });
+
+    expect(secondTriggerPasses).toBe(passesBeforeOpen);
+  });
+});
+
+describe('<Menu.List />', () => {
+  beforeEach(resetBrowserPointer);
+
+  const { render: renderUpstream } = createRenderer();
+
+  describe('keys on a focused list', () => {
+    function App(props: { onPress?: (() => void) | undefined }) {
+      return (
+        <Menu.FilterProvider>
+          <Menu.Root defaultOpen>
+            <Menu.Trigger>Fruit</Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Positioner>
+                <Menu.Popup>
+                  <Menu.Input aria-label="Filter fruit" />
+                  <Menu.List data-testid="list">
+                    <Menu.Item onClick={props.onPress}>Apple</Menu.Item>
+                    <Menu.Item>Banana</Menu.Item>
+                  </Menu.List>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+        </Menu.FilterProvider>
+      );
+    }
+
+    // Focus the list takes from the input goes straight back to it, so start from focus that
+    // reached the list another way, such as a screen reader or a touch press.
+    function focusList(list: HTMLElement) {
+      screen.getByRole('searchbox', { name: 'Filter fruit' }).blur();
+      list.focus();
+    }
+
+    it('replays navigation keys on the input instead of scrolling', async () => {
+      await renderUpstream(() => <App />);
+
+      const input = screen.getByRole('searchbox', { name: 'Filter fruit' });
+      const list = screen.getByTestId('list');
+      const apple = screen.getByRole('menuitem', { name: 'Apple' });
+
+      await waitFor(() => {
+        expect(input).toHaveFocus();
+      });
+      await act(async () => focusList(list));
+      expect(list).toHaveFocus();
+
+      const scrolls = fireEvent.keyDown(list, { key: 'ArrowDown' });
+
+      expect(scrolls).toBe(false);
+      await waitFor(() => {
+        expect(input).toHaveAttribute('aria-activedescendant', apple.id);
+      });
+      expect(input).toHaveFocus();
+    });
+
+    it('commits the highlighted item when Enter lands on the list', async () => {
+      const onPress = vi.fn();
+      const { user } = await renderUpstream(() => <App onPress={onPress} />);
+
+      const input = screen.getByRole('searchbox', { name: 'Filter fruit' });
+      const list = screen.getByTestId('list');
+      const apple = screen.getByRole('menuitem', { name: 'Apple' });
+
+      await waitFor(() => {
+        expect(input).toHaveFocus();
+      });
+      await user.keyboard('[ArrowDown]');
+      await waitFor(() => {
+        expect(input).toHaveAttribute('aria-activedescendant', apple.id);
+      });
+
+      await act(async () => focusList(list));
+      fireEvent.keyDown(list, { key: 'Enter' });
+
+      expect(onPress).toHaveBeenCalledTimes(1);
+    });
+
+    it('still closes the menu with Escape', async () => {
+      await renderUpstream(() => <App />);
+
+      const list = screen.getByTestId('list');
+
+      await waitFor(() => {
+        expect(screen.getByRole('searchbox', { name: 'Filter fruit' })).toHaveFocus();
+      });
+      await act(async () => focusList(list));
+      fireEvent.keyDown(list, { key: 'Escape' });
+
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).toBe(null);
+      });
+    });
+
+    it('hands typing keys back to the input', async () => {
+      await renderUpstream(() => <App />);
+
+      const input = screen.getByRole('searchbox', { name: 'Filter fruit' });
+      const list = screen.getByTestId('list');
+
+      await waitFor(() => {
+        expect(input).toHaveFocus();
+      });
+      await act(async () => focusList(list));
+
+      const types = fireEvent.keyDown(list, { key: 'z' });
+
+      // Not canceled, so the native default action types into the refocused input.
+      expect(types).toBe(true);
+      expect(input).toHaveFocus();
+    });
+  });
+});
+
+describe('filterable menu list semantics', () => {
+  const { render: renderUpstream } = createRenderer();
+
+  function TestMenu(props: { secondId?: string; orientation?: Menu.Root.Orientation }) {
+    return (
+      <Menu.FilterProvider autoHighlight="always">
+        <Menu.Root defaultOpen orientation={props.orientation}>
+          <Menu.Trigger>Actions</Menu.Trigger>
+          <Menu.Portal>
+            <Menu.Positioner>
+              <Menu.Popup>
+                <Menu.Input aria-label="Filter actions" />
+                <Menu.List>
+                  <Menu.Item id="first-item">First</Menu.Item>
+                  <Menu.Item id={props.secondId}>Second</Menu.Item>
+                </Menu.List>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      </Menu.FilterProvider>
+    );
+  }
+
+  it('reads an item id when navigating to it', async () => {
+    const { user, setProps } = await renderWithProps(renderUpstream, TestMenu, {
+      secondId: 'old-id',
+    });
+    const input = screen.getByRole('searchbox');
+    await waitFor(() => expect(input).toHaveAttribute('aria-activedescendant', 'first-item'));
+    await waitFor(() => expect(input).toHaveFocus());
+    await setProps({ secondId: 'new-id' });
+    await user.keyboard('[ArrowDown]');
+    await waitFor(() => expect(input).toHaveAttribute('aria-activedescendant', 'new-id'));
+  });
+
+  it('exposes horizontal navigation on the menu instead of the dialog', async () => {
+    const { user } = await renderUpstream(() => (
+      <TestMenu orientation="horizontal" secondId="second-item" />
+    ));
+    const input = screen.getByRole('searchbox');
+    expect(screen.getByRole('menu')).toHaveAttribute('aria-orientation', 'horizontal');
+    expect(screen.getByRole('dialog')).not.toHaveAttribute('aria-orientation');
+    await waitFor(() => expect(input).toHaveAttribute('aria-activedescendant', 'first-item'));
+    await waitFor(() => expect(input).toHaveFocus());
+    await user.keyboard('[ArrowRight]');
+    expect(input).toHaveAttribute('aria-activedescendant', 'second-item');
+  });
+
+  describe('horizontal list without autoHighlight', () => {
+    function HorizontalMenu(props: { defaultOpen?: boolean }) {
+      return (
+        <Menu.FilterProvider>
+          <Menu.Root defaultOpen={props.defaultOpen} orientation="horizontal">
+            <Menu.Trigger>Actions</Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Positioner>
+                <Menu.Popup>
+                  <Menu.Input aria-label="Filter actions" />
+                  <Menu.List>
+                    <Menu.Item id="alpha">Alpha</Menu.Item>
+                    <Menu.Item id="apple">Apple</Menu.Item>
+                    <Menu.Item id="beta">Beta</Menu.Item>
+                  </Menu.List>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+        </Menu.FilterProvider>
+      );
+    }
+
+    it('enters the results with the vertical arrows after typing', async () => {
+      const { user } = await renderUpstream(() => <HorizontalMenu defaultOpen />);
+      const input = screen.getByRole('searchbox', { name: 'Filter actions' });
+      await waitFor(() => expect(input).toHaveFocus());
+
+      await user.type(input, 'p');
+      await waitFor(() => expect(screen.queryByText('Beta')).toBe(null));
+
+      // Left and Right keep moving the caret while nothing is highlighted.
+      await user.keyboard('[ArrowLeft]');
+      expect(input).not.toHaveAttribute('aria-activedescendant');
+
+      await user.keyboard('[ArrowDown]');
+      expect(input).toHaveAttribute('aria-activedescendant', 'alpha');
+      await user.keyboard('[ArrowRight]');
+      expect(input).toHaveAttribute('aria-activedescendant', 'apple');
+      await user.keyboard('[ArrowLeft]');
+      expect(input).toHaveAttribute('aria-activedescendant', 'alpha');
+    });
+
+    it('enters the results from the end with ArrowUp', async () => {
+      const { user } = await renderUpstream(() => <HorizontalMenu defaultOpen />);
+      const input = screen.getByRole('searchbox', { name: 'Filter actions' });
+      await waitFor(() => expect(input).toHaveFocus());
+
+      await user.keyboard('[ArrowUp]');
+      expect(input).toHaveAttribute('aria-activedescendant', 'beta');
+    });
+
+    it('highlights the first item when opened from the trigger with ArrowDown', async () => {
+      const { user } = await renderUpstream(() => <HorizontalMenu />);
+      const trigger = screen.getByRole('button', { name: 'Actions' });
+      await act(async () => {
+        trigger.focus();
+      });
+
+      await user.keyboard('[ArrowDown]');
+
+      const input = await screen.findByRole('searchbox', { name: 'Filter actions' });
+      await waitFor(() => expect(input).toHaveAttribute('aria-activedescendant', 'alpha'));
+    });
   });
 });

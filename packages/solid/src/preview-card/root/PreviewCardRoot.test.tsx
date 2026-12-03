@@ -1,4 +1,9 @@
-import { popupConformanceTests, createRenderer, flushMicrotasks } from '#test-utils';
+import {
+  renderWithProps,
+  popupConformanceTests,
+  createRenderer,
+  flushMicrotasks,
+} from '#test-utils';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -122,390 +127,609 @@ describe('<PreviewCard.Root />', () => {
     vi.useRealTimers();
   });
 
-  describe.each([
-    ['contained triggers', ContainedTriggerPreviewCard],
-    ['detached triggers', DetachedTriggerPreviewCard],
-    ['multiple detached triggers', MultipleDetachedTriggersPreviewCard],
-  ] as Array<[string, (props: TestPreviewCardProps) => JSX.Element]>)(
-    'when using %s',
-    (_name, TestPreviewCard) => {
-      describe('uncontrolled open', () => {
-        it('should open when the trigger is hovered', async () => {
-          render(() => <TestPreviewCard />);
-          await settle();
+  describe.for([
+    { name: 'contained triggers', Component: ContainedTriggerPreviewCard },
+    { name: 'detached triggers', Component: DetachedTriggerPreviewCard },
+    { name: 'multiple detached triggers', Component: MultipleDetachedTriggersPreviewCard },
+  ])('when using $name', ({ Component: TestPreviewCard }) => {
+    describe('uncontrolled open', () => {
+      it('should open when the trigger is hovered', async () => {
+        render(() => <TestPreviewCard />);
+        await settle();
 
-          const trigger = screen.getByTestId('trigger');
+        const trigger = screen.getByTestId('trigger');
 
-          hoverTrigger(trigger);
+        hoverTrigger(trigger);
 
-          await tick(OPEN_DELAY);
+        await tick(OPEN_DELAY);
 
-          expect(screen.queryByText('Content')).not.toBe(null);
-        });
-
-        it('should close when the trigger is unhovered', async () => {
-          render(() => <TestPreviewCard />);
-          await settle();
-
-          const trigger = screen.getByTestId('trigger');
-
-          hoverTrigger(trigger);
-
-          await tick(OPEN_DELAY);
-
-          expect(screen.queryByText('Content')).not.toBe(null);
-
-          fireEvent.mouseLeave(trigger);
-          await settle();
-
-          expect(screen.queryByText('Content')).not.toBe(null);
-
-          await tick(CLOSE_DELAY);
-
-          expect(screen.queryByText('Content')).toBe(null);
-        });
-
-        it('should open when the trigger is focused', async () => {
-          render(() => <TestPreviewCard />);
-          await settle();
-
-          const trigger = screen.getByTestId('trigger') as HTMLElement;
-
-          trigger.focus();
-          await tick(OPEN_DELAY);
-
-          expect(screen.queryByText('Content')).not.toBe(null);
-        });
-
-        it('should close when the trigger is blurred', async () => {
-          render(() => <TestPreviewCard />);
-          await settle();
-
-          const trigger = screen.getByTestId('trigger') as HTMLElement;
-
-          trigger.focus();
-          await tick(OPEN_DELAY);
-
-          expect(screen.queryByText('Content')).not.toBe(null);
-
-          trigger.blur();
-          await tick(CLOSE_DELAY);
-
-          expect(screen.queryByText('Content')).toBe(null);
-        });
+        expect(screen.queryByText('Content')).not.toBe(null);
       });
 
-      describe('controlled open', () => {
-        it('should call onOpenChange when the open state changes', async () => {
-          const handleChange = vi.fn();
+      it('should close when the trigger is unhovered', async () => {
+        render(() => <TestPreviewCard />);
+        await settle();
 
-          function App() {
-            const [open, setOpen] = createSignal(false, { ownedWrite: true });
+        const trigger = screen.getByTestId('trigger');
 
-            return (
-              <TestPreviewCard
-                rootProps={{
-                  get open() {
-                    return open();
-                  },
-                  onOpenChange: (nextOpen, eventDetails) => {
-                    handleChange(open(), eventDetails.reason);
-                    setOpen(nextOpen);
-                  },
-                }}
-              />
-            );
-          }
+        hoverTrigger(trigger);
 
-          render(() => <App />);
-          await settle();
+        await tick(OPEN_DELAY);
 
-          expect(screen.queryByText('Content')).toBe(null);
+        expect(screen.queryByText('Content')).not.toBe(null);
 
-          const trigger = screen.getByTestId('trigger');
+        fireEvent.mouseLeave(trigger);
+        await settle();
 
-          hoverTrigger(trigger);
+        expect(screen.queryByText('Content')).not.toBe(null);
 
-          await tick(OPEN_DELAY);
+        await tick(CLOSE_DELAY);
 
-          expect(screen.queryByText('Content')).not.toBe(null);
-
-          fireEvent.mouseLeave(trigger);
-          await tick(CLOSE_DELAY);
-
-          expect(screen.queryByText('Content')).toBe(null);
-          expect(handleChange.mock.calls.length).toBe(2);
-          expect(handleChange.mock.calls[0][0]).toBe(false);
-          expect(handleChange.mock.calls[0][1]).toBe(REASONS.triggerHover);
-          expect(handleChange.mock.calls[1][0]).toBe(true);
-          expect(handleChange.mock.calls[1][1]).toBe(REASONS.triggerHover);
-        });
-
-        it('should not call onOpenChange when the open state does not change', async () => {
-          const handleChange = vi.fn();
-
-          function App() {
-            const [open, setOpen] = createSignal(false, { ownedWrite: true });
-
-            return (
-              <TestPreviewCard
-                rootProps={{
-                  get open() {
-                    return open();
-                  },
-                  onOpenChange: (nextOpen) => {
-                    handleChange(open());
-                    setOpen(nextOpen);
-                  },
-                }}
-              />
-            );
-          }
-
-          render(() => <App />);
-          await settle();
-
-          const trigger = screen.getByTestId('trigger');
-
-          hoverTrigger(trigger);
-
-          await tick(OPEN_DELAY);
-
-          expect(screen.queryByText('Content')).not.toBe(null);
-          expect(handleChange.mock.calls.length).toBe(1);
-          expect(handleChange.mock.calls[0][0]).toBe(false);
-        });
+        expect(screen.queryByText('Content')).toBe(null);
       });
 
-      describe('prop: defaultOpen', () => {
-        it('should open when the component is rendered', async () => {
-          render(() => <TestPreviewCard rootProps={{ defaultOpen: true }} />);
-          await settle();
+      it('should open when the trigger is focused', async () => {
+        render(() => <TestPreviewCard />);
+        await settle();
 
-          expect(screen.queryByText('Content')).not.toBe(null);
-        });
+        const trigger = screen.getByTestId('trigger') as HTMLElement;
 
-        it('should not open when the component is rendered and open is controlled', async () => {
-          render(() => <TestPreviewCard rootProps={{ defaultOpen: true, open: false }} />);
-          await settle();
+        trigger.focus();
+        await tick(OPEN_DELAY);
 
-          expect(screen.queryByText('Content')).toBe(null);
-        });
-
-        it('should not close when the component is rendered and open is controlled', async () => {
-          render(() => <TestPreviewCard rootProps={{ defaultOpen: true, open: true }} />);
-          await settle();
-
-          expect(screen.queryByText('Content')).not.toBe(null);
-        });
-
-        it('should remain uncontrolled', async () => {
-          render(() => <TestPreviewCard rootProps={{ defaultOpen: true }} />);
-          await settle();
-
-          expect(screen.queryByText('Content')).not.toBe(null);
-
-          const trigger = screen.getByTestId('trigger');
-
-          fireEvent.pointerDown(trigger, { pointerType: 'mouse' });
-          fireEvent.mouseEnter(trigger);
-          fireEvent.mouseMove(trigger);
-          fireEvent.mouseLeave(trigger);
-
-          await tick(CLOSE_DELAY);
-
-          expect(screen.queryByText('Content')).toBe(null);
-        });
+        expect(screen.queryByText('Content')).not.toBe(null);
       });
 
-      describe('prop: delay', () => {
-        it('should open after the custom delay', async () => {
-          render(() => <TestPreviewCard triggerProps={{ delay: 100 }} />);
-          await settle();
+      it('should close when the trigger is blurred', async () => {
+        render(() => <TestPreviewCard />);
+        await settle();
 
-          const trigger = screen.getByTestId('trigger');
+        const trigger = screen.getByTestId('trigger') as HTMLElement;
 
-          hoverTrigger(trigger);
-          await settle();
+        trigger.focus();
+        await tick(OPEN_DELAY);
 
-          expect(screen.queryByText('Content')).toBe(null);
+        expect(screen.queryByText('Content')).not.toBe(null);
 
-          await tick(100);
+        trigger.blur();
+        await tick(CLOSE_DELAY);
 
-          expect(screen.queryByText('Content')).not.toBe(null);
-        });
+        expect(screen.queryByText('Content')).toBe(null);
       });
+    });
 
-      describe('prop: closeDelay', () => {
-        it('should close after the custom delay', async () => {
-          render(() => <TestPreviewCard triggerProps={{ closeDelay: 100 }} />);
-          await settle();
+    describe('controlled open', () => {
+      it('should call onOpenChange when the open state changes', async () => {
+        const handleChange = vi.fn();
 
-          const trigger = screen.getByTestId('trigger');
+        function App() {
+          const [open, setOpen] = createSignal(false, { ownedWrite: true });
 
-          hoverTrigger(trigger);
-          await tick(OPEN_DELAY);
-
-          expect(screen.queryByText('Content')).not.toBe(null);
-
-          fireEvent.mouseLeave(trigger);
-          await settle();
-
-          expect(screen.queryByText('Content')).not.toBe(null);
-
-          await tick(100);
-
-          expect(screen.queryByText('Content')).toBe(null);
-        });
-      });
-
-      describe('BaseUIChangeEventDetails', () => {
-        it('onOpenChange cancel() prevents opening while uncontrolled', async () => {
-          render(() => (
+          return (
             <TestPreviewCard
               rootProps={{
+                get open() {
+                  return open();
+                },
                 onOpenChange: (nextOpen, eventDetails) => {
-                  if (nextOpen) {
-                    eventDetails.cancel();
-                  }
+                  handleChange(open(), eventDetails.reason);
+                  setOpen(nextOpen);
                 },
               }}
-              triggerProps={{ delay: 0 }}
             />
-          ));
-          await settle();
-
-          const trigger = screen.getByTestId('trigger');
-          hoverTrigger(trigger);
-          await tick(0);
-
-          expect(screen.queryByText('Content')).toBe(null);
-        });
-      });
-
-      describe('dismissal', () => {
-        it('should close when Escape is pressed', async () => {
-          const onOpenChange = vi.fn();
-          render(() => <TestPreviewCard rootProps={{ defaultOpen: true, onOpenChange }} />);
-          await settle();
-
-          expect(screen.queryByText('Content')).not.toBe(null);
-
-          fireEvent.keyDown(document.body, { key: 'Escape' });
-          await settle();
-
-          expect(screen.queryByText('Content')).toBe(null);
-          expect(onOpenChange).toHaveBeenCalledWith(
-            false,
-            expect.objectContaining({ reason: REASONS.escapeKey }),
           );
-        });
+        }
 
-        it('reopens on hover after Escape closes it', async () => {
-          render(() => <TestPreviewCard triggerProps={{ delay: 0 }} />);
-          await settle();
+        render(() => <App />);
+        await settle();
 
-          const trigger = screen.getByTestId('trigger');
+        expect(screen.queryByText('Content')).toBe(null);
 
-          hoverTrigger(trigger);
-          await tick(0);
+        const trigger = screen.getByTestId('trigger');
 
-          expect(screen.queryByText('Content')).not.toBe(null);
+        hoverTrigger(trigger);
 
-          fireEvent.keyDown(document.body, { key: 'Escape' });
-          await settle();
+        await tick(OPEN_DELAY);
 
-          expect(screen.queryByText('Content')).toBe(null);
+        expect(screen.queryByText('Content')).not.toBe(null);
 
-          fireEvent.mouseLeave(trigger);
-          await tick(CLOSE_DELAY);
+        fireEvent.mouseLeave(trigger);
+        await tick(CLOSE_DELAY);
 
-          hoverTrigger(trigger);
-          await tick(OPEN_DELAY);
-
-          expect(screen.queryByText('Content')).not.toBe(null);
-        });
+        expect(screen.queryByText('Content')).toBe(null);
+        expect(handleChange.mock.calls.length).toBe(2);
+        expect(handleChange.mock.calls[0][0]).toBe(false);
+        expect(handleChange.mock.calls[0][1]).toBe(REASONS.triggerHover);
+        expect(handleChange.mock.calls[1][0]).toBe(true);
+        expect(handleChange.mock.calls[1][1]).toBe(REASONS.triggerHover);
       });
 
-      describe('prop: actionsRef', () => {
-        it('unmounts the preview card when the `unmount` method is called', async () => {
-          const actionsRef: { current: PreviewCardRoot.Actions | null } = { current: null };
+      it('should not call onOpenChange when the open state does not change', async () => {
+        const handleChange = vi.fn();
 
-          render(() => (
+        function App() {
+          const [open, setOpen] = createSignal(false, { ownedWrite: true });
+
+          return (
             <TestPreviewCard
               rootProps={{
-                actionsRef,
-                onOpenChange: (open, details) => {
-                  if (!open) {
-                    details.preventUnmountOnClose();
-                  }
+                get open() {
+                  return open();
+                },
+                onOpenChange: (nextOpen) => {
+                  handleChange(open());
+                  setOpen(nextOpen);
                 },
               }}
-              triggerProps={{ delay: 0, closeDelay: 0 }}
             />
-          ));
-          await settle();
-
-          const trigger = screen.getByTestId('trigger');
-          hoverTrigger(trigger);
-          await tick(0);
-
-          expect(screen.queryByTestId('positioner')).not.toBe(null);
-
-          fireEvent.mouseLeave(trigger);
-          await tick(0);
-
-          expect(screen.queryByTestId('positioner')).not.toBe(null);
-
-          actionsRef.current?.unmount();
-          await settle();
-
-          expect(screen.queryByTestId('positioner')).toBe(null);
-        });
-
-        it('closes the preview card when the `close` method is called', async () => {
-          const onOpenChange = vi.fn();
-          const actionsRef: { current: PreviewCardRoot.Actions | null } = { current: null };
-
-          render(() => (
-            <TestPreviewCard rootProps={{ defaultOpen: true, actionsRef, onOpenChange }} />
-          ));
-          await settle();
-
-          expect(screen.queryByText('Content')).not.toBe(null);
-
-          actionsRef.current?.close();
-          await settle();
-
-          expect(screen.queryByText('Content')).toBe(null);
-          expect(onOpenChange).toHaveBeenLastCalledWith(
-            false,
-            expect.objectContaining({ reason: REASONS.imperativeAction }),
           );
-        });
+        }
+
+        render(() => <App />);
+        await settle();
+
+        const trigger = screen.getByTestId('trigger');
+
+        hoverTrigger(trigger);
+
+        await tick(OPEN_DELAY);
+
+        expect(screen.queryByText('Content')).not.toBe(null);
+        expect(handleChange.mock.calls.length).toBe(1);
+        expect(handleChange.mock.calls[0][0]).toBe(false);
+      });
+    });
+
+    describe('prop: defaultOpen', () => {
+      it('should open when the component is rendered', async () => {
+        render(() => <TestPreviewCard rootProps={{ defaultOpen: true }} />);
+        await settle();
+
+        expect(screen.queryByText('Content')).not.toBe(null);
       });
 
-      describe('transition status data attributes', () => {
-        it('applies data-starting-style on open with animations enabled', async () => {
-          (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = false;
+      it('should not open when the component is rendered and open is controlled', async () => {
+        render(() => <TestPreviewCard rootProps={{ defaultOpen: true, open: false }} />);
+        await settle();
 
-          render(() => <TestPreviewCard triggerProps={{ delay: 0 }} />);
-          await settle();
-
-          const trigger = screen.getByTestId('trigger');
-          hoverTrigger(trigger);
-          vi.advanceTimersByTime(0);
-          flush();
-
-          const popup = screen.getByTestId('popup');
-          expect(popup).toHaveAttribute('data-starting-style');
-          expect(popup).toHaveAttribute('data-open');
-
-          (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = true;
-        });
+        expect(screen.queryByText('Content')).toBe(null);
       });
-    },
-  );
+
+      it('should not close when the component is rendered and open is controlled', async () => {
+        render(() => <TestPreviewCard rootProps={{ defaultOpen: true, open: true }} />);
+        await settle();
+
+        expect(screen.queryByText('Content')).not.toBe(null);
+      });
+
+      it('should remain uncontrolled', async () => {
+        render(() => <TestPreviewCard rootProps={{ defaultOpen: true }} />);
+        await settle();
+
+        expect(screen.queryByText('Content')).not.toBe(null);
+
+        const trigger = screen.getByTestId('trigger');
+
+        fireEvent.pointerDown(trigger, { pointerType: 'mouse' });
+        fireEvent.mouseEnter(trigger);
+        fireEvent.mouseMove(trigger);
+        fireEvent.mouseLeave(trigger);
+
+        await tick(CLOSE_DELAY);
+
+        expect(screen.queryByText('Content')).toBe(null);
+      });
+
+      it('closes when the trigger is unhovered after opening by default', async () => {
+        await renderUpstream(() => (
+          <TestPreviewCard
+            rootProps={{
+              defaultOpen: true,
+            }}
+          />
+        ));
+
+        expect(screen.getByText('Content')).not.toBe(null);
+
+        const trigger = screen.getByRole('link', { name: 'Link' });
+
+        fireEvent.mouseLeave(trigger);
+
+        await flushMicrotasks();
+
+        await tick(CLOSE_DELAY);
+
+        expect(screen.queryByText('Content')).toBe(null);
+      });
+
+      it('does not close after hovering out of a popup opened without trigger hover', async () => {
+        await renderUpstream(() => (
+          <TestPreviewCard
+            rootProps={{
+              defaultOpen: true,
+            }}
+          />
+        ));
+
+        expect(screen.getByText('Content')).not.toBe(null);
+
+        const positioner = screen.getByTestId('positioner');
+
+        fireEvent.mouseEnter(positioner);
+        fireEvent.mouseLeave(positioner);
+
+        await flushMicrotasks();
+
+        await tick(CLOSE_DELAY);
+        await flushMicrotasks();
+
+        expect(screen.getByText('Content')).not.toBe(null);
+      });
+    });
+
+    describe('prop: delay', () => {
+      it('should open after the custom delay', async () => {
+        render(() => <TestPreviewCard triggerProps={{ delay: 100 }} />);
+        await settle();
+
+        const trigger = screen.getByTestId('trigger');
+
+        hoverTrigger(trigger);
+        await settle();
+
+        expect(screen.queryByText('Content')).toBe(null);
+
+        await tick(100);
+
+        expect(screen.queryByText('Content')).not.toBe(null);
+      });
+
+      it('should open after delay with rest type by default', async () => {
+        await renderUpstream(() => <TestPreviewCard triggerProps={{ delay: 100 }} />);
+
+        const trigger = screen.getByRole('link', { name: 'Link' });
+
+        fireEvent.mouseEnter(trigger);
+        fireEvent.mouseMove(trigger);
+
+        await flushMicrotasks();
+
+        expect(screen.queryByText('Content')).toBe(null);
+
+        await tick(100);
+
+        await flushMicrotasks();
+
+        expect(screen.getByText('Content')).not.toBe(null);
+      });
+    });
+
+    describe('prop: closeDelay', () => {
+      it('should close after the custom delay', async () => {
+        render(() => <TestPreviewCard triggerProps={{ closeDelay: 100 }} />);
+        await settle();
+
+        const trigger = screen.getByTestId('trigger');
+
+        hoverTrigger(trigger);
+        await tick(OPEN_DELAY);
+
+        expect(screen.queryByText('Content')).not.toBe(null);
+
+        fireEvent.mouseLeave(trigger);
+        await settle();
+
+        expect(screen.queryByText('Content')).not.toBe(null);
+
+        await tick(100);
+
+        expect(screen.queryByText('Content')).toBe(null);
+      });
+
+      it('should close after delay', async () => {
+        await renderUpstream(() => <TestPreviewCard triggerProps={{ closeDelay: 100 }} />);
+
+        const trigger = screen.getByRole('link', { name: 'Link' });
+
+        fireEvent.mouseEnter(trigger);
+        fireEvent.mouseMove(trigger);
+
+        await tick(OPEN_DELAY);
+
+        await flushMicrotasks();
+
+        expect(screen.getByText('Content')).not.toBe(null);
+
+        fireEvent.mouseLeave(trigger);
+
+        expect(screen.getByText('Content')).not.toBe(null);
+
+        await tick(100);
+
+        expect(screen.queryByText('Content')).toBe(null);
+      });
+    });
+
+    describe('BaseUIChangeEventDetails', () => {
+      it('onOpenChange cancel() prevents opening while uncontrolled', async () => {
+        render(() => (
+          <TestPreviewCard
+            rootProps={{
+              onOpenChange: (nextOpen, eventDetails) => {
+                if (nextOpen) {
+                  eventDetails.cancel();
+                }
+              },
+            }}
+            triggerProps={{ delay: 0 }}
+          />
+        ));
+        await settle();
+
+        const trigger = screen.getByTestId('trigger');
+        hoverTrigger(trigger);
+        await tick(0);
+
+        expect(screen.queryByText('Content')).toBe(null);
+      });
+    });
+
+    describe('dismissal', () => {
+      it('should close when Escape is pressed', async () => {
+        const onOpenChange = vi.fn();
+        render(() => <TestPreviewCard rootProps={{ defaultOpen: true, onOpenChange }} />);
+        await settle();
+
+        expect(screen.queryByText('Content')).not.toBe(null);
+
+        fireEvent.keyDown(document.body, { key: 'Escape' });
+        await settle();
+
+        expect(screen.queryByText('Content')).toBe(null);
+        expect(onOpenChange).toHaveBeenCalledWith(
+          false,
+          expect.objectContaining({ reason: REASONS.escapeKey }),
+        );
+      });
+
+      it('reopens on hover after Escape closes it', async () => {
+        render(() => <TestPreviewCard triggerProps={{ delay: 0 }} />);
+        await settle();
+
+        const trigger = screen.getByTestId('trigger');
+
+        hoverTrigger(trigger);
+        await tick(0);
+
+        expect(screen.queryByText('Content')).not.toBe(null);
+
+        fireEvent.keyDown(document.body, { key: 'Escape' });
+        await settle();
+
+        expect(screen.queryByText('Content')).toBe(null);
+
+        fireEvent.mouseLeave(trigger);
+        await tick(CLOSE_DELAY);
+
+        hoverTrigger(trigger);
+        await tick(OPEN_DELAY);
+
+        expect(screen.queryByText('Content')).not.toBe(null);
+      });
+    });
+
+    describe('prop: actionsRef', () => {
+      it('unmounts the preview card when the `unmount` method is called', async () => {
+        const actionsRef: { current: PreviewCardRoot.Actions | null } = { current: null };
+
+        render(() => (
+          <TestPreviewCard
+            rootProps={{
+              actionsRef,
+              onOpenChange: (open, details) => {
+                if (!open) {
+                  details.preventUnmountOnClose();
+                }
+              },
+            }}
+            triggerProps={{ delay: 0, closeDelay: 0 }}
+          />
+        ));
+        await settle();
+
+        const trigger = screen.getByTestId('trigger');
+        hoverTrigger(trigger);
+        await tick(0);
+
+        expect(screen.queryByTestId('positioner')).not.toBe(null);
+
+        fireEvent.mouseLeave(trigger);
+        await tick(0);
+
+        expect(screen.queryByTestId('positioner')).not.toBe(null);
+
+        actionsRef.current?.unmount();
+        await settle();
+
+        expect(screen.queryByTestId('positioner')).toBe(null);
+      });
+
+      it('closes the preview card when the `close` method is called', async () => {
+        const onOpenChange = vi.fn();
+        const actionsRef: { current: PreviewCardRoot.Actions | null } = { current: null };
+
+        render(() => (
+          <TestPreviewCard rootProps={{ defaultOpen: true, actionsRef, onOpenChange }} />
+        ));
+        await settle();
+
+        expect(screen.queryByText('Content')).not.toBe(null);
+
+        actionsRef.current?.close();
+        await settle();
+
+        expect(screen.queryByText('Content')).toBe(null);
+        expect(onOpenChange).toHaveBeenLastCalledWith(
+          false,
+          expect.objectContaining({ reason: REASONS.imperativeAction }),
+        );
+      });
+    });
+
+    describe('transition status data attributes', () => {
+      it('applies data-starting-style on open with animations enabled', async () => {
+        (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = false;
+
+        render(() => <TestPreviewCard triggerProps={{ delay: 0 }} />);
+        await settle();
+
+        const trigger = screen.getByTestId('trigger');
+        hoverTrigger(trigger);
+        vi.advanceTimersByTime(0);
+        flush();
+
+        const popup = screen.getByTestId('popup');
+        expect(popup).toHaveAttribute('data-starting-style');
+        expect(popup).toHaveAttribute('data-open');
+
+        (globalThis as Record<string, any>).BASE_UI_ANIMATIONS_DISABLED = true;
+      });
+    });
+
+    describe('prop: onOpenChange', () => {
+      it('does not close after hovering out of a popup opened externally', async () => {
+        function App() {
+          const [open, setOpen] = createSignal(false);
+
+          return (
+            <>
+              <button type="button" onClick={() => setOpen(true)}>
+                Show
+              </button>
+              <TestPreviewCard
+                rootProps={{
+                  get open() {
+                    return open();
+                  },
+                  onOpenChange: setOpen,
+                }}
+              />
+            </>
+          );
+        }
+
+        await renderUpstream(() => <App />);
+
+        fireEvent.click(screen.getByRole('button', { name: 'Show' }));
+
+        expect(screen.queryByText('Content')).not.toBe(null);
+
+        const positioner = screen.getByTestId('positioner');
+
+        fireEvent.mouseEnter(positioner);
+        fireEvent.mouseLeave(positioner);
+
+        await flushMicrotasks();
+
+        await tick(CLOSE_DELAY);
+
+        await flushMicrotasks();
+
+        expect(screen.queryByText('Content')).not.toBe(null);
+      });
+
+      it('closes after hovering out of a popup opened by its trigger', async () => {
+        function App() {
+          const [open, setOpen] = createSignal(false);
+
+          return (
+            <TestPreviewCard
+              rootProps={{
+                get open() {
+                  return open();
+                },
+                onOpenChange: setOpen,
+              }}
+            />
+          );
+        }
+
+        await renderUpstream(() => <App />);
+
+        const trigger = screen.getByRole('link', { name: 'Link' });
+
+        fireEvent.mouseEnter(trigger);
+        fireEvent.mouseMove(trigger);
+
+        await tick(OPEN_DELAY);
+        await flushMicrotasks();
+
+        expect(screen.queryByText('Content')).not.toBe(null);
+
+        const positioner = screen.getByTestId('positioner');
+
+        fireEvent.mouseEnter(positioner);
+        fireEvent.mouseLeave(positioner);
+
+        await flushMicrotasks();
+
+        await tick(CLOSE_DELAY);
+        await flushMicrotasks();
+
+        expect(screen.queryByText('Content')).toBe(null);
+      });
+
+      it('does not call onOpenChange again when the trigger is re-hovered while open', async () => {
+        const handleChange = vi.fn();
+
+        function App() {
+          const [open, setOpen] = createSignal(false);
+
+          return (
+            <TestPreviewCard
+              rootProps={{
+                get open() {
+                  return open();
+                },
+                onOpenChange: (nextOpen) => {
+                  handleChange(open());
+                  setOpen(nextOpen);
+                },
+              }}
+            />
+          );
+        }
+
+        await renderUpstream(() => <App />);
+
+        expect(screen.queryByText('Content')).toBe(null);
+
+        const trigger = screen.getByRole('link', { name: 'Link' });
+
+        fireEvent.mouseEnter(trigger);
+        fireEvent.mouseMove(trigger);
+
+        await tick(OPEN_DELAY);
+
+        await flushMicrotasks();
+
+        expect(screen.getByText('Content')).not.toBe(null);
+        expect(handleChange).toHaveBeenCalledTimes(1);
+
+        // Leave and re-enter before the close delay runs out: the card stays open.
+        fireEvent.mouseLeave(trigger);
+        fireEvent.mouseEnter(trigger);
+        fireEvent.mouseMove(trigger);
+
+        await tick(OPEN_DELAY);
+        await flushMicrotasks();
+
+        expect(screen.getByText('Content')).not.toBe(null);
+        expect(handleChange).toHaveBeenCalledTimes(1);
+        expect(handleChange).toHaveBeenNthCalledWith(1, false);
+      });
+    });
+  });
 
   describe('prop: children as render function', () => {
     it('passes the payload of the active trigger to a render-function child', async () => {
@@ -665,6 +889,218 @@ describe('<PreviewCard.Root />', () => {
 
       // Parent popup should still be open after hovering the child trigger
       expect(screen.queryByTestId('parent-popup')).not.toBe(null);
+    });
+
+    describe('race condition between close timers and hover-open logic', () => {
+      it('keeps the parent open and re-opens the child when re-entering after partial close', async () => {
+        function Test() {
+          return (
+            <PreviewCard.Root defaultOpen>
+              <PreviewCard.Trigger href="#" data-testid="parent-trigger">
+                Parent
+              </PreviewCard.Trigger>
+              <PreviewCard.Portal>
+                <PreviewCard.Positioner>
+                  <PreviewCard.Popup data-testid="parent-popup">
+                    <div>Parent content</div>
+                    <PreviewCard.Root>
+                      <PreviewCard.Trigger href="#" data-testid="child-trigger">
+                        Child
+                      </PreviewCard.Trigger>
+                      <PreviewCard.Portal>
+                        <PreviewCard.Positioner>
+                          <PreviewCard.Popup data-testid="child-popup">
+                            Child content
+                          </PreviewCard.Popup>
+                        </PreviewCard.Positioner>
+                      </PreviewCard.Portal>
+                    </PreviewCard.Root>
+                  </PreviewCard.Popup>
+                </PreviewCard.Positioner>
+              </PreviewCard.Portal>
+            </PreviewCard.Root>
+          );
+        }
+
+        await renderUpstream(() => <Test />);
+
+        // Events must be triggered on positioner elements (parent of popup)
+        const parentPopup = screen.getByTestId('parent-popup').parentElement!;
+        const childTrigger = screen.getByTestId('child-trigger');
+
+        fireEvent.mouseEnter(childTrigger);
+        fireEvent.mouseMove(childTrigger);
+
+        await tick(OPEN_DELAY);
+        await flushMicrotasks();
+
+        let childPopup = screen.getByTestId('child-popup').parentElement!;
+
+        // Step 3: Move mouse outside all previews
+        fireEvent.mouseLeave(childPopup);
+        fireEvent.mouseLeave(parentPopup);
+        fireEvent.mouseMove(document.body);
+
+        // Advance partway through close delay but not all the way
+        await tick(CLOSE_DELAY / 2);
+        await flushMicrotasks();
+
+        // Step 4: Re-enter parent popup before it closes
+        fireEvent.mouseEnter(parentPopup);
+
+        // Let the child's close delay finish — child closes
+        await tick(CLOSE_DELAY);
+        await flushMicrotasks();
+
+        // Parent should still be open
+        expect(screen.queryByTestId('parent-popup')).not.toBe(null);
+        expect(screen.queryByTestId('child-popup')).toBe(null);
+
+        // Step 5: Hover child trigger again to re-open child
+        fireEvent.mouseEnter(childTrigger);
+        fireEvent.mouseMove(childTrigger);
+
+        await tick(OPEN_DELAY);
+        await flushMicrotasks();
+
+        // Parent and child should be open
+        expect(screen.queryByTestId('parent-popup')).not.toBe(null);
+        childPopup = screen.getByTestId('child-popup').parentElement!;
+
+        fireEvent.mouseLeave(childTrigger, { relatedTarget: childPopup });
+        fireEvent.mouseLeave(parentPopup, { relatedTarget: childPopup });
+        fireEvent.mouseEnter(childPopup);
+
+        await tick(CLOSE_DELAY);
+
+        expect(screen.queryByTestId('parent-popup')).not.toBe(null);
+        expect(screen.queryByTestId('child-popup')).not.toBe(null);
+      });
+    });
+
+    describe('synchronized closing', () => {
+      it('parent popup closes as soon as the child popup closes', async () => {
+        function Test() {
+          return (
+            <PreviewCard.Root>
+              <PreviewCard.Trigger href="#" data-testid="parent-trigger">
+                Parent
+              </PreviewCard.Trigger>
+              <PreviewCard.Portal>
+                <PreviewCard.Positioner>
+                  <PreviewCard.Popup data-testid="parent-popup">
+                    <div>Parent content</div>
+                    <PreviewCard.Root>
+                      <PreviewCard.Trigger href="#" data-testid="child-trigger">
+                        Child
+                      </PreviewCard.Trigger>
+                      <PreviewCard.Portal>
+                        <PreviewCard.Positioner>
+                          <PreviewCard.Popup data-testid="child-popup">
+                            Child content
+                          </PreviewCard.Popup>
+                        </PreviewCard.Positioner>
+                      </PreviewCard.Portal>
+                    </PreviewCard.Root>
+                  </PreviewCard.Popup>
+                </PreviewCard.Positioner>
+              </PreviewCard.Portal>
+            </PreviewCard.Root>
+          );
+        }
+
+        await renderUpstream(() => <Test />);
+
+        const parentTrigger = screen.getByTestId('parent-trigger');
+        fireEvent.mouseEnter(parentTrigger);
+        await tick(OPEN_DELAY);
+
+        // Events must be triggered on positioner elements (parent of popup)
+        const parentPopup = screen.getByTestId('parent-popup').parentElement!;
+        const childTrigger = screen.getByTestId('child-trigger');
+
+        fireEvent.mouseLeave(parentTrigger, { relatedTarget: parentPopup });
+        fireEvent.mouseEnter(parentPopup);
+        fireEvent.mouseEnter(childTrigger);
+        await tick(OPEN_DELAY);
+
+        const childPopup = screen.getByTestId('child-popup').parentElement!;
+
+        fireEvent.mouseLeave(childTrigger, { relatedTarget: childPopup });
+        fireEvent.mouseLeave(parentPopup, { relatedTarget: childPopup });
+        fireEvent.mouseEnter(childPopup);
+        fireEvent.mouseLeave(childPopup);
+        fireEvent.mouseMove(document.body);
+
+        await tick(CLOSE_DELAY + 10);
+        await flushMicrotasks();
+
+        expect(screen.queryByTestId('child-popup')).toBe(null);
+        expect(screen.queryByTestId('parent-popup')).toBe(null);
+      });
+    });
+  });
+
+  describe('popup tree membership', () => {
+    function hoverInto(trigger: HTMLElement, positioner: HTMLElement) {
+      fireEvent.mouseLeave(trigger, { relatedTarget: positioner });
+      fireEvent.mouseEnter(positioner);
+    }
+
+    it('closes on leave after a nested preview card closes once its portal unmounted while open', async () => {
+      vi.useRealTimers();
+      function App(props: { innerOpen: boolean; innerPortal: boolean }) {
+        return (
+          <PreviewCard.Root>
+            <PreviewCard.Trigger href="#" delay={0} closeDelay={0}>
+              Outer
+            </PreviewCard.Trigger>
+            <PreviewCard.Portal>
+              <PreviewCard.Positioner data-testid="outer-positioner">
+                <PreviewCard.Popup data-testid="outer">
+                  <PreviewCard.Root open={props.innerOpen}>
+                    <PreviewCard.Trigger href="#">Inner</PreviewCard.Trigger>
+                    {props.innerPortal && (
+                      <PreviewCard.Portal>
+                        <PreviewCard.Positioner>
+                          <PreviewCard.Popup data-testid="inner">Inner content</PreviewCard.Popup>
+                        </PreviewCard.Positioner>
+                      </PreviewCard.Portal>
+                    )}
+                  </PreviewCard.Root>
+                </PreviewCard.Popup>
+              </PreviewCard.Positioner>
+            </PreviewCard.Portal>
+          </PreviewCard.Root>
+        );
+      }
+
+      const { setProps } = await renderWithProps(renderUpstream, App, {
+        innerOpen: false,
+        innerPortal: true,
+      });
+
+      const outerTrigger = screen.getByText('Outer');
+      fireEvent.mouseEnter(outerTrigger);
+      fireEvent.mouseMove(outerTrigger);
+      await waitFor(() => {
+        expect(screen.queryByTestId('outer')).not.toBe(null);
+      });
+      const outerPositioner = screen.getByTestId('outer-positioner');
+      hoverInto(outerTrigger, outerPositioner);
+
+      await setProps({ innerOpen: true, innerPortal: true });
+      await waitFor(() => expect(screen.getByTestId('inner')).toBeVisible());
+      // The nested card's portal unmounts while it's open, and then the card closes.
+      await setProps({ innerOpen: true, innerPortal: false });
+      await setProps({ innerOpen: false, innerPortal: false });
+      expect(screen.getByTestId('outer')).toBeVisible();
+
+      fireEvent.mouseLeave(outerPositioner, { relatedTarget: document.body });
+
+      await waitFor(() => {
+        expect(screen.queryByTestId('outer')).toBe(null);
+      });
     });
   });
 });

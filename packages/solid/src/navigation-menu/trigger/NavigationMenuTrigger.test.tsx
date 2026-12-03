@@ -363,4 +363,386 @@ describe('<NavigationMenu.Trigger />', () => {
       ).toBeLessThanOrEqual(1);
     });
   });
+
+  it.skipIf(isJSDOM)('repositions the positioner when switching triggers via hover', async () => {
+    vi.useRealTimers();
+    const { user: rendererUser } = await renderUpstream(() => (
+      <NavigationMenu.Root>
+        <NavigationMenu.List style={{ display: 'flex' }}>
+          <NavigationMenu.Item>
+            <NavigationMenu.Trigger>Overview</NavigationMenu.Trigger>
+            <NavigationMenu.Content>
+              <NavigationMenu.Link href="#">Overview Link</NavigationMenu.Link>
+            </NavigationMenu.Content>
+          </NavigationMenu.Item>
+          <NavigationMenu.Item>
+            <NavigationMenu.Trigger>Handbook</NavigationMenu.Trigger>
+            <NavigationMenu.Content>
+              <NavigationMenu.Link href="#">Handbook Link</NavigationMenu.Link>
+            </NavigationMenu.Content>
+          </NavigationMenu.Item>
+        </NavigationMenu.List>
+        <NavigationMenu.Portal>
+          <NavigationMenu.Positioner data-testid="positioner">
+            <NavigationMenu.Popup>
+              <NavigationMenu.Viewport />
+            </NavigationMenu.Popup>
+          </NavigationMenu.Positioner>
+        </NavigationMenu.Portal>
+      </NavigationMenu.Root>
+    ));
+
+    // The safe-polygon lock sets `pointer-events: none` on the list while hovering.
+    const user = rendererUser.setup({ pointerEventsCheck: 0 });
+
+    const overviewButton = screen.getByRole('button', { name: 'Overview' });
+    const handbookButton = screen.getByRole('button', { name: 'Handbook' });
+
+    await user.pointer([{ target: overviewButton }]);
+    await waitFor(() => {
+      expect(screen.getByRole('link', { name: 'Overview Link' })).toBeVisible();
+    });
+
+    const positioner = screen.getByTestId('positioner');
+    const firstLeft = positioner.getBoundingClientRect().left;
+
+    await user.pointer([{ target: handbookButton, releasePrevious: true }]);
+    await waitFor(() => {
+      expect(screen.getByRole('link', { name: 'Handbook Link' })).toBeVisible();
+    });
+
+    await waitFor(() => {
+      const secondLeft = positioner.getBoundingClientRect().left;
+      expect(Math.abs(secondLeft - firstLeft)).toBeGreaterThan(20);
+    });
+  });
+
+  it.skipIf(isJSDOM)(
+    'does not let a previously hovered trigger reapply popup sizes after a later switch',
+    async () => {
+      vi.useRealTimers();
+      const { user: rendererUser } = await renderUpstream(() => (
+        <TestNavigationMenuRapidHoverSizing />
+      ));
+
+      // The safe-polygon lock sets `pointer-events: none` on the list while hovering.
+      const user = rendererUser.setup({ pointerEventsCheck: 0 });
+
+      await user.hover(screen.getByRole('button', { name: 'Product' }));
+
+      const popupRoot = await screen.findByTestId('popup-root');
+      const setPropertySpy = vi.spyOn(popupRoot.style, 'setProperty');
+      const getWidthCallsSince = (startIndex = 0) =>
+        getPopupWidthCalls(
+          setPropertySpy.mock.calls.slice(startIndex) as Array<
+            [property: string, value: string, priority?: string]
+          >,
+        );
+
+      await waitFor(() => {
+        expect(popupRoot.style.getPropertyValue('--popup-width')).toBe('700px');
+      });
+
+      const callsBeforeSolutionsHover = setPropertySpy.mock.calls.length;
+
+      await user.hover(screen.getByRole('button', { name: 'Solutions' }));
+
+      await waitFor(() => {
+        expect(screen.getByText('Solutions panel')).toBeVisible();
+      });
+
+      await waitFor(() => {
+        expect(getWidthCallsSince(callsBeforeSolutionsHover)).toContain('500px');
+      });
+
+      await waitFor(() => {
+        expect(popupRoot.style.getPropertyValue('--popup-width')).toBe('auto');
+      });
+
+      // Once the switch has settled, Product's stale size must not have been applied after Solutions'.
+      const popupWidthCallsAfterSwitch = getWidthCallsSince(callsBeforeSolutionsHover);
+      const solutionsWidthIndex = popupWidthCallsAfterSwitch.indexOf('500px');
+      expect(popupWidthCallsAfterSwitch.slice(solutionsWidthIndex + 1)).not.toContain('700px');
+
+      setPropertySpy.mockRestore();
+    },
+  );
+
+  it.skipIf(isJSDOM)(
+    'does not let interrupted mutation resizing reapply popup sizes after a later switch',
+    async () => {
+      vi.useRealTimers();
+      const { user: rendererUser } = await renderUpstream(() => (
+        <TestNavigationMenuRapidHoverSizing />
+      ));
+
+      // The safe-polygon lock sets `pointer-events: none` on the list while hovering.
+      const user = rendererUser.setup({ pointerEventsCheck: 0 });
+
+      await user.hover(screen.getByRole('button', { name: 'Product' }));
+
+      const popupRoot = await screen.findByTestId('popup-root');
+      const positioner = popupRoot.parentElement as HTMLElement;
+      const setPositionerPropertySpy = vi.spyOn(positioner.style, 'setProperty');
+      const getPositionerWidthCallsSince = (startIndex = 0) =>
+        getPositionerWidthCalls(
+          setPositionerPropertySpy.mock.calls.slice(startIndex) as Array<
+            [property: string, value: string, priority?: string]
+          >,
+        );
+
+      await waitFor(() => {
+        expect(popupRoot.style.getPropertyValue('--popup-width')).toBe('700px');
+      });
+
+      let popupWidth = 700;
+      let popupHeight = 420;
+
+      Object.defineProperty(popupRoot, 'offsetWidth', {
+        configurable: true,
+        get: () => popupWidth,
+      });
+      Object.defineProperty(popupRoot, 'offsetHeight', {
+        configurable: true,
+        get: () => popupHeight,
+      });
+
+      popupRoot.style.setProperty('--popup-width', '700px');
+      popupRoot.style.setProperty('--popup-height', '420px');
+
+      popupWidth = 760;
+      popupHeight = 460;
+      await user.click(screen.getByRole('button', { name: 'Expand Product' }));
+
+      await waitFor(() => {
+        expect(
+          setPositionerPropertySpy.mock.calls.some(
+            (call) => call[0] === '--positioner-width' && call[1] === '760px',
+          ),
+        ).toBe(true);
+      });
+
+      popupWidth = 500;
+      popupHeight = 320;
+      const callsBeforeSolutionsHover = setPositionerPropertySpy.mock.calls.length;
+
+      await user.hover(screen.getByRole('button', { name: 'Solutions' }));
+
+      await waitFor(() => {
+        expect(screen.getByText('Solutions panel')).toBeVisible();
+      });
+
+      await waitFor(() => {
+        expect(getPositionerWidthCallsSince(callsBeforeSolutionsHover)).toContain('500px');
+      });
+
+      await waitFor(() => {
+        expect(positioner.style.getPropertyValue('--positioner-width')).toBe('500px');
+      });
+
+      // Once the switch has settled, the interrupted 760px resize must not have been applied after
+      // Solutions' size.
+      const positionerWidthCallsAfterSwitch =
+        getPositionerWidthCallsSince(callsBeforeSolutionsHover);
+      const solutionsWidthIndex = positionerWidthCallsAfterSwitch.indexOf('500px');
+      expect(positionerWidthCallsAfterSwitch.slice(solutionsWidthIndex + 1)).not.toContain('760px');
+
+      setPositionerPropertySpy.mockRestore();
+    },
+  );
+
+  it.skipIf(isJSDOM)(
+    'releases the pointer-events lock on the list when the open trigger unmounts',
+    async () => {
+      let navigate = () => {};
+
+      vi.useRealTimers();
+      const { user: rendererUser } = await renderUpstream(() => (
+        <TestActiveItemDropsTrigger
+          registerNavigate={(fn) => {
+            navigate = fn;
+          }}
+        />
+      ));
+
+      // The safe-polygon lock sets `pointer-events: none` on the list while hovering.
+      const user = rendererUser.setup({ pointerEventsCheck: 0 });
+
+      const list = screen.getByTestId('list');
+      const triggerA = screen.getByRole('button', { name: 'A' });
+
+      // Opening A's flyout by hovering the trigger locks the list with `pointer-events: none` (safe polygon),
+      // while the pointer stays on the trigger rather than the popup.
+      await user.pointer([{ target: triggerA }]);
+      await waitFor(() => {
+        expect(screen.getByRole('link', { name: 'A link' })).toBeVisible();
+      });
+      await waitFor(() => {
+        expect(list.style.pointerEvents).toBe('none');
+      });
+
+      // Drop A's trigger and close the menu in one update, while the pointer is still on the trigger, so none
+      // of the trigger-scoped release paths run before the trigger unmounts.
+      await act(async () => {
+        navigate();
+      });
+
+      await waitFor(() => {
+        expect(list.style.pointerEvents).toBe('');
+      });
+    },
+  );
+
+  it.skipIf(isJSDOM)(
+    'releases the pointer-events lock when the pointer sweeps across a trigger without the menu opening',
+    async () => {
+      vi.useRealTimers();
+      const { user: rendererUser } = await renderUpstream(() => (
+        <NavigationMenu.Root>
+          <NavigationMenu.List data-testid="list">
+            <NavigationMenu.Item value="a">
+              <NavigationMenu.Trigger>A</NavigationMenu.Trigger>
+              <NavigationMenu.Content>
+                <NavigationMenu.Link href="#a">A link</NavigationMenu.Link>
+              </NavigationMenu.Content>
+            </NavigationMenu.Item>
+            <NavigationMenu.Item value="b">
+              <NavigationMenu.Trigger>B</NavigationMenu.Trigger>
+              <NavigationMenu.Content>
+                <NavigationMenu.Link href="#b">B link</NavigationMenu.Link>
+              </NavigationMenu.Content>
+            </NavigationMenu.Item>
+          </NavigationMenu.List>
+          <NavigationMenu.Portal keepMounted>
+            <NavigationMenu.Positioner>
+              <NavigationMenu.Popup>
+                <NavigationMenu.Viewport />
+              </NavigationMenu.Popup>
+            </NavigationMenu.Positioner>
+          </NavigationMenu.Portal>
+        </NavigationMenu.Root>
+      ));
+
+      // The safe-polygon lock sets `pointer-events: none` on the list while hovering.
+      const user = rendererUser.setup({ pointerEventsCheck: 0 });
+
+      const list = screen.getByTestId('list');
+      const triggerA = screen.getByRole('button', { name: 'A' });
+
+      // Sweep across the trigger and leave before the rest delay elapses, so the menu
+      // never opens. `mouseenter` applies the safe-polygon pointer-events lock on the
+      // list eagerly (the Portal is `keepMounted`, so the floating element exists while
+      // closed); without an open -> close cycle nothing releases it.
+      await user.pointer([{ target: triggerA }, { target: document.body }]);
+
+      await waitFor(() => {
+        expect(list.style.pointerEvents).toBe('');
+      });
+      expect(screen.queryByRole('link', { name: 'A link' })).toBe(null);
+    },
+  );
 });
+
+const rapidHoverAnimationStyles = `
+  .test-navigation-menu-popup {
+    transition:
+      width 350ms cubic-bezier(0.22, 1, 0.36, 1),
+      height 350ms cubic-bezier(0.22, 1, 0.36, 1);
+    width: var(--popup-width);
+    height: var(--popup-height);
+  }
+`;
+
+function TestNavigationMenuRapidHoverSizing() {
+  const [isProductExpanded, setIsProductExpanded] = createSignal(false);
+
+  return (
+    <NavigationMenu.Root>
+      <style>{rapidHoverAnimationStyles}</style>
+      <NavigationMenu.List style={{ display: 'flex' }}>
+        <NavigationMenu.Item value="product">
+          <NavigationMenu.Trigger>Product</NavigationMenu.Trigger>
+          <NavigationMenu.Content>
+            <div>
+              <button type="button" onClick={() => setIsProductExpanded(true)}>
+                Expand Product
+              </button>
+              {isProductExpanded() ? (
+                <div style={{ width: '760px', height: '460px' }}>Expanded product panel</div>
+              ) : (
+                <div style={{ width: '700px', height: '420px' }}>Product panel</div>
+              )}
+            </div>
+          </NavigationMenu.Content>
+        </NavigationMenu.Item>
+
+        <NavigationMenu.Item value="solutions">
+          <NavigationMenu.Trigger>Solutions</NavigationMenu.Trigger>
+          <NavigationMenu.Content>
+            <div style={{ width: '500px', height: '320px' }}>Solutions panel</div>
+          </NavigationMenu.Content>
+        </NavigationMenu.Item>
+      </NavigationMenu.List>
+      <NavigationMenu.Portal>
+        <NavigationMenu.Positioner>
+          <NavigationMenu.Popup data-testid="popup-root" class="test-navigation-menu-popup">
+            <NavigationMenu.Viewport />
+          </NavigationMenu.Popup>
+        </NavigationMenu.Positioner>
+      </NavigationMenu.Portal>
+    </NavigationMenu.Root>
+  );
+}
+
+function getPopupWidthCalls(calls: Array<[property: string, value: string, priority?: string]>) {
+  return calls.filter((call) => call[0] === '--popup-width').map((call) => call[1]);
+}
+
+function getPositionerWidthCalls(
+  calls: Array<[property: string, value: string, priority?: string]>,
+) {
+  return calls.filter((call) => call[0] === '--positioner-width').map((call) => call[1]);
+}
+
+function TestActiveItemDropsTrigger(props: { registerNavigate: (navigate: () => void) => void }) {
+  const [value, setValue] = createSignal<string | null>(null);
+  const [aIsActive, setAIsActive] = createSignal(false);
+
+  props.registerNavigate(() => {
+    // Batched: close the menu and drop A's trigger (A becomes the active item rendered inline).
+    setValue(null);
+    setAIsActive(true);
+  });
+
+  return (
+    <NavigationMenu.Root value={value()} onValueChange={setValue}>
+      <NavigationMenu.List data-testid="list">
+        {aIsActive() ? (
+          <NavigationMenu.Item value="a">
+            <a href="#a">A active</a>
+          </NavigationMenu.Item>
+        ) : (
+          <NavigationMenu.Item value="a">
+            <NavigationMenu.Trigger>A</NavigationMenu.Trigger>
+            <NavigationMenu.Content>
+              <NavigationMenu.Link href="#a">A link</NavigationMenu.Link>
+            </NavigationMenu.Content>
+          </NavigationMenu.Item>
+        )}
+        <NavigationMenu.Item value="b">
+          <NavigationMenu.Trigger>B</NavigationMenu.Trigger>
+          <NavigationMenu.Content>
+            <NavigationMenu.Link href="#b">B link</NavigationMenu.Link>
+          </NavigationMenu.Content>
+        </NavigationMenu.Item>
+      </NavigationMenu.List>
+      <NavigationMenu.Portal>
+        <NavigationMenu.Positioner>
+          <NavigationMenu.Popup>
+            <NavigationMenu.Viewport />
+          </NavigationMenu.Popup>
+        </NavigationMenu.Positioner>
+      </NavigationMenu.Portal>
+    </NavigationMenu.Root>
+  );
+}

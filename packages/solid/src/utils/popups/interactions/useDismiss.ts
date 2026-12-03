@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createRenderEffect, onCleanup, untrack } from 'solid-js';
+import { createEffect, createMemo, onCleanup, untrack } from 'solid-js';
 import {
   getComputedStyle,
   getParentNode,
@@ -231,21 +231,15 @@ export function useDismiss(
     store.setOpen(false, createChangeEventDetails(REASONS.triggerPress, event));
   };
 
-  // This popup's open number orders Escape and outside-press ownership (see `openCount`).
-  // Written from a render effect so the numbering follows the order the popups open in,
-  // parents before their children (memos would be lazy).
-  let layerValue = 0;
-  createRenderEffect(
-    () => open(),
-    (isOpen) => {
-      if (isOpen) {
-        openCount += 1;
-        layerValue = openCount;
-      } else {
-        layerValue = 0;
-      }
-    },
-  );
+  // Allocate a layer only when this popup opens. Listener setup reads the new
+  // number in the same reactive update, including a controlled reopen.
+  const layer = createMemo(() => {
+    if (!open()) {
+      return 0;
+    }
+    openCount += 1;
+    return openCount;
+  });
 
   const closeOnEscapeKeyDown = (event: KeyboardEvent) => {
     if (!untrack(open) || !untrack(enabled) || !untrack(escapeKey) || event.key !== 'Escape') {
@@ -348,7 +342,7 @@ export function useDismiss(
       positionerElement: positionerElement(),
       escapeKeyBubbles: escapeKeyBubbles(),
       outsidePressBubbles: outsidePressBubbles(),
-      layer: layerValue,
+      layer: layer(),
       tree: tree(),
     }),
     {
