@@ -1,5 +1,15 @@
 import { createRenderer, renderWithProps, captureRenderError } from '#test-utils';
-import { omit, lazy, Loading, createSignal, flush } from 'solid-js';
+import {
+  omit,
+  lazy,
+  Loading,
+  createSignal,
+  flush,
+  onCleanup,
+  createContext,
+  useContext,
+} from 'solid-js';
+import type { JSX } from '@solidjs/web';
 import { waitFor, fireEvent, render, screen } from '@solidjs/testing-library';
 import { vi, describe, it, expect } from 'vitest';
 import { createRef, useMergedRefs } from '../solid-utils/refs';
@@ -38,6 +48,53 @@ describe('useRenderElement children', () => {
     flush();
     expect(screen.getByTestId('child')).not.toBe(first);
     expect(screen.getByTestId('child')).toHaveTextContent('third');
+  });
+
+  it('disposes captured children when their custom render target unmounts', () => {
+    const [visible, setVisible] = createSignal(true);
+    const cleanup = vi.fn();
+    const [detail, setDetail] = createSignal(false);
+    const TargetContext = createContext('outside');
+    function Forward(props: { children?: JSX.Element }) {
+      return (
+        <TargetContext value="inside">
+          <div>{props.children}</div>
+        </TargetContext>
+      );
+    }
+    function Child() {
+      const context = useContext(TargetContext);
+      void onCleanup(cleanup);
+      return <button type="button">{context}</button>;
+    }
+    render(() => (
+      <Separator
+        render={(props) => {
+          const children = props.children;
+          return <section>{visible() && <Forward>{children}</Forward>}</section>;
+        }}
+      >
+        {detail() && <span>Detail</span>}
+        <Child />
+      </Separator>
+    ));
+    const original = screen.getByRole('button');
+    expect(original).toHaveTextContent('inside');
+    original.focus();
+    expect(original).toHaveFocus();
+    expect(screen.queryByText('Detail')).toBe(null);
+    setDetail(true);
+    flush();
+    expect(screen.getByText('Detail')).toBeVisible();
+    expect(original).toHaveFocus();
+    expect(cleanup).not.toHaveBeenCalled();
+    setVisible(false);
+    flush();
+    expect(screen.queryByRole('button')).toBe(null);
+    expect(cleanup).toHaveBeenCalledTimes(1);
+    setVisible(true);
+    flush();
+    expect(screen.getByRole('button')).not.toBe(original);
   });
 
   it('preserves a focused sibling when a custom render target updates a child', () => {

@@ -12,7 +12,7 @@ import { isEventHandler, mergeSolidClasses, mergeStyles } from '../merge-props/m
 import { applyRef, clearRef } from '../solid-utils/refs';
 import type { Ref, RefInput } from '../solid-utils/refs';
 import { createPropsChain, createView } from './propsChain';
-import { createStableChildren } from '../solid-utils/stableChildren';
+import { createForwardedChildren, createStableChildren } from '../solid-utils/stableChildren';
 
 type IntrinsicTagName = keyof JSX.IntrinsicElements;
 
@@ -180,10 +180,9 @@ export function useRenderElement<
     // together when the containing element is disabled or replaced.
     const hasChildren = untrack(() => chain.childrenEntry() !== undefined);
     const readChildren = () => chain.childrenEntry()?.children;
-    const resolvedChildren =
-      hasChildren && typeof renderProp !== 'function'
-        ? createStableChildren(readChildren)
-        : undefined;
+    const resolveChildren =
+      typeof renderProp === 'function' ? createForwardedChildren : createStableChildren;
+    const children = hasChildren ? resolveChildren(readChildren) : undefined;
 
     const tag = renderedTag();
     // A render branch can disappear while its component remains mounted. Release only
@@ -219,11 +218,7 @@ export function useRenderElement<
           return composedRef;
         }
         if (key === 'children') {
-          if (typeof renderProp === 'function' && hasChildren) {
-            // Resolve each sibling under the receiving render target so hiding it disposes its children.
-            return createStableChildren(readChildren);
-          }
-          return resolvedChildren?.();
+          return typeof renderProp === 'function' ? children : children?.();
         }
         return resolveElementProp(key);
       },

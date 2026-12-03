@@ -299,17 +299,12 @@ If a port needs another pure module from `packages/utils/src`, vendor it into
     directly in an element-less context provider (its focus-guard section
     livelocks the provider's children resolution — see MenuPortal for the
     safe pattern).
-    32b. `createStableChildren` resolves children under the owner captured when
-    `useRenderElement` was CALLED, not where its result is placed. It reads
-    the children expression in its own memo, so a children expression that
-    reads a signal at its top level (`{arg.payload ?? 'none'}`) stays reactive,
-    while element prop changes never re-create the subtree. Each top-level function child gets
-    its own memo: Solid resolves an array of function children in one computation, so without
-    them a toggling sibling (a focus guard) re-creates or re-inserts the others and drops focus. A component
-    that provides a context its own children consume must therefore invoke
-    `useRenderElement` lexically inside the provider JSX (rule 24's mechanism),
-    and must read `props.children` only inside that deferred position — a body
-    read instantiates the subtree outside the providers.
+    32b. With a native render tag, the enabled element branch owns its children. Call
+    `useRenderElement` inside any provider those children need (rule 24). A custom render
+    function can capture its forwarded `props.children` during setup and insert them later.
+    Each insertion inherits its target's context. When the target unmounts, its children
+    release their effects and registrations. Within a mounted target, each function child
+    has its own memo so toggling one sibling preserves another sibling's DOM identity and focus.
 33. Any derived props object synced into a store (e.g.
     `mergeProps(hookA.reference, hookB.reference)`) must go through
     `createMemo` for identity stability, or effects reading and writing the
