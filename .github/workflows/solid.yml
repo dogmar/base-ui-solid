@@ -7,12 +7,16 @@ on:
       - 'dependabot/**'
     paths:
       - 'packages/solid/**'
+      - 'playground/solid-vite-app/**'
+      - '.githooks/**'
       - 'pnpm-lock.yaml'
       - 'pnpm-workspace.yaml'
       - '.github/workflows/solid.yml'
   pull_request:
     paths:
       - 'packages/solid/**'
+      - 'playground/solid-vite-app/**'
+      - '.githooks/**'
       - 'pnpm-lock.yaml'
       - 'pnpm-workspace.yaml'
       - '.github/workflows/solid.yml'
@@ -20,7 +24,8 @@ on:
 permissions: {}
 
 jobs:
-  # Type-checks and runs the jsdom test suite for @base-ui/solid, which the upstream CI doesn't cover.
+  # Lints, type-checks and runs the jsdom and server-render suites for @base-ui/solid, which the
+  # upstream CI doesn't cover.
   test:
     name: Solid typecheck and tests
     runs-on: ubuntu-latest
@@ -36,6 +41,12 @@ jobs:
           node-version: '22.23.5'
           cache: 'pnpm' # https://github.com/actions/setup-node/blob/main/docs/advanced-usage.md#caching-packages-dependencies
       - run: pnpm install
+      - name: Lint
+        run: pnpm exec eslint --max-warnings 0 packages/solid playground/solid-vite-app
+      - name: Format
+        run: pnpm exec prettier --check --ignore-path .lintignore packages/solid playground/solid-vite-app
+      - name: PORTING.md references
+        run: node packages/solid/scripts/checkPortingReferences.mjs
       - name: Typecheck
         working-directory: packages/solid
         run: pnpm typescript
@@ -45,3 +56,26 @@ jobs:
       - name: Server-render tests
         working-directory: packages/solid
         run: pnpm exec vitest run --config vitest.ssr.config.mts
+
+  # Layout, focus and style behavior that jsdom can't reproduce.
+  chromium:
+    name: Solid Chromium tests
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - name: Use Node.js 22.x
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22.23.5'
+          cache: 'pnpm' # https://github.com/actions/setup-node/blob/main/docs/advanced-usage.md#caching-packages-dependencies
+      - run: pnpm install
+      - name: Install Chromium
+        working-directory: packages/solid
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Test
+        working-directory: packages/solid
+        run: pnpm exec vitest run --config vitest.browser.config.mts --maxWorkers=2
