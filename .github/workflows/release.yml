@@ -1,0 +1,91 @@
+name: Release
+
+# Publishes from the release ladder: master → @alpha, beta → @beta,
+# stable → @latest. After a release on stable or beta, brings the released
+# commit down into the branches below it when they don't have it (a hotfix).
+# See https://github.com/klink-ing/release-kit.
+
+on:
+  push:
+    branches: [master, beta, stable]
+  workflow_dispatch:
+
+permissions: {}
+
+# One run per branch at a time, so two semantic-release runs never pick the
+# same version. A newer push waits rather than cancelling the run in progress;
+# if several are waiting, only the newest runs, and it releases everything.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+      packages: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      # >>> This repo's toolchain and build. Leave pnpm on PATH: the package
+      # is published with it. Edit freely; the scaffold never overwrites it.
+      # The package ships its TypeScript source, so there's nothing to build,
+      # and pnpm publish doesn't need the workspace installed.
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - name: Use Node.js 22.x
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22.23.5'
+      # <<<
+
+      - name: Release
+        uses: klink-ing/release-kit/actions/release@4f784964d1a1c9fdb0af192e7a333f33b85dd668 # 4f78496
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          integration-branch: master
+          pkg-root: packages/solid
+          tag-format: solid-v${version}
+          registry-token: ${{ secrets.GITHUB_TOKEN }}
+
+  sync:
+    name: Sync release branches
+    needs: release
+    if: github.ref_name == 'stable' || github.ref_name == 'beta'
+    runs-on: ubuntu-latest
+    environment: branch-bot
+    permissions: {}
+    outputs:
+      conflicts: ${{ steps.sync.outputs.conflicts }}
+      failed: ${{ steps.sync.outputs.failed }}
+    steps:
+      - name: Sync
+        id: sync
+        uses: klink-ing/release-kit/actions/sync@4f784964d1a1c9fdb0af192e7a333f33b85dd668 # 4f78496
+        with:
+          client-id: ${{ vars.RELEASE_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_BOT_PRIVATE_KEY }}
+          integration-branch: master
+
+  report:
+    name: Report failures
+    needs: [release, sync]
+    if: failure()
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Open or update issues
+        uses: klink-ing/release-kit/actions/report-failure@4f784964d1a1c9fdb0af192e7a333f33b85dd668 # 4f78496
+        with:
+          release-result: ${{ needs.release.result }}
+          sync-result: ${{ needs.sync.result }}
+          conflicts: ${{ needs.sync.outputs.conflicts }}
+          failed: ${{ needs.sync.outputs.failed }}

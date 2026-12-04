@@ -12,14 +12,9 @@ on:
       - 'pnpm-lock.yaml'
       - 'pnpm-workspace.yaml'
       - '.github/workflows/solid.yml'
+  # Every PR, with no path filter: the release kit's promote bot waits for this workflow, and a
+  # promotion or upstream sync that doesn't touch these paths would never get a run.
   pull_request:
-    paths:
-      - 'packages/solid/**'
-      - 'playground/solid-vite-app/**'
-      - '.githooks/**'
-      - 'pnpm-lock.yaml'
-      - 'pnpm-workspace.yaml'
-      - '.github/workflows/solid.yml'
 
 permissions: {}
 
