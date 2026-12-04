@@ -1,4 +1,4 @@
-import { createMemo, flatten, Show } from 'solid-js';
+import { createMemo, flatten } from 'solid-js';
 import type { Accessor } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import {
@@ -36,7 +36,7 @@ export function renderFilterDropdownItem(
   };
 
   // An eager memo resolves the item and stays subscribed to it, so the item isn't disposed while
-  // `<Show>` leaves it out. The provider and `children()` resolve through lazy memos, which
+  // the query leaves it out. The provider and `children()` resolve through lazy memos, which
   // release their nodes as soon as nothing reads them.
   const item = createMemo(() =>
     flatten(
@@ -46,5 +46,7 @@ export function renderFilterDropdownItem(
     ),
   );
 
-  return <Show when={visibility.visible()}>{item()}</Show>;
+  // A plain accessor rather than `<Show>`, which adds three memos per item. The insertion point
+  // already tracks it, and the item itself doesn't depend on visibility.
+  return (() => (visibility.visible() ? item() : undefined)) as unknown as JSX.Element;
 }
