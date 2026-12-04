@@ -195,37 +195,40 @@ The fix for issue #7 keeps a filtered-out Menu or Select item alive outside the 
 
 ### Timing
 
-Median DOM-settle time in ms, 4 alternating rounds × 20 measured iterations per framework. The React column is from the "after" runs. Each ratio divides by the React median of its own run, since React's medians move by up to 15% between runs; compare the ratios rather than the Solid columns.
+Median DOM-settle time in ms, 4 alternating rounds × 20 measured iterations per framework. The React column is from the "after" runs. Each ratio divides by the React median of its own run. Absolute times drift between sessions on this machine by up to 30%, for React too, so compare the ratios rather than the Solid columns.
 
 | Items | Component | Step  | React | Solid before | Solid after | Solid / React before | Solid / React after |
 | ----: | :-------- | :---- | ----: | -----------: | ----------: | -------------------: | ------------------: |
-|   500 | Menu      | open  |  29.4 |         39.3 |        42.3 |                1.50× |               1.44× |
-|   500 | Menu      | query |  12.6 |          8.5 |         6.2 |                0.67× |               0.50× |
-|   500 | Menu      | clear |  22.8 |         29.0 |         7.5 |                1.24× |               0.33× |
-|   500 | Menu      | close |  34.2 |         23.9 |        26.1 |                0.72× |               0.76× |
-|   500 | Select    | open  |  21.0 |         24.4 |        23.9 |                1.14× |               1.14× |
-|   500 | Select    | query |  17.8 |         20.2 |        16.6 |                1.09× |               0.93× |
-|   500 | Select    | clear |  27.7 |         38.6 |        20.6 |                1.41× |               0.75× |
-|   500 | Select    | close |  19.5 |         23.6 |        25.0 |                1.22× |               1.28× |
-| 2,000 | Menu      | open  |  42.9 |         82.2 |        93.0 |                1.90× |               2.17× |
-| 2,000 | Menu      | query |  18.7 |         19.9 |        17.1 |                1.07× |               0.91× |
-| 2,000 | Menu      | clear |  53.8 |         63.8 |        11.5 |                1.19× |               0.21× |
-| 2,000 | Menu      | close | 109.8 |         33.1 |        37.1 |                0.31× |               0.34× |
-| 2,000 | Select    | open  |  28.2 |         29.1 |        39.2 |                1.03× |               1.39× |
-| 2,000 | Select    | query |  31.9 |         28.1 |        23.6 |                0.88× |               0.74× |
-| 2,000 | Select    | clear |  71.9 |         86.1 |        35.2 |                1.19× |               0.49× |
-| 2,000 | Select    | close |  20.0 |         29.8 |        34.6 |                1.49× |               1.73× |
+|   500 | Menu      | open  |  21.1 |         33.2 |        36.8 |                1.57× |               1.75× |
+|   500 | Menu      | query |   8.1 |          8.2 |         6.6 |                1.02× |               0.81× |
+|   500 | Menu      | clear |  16.2 |         22.3 |         3.7 |                1.30× |               0.22× |
+|   500 | Menu      | close |  31.6 |         24.4 |        24.4 |                0.78× |               0.77× |
+|   500 | Select    | open  |  19.1 |         18.6 |        18.2 |                0.98× |               0.95× |
+|   500 | Select    | query |  10.9 |         12.4 |        10.8 |                1.14× |               0.99× |
+|   500 | Select    | clear |  22.8 |         31.9 |        11.7 |                1.40× |               0.51× |
+|   500 | Select    | close |  19.6 |         23.5 |        24.0 |                1.19× |               1.22× |
+| 2,000 | Menu      | open  |  54.4 |         95.2 |       106.2 |                1.75× |               1.95× |
+| 2,000 | Menu      | query |  25.2 |         30.9 |        29.4 |                1.22× |               1.17× |
+| 2,000 | Menu      | clear |  62.1 |         66.0 |        13.3 |                1.06× |               0.21× |
+| 2,000 | Menu      | close | 111.2 |         46.9 |        52.2 |                0.42× |               0.47× |
+| 2,000 | Select    | open  |  30.8 |         44.2 |        52.0 |                1.43× |               1.69× |
+| 2,000 | Select    | query |  33.2 |         36.8 |        40.5 |                1.11× |               1.22× |
+| 2,000 | Select    | clear |  79.9 |         93.7 |        38.1 |                1.18× |               0.48× |
+| 2,000 | Select    | close |  22.3 |         34.8 |        47.7 |                1.53× |               2.14× |
 
-Clearing the query is 4–5× faster for Menu and about 2× faster for Select, because hidden items are reinserted instead of created again. Typing the query is 15–25% faster.
+Clearing the query is 5–6× faster for Menu and about 2.5× faster for Select, because hidden items are reinserted instead of created again. With 500 items, typing the query is up to 20% faster, opening a Select and closing either popup are unchanged, and opening a Menu takes 4 ms longer.
 
-Two steps got slower with 2,000 items:
+With 2,000 items, opening and closing got slower:
 
-- Opening: the ratio to React rises by 14% for Menu (1.90× → 2.17×) and 35% for Select (1.03× → 1.39×). Each item now creates more reactive nodes: the eager memo that keeps it alive, the attachment context's provider, and the attachment tracking in the composite list. It hasn't been profiled.
-- Closing: Menu takes 4 ms longer and Select 5 ms longer (1.49× → 1.73× React). It hasn't been profiled either.
+- Opening a Menu takes 11 ms longer (1.75× → 1.95× React). A Menu creates every item on each open, and each item now creates more reactive nodes: the eager memo that keeps it alive, the attachment context's provider, and the attachment tracking. A CPU profile puts the extra time in garbage collection (about 5 ms), dependency links (about 3 ms) and the provider (about 1 ms).
+- Opening a Select takes 8 ms longer (1.43× → 1.69×) and closing it 13 ms longer (1.53× → 2.14×). A closed Select keeps its items mounted, so these steps create nothing. Instead, each Select store write re-runs every item's selectors, about 6,700 recomputes per close at 200 items, and these recomputes are slower than before.
+- Closing a Menu takes 5 ms longer (0.42× → 0.47×).
 
-With 500 items, opening is unchanged and closing takes 1–2 ms longer. A CPU profile of the 500-item Select close found the same JS work before and after, about 6.7 ms per close.
+Profiling found one cause and fixed it. A composite list item's `index` also read whether the item was attached, and every per-item selector re-reads the index on each store write. That added about 8 ms of JS to each open and close of a 2,000-item Select. `index` now reads only its signal, and the runs above include the fix.
 
-An earlier version of these results reported the 500-item Select close going from 12.8 to 23.7 ms. That was an artifact of the harness, fixed since. Each step started one animation frame after the previous one, and a close settles at the frame after it starts. Before the change, clearing the query created hundreds of items and left Chromium's frames running 4–16 ms late, so the close started partway through a frame interval and settled sooner. Each filter step now waits three frames before it starts, and the same close measures 23.6 ms before and 25.0 ms after.
+The rest of the Select gap is not explained. Measured with no query typed, alternating the two builds, a 2,000-item Select closes in about 35 ms before and 42 ms after; after typing and clearing a query, in 37 and 47 ms. Both builds make the same six store writes and the same number of recomputes per close. Restoring any one changed file to its master version, or building with `<Show>` rendering as master did, recovers at most 1.4 ms. The cost looks spread across the extra per-item nodes rather than tied to one path.
+
+An earlier version of these results reported the 500-item Select close going from 12.8 to 23.7 ms. That was an artifact of the harness, fixed since. Each step started one animation frame after the previous one, and a close settles at the frame after it starts. Before the change, clearing the query created hundreds of items and left Chromium's frames running 4–16 ms late, so the close started partway through a frame interval and settled sooner. Each filter step now waits three frames before it starts.
 
 ### Retained memory
 
@@ -233,12 +236,12 @@ JS heap per item in bytes after a forced garbage collection, minus the never-ope
 
 | Items | Component | React shown | React filtered | Solid before shown | Solid before filtered | Solid after shown | Solid after filtered |
 | ----: | :-------- | ----------: | -------------: | -----------------: | --------------------: | ----------------: | -------------------: |
-|   500 | Menu      |      14,148 |          6,043 |             18,006 |                 5,407 |            18,648 |               18,677 |
-|   500 | Select    |      12,635 |          5,944 |             21,488 |                 4,130 |            22,234 |               22,080 |
-| 2,000 | Menu      |      12,314 |          3,992 |             16,169 |                 3,433 |            16,790 |               16,702 |
-| 2,000 | Select    |      12,034 |          5,299 |             20,738 |                 3,321 |            21,542 |               21,378 |
+|   500 | Menu      |      14,157 |          6,045 |             18,005 |                 5,369 |            18,608 |               18,658 |
+|   500 | Select    |      12,635 |          5,944 |             21,491 |                 4,130 |            22,102 |               22,110 |
+| 2,000 | Menu      |      12,314 |          3,992 |             16,168 |                 3,434 |            16,753 |               16,700 |
+| 2,000 | Select    |      12,033 |          5,299 |             20,738 |                 3,321 |            21,398 |               21,413 |
 
-With every item shown, the change adds 0.6–0.8 KB per item, or 3–4%. A heap snapshot diff puts it on the extra reactive nodes listed under Timing and their dependency links. Rendering items with `<Show>` added another 1 KB per item, so they are rendered through a plain accessor instead.
+With every item shown, the change adds about 0.6 KB per item, or 3–4%. A heap snapshot diff puts it on the extra reactive nodes listed under Timing and their dependency links. Rendering items with `<Show>` added another 1 KB per item, so they are rendered through a plain accessor instead.
 
 While the query is applied, an item now keeps the memory it had while shown. Before the change, and in React, a filtered-out item was unmounted and the popup dropped to 3–6 KB per item. With 2,000 items, a filtered Select now holds about 43 MB, against 7 MB before. That is no more than the unfiltered list, which every open popup already holds, so peak memory rises only by the 3–4% above. A closed Select also keeps its items mounted, in React too, so a filtered Select holds what a closed one holds.
 
@@ -248,4 +251,4 @@ A closed Solid Menu keeps about 15 KB of heap per item, against 3–5 KB for Rea
 
 ### Method
 
-Same machine, browser and build settings as the issue #23 runs above, captured on 2026-12-03 with the Solid source at `7318a512b`. Raw samples, retained memory per round, and settings are in `perf-results/2026-12-03/` (`filter-before-<items>/comparison.json`, `filter-after-<items>/comparison.json`). Their `dirty` flag is set because each run rewrites the result files of the previous ones; the Solid source was committed. Before the runs, the Solid jsdom, Chromium and SSR suites for filtering, Menu, Select and the composite list passed.
+Same machine, browser and build settings as the issue #23 runs above, captured on 2026-12-03 with the Solid source at `652c02327`. Raw samples, retained memory per round, and settings are in `perf-results/2026-12-03/` (`filter-before-<items>/comparison.json`, `filter-after-<items>/comparison.json`). Their `dirty` flag is set because each run rewrites the result files of the previous ones; the Solid source was committed. Before the runs, the Solid jsdom, Chromium and SSR suites for filtering, Menu, Select, Combobox and the composite list passed. The profiles and alternating-build timings are from throwaway scripts that run the same steps with the same frame alignment.
