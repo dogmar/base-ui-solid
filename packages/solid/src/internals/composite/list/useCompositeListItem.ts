@@ -52,8 +52,17 @@ export function useCompositeListItem<Metadata>(
   const attached = attachment.attached;
 
   const [internalIndex, setInternalIndex] = createSignal(initialIndex, { ownedWrite: true });
-  // A detached item reads -1 in the same update that detaches it, before it unregisters.
-  const index: Accessor<number> = () => (attached() ? (params.index ?? internalIndex()) : -1);
+  // A detached item reads -1 once the effect below unregisters it. Every per-item selector that
+  // takes the index re-reads it on each store write, so the common path reads one signal: also
+  // reading `attached` made opening and closing a 2,000-item filterable Select 10–15% slower.
+  // An explicit index never goes through the effect, so it checks `attached` itself.
+  const index: Accessor<number> = () => {
+    const explicitIndex = params.index;
+    if (explicitIndex == null) {
+      return internalIndex();
+    }
+    return attached() ? explicitIndex : -1;
+  };
 
   let owner = untrack(list);
   let componentNode: HTMLElement | null = null;
