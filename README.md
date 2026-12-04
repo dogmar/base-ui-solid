@@ -2,11 +2,12 @@
 
 `solid-js` 2.0.4, `@solidjs/web` 2.0.4.
 
-`src/index.js` renders a component that throws inside `<Portal><Show when>`, under an `<Errored>`
+`src/index.jsx` renders a component that throws inside `<Portal><Show when>`, under an `<Errored>`
 boundary, then disposes the tree. The page prints the result:
 
 - **Actual:** `dispose() threw NotFoundError: ...`, and two empty text nodes stay in `<body>`.
 - **Expected:** `dispose(): ok`, and none stay.
 
-The code calls `createComponent` directly instead of using JSX, so it runs without Solid's compiler
-(which needs native binaries). The JSX it stands for is at the top of the file.
+`vite.config.js` compiles the JSX with `@solidjs/compiler`. On StackBlitz the compiler's native
+binary can't load, so it falls back to its WebAssembly build, `@solidjs/compiler-wasm32-wasi`,
+which is installed as a direct dependency for that reason.

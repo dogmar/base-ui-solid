@@ -12,6 +12,8 @@
     "solid-js": "2.0.4"
   },
   "devDependencies": {
+    "@solidjs/compiler": "2.0.3",
+    "@solidjs/compiler-wasm32-wasi": "2.0.3",
     "vite": "6.4.6"
   }
 }
