@@ -2,8 +2,8 @@
 
 `solid-js` 2.0.4, `@solidjs/web` 2.0.4.
 
-`src/index.jsx` renders a component that throws inside `<Portal><Show when>`, under an `<Errored>`
-boundary, then disposes the tree. The page prints the result:
+`src/repro.jsx` renders a component that throws inside `<Portal><Show when>`, under an `<Errored>`
+boundary. `src/index.jsx` mounts it, disposes the tree, and shows expected and actual results on the page:
 
 - **Actual:** `dispose() threw NotFoundError: ...`, and two empty text nodes stay in `<body>`.
 - **Expected:** `dispose(): ok`, and none stay.

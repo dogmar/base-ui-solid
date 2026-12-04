@@ -3,15 +3,37 @@
   <head>
     <meta charset="UTF-8" />
     <title>Portal unmount after a caught error</title>
+    <style>
+      body { font: 15px/1.5 system-ui, sans-serif; margin: 24px; max-width: 960px; }
+      h1 { font-size: 20px; }
+      h2 { font-size: 16px; margin-top: 28px; }
+      #verdict { padding: 10px 14px; border-radius: 6px; font-weight: 600; }
+      #verdict.fail { background: #fde8e8; color: #9b1c1c; }
+      #verdict.pass { background: #e3f6e8; color: #1e6b34; }
+      table { border-collapse: collapse; width: 100%; }
+      th, td { border: 1px solid #ccc; padding: 6px 8px; text-align: left; vertical-align: top; }
+      td:nth-child(3) { font-family: ui-monospace, monospace; font-size: 13px; }
+      tr.fail td:last-child { color: #9b1c1c; font-weight: 600; }
+      tr.pass td:last-child { color: #1e6b34; font-weight: 600; }
+      pre { background: #f5f5f5; padding: 12px; overflow-x: auto; }
+      #app { display: none; }
+    </style>
   </head>
   <body>
-    <p>
-      A component inside <code>&lt;Portal&gt;</code> throws, and an
-      <code>&lt;Errored&gt;</code>
-      boundary outside the portal catches it. Then the tree is disposed.
-    </p>
+    <h1><code>Portal</code> throws on unmount after <code>Errored</code> catches a throw inside it</h1>
+    <p id="verdict">Running…</p>
+
+    <h2>Result</h2>
+    <table>
+      <thead><tr><th>Step</th><th>Expected</th><th>Actual</th><th></th></tr></thead>
+      <tbody id="results"></tbody>
+    </table>
+    <p>The stack trace of the error is in the browser console.</p>
+
+    <h2>Code (<code>src/repro.jsx</code>)</h2>
+    <pre id="source"></pre>
+
     <div id="app"></div>
-    <pre id="result"></pre>
     <script type="module" src="/src/index.jsx"></script>
   </body>
 </html>

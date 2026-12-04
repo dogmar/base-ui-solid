@@ -9,7 +9,8 @@ function solidJsx() {
     name: "solid-jsx",
     enforce: "pre",
     async transform(code, id) {
-      if (!/\.jsx$/.test(id.split("?")[0])) return null;
+      // Skip `?raw` and other query imports: they are not JSX modules.
+      if (id.includes("?") || !id.endsWith(".jsx")) return null;
       const result = await transformAsync(code, {
         filename: id,
         generate: "dom",

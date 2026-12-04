@@ -1,41 +1,63 @@
-import { Errored, Show } from "solid-js";
-import { Portal, render } from "@solidjs/web";
-
-function Thrower() {
-  throw new Error("boom");
-}
+// Runs the repro in ./repro.jsx and reports expected vs. actual on the page.
+import { mount } from "./repro.jsx";
+import source from "./repro.jsx?raw";
 
 const app = document.getElementById("app");
-const result = document.getElementById("result");
 const emptyTextNodesInBody = () =>
   Array.from(document.body.childNodes).filter(
     (node) => node.nodeType === Node.TEXT_NODE && node.textContent === "",
   ).length;
 
-const before = emptyTextNodesInBody();
+const nodesBefore = emptyTextNodesInBody();
+const dispose = mount(app);
+const rendered = app.innerHTML;
 
-const dispose = render(
-  () => (
-    <Errored fallback={(error) => <p>Fallback: {error().message}</p>}>
-      <Portal>
-        <Show when>
-          <Thrower />
-        </Show>
-      </Portal>
-    </Errored>
-  ),
-  app,
-);
-
-const lines = [`Rendered: ${app.innerHTML}`];
+let disposeError = null;
 try {
   dispose();
-  lines.push("dispose(): ok");
 } catch (error) {
-  lines.push(`dispose() threw ${error.name}: ${error.message}`);
-  console.error(error);
+  disposeError = error;
+  console.error("dispose() threw:", error);
 }
-lines.push(
-  `Empty text nodes left in <body>: ${emptyTextNodesInBody() - before}`,
-);
-result.textContent = lines.join("\n");
+const leftover = emptyTextNodesInBody() - nodesBefore;
+
+const rows = [
+  {
+    step: "1. Render",
+    expected: "The <Errored> fallback shows: <p>Fallback: boom</p>",
+    actual: rendered,
+    pass: rendered === "<p>Fallback: boom</p>",
+  },
+  {
+    step: "2. Call dispose()",
+    expected: "Returns without throwing",
+    actual: disposeError
+      ? `Throws ${disposeError.name}: ${disposeError.message}`
+      : "Returned without throwing",
+    pass: disposeError === null,
+  },
+  {
+    step: "3. Check <body> after dispose()",
+    expected: "Portal removed its 2 empty text-node markers: 0 left",
+    actual: `${leftover} left`,
+    pass: leftover === 0,
+  },
+];
+
+const reproduced = rows.some((row) => !row.pass);
+const verdict = document.getElementById("verdict");
+verdict.className = reproduced ? "fail" : "pass";
+verdict.textContent = reproduced
+  ? "Bug reproduced: Portal's cleanup throws when the tree is disposed, and leaves its markers in <body>."
+  : "Not reproduced: dispose() completed and Portal cleaned up.";
+
+const tbody = document.getElementById("results");
+for (const row of rows) {
+  const tr = tbody.insertRow();
+  for (const text of [row.step, row.expected, row.actual, row.pass ? "OK" : "WRONG"]) {
+    tr.insertCell().textContent = text;
+  }
+  tr.className = row.pass ? "pass" : "fail";
+}
+
+document.getElementById("source").textContent = source;
