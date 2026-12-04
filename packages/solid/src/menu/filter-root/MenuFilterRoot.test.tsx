@@ -31,7 +31,7 @@ import { createRef } from '../../solid-utils/refs';
 
 import { createHydrationContainer } from '../../../test/hydration/createContainer';
 
-import { EmptyFilterMenu } from '../../../test/hydration/fixtures';
+import { EmptyFilterMenu, FilteredMenuItems } from '../../../test/hydration/fixtures';
 
 import { Menu } from '..';
 
@@ -5246,9 +5246,46 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider> Solid integrat
       expect(screen.getByRole('menuitem', { name: 'Rename' })).toBeVisible();
     });
 
-    // React can inspect changed virtual children while their item is unmounted. Solid's
-    // filtered-out children are disposed; use the reactive `label` prop to update their match text.
-    it.todo('re-filters an item whose rendered text changes while it is hidden');
+    it('re-filters an item whose rendered text changes while it is hidden', async () => {
+      function App() {
+        const [label, setLabel] = createSignal('Archive', { ownedWrite: true });
+        return (
+          <Menu.FilterProvider>
+            <Menu.Root defaultOpen>
+              <Menu.Trigger>Actions</Menu.Trigger>
+              <Menu.Portal>
+                <Menu.Positioner>
+                  <Menu.Popup>
+                    <Menu.Input aria-label="Filter actions" />
+                    {/* Inside the popup so pressing it does not dismiss the menu. */}
+                    <button type="button" onClick={() => setLabel('Rename')}>
+                      rename
+                    </button>
+                    <Menu.List>
+                      <Menu.Item>{label()}</Menu.Item>
+                      <Menu.Item>Delete</Menu.Item>
+                    </Menu.List>
+                  </Menu.Popup>
+                </Menu.Positioner>
+              </Menu.Portal>
+            </Menu.Root>
+          </Menu.FilterProvider>
+        );
+      }
+
+      const { user } = await render(() => <App />);
+
+      await user.type(screen.getByRole('searchbox', { name: 'Filter actions' }), 'rename');
+      await waitFor(() => {
+        expect(screen.queryByRole('menuitem', { name: 'Archive' })).toBe(null);
+      });
+
+      // The item is out of the list, so its text can only come from the rendered children.
+      await user.click(screen.getByRole('button', { name: 'rename' }));
+      await waitFor(() => {
+        expect(screen.getByRole('menuitem', { name: 'Rename' })).toBeVisible();
+      });
+    });
     it('re-filters a hidden item when its explicit label changes', async () => {
       function App() {
         const [label, setLabel] = createSignal('Archive', { ownedWrite: true });
@@ -5371,6 +5408,30 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider> Solid integrat
         await waitFor(() => {
           expect(screen.getByTestId('empty')).toHaveTextContent('No actions found');
         });
+      });
+
+      it('filters hydrated items and restores a filtered-out item when the query clears', async () => {
+        const container = createHydrationContainer('FilteredMenuItems');
+
+        await render(() => <FilteredMenuItems />, { container, hydrate: true });
+
+        // The fixture has no trigger, so the positioner stays hidden without an anchor.
+        await waitFor(() => {
+          expect(screen.getByRole('menuitem', { name: 'Delete' })).toBeInTheDocument();
+        });
+        expect(screen.queryByRole('menuitem', { name: 'Rename' })).toBe(null);
+
+        fireEvent.input(screen.getByRole('searchbox', { name: 'Filter actions' }), {
+          target: { value: '' },
+        });
+
+        await waitFor(() => {
+          expect(screen.getByRole('menuitem', { name: 'Rename' })).toBeInTheDocument();
+        });
+        expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+          'Rename',
+          'Delete',
+        ]);
       });
     });
 

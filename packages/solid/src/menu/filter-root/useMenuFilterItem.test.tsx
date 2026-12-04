@@ -219,9 +219,37 @@ describe('filtered Menu items', () => {
       expect(screen.queryByRole('menuitem', { name: 'Usuń' })).toBe(null);
     });
 
-    // React can inspect new children without mounting them. Solid's filtered-out
-    // items retain their last rendered text; provide label for dynamic hidden text.
-    it.todo('matches the new children of an item that changed while it was filtered out');
+    it('matches the new children of an item that changed while it was filtered out', async () => {
+      function Test(props: { value: string; label: string }) {
+        return (
+          <Menu.FilterProvider value={props.value}>
+            <Menu.Root open>
+              <Menu.Trigger>Actions</Menu.Trigger>
+              <Menu.Portal>
+                <Menu.Positioner>
+                  <Menu.Popup>
+                    <Menu.Input aria-label="Filter actions" />
+                    <Menu.List>
+                      <Menu.Item>{props.label}</Menu.Item>
+                      <Menu.Item>Delete</Menu.Item>
+                    </Menu.List>
+                  </Menu.Popup>
+                </Menu.Positioner>
+              </Menu.Portal>
+            </Menu.Root>
+          </Menu.FilterProvider>
+        );
+      }
+
+      const { setProps } = await renderWithProps(render, Test, { value: '', label: 'Rename' });
+
+      await setProps({ value: 'del', label: 'Rename' });
+      expect(screen.queryByRole('menuitem', { name: 'Rename' })).toBe(null);
+      await setProps({ value: 'del', label: 'Duplicate' });
+      await setProps({ value: 'dup', label: 'Duplicate' });
+
+      expect(screen.getByRole('menuitem', { name: 'Duplicate' })).toBeVisible();
+    });
 
     it('matches an explicit label changed while the item was filtered out', async () => {
       function Test(props: { value: string; label: string }) {
@@ -284,9 +312,35 @@ describe('filtered Menu items', () => {
       expect(screen.getByRole('menuitem', { name: 'Two' })).toBeVisible();
     });
 
-    // Solid render callbacks cannot be inspected while unmounted; a reactive label
-    // supplies the text until the item renders again.
-    it.todo('matches a render element whose text changed while the item was filtered out');
+    it('matches a render element whose text changed while the item was filtered out', async () => {
+      function Test(props: { value: string; name: string }) {
+        return (
+          <Menu.FilterProvider value={props.value}>
+            <Menu.Root open>
+              <Menu.Trigger>Actions</Menu.Trigger>
+              <Menu.Portal>
+                <Menu.Positioner>
+                  <Menu.Popup>
+                    <Menu.Input aria-label="Filter actions" />
+                    <Menu.List>
+                      <Menu.Item render="div">{props.name}</Menu.Item>
+                      <Menu.Item>Delete</Menu.Item>
+                    </Menu.List>
+                  </Menu.Popup>
+                </Menu.Positioner>
+              </Menu.Portal>
+            </Menu.Root>
+          </Menu.FilterProvider>
+        );
+      }
+
+      const { setProps } = await renderWithProps(render, Test, { value: 'two', name: 'One' });
+      expect(screen.queryByRole('menuitem', { name: 'One' })).toBe(null);
+
+      await setProps({ value: 'two', name: 'Two' });
+
+      expect(screen.getByRole('menuitem', { name: 'Two' })).toBeVisible();
+    });
 
     it('matches a rendered tag whose explicit label changed while filtered out', async () => {
       function Test(props: { value: string; name: string }) {
@@ -318,6 +372,92 @@ describe('filtered Menu items', () => {
       await setProps({ value: 'two', name: 'Two' });
 
       expect(screen.getByRole('menuitem', { name: 'Two' })).toBeVisible();
+    });
+  });
+
+  describe('filtered-out items', () => {
+    it('skips a filtered-out item with the arrow keys and never points the input at it', async () => {
+      const { user } = await render(() => (
+        <Menu.FilterProvider>
+          <Menu.Root defaultOpen>
+            <Menu.Trigger>Actions</Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Positioner>
+                <Menu.Popup>
+                  <Menu.Input aria-label="Filter actions" />
+                  <Menu.List>
+                    <Menu.Item>Delete</Menu.Item>
+                    <Menu.Item>Rename</Menu.Item>
+                    <Menu.Item>Duplicate</Menu.Item>
+                  </Menu.List>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+        </Menu.FilterProvider>
+      ));
+
+      const input = screen.getByRole('searchbox', { name: 'Filter actions' });
+      await waitFor(() => {
+        expect(input).toHaveFocus();
+      });
+
+      await user.keyboard('d');
+      expect(screen.queryByRole('menuitem', { name: 'Rename' })).toBe(null);
+
+      // A highlighted item outside the document has no element for the id to resolve to.
+      const highlighted: Array<string | null | undefined> = [];
+      for (const key of ['[ArrowDown]', '[ArrowDown]', '[ArrowUp]', '[ArrowDown]']) {
+        // eslint-disable-next-line no-await-in-loop -- each key must land before it's recorded.
+        await user.keyboard(key);
+        const id = input.getAttribute('aria-activedescendant');
+        highlighted.push(id === null ? null : document.getElementById(id)?.textContent);
+      }
+
+      expect(highlighted).toEqual(['Delete', 'Duplicate', 'Delete', 'Duplicate']);
+    });
+  });
+
+  describe('late items', () => {
+    it('never inserts a late item that the active query filters out', async () => {
+      const [late, setLate] = createSignal(false);
+      await render(() => (
+        <Menu.FilterProvider defaultValue="del">
+          <Menu.Root defaultOpen>
+            <Menu.Trigger>Actions</Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Positioner>
+                <Menu.Popup>
+                  <Menu.Input aria-label="Filter actions" />
+                  <Menu.List>
+                    <Menu.Item>Delete</Menu.Item>
+                    {late() && <Menu.Item>Rename</Menu.Item>}
+                  </Menu.List>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+        </Menu.FilterProvider>
+      ));
+      expect(screen.getByRole('menuitem', { name: 'Delete' })).toBeVisible();
+
+      const inserted: string[] = [];
+      const observer = new MutationObserver((records) => {
+        records.forEach((record) => {
+          record.addedNodes.forEach((node) => {
+            inserted.push(node.textContent ?? '');
+          });
+        });
+      });
+      observer.observe(document.body, { childList: true, subtree: true });
+
+      await act(async () => {
+        setLate(true);
+      });
+      observer.disconnect();
+
+      expect(inserted.filter((text) => text.includes('Rename'))).toEqual([]);
+      expect(screen.queryByRole('menuitem', { name: 'Rename' })).toBe(null);
     });
   });
 

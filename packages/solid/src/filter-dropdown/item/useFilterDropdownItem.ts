@@ -1,4 +1,4 @@
-import { createEffect, createRenderEffect, createSignal, onCleanup, untrack } from 'solid-js';
+import { createEffect, createRenderEffect, onCleanup, untrack } from 'solid-js';
 import type { Accessor } from 'solid-js';
 import { useFilterDropdownItemContext } from '../root/FilterDropdownRootContext';
 import type { FilterDropdownItemContext } from '../root/FilterDropdownRootContext';
@@ -12,7 +12,7 @@ export interface UseFilterDropdownItemParameters {
    */
   label?: string | undefined;
   /**
-   * Keeps the nearest group visible while this filtered-out item must remain mounted.
+   * Keeps the nearest group visible while this filtered-out item must stay in the list.
    */
   retainGroup?: boolean | undefined;
   /**
@@ -29,7 +29,12 @@ export interface UseFilterDropdownItemReturnValue {
    */
   visible: Accessor<boolean>;
   /**
-   * Ref for the rendered element, used to read its text when no `label` is given.
+   * The same, read synchronously from the store, for setup and refs (PORTING.md rule 52).
+   */
+  isVisible: () => boolean;
+  /**
+   * Ref for the item's element, used to read its text when no `label` is given. Render the item
+   * with `renderFilterDropdownItem` so the element outlives the query.
    */
   ref: RefCallback<HTMLElement>;
 }
@@ -37,16 +42,12 @@ export interface UseFilterDropdownItemReturnValue {
 /**
  * Registers an item with the enclosing filter root and reports whether the query keeps it.
  *
- * The item renders once before it is registered so its rendered text can be read and cached: a
- * popup can open with a query that already excludes the item, and a hidden item has no text left
- * to match against.
- *
  * Solid port note: `params` should be a reactive object (getters for `label` and `retainGroup`);
- * `visible` is an accessor and `ref` a callback. The React version also derives a filtered-out
- * item's text from its React `children`; Solid children are rendered nodes that can't be read
- * without instantiating them, so a filtered-out item matches against the text it last rendered
- * (or its `label`). A text change of a rendered item is picked up with a `MutationObserver`,
- * where React re-registers on re-render.
+ * `visible` is an accessor and `ref` a callback. React derives a filtered-out item's text from its
+ * React `children`. Solid children are rendered nodes, so the item is rendered with
+ * `renderFilterDropdownItem`, which keeps a filtered-out item's element alive outside the document.
+ * The query then matches the element's current text whether or not it is in the list. A text
+ * change is picked up with a `MutationObserver`, where React re-registers on re-render.
  *
  * @internal
  */
@@ -62,56 +63,30 @@ export function useFilterDropdownItem(
 
   const itemId = Symbol('filter-dropdown-item');
   let element: HTMLElement | null = null;
-  let registeredText: string | undefined;
+  let renderedText: string | undefined;
   let unregister: (() => void) | undefined;
   let observer: MutationObserver | undefined;
 
-  const matched = store.useState('isItemVisible', itemId);
-  // An initial item is visible before registration (`visibleItemIds` is null), so start
-  // registered. A late item under an active filter starts unregistered and renders once so its
-  // DOM text can be captured.
-  const [registered, setRegistered] = createSignal(untrack(matched), { ownedWrite: true });
-
+  const visible = store.useState('isItemVisible', itemId);
   const label = () => params.label;
 
-  function resolveText() {
+  function getText() {
     const currentLabel = untrack(label);
     if (currentLabel != null) {
       return currentLabel;
     }
-    if (element !== null) {
-      return element.textContent ?? '';
-    }
-    return registeredText ?? '';
+    renderedText = element?.textContent ?? '';
+    return renderedText;
   }
 
-  function register(resolvedText?: string) {
-    const text = resolvedText ?? resolveText();
-    if (text) {
-      registeredText = text;
-    }
-    return registerItem(itemId, {
-      getText() {
-        // A mounted item reports what it renders now, even nothing, since a descendant can change
-        // its text without the item re-rendering. A filtered-out item falls back to the cached
-        // text.
-        if (untrack(label) == null && element) {
-          registeredText = element.textContent ?? '';
-        }
-        return registeredText;
-      },
-    });
-  }
-
-  function reregister(text?: string) {
+  function reregister() {
     unregister?.();
-    unregister = register(text);
+    unregister = registerItem(itemId, { getText });
   }
 
-  createEffect(label, () => {
-    reregister();
-    setRegistered(true);
-  });
+  // Registers after the item's element exists, so its text can be read. A late item under an
+  // active filter stays out of the list until the query matches it.
+  createEffect(label, reregister);
 
   void onCleanup(() => {
     observer?.disconnect();
@@ -126,15 +101,13 @@ export function useFilterDropdownItem(
     );
   }
 
-  // Re-register when the rendered text changes, so the active query runs again.
+  // Re-register when the text changes, in or out of the list, so the active query runs again.
   function handleMutation() {
     if (element === null || untrack(label) != null) {
       return;
     }
-    const text = element.textContent ?? '';
-    if (text !== registeredText) {
-      registeredText = text;
-      reregister(text);
+    if ((element.textContent ?? '') !== renderedText) {
+      reregister();
     }
   }
 
@@ -153,5 +126,7 @@ export function useFilterDropdownItem(
     }
   };
 
-  return { visible: () => !registered() || matched(), ref };
+  const isVisible = () => store.select('isItemVisible', itemId) as boolean;
+
+  return { visible, isVisible, ref };
 }

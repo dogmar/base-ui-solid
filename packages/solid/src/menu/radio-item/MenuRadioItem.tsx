@@ -1,4 +1,4 @@
-import { omit, Show, untrack } from 'solid-js';
+import { omit, untrack } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { useMenuFilterItem } from '../filter-root/MenuFilterContext';
 import { NOOP } from '../../base-utils/empty';
@@ -139,11 +139,7 @@ export function MenuRadioItem(componentProps: MenuRadioItem.Props): JSX.Element 
   }
 
   const plainProps = omit(componentProps, 'ref');
-  return (
-    <Show when={filterItem.visible()}>
-      <MenuRadioItemPlain {...plainProps} ref={filterItem.ref} />
-    </Show>
-  );
+  return filterItem.render(() => <MenuRadioItemPlain {...plainProps} ref={filterItem.ref} />);
 }
 
 export interface MenuRadioItemState {

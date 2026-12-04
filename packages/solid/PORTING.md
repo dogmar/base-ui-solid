@@ -350,12 +350,13 @@ Study these before porting anything:
 Part files mirror `packages/react/src` (paths, names, JSDoc, the order of their behavior code).
 These planned differences don't, so an upstream sync should expect hunks there not to apply:
 
-| Divergence                                       | Files                                                                     | Why                                                                                                                                           |
-| :----------------------------------------------- | :------------------------------------------------------------------------ | :-------------------------------------------------------------------------------------------------------------------------------------------- |
-| `nativeButton` inferred from a `render` tag      | the 29 parts that read `nativeButton`, via `utils/resolveNativeButton.ts` | `render="a"` already says the element is not a button, so the flag isn't required                                                             |
-| Overloaded wrapper exports                       | `*/index.parts.ts` and the single-part `index.ts` files                   | adds the `render="tag"` signature that re-types attributes for the tag (`internals/polymorphic.ts`) while keeping the `Part.Props` namespaces |
-| `IsolateChildren`/`createStableChildren` removed | the popup, provider and trigger parts that wrapped their output           | Solid-only additions; the lazy engine makes them unnecessary (rule 31), so these files moved back toward upstream                             |
-| No `render` element form                         | `internals/useRenderElement.tsx`, the toast label parts                   | depended on `React.cloneElement` (rule 26)                                                                                                    |
+| Divergence                                       | Files                                                                                                                                                                          | Why                                                                                                                                           |
+| :----------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------- |
+| `nativeButton` inferred from a `render` tag      | the 29 parts that read `nativeButton`, via `utils/resolveNativeButton.ts`                                                                                                      | `render="a"` already says the element is not a button, so the flag isn't required                                                             |
+| Overloaded wrapper exports                       | `*/index.parts.ts` and the single-part `index.ts` files                                                                                                                        | adds the `render="tag"` signature that re-types attributes for the tag (`internals/polymorphic.ts`) while keeping the `Part.Props` namespaces |
+| `IsolateChildren`/`createStableChildren` removed | the popup, provider and trigger parts that wrapped their output                                                                                                                | Solid-only additions; the lazy engine makes them unnecessary (rule 31), so these files moved back toward upstream                             |
+| No `render` element form                         | `internals/useRenderElement.tsx`, the toast label parts                                                                                                                        | depended on `React.cloneElement` (rule 26)                                                                                                    |
+| Filtered-out items kept alive                    | the Menu item parts, `select/filter-root/SelectFilterItem.tsx`, `select/item/SelectItem.tsx`, `select/root/SelectRoot.tsx`, `internals/composite/list/useCompositeListItem.ts` | Solid children can't be read without rendering them, so a hidden item stays alive outside the list to keep its text current (rule 57)         |
 
 ## New-popup-system ports (v1.9 re-port wave)
 
@@ -522,6 +523,10 @@ These planned differences don't, so an upstream sync should expect hunks there n
     names exactly, including capitalization and parameter placeholders. When a Solid test has
     a different title, compare its setup and assertions before renaming it. Give additional
     Solid-specific cases their own descriptive names. Preserve upstream assertions, check their
-    starting state, and record exact named omissions for React-only protocols. Filtered-out
-    Solid children are disposed rather than inspectable virtual nodes: use a reactive `label`
-    for matching text that must change while its item is unmounted.
+    starting state, and record exact named omissions for React-only protocols. React matches a
+    filtered-out item against its unrendered `children`; Solid children are rendered nodes, so
+    a filterable Menu or Select item is created once with `renderFilterDropdownItem` and kept
+    alive outside the document while the query hides it. Its text stays current, so the
+    upstream tests for text that changes while an item is hidden apply unchanged. A detached
+    item is out of the composite list (`CompositeListItemAttachedContext`): it has no index and
+    registers no Select value.

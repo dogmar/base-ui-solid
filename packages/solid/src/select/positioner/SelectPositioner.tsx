@@ -188,8 +188,8 @@ export function SelectPositioner(componentProps: SelectPositioner.Props): JSX.El
     const prevSize = prevMapSizeRef.current;
     prevMapSizeRef.current = map.size;
 
-    // Filtering unmounts options without removing them from the select: the value stays, and
-    // `Select.Value` resolves its label from `items` rather than from a mounted option.
+    // Filtering takes options out of the list without removing them from the select: the value
+    // stays, and `Select.Value` resolves its label from `items` rather than from a listed option.
     if (filterable) {
       return;
     }
