@@ -97,7 +97,7 @@ try {
                 ...memory,
               });
               console.log(
-                `${app.name} ${name} retained per item, round ${round + 1}: ${memory.heapPerItem} B heap, ${memory.nodesPerItem} nodes`,
+                `${app.name} ${name} retained per item, round ${round + 1}: shown ${memory.shown.heap} B heap, ${memory.shown.nodes} nodes; filtered ${memory.filtered.heap} B heap, ${memory.filtered.nodes} nodes`,
               );
             }
             metrics = await measureFilter(page);
@@ -199,16 +199,17 @@ try {
   const memoryLines = memoryRuns.length
     ? [
         '',
-        `Retained per item while the query shows 1 in 50 items (heap after GC, minus the closed popup's, over ${itemCount} items):`,
+        `Retained per item with every item shown, and while the query shows 1 in 50 (heap after GC, minus the never-opened popup's, over ${itemCount} items):`,
         '',
-        '| Component | Framework | Heap (bytes) | DOM nodes | Round values (bytes; nodes) |',
-        '| --- | --- | ---: | ---: | --- |',
+        '| Component | Framework | Shown heap (bytes) | Filtered heap (bytes) | Shown DOM nodes | Filtered DOM nodes |',
+        '| --- | --- | ---: | ---: | ---: | ---: |',
         ...filtered.flatMap((name) =>
           apps.map((app) => {
             const entries = memoryRuns.filter(
               (entry) => entry.framework === app.name && entry.component === name,
             );
-            return `| ${name} | ${app.name} | ${median(entries.map((entry) => entry.heapPerItem)).toFixed(0)} | ${median(entries.map((entry) => entry.nodesPerItem)).toFixed(1)} | ${entries.map((entry) => `${entry.heapPerItem}; ${entry.nodesPerItem}`).join(', ')} |`;
+            const value = (state, field) => median(entries.map((entry) => entry[state][field]));
+            return `| ${name} | ${app.name} | ${value('shown', 'heap').toFixed(0)} | ${value('filtered', 'heap').toFixed(0)} | ${value('shown', 'nodes').toFixed(1)} | ${value('filtered', 'nodes').toFixed(1)} |`;
           }),
         ),
       ]
@@ -382,8 +383,9 @@ async function measureInPage(page, kind) {
 /**
  * Times a filterable Menu and Select on the filter page: opening the popup, typing a query that
  * hides 98% of the items, clearing it, and closing with Escape. Timed in the page with the same
- * DOM-settle metric as `measureInPage`, after the same frame alignment. Each step checks the
- * number of rendered items, so a broken step fails the run instead of timing nothing.
+ * DOM-settle metric as `measureInPage`, after three idle frames and the same frame alignment.
+ * Each step checks the number of rendered items, so a broken step fails the run instead of timing
+ * nothing.
  */
 async function measureFilter(page) {
   await page.addStyleTag({
@@ -392,8 +394,17 @@ async function measureFilter(page) {
   return page.evaluate(
     async ({ iterations: count, warmups: warmupCount, components: names, items, query }) => {
       const quietWindow = 32;
+      const settleFrames = 3;
 
+      // A step that creates or removes many items can leave frames running late, so the next step
+      // would start partway through a frame interval and settle at the next frame sooner. Waiting
+      // a few frames first lets the schedule recover, so every step starts at the same phase.
       async function settle(action) {
+        for (let frame = 0; frame < settleFrames; frame += 1) {
+          await new Promise((resolve) => {
+            requestAnimationFrame(resolve);
+          });
+        }
         await new Promise((resolve) => {
           requestAnimationFrame(() => setTimeout(resolve, 0));
         });
@@ -484,10 +495,10 @@ async function measureFilter(page) {
 }
 
 /**
- * Measures what a filterable popup retains per item while the query hides most of its items:
- * the JS heap and the DOM node count after a forced GC, minus the closed popup's. A Solid item
- * hidden by the query stays alive outside the document, so it counts here; an unmounted one
- * doesn't.
+ * Measures what a filterable popup retains per item, first with every item shown, then while the
+ * query hides most of them: the JS heap and the DOM node count after a forced GC, minus the
+ * never-opened popup's. A Solid item hidden by the query stays alive outside the document, so it
+ * counts in both samples; an unmounted one counts only while shown.
  */
 async function measureFilterMemory(page, name) {
   const session = await page.context().newCDPSession(page);
@@ -500,7 +511,7 @@ async function measureFilterMemory(page, name) {
   const key = name.toLowerCase();
   const closed = await sample();
   await page.evaluate(
-    async ({ testId, query }) => {
+    async ({ testId }) => {
       const trigger = document.querySelector(`[data-testid="${testId}-trigger"]`);
       const init = { bubbles: true, cancelable: true, composed: true, button: 0 };
       trigger.dispatchEvent(new PointerEvent('pointerdown', { ...init, pointerType: 'mouse' }));
@@ -508,20 +519,26 @@ async function measureFilterMemory(page, name) {
       trigger.dispatchEvent(new PointerEvent('pointerup', { ...init, pointerType: 'mouse' }));
       trigger.dispatchEvent(new MouseEvent('mouseup', init));
       trigger.dispatchEvent(new MouseEvent('click', init));
-      const wait = () =>
-        new Promise((resolve) => {
-          requestAnimationFrame(() => setTimeout(resolve, 100));
-        });
-      await wait();
+      await new Promise((resolve) => {
+        requestAnimationFrame(() => setTimeout(resolve, 100));
+      });
+    },
+    { testId: key },
+  );
+  const shown = await sample();
+  await page.evaluate(
+    async ({ testId, query }) => {
       const input = document.querySelector(`[data-testid="${testId}-input"]`);
       const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
       setValue.call(input, query);
       input.dispatchEvent(new Event('input', { bubbles: true }));
-      await wait();
+      await new Promise((resolve) => {
+        requestAnimationFrame(() => setTimeout(resolve, 100));
+      });
     },
     { testId: key, query: filterQuery },
   );
-  const open = await sample();
+  const filtered = await sample();
   await page.evaluate(async () => {
     const target = document.activeElement ?? document.body;
     target.dispatchEvent(
@@ -532,10 +549,11 @@ async function measureFilterMemory(page, name) {
     });
   });
   await session.detach();
-  return {
-    heapPerItem: Math.round((open.heap - closed.heap) / itemCount),
-    nodesPerItem: Math.round(((open.nodes - closed.nodes) / itemCount) * 10) / 10,
-  };
+  const perItem = (state) => ({
+    heap: Math.round((state.heap - closed.heap) / itemCount),
+    nodes: Math.round(((state.nodes - closed.nodes) / itemCount) * 10) / 10,
+  });
+  return { shown: perItem(shown), filtered: perItem(filtered) };
 }
 
 function parseMaxRatios(value) {
