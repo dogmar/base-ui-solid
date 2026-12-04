@@ -22,6 +22,7 @@ import { useCompositeListContext, CompositeListContext } from './CompositeListCo
 import { CompositeListModel } from './CompositeListModel';
 import { useCompositeList, CompositeList } from './CompositeList';
 import { useCompositeListItem } from './useCompositeListItem';
+import { CompositeListItemAttachedContext } from './CompositeListItemAttachedContext';
 
 async function flushMicrotasks() {
   flush();
@@ -1174,6 +1175,58 @@ describe('<CompositeList />', () => {
       const map = onMapChange.mock.lastCall?.[0] as Map<Element, { kind: string; index: number }>;
       expect(map.get(screen.getByTestId('first'))).toEqual({ kind: 'alpha', index: 0 });
       expect(map.get(screen.getByTestId('second'))).toEqual({ kind: 'beta', index: 1 });
+    });
+  });
+
+  describe('detached items', () => {
+    function Item(props: { label: string }) {
+      const { ref, index } = useCompositeListItem({
+        get label() {
+          return props.label;
+        },
+      });
+      return (
+        <div ref={ref} data-testid={props.label} data-index={index()}>
+          {props.label}
+        </div>
+      );
+    }
+
+    it('leaves a detached item out of the elements, labels and indexes until it attaches', async () => {
+      const elementsRef = { current: [] as Array<HTMLElement | null> };
+      const labelsRef = { current: [] as Array<string | null> };
+      const [attached, setAttached] = createSignal(true);
+
+      render(() => (
+        <CompositeList elementsRef={elementsRef} labelsRef={labelsRef}>
+          <Item label="a" />
+          <CompositeListItemAttachedContext value={{ attached, isAttached: attached }}>
+            <Item label="b" />
+          </CompositeListItemAttachedContext>
+          <Item label="c" />
+        </CompositeList>
+      ));
+      await flushMicrotasks();
+
+      expect(labelsRef.current).toEqual(['a', 'b', 'c']);
+      expect(screen.getByTestId('b')).toHaveAttribute('data-index', '1');
+
+      setAttached(false);
+      // The index drops in the same update, before the list flushes.
+      flush();
+      expect(screen.getByTestId('b')).toHaveAttribute('data-index', '-1');
+      await flushMicrotasks();
+
+      expect(elementsRef.current).toEqual([screen.getByTestId('a'), screen.getByTestId('c')]);
+      expect(labelsRef.current).toEqual(['a', 'c']);
+      expect(screen.getByTestId('c')).toHaveAttribute('data-index', '1');
+
+      setAttached(true);
+      await flushMicrotasks();
+
+      expect(labelsRef.current).toEqual(['a', 'b', 'c']);
+      expect(screen.getByTestId('b')).toHaveAttribute('data-index', '1');
+      expect(screen.getByTestId('c')).toHaveAttribute('data-index', '2');
     });
   });
 

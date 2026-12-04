@@ -167,6 +167,26 @@ export function EmptyFilterMenu() {
   );
 }
 
+export function FilteredMenuItems() {
+  return (
+    <Menu.FilterProvider defaultValue="del">
+      <Menu.Root open>
+        <Menu.Portal>
+          <Menu.Positioner>
+            <Menu.Popup>
+              <Menu.Input aria-label="Filter actions" />
+              <Menu.List>
+                <Menu.Item>Rename</Menu.Item>
+                <Menu.Item>Delete</Menu.Item>
+              </Menu.List>
+            </Menu.Popup>
+          </Menu.Positioner>
+        </Menu.Portal>
+      </Menu.Root>
+    </Menu.FilterProvider>
+  );
+}
+
 export function AutocompleteForm1() {
   return (
     <Form>

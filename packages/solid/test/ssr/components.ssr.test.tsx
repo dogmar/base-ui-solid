@@ -261,6 +261,26 @@ const cases: Array<[name: string, render: () => JSX.Element]> = [
     ),
   ],
   [
+    'Menu (filterable)',
+    () => (
+      <Menu.FilterProvider>
+        <Menu.Root>
+          <Menu.Trigger>Open</Menu.Trigger>
+          <Menu.Portal>
+            <Menu.Positioner>
+              <Menu.Popup>
+                <Menu.Input aria-label="Filter" />
+                <Menu.List>
+                  <Menu.Item>{POPUP}</Menu.Item>
+                </Menu.List>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      </Menu.FilterProvider>
+    ),
+  ],
+  [
     'Menubar',
     () => (
       <Menubar>
@@ -419,6 +439,30 @@ const cases: Array<[name: string, render: () => JSX.Element]> = [
           </Select.Positioner>
         </Select.Portal>
       </Select.Root>
+    ),
+  ],
+  [
+    'Select (filterable)',
+    () => (
+      <Select.FilterProvider>
+        <Select.Root>
+          <Select.Trigger>
+            <Select.Value />
+          </Select.Trigger>
+          <Select.Portal>
+            <Select.Positioner>
+              <Select.Popup>
+                <Select.Input aria-label="Filter" />
+                <Select.List>
+                  <Select.Item value="apple">
+                    <Select.ItemText>{POPUP}</Select.ItemText>
+                  </Select.Item>
+                </Select.List>
+              </Select.Popup>
+            </Select.Positioner>
+          </Select.Portal>
+        </Select.Root>
+      </Select.FilterProvider>
     ),
   ],
   ['Separator', () => <Separator />],

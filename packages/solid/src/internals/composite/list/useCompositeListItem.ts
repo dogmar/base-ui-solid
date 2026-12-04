@@ -1,6 +1,10 @@
 import { createEffect, createSignal, onCleanup, untrack } from 'solid-js';
 import type { Accessor } from 'solid-js';
 import { useCompositeListContext } from './CompositeListContext';
+import {
+  setCompositeListItemAttachment,
+  useCompositeListItemAttached,
+} from './CompositeListItemAttachedContext';
 import type { CompositeListContextValue } from './CompositeListContext';
 import type { RefObject } from '../../../solid-utils/refs';
 
@@ -32,7 +36,8 @@ interface UseCompositeListItemReturnValue {
  * Used to register a list item and its index (DOM position) in the `CompositeList`.
  *
  * Solid port notes: `params` fields are read lazily (pass getters for reactive
- * values) and the returned `index` is an accessor.
+ * values) and the returned `index` is an accessor. An item below a detached
+ * `CompositeListItemAttachedContext` stays unregistered and its index reads -1.
  */
 export function useCompositeListItem<Metadata>(
   params: UseCompositeListItemParameters<Metadata> = {},
@@ -43,8 +48,12 @@ export function useCompositeListItem<Metadata>(
     params.index == null && params.guess ? list().guessIndex() : -1,
   );
 
+  const attachment = useCompositeListItemAttached();
+  const attached = attachment.attached;
+
   const [internalIndex, setInternalIndex] = createSignal(initialIndex, { ownedWrite: true });
-  const index: Accessor<number> = () => params.index ?? internalIndex();
+  // A detached item reads -1 in the same update that detaches it, before it unregisters.
+  const index: Accessor<number> = () => (attached() ? (params.index ?? internalIndex()) : -1);
 
   let owner = untrack(list);
   let componentNode: HTMLElement | null = null;
@@ -57,40 +66,62 @@ export function useCompositeListItem<Metadata>(
     textRef: params.textRef,
   });
 
-  const ref = (node: HTMLElement | null) => {
-    if (componentNode) {
+  // Whether `componentNode` is registered with `owner`.
+  let registered = false;
+
+  function unregister() {
+    if (registered && componentNode) {
       owner.unregister(componentNode, setInternalIndex);
     }
+    registered = false;
+  }
+
+  const ref = (node: HTMLElement | null) => {
+    unregister();
 
     componentNode = node;
 
     if (node) {
+      setCompositeListItemAttachment(node, attachment);
+    }
+
+    // A ref runs during setup, so it reads the attachment synchronously (PORTING.md rule 52).
+    if (node && attachment.isAttached()) {
       owner = untrack(list);
       owner.register(node, untrack(makeRegistration));
+      registered = true;
     }
   };
 
   // Registration data is reactive in Solid, so re-register the current node with
   // a fresh snapshot when it changes; the list republishes with the new values.
+  // Detaching unregisters the node and attaching registers it again.
   createEffect(
-    () => ({ list: list(), registration: makeRegistration() }),
+    () => ({ list: list(), registration: makeRegistration(), attached: attached() }),
     (current) => {
-      if (componentNode) {
-        if (owner !== current.list) {
-          owner.unregister(componentNode, setInternalIndex);
-          owner = current.list;
-        }
-        owner.register(componentNode, current.registration);
+      if (!componentNode) {
+        return;
       }
+      if (!current.attached) {
+        if (registered) {
+          unregister();
+          setInternalIndex(-1);
+        }
+        return;
+      }
+      if (registered && owner !== current.list) {
+        unregister();
+      }
+      owner = current.list;
+      owner.register(componentNode, current.registration);
+      registered = true;
     },
     { defer: true },
   );
 
   void onCleanup(() => {
-    if (componentNode) {
-      owner.unregister(componentNode, setInternalIndex);
-      componentNode = null;
-    }
+    unregister();
+    componentNode = null;
   });
 
   return { ref, index };

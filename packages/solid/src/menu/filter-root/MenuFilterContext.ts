@@ -1,4 +1,6 @@
 import type { Accessor } from 'solid-js';
+import type { JSX } from '@solidjs/web';
+import type { FilterDropdownItemVisibility } from '../../filter-dropdown/item/renderFilterDropdownItem';
 import { useMenuRootContext } from '../root/MenuRootContext';
 import type { HTMLProps } from '../../internals/types';
 import type { MenuFilterPopup } from './MenuFilterPopup';
@@ -18,8 +20,10 @@ export interface MenuFilterItemParams {
 }
 
 export interface MenuFilterItemResult {
-  /** Whether the item matches the query. A hidden item renders nothing. */
+  /** Whether the item matches the query. A hidden item is left out of the list. */
   visible: Accessor<boolean>;
+  /** The same, read synchronously, for setup and refs (PORTING.md rule 52). */
+  isVisible: () => boolean;
   /** Registers the element with the filter. */
   ref: RefCallback<HTMLElement> | null;
   /** Props the filter needs on the element, merged under the consumer's. */
@@ -39,6 +43,14 @@ export interface MenuFilterImpl {
   RadioGroup: typeof MenuFilterRadioGroup;
   /** Registers an item with the filter and reports whether it matches the query. */
   useItem: (params: MenuFilterItemParams) => MenuFilterItemResult;
+  /**
+   * Creates the item once and inserts it into the list while it's visible. A hidden item stays
+   * alive, detached from the list, so the query matches its current text.
+   */
+  renderItem: (
+    visibility: FilterDropdownItemVisibility,
+    createItem: () => JSX.Element,
+  ) => JSX.Element;
   /** Like `useItem` for a submenu trigger, which is an item of the parent list. */
   useSubmenuTrigger: (params: MenuFilterItemParams) => MenuFilterItemResult;
   /** Hands focus and the highlight back to a filterable parent when a plain submenu closes. */
@@ -106,6 +118,8 @@ export interface MenuFilterItem {
   /** The consumer's ref merged with the filter's. */
   ref: RefCallback<HTMLElement>;
   props: HTMLProps | undefined;
+  /** Renders the item, inserting it into the list only while it matches the query. */
+  render: (createItem: () => JSX.Element) => JSX.Element;
 }
 
 /**
@@ -135,5 +149,10 @@ export function useMenuFilterItem(
     item.ref?.(element);
   };
 
-  return { visible: item.visible, ref, props: item.props };
+  return {
+    visible: item.visible,
+    ref,
+    props: item.props,
+    render: (createItem) => impl.renderItem(item, createItem),
+  };
 }
