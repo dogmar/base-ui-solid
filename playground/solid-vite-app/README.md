@@ -121,6 +121,7 @@ The command builds both sibling apps in normal production mode, launches isolate
 - `mount` (default) runs each page's own Run 10/20/50 benchmark: repeated initial mounts.
 - `unmount` mounts with the page's Toggle, then times the Toggle that unmounts, `--iterations` times after five warmups.
 - `interaction` mounts once, then opens and closes the Dialog, Menu, and Popover of row 250 with dispatched pointer events and Escape, timing each separately. Tooltip and PreviewCard open on hover after a delay, so they are left out.
+- `filter` opens the `filter-list` page instead: a filterable Menu and a filterable Select with `--items` unvirtualized items each (default 500). It times opening each popup, typing a query that hides 49 of every 50 items, clearing the query, and closing with Escape, and fails the run if an item count is off after a step. Before timing, on popups that have never opened, it also records the JS heap and DOM nodes retained per item while the query is applied, after a forced garbage collection, relative to the closed popup. `--components` doesn't apply.
 
 The `unmount` and `interaction` samples are timed in the page with the same DOM-settle metric. They start each action just after an animation frame, and CSS transitions and animations are disabled in both apps so the samples hold framework work rather than animation time. Popups position themselves and remove `data-starting-style` in animation frames, so interaction samples are frame-bound in both apps.
 
