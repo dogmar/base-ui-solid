@@ -18,6 +18,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check for a promotion
-        uses: klink-ing/release-kit/actions/promotion-guard@4f784964d1a1c9fdb0af192e7a333f33b85dd668 # 4f78496
+        uses: klink-ing/release-kit/actions/promotion-guard@fc0ef61e396361ce12219bea8a8b86fe656c62fa # v1.4.0
         with:
           integration-branch: master
