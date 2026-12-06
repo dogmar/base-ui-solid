@@ -74,10 +74,55 @@ Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents
 - Shared behavior across components belongs in a shared suite in `packages/react/test`, exported from `#test-utils`, rather than copied into each component's tests. Existing suites: `describeConformance` (every part), `popupConformanceTests` (popup roots), `popupListConformanceTests` (list interactions in Select, Menu and Combobox popups), `popupFocusPropsTests` (`initialFocus`/`finalFocus`), `dialogRootSharedTests` (Dialog and AlertDialog), `detachedTriggersConformanceTests`, `positionerConformanceTests` and `viewportConformanceTests`. Don't re-test what a suite already covers for the same part; extend the suite instead.
 - After every test, `test/setupVitest.ts` resets `BASE_UI_ANIMATIONS_DISABLED`, mocks, deduplicated errors and warnings, and the animation frame scheduler, and `createRenderer` unmounts what it rendered; don't repeat that per file.
 
-## Commit guidelines
+## Pull requests and releases
 
-- Commit messages follow the format `[scope] Imperative summary` (for example `[popover] Fix focus trap`). Choose scopes that mirror package or component names that were changed.
-- Use `[all components]` scope for changes that broadly affect most components.
+`packages/solid` is published to GitHub Packages as `@dogmar/base-ui-solid` by [klink-ing/release-kit](https://github.com/klink-ing/release-kit). These rules are copied from the kit's README. PRs that go to `mui/base-ui` follow upstream's own conventions instead.
+
+### Pull requests
+
+PRs are squash-merged, so the title becomes the commit subject and the description becomes its body. Both feed the release.
+
+**Title:** [Conventional Commits](https://www.conventionalcommits.org), checked in CI: `type(scope): description`, with `feat`, `fix`, `perf`, `docs`, `chore`, `test`, `ci`, `style` or `revert` (`refactor` and `build` are rejected). The type sets the next version of `@dogmar/base-ui-solid`: `fix` and `perf` are a patch. `feat` (a minor) and `!` (a major) are for upstream syncs only; see [Versions follow upstream](#versions-follow-upstream). `docs`, `chore`, `test`, `ci` and `style` don't release. A `feat`, `fix` or `perf` title is also the PR's line in the alpha and beta release notes when it has no release note, so write it to read well there.
+
+**Description:** keep it short: what changed and why, then a test plan. Don't start a line with `BREAKING CHANGE:` unless the PR is one; that line alone makes the next release a major.
+
+### Branches
+
+- Feature work goes into `master` (squash-merged) and is released to `@alpha`.
+- `beta` (`@beta`) and `stable` (`@latest`) move by promotion: a PR from `master` into `beta` or `stable`, or from `beta` into `stable`, merged by adding the `promote` label, never the merge button (a required check keeps it shut). The bot waits for the PR's checks, then fast-forwards the target to the commit the head was on when the label was added. If `master` moves on before it lands, the newer commits stay out: the bot closes the PR, and they need a promotion of their own. Merging into `master` before adding the label puts those commits in.
+- A promotion publishes to GitHub Packages, so open one, add the label, or start the workflow only when asked. To open one: `gh pr create --base beta --head master`.
+- A target branch created before the repo adopted the kit has no `promote.yml`, and the label does nothing there. Start the run from `master` instead: `gh workflow run promote.yml --ref master -f pr=<number>`.
+- There's no releasing an arbitrary commit: a promotion moves the target to where the head was when the label was added. To hold a release candidate while `master` moves on, promote it into `beta`, then promote `beta` into `stable` when it's ready.
+- A hotfix is a PR straight into `stable` or `beta`. It releases as soon as it merges, and the release workflow merges it back down. Until that sync lands, promotions into that branch are refused.
+- Branch names need a folder (`claude/…`, `fix/…`).
+
+### Release notes
+
+Notes are read from PR descriptions when the release is made, so they can still be fixed after merging.
+
+**Alpha and beta releases, and hotfixes:** generated, one line per `feat`, `fix` and `perf` PR, with breaking changes listed first. The line is the first paragraph of the PR's `## Release note`, or its title without one. Write the note for someone trying the release: what changed and what to use, in one or two sentences (at most 300 characters, no list).
+
+- Into `master`: a note is optional. Write one when the title alone wouldn't tell a tester what changed. `None` leaves the PR out, for changes nobody using the package would notice, like docs sites and demos.
+- Into `stable` or `beta` (a hotfix): `feat`, `fix` and `perf` PRs need a note; `None` will do.
+- Breaking changes, into any branch: a real note, saying what changed and what to do about it.
+
+**Stable releases:** written by hand on the promotion PR into `stable`, under `## Release notes`, and published as written. If the promotion releases anything, its "Release notes preview" check fails until they're written (`None` doesn't count), and the promote bot won't land it.
+
+Write them against the last stable release, not the last alpha or beta: someone upgrading from it never saw the prereleases in between.
+
+```sh
+git describe --tags --abbrev=0 --match='solid-v[0-9]*' --exclude='solid-v*-*' origin/stable
+```
+
+- Cover what's new or different since that release: one entry per change a user would notice, however many PRs it took.
+- Leave out what only mattered while building it: fixes to bugs no stable release had, and renames or tweaks to options that never shipped. To tell whether something shipped, look at the tag: `git grep <name> <tag>`, `git show <tag>:<path>`.
+- Open with a sentence or two on what the release is about, then `### Breaking changes` (with what to do), `### Features` and `### Fixes` as needed, as short bullets. Name the option or export to use; leave how it works to the docs.
+- The section ends at the next `##` heading or a `---` line, so put anything else, like a footer, after one.
+- The PR's "Release notes preview" comment shows the version, warns when it's a major, lists every change since the last stable release to write from, and shows the notes exactly as they'll be published.
+
+### Versions follow upstream
+
+This package keeps upstream's major.minor and owns the patch: `1.9.x` is the port of `@base-ui/react` 1.9. Never title a PR `feat` or add `!`: the title check refuses both, except on `sync/*` PRs. Use `fix` or `perf` for a change that should release, or `chore`, `docs`, `test`, `ci` or `style` for one that shouldn't. An upstream sync goes on a `sync/upstream-<version>` branch, one upstream minor at a time, with a `feat: sync upstream <version>` commit, and lands with the `promote` label so the upstream merge commit is kept. Release tags are `solid-v<version>`; the `v*` tags are upstream's.
 
 ## Errors
 
