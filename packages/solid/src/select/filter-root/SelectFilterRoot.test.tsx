@@ -308,6 +308,45 @@ describe('<Select.FilterProvider><Select.Root/></Select.FilterProvider> Solid in
         'Germany',
       ]);
     });
+
+    it('matches the new text of an option that changed while it was filtered out', async () => {
+      function App(props: { value: string; label: string }) {
+        return (
+          <Select.FilterProvider value={props.value}>
+            <Select.Root defaultOpen>
+              <Select.Trigger>
+                <Select.Value />
+              </Select.Trigger>
+              <Select.Portal>
+                <Select.Positioner>
+                  <Select.Popup>
+                    <Select.Input aria-label="Filter" />
+                    <Select.List>
+                      <Select.Item value="a">
+                        <Select.ItemText>{props.label}</Select.ItemText>
+                      </Select.Item>
+                      <Select.Item value="fr">France</Select.Item>
+                    </Select.List>
+                  </Select.Popup>
+                </Select.Positioner>
+              </Select.Portal>
+            </Select.Root>
+          </Select.FilterProvider>
+        );
+      }
+
+      const { setProps } = await renderWithProps(renderUpstream, App, {
+        value: '',
+        label: 'Germany',
+      });
+
+      await setProps({ value: 'fra', label: 'Germany' });
+      expect(screen.queryByRole('option', { name: 'Germany' })).toBe(null);
+      await setProps({ value: 'fra', label: 'Austria' });
+      await setProps({ value: 'aus', label: 'Austria' });
+
+      expect(optionNames()).toEqual(['Austria']);
+    });
   });
 
   describe('value retention', () => {

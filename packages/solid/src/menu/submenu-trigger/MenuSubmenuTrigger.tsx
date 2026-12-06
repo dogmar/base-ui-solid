@@ -1,4 +1,4 @@
-import { createEffect, createRenderEffect, omit, onCleanup, Show, untrack } from 'solid-js';
+import { createEffect, createRenderEffect, omit, onCleanup, untrack } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { isElementDisabled } from '../../base-utils/isElementDisabled';
 import { warn } from '../../base-utils/warn';
@@ -345,15 +345,9 @@ export function MenuSubmenuTrigger(componentProps: MenuSubmenuTrigger.Props): JS
   }
 
   const plainProps = omit(componentProps, 'ref');
-  return (
-    <Show when={filterItem.visible()}>
-      <MenuSubmenuTriggerPlain
-        {...plainProps}
-        filterProps={filterItem.props}
-        ref={filterItem.ref}
-      />
-    </Show>
-  );
+  return filterItem.render(() => (
+    <MenuSubmenuTriggerPlain {...plainProps} filterProps={filterItem.props} ref={filterItem.ref} />
+  ));
 }
 
 export interface MenuSubmenuTriggerState {

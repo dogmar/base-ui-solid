@@ -29,7 +29,7 @@ export function useMenuFilterSubmenuTrigger(params: MenuFilterItemParams): MenuF
   const parentListRef = parent.type === 'menu' ? parent.store.context.itemDomElements : null;
   const parentContext = useFilterContextForList(parentListRef);
 
-  const { visible, ref } = useFilterDropdownItem({
+  const { visible, isVisible, ref } = useFilterDropdownItem({
     get label() {
       return params.label;
     },
@@ -39,7 +39,8 @@ export function useMenuFilterSubmenuTrigger(params: MenuFilterItemParams): MenuF
     context: parentContext,
   });
 
-  // Filtering the trigger out unmounts it, leaving its submenu open with no anchor.
+  // Filtering the trigger out removes it from the document, leaving its submenu open with no
+  // anchor.
   createRenderEffect(
     () => ({ visible: visible(), open: open() }),
     (current) => {
@@ -102,8 +103,15 @@ export function useMenuFilterSubmenuTrigger(params: MenuFilterItemParams): MenuF
 
   if (parentContext === null) {
     // A plain parent menu roves DOM focus across its items and never filters them.
-    return { visible: () => true, ref: null, props };
+    return { visible: () => true, isVisible: () => true, ref: null, props };
   }
 
-  return { visible: () => visible() || mounted(), ref, props };
+  // The trigger stays in the list while its submenu is mounted, so the submenu keeps its anchor
+  // through the closing animation.
+  return {
+    visible: () => visible() || mounted(),
+    isVisible: () => isVisible() || (store.select('mounted') as boolean),
+    ref,
+    props,
+  };
 }

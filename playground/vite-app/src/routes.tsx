@@ -1,6 +1,7 @@
 import type * as React from 'react';
 import ContainedTriggers from './experiments/perf/contained-triggers';
 import DetachedTriggers from './experiments/perf/detached-triggers';
+import FilterList from './experiments/perf/filter-list';
 import RadixTriggers from './experiments/perf/radix-triggers';
 
 export type RouteEntry =
@@ -38,6 +39,13 @@ export const routes: RouteEntry[] = [
     path: '/perf/detached-triggers',
     label: 'Base UI detached triggers',
     element: <DetachedTriggers />,
+    showInNav: true,
+  },
+  {
+    type: 'route',
+    path: '/perf/filter-list',
+    label: 'Base UI filtering long lists',
+    element: <FilterList />,
     showInNav: true,
   },
   {

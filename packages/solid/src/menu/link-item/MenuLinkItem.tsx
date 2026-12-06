@@ -1,4 +1,4 @@
-import { omit, Show } from 'solid-js';
+import { omit } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { useMenuFilterItem } from '../filter-root/MenuFilterContext';
 import { useMenuRootContext } from '../root/MenuRootContext';
@@ -100,11 +100,7 @@ export function MenuLinkItem(componentProps: MenuLinkItem.Props): JSX.Element {
   }
 
   const plainProps = omit(componentProps, 'ref');
-  return (
-    <Show when={filterItem.visible()}>
-      <MenuLinkItemPlain {...plainProps} ref={filterItem.ref} />
-    </Show>
-  );
+  return filterItem.render(() => <MenuLinkItemPlain {...plainProps} ref={filterItem.ref} />);
 }
 
 export interface MenuLinkItemState {

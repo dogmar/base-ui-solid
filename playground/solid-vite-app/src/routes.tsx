@@ -38,6 +38,7 @@ import Toolbar from './demos/toolbar';
 import Tooltip from './demos/tooltip';
 import ContainedTriggers from './experiments/perf/contained-triggers';
 import DetachedTriggers from './experiments/perf/detached-triggers';
+import FilterList from './experiments/perf/filter-list';
 import { Utilities, InteractionLab } from './demos/utilities';
 
 export type RouteEntry =
@@ -324,5 +325,12 @@ export const routes: RouteEntry[] = [
     path: '/perf/detached-triggers',
     label: 'Base UI detached triggers',
     component: DetachedTriggers,
+  },
+  {
+    type: 'route',
+    showInNav: true,
+    path: '/perf/filter-list',
+    label: 'Base UI filtering long lists',
+    component: FilterList,
   },
 ];

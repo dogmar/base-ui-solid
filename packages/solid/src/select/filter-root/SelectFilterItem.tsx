@@ -1,6 +1,7 @@
-import { omit, Show } from 'solid-js';
+import { omit } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { useFilterDropdownItem } from '../../filter-dropdown/item/useFilterDropdownItem';
+import { renderFilterDropdownItem } from '../../filter-dropdown/item/renderFilterDropdownItem';
 import { useBaseUiId } from '../../internals/useBaseUiId';
 import { applyRef } from '../../solid-utils/refs';
 import type { RefInput } from '../../solid-utils/refs';
@@ -18,7 +19,7 @@ function preventDefault(event: MouseEvent) {
  * `aria-activedescendant`.
  */
 export function SelectFilterItem(props: SelectItemProps): JSX.Element {
-  const { visible, ref: filterRef } = useFilterDropdownItem({
+  const { ref: filterRef, ...visibility } = useFilterDropdownItem({
     get label() {
       return props.label;
     },
@@ -40,9 +41,7 @@ export function SelectFilterItem(props: SelectItemProps): JSX.Element {
 
   const plainProps = omit(props, 'ref');
 
-  return (
-    <Show when={visible()}>
-      <SelectItemPlain {...plainProps} filterProps={filterProps} ref={ref} />
-    </Show>
-  );
+  return renderFilterDropdownItem(visibility, () => (
+    <SelectItemPlain {...plainProps} filterProps={filterProps} ref={ref} />
+  ));
 }

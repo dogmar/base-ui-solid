@@ -2,6 +2,7 @@ import { createRenderEffect, omit, untrack } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { useSelectRootContext } from '../root/SelectRootContext';
 import { useCompositeListItem } from '../../internals/composite/list/useCompositeListItem';
+import { useCompositeListItemAttached } from '../../internals/composite/list/CompositeListItemAttachedContext';
 import type { BaseUIComponentProps, HTMLProps, NonNativeButtonProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { SelectItemContext } from './SelectItemContext';
@@ -58,6 +59,10 @@ export function SelectItemPlain(componentProps: SelectItemPlainProps): JSX.Eleme
     textRef,
   });
 
+  // A filterable select keeps a filtered-out option alive outside the list. Like an unmounted
+  // option, it registers neither its value nor the selected index.
+  const attached = useCompositeListItemAttached().attached;
+
   const store = useSelectRootContext();
   const itemRoot = store.useState('itemRoot');
   const disabled = () => itemRoot().disabled || (componentProps.disabled ?? false);
@@ -71,8 +76,11 @@ export function SelectItemPlain(componentProps: SelectItemPlainProps): JSX.Eleme
   const itemRef = createRef<HTMLDivElement>();
 
   createRenderEffect(
-    () => ({ index: index(), itemValue: itemValue() }),
+    () => ({ index: index(), itemValue: itemValue(), attached: attached() }),
     (current) => {
+      if (!current.attached) {
+        return undefined;
+      }
       const unregister = store.registerItemValue(current.index, current.itemValue);
       // Filtering can move this item into the highlighted index.
       if (current.index === store.state.activeIndex) {
@@ -89,8 +97,12 @@ export function SelectItemPlain(componentProps: SelectItemPlainProps): JSX.Eleme
       multiple: itemRoot().multiple,
       isItemEqualToValue: itemRoot().isItemEqualToValue,
       itemValue: itemValue(),
+      attached: attached(),
     }),
     (current) => {
+      if (!current.attached) {
+        return;
+      }
       const selectedValue = store.state.selectedValue;
 
       const currentIndex = store.state.selectedIndex;

@@ -65,16 +65,22 @@ export async function startPreviews() {
 
 /**
  * Opens an experiment with only the given components rendered, in a fresh browser context.
- * `errors` collects uncaught page errors from the start of navigation.
+ * `errors` collects uncaught page errors from the start of navigation. `storage` adds
+ * `localStorage` entries, such as the filter page's item count.
  */
-export async function openExperiment(browser, app, experiment, components) {
+export async function openExperiment(browser, app, experiment, components, storage = {}) {
   const settings = Object.fromEntries(
     componentNames.map((name) => [`render${name}`, components.includes(name)]),
   );
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
-  await context.addInitScript((value) => {
-    localStorage.setItem('base-ui:perf-settings', JSON.stringify(value));
-  }, settings);
+  await context.addInitScript(
+    (entries) => {
+      for (const [key, value] of Object.entries(entries)) {
+        localStorage.setItem(key, value);
+      }
+    },
+    { 'base-ui:perf-settings': JSON.stringify(settings), ...storage },
+  );
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));

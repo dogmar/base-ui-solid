@@ -1,4 +1,4 @@
-import { omit, Show, untrack } from 'solid-js';
+import { omit, untrack } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { useMenuFilterItem } from '../filter-root/MenuFilterContext';
 import { NOOP } from '../../base-utils/empty';
@@ -164,16 +164,14 @@ export function MenuCheckboxItem(componentProps: MenuCheckboxItem.Props): JSX.El
   }
 
   const plainProps = omit(componentProps, 'ref', 'checked', 'defaultChecked', 'onCheckedChange');
-  return (
-    <Show when={filterItem.visible()}>
-      <MenuCheckboxItemPlain
-        {...plainProps}
-        checked={checked()}
-        onCheckedChange={handleCheckedChange}
-        ref={filterItem.ref}
-      />
-    </Show>
-  );
+  return filterItem.render(() => (
+    <MenuCheckboxItemPlain
+      {...plainProps}
+      checked={checked()}
+      onCheckedChange={handleCheckedChange}
+      ref={filterItem.ref}
+    />
+  ));
 }
 
 export interface MenuCheckboxItemState {

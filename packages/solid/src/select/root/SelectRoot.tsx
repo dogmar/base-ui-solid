@@ -48,6 +48,7 @@ import type { RefInput, RefObject } from '../../solid-utils/refs';
 import { visuallyHiddenInput, visuallyHiddenInputPinned } from '../../solid-utils/visuallyHidden';
 import { useSelectFilterProviderContext } from '../filter-provider/SelectFilterProviderContext';
 import type { HTMLProps } from '../../internals/types';
+import { isCompositeListItemListed } from '../../internals/composite/list/CompositeListItemAttachedContext';
 
 /** Set by the filter root, which keeps real focus on its input inside the popup. */
 interface SelectRootInternalProps<
@@ -390,8 +391,9 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
   function syncHighlight() {
     const index = store.state.activeIndex;
     const item = index === null ? undefined : listRef.current[index];
-    // An item removed in this commit stays registered until the list flushes, and syncs again then.
-    if (item?.isConnected === false) {
+    // An item removed or detached in this commit stays registered until the list flushes, and
+    // syncs again then. A detached item can still be in the document until the commit ends.
+    if (item && !isCompositeListItemListed(item)) {
       return;
     }
     // A filterable select points its input's `aria-activedescendant` at the element.
