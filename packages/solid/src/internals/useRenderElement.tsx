@@ -1,4 +1,12 @@
-import { $PROXY, createComponent, createMemo, isHydrating, onCleanup, untrack } from 'solid-js';
+import {
+  $PROXY,
+  createComponent,
+  createMemo,
+  isHydrating,
+  onCleanup,
+  runWithOwner,
+  untrack,
+} from 'solid-js';
 import type { Accessor } from 'solid-js';
 import {
   dynamic,
@@ -202,7 +210,7 @@ export function useRenderElement<
       if (el === null) {
         clearRef(refs, elementRef);
       } else {
-        refs = untrack(() => [
+        refs = readUnobserved(() => [
           resolved().ref as Ref<RenderedElementType> | undefined,
           params.ref,
           componentProps.ref,
@@ -272,6 +280,20 @@ export function useRenderElement<
       throw new Error('Base UI: Render element or function are not defined.');
     });
   }) as unknown as JSX.Element;
+}
+
+/**
+ * Reads `read` with no running computation, for values the element memo needs once but must not
+ * re-run for: the refs to attach. A ref is attached once per element, and a changed ref has never
+ * re-created the element.
+ *
+ * Solid port note: `untrack` is not enough here. It stops tracking but keeps the memo as the
+ * reader, and Solid 2 re-runs a reader that read a value derived from a write it hasn't flushed
+ * yet. A popup that mounts open writes its store during setup, so its content's element memo
+ * would run again, re-creating its children (PORTING.md rule 52).
+ */
+function readUnobserved<T>(read: () => T): T {
+  return runWithOwner(null, () => untrack(read));
 }
 
 const EMPTY_ATTRIBUTES: Record<string, string> = {};

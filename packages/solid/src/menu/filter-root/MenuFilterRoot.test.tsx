@@ -19,7 +19,7 @@ import { ScrollArea } from '@base-ui/solid/scroll-area';
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { createSignal, createEffect, flush, For, Show } from 'solid-js';
+import { createSignal, createEffect, flush, For, onCleanup, Show } from 'solid-js';
 
 import type { JSX } from '@solidjs/web';
 
@@ -2645,6 +2645,84 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider> Solid integrat
         `Base UI: <Menu.${name}> must be placed in a menu wrapped in <Menu.FilterProvider>.`,
       );
       errorSpy.mockRestore();
+    });
+  });
+
+  describe('mounting', () => {
+    function Probe(props: { onSetup: () => void; onDispose: () => void }) {
+      props.onSetup();
+      onCleanup(props.onDispose);
+      return null;
+    }
+
+    function MountMenu(props: {
+      filterable: boolean;
+      withList: boolean;
+      open?: boolean;
+      onSetup: () => void;
+      onDispose: () => void;
+    }) {
+      const items = () => (
+        <For each={['Alpha', 'Beta', 'Gamma']}>
+          {(name) => (
+            <Menu.Item>
+              {name}
+              <Probe onSetup={props.onSetup} onDispose={props.onDispose} />
+            </Menu.Item>
+          )}
+        </For>
+      );
+      const menu = () => (
+        <Menu.Root defaultOpen={props.open}>
+          <Menu.Trigger>Actions</Menu.Trigger>
+          <Menu.Portal>
+            <Menu.Positioner>
+              <Menu.Popup>
+                {props.filterable && <Menu.Input aria-label="Filter actions" />}
+                {props.withList ? <Menu.List>{items()}</Menu.List> : items()}
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      );
+      return props.filterable ? <Menu.FilterProvider>{menu()}</Menu.FilterProvider> : menu();
+    }
+
+    it.each([
+      { name: 'a filterable menu with Menu.List', filterable: true, withList: true },
+      { name: 'a filterable menu without Menu.List', filterable: true, withList: false },
+      { name: 'a plain menu with Menu.List', filterable: false, withList: true },
+    ])('creates each item once when $name mounts open', async ({ filterable, withList }) => {
+      const onSetup = vi.fn();
+      const onDispose = vi.fn();
+      await renderUpstream(() => (
+        <MountMenu
+          filterable={filterable}
+          withList={withList}
+          open
+          onSetup={onSetup}
+          onDispose={onDispose}
+        />
+      ));
+
+      expect(screen.getAllByRole('menuitem')).toHaveLength(3);
+      expect(onSetup).toHaveBeenCalledTimes(3);
+      expect(onDispose).not.toHaveBeenCalled();
+    });
+
+    it('creates each item once when a filterable menu with Menu.List opens from its trigger', async () => {
+      const onSetup = vi.fn();
+      const onDispose = vi.fn();
+      const { user } = await renderUpstream(() => (
+        <MountMenu filterable withList onSetup={onSetup} onDispose={onDispose} />
+      ));
+      expect(onSetup).not.toHaveBeenCalled();
+
+      await user.click(screen.getByRole('button', { name: 'Actions' }));
+
+      expect(await screen.findAllByRole('menuitem')).toHaveLength(3);
+      expect(onSetup).toHaveBeenCalledTimes(3);
+      expect(onDispose).not.toHaveBeenCalled();
     });
   });
 

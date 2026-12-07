@@ -482,6 +482,12 @@ These planned differences don't, so an upstream sync should expect hunks there n
       `untrack(store.useState('parent'))` gets rebuilt this way; a context menu then lost its
       `actionsRef` and never opened. For a one-time setup read, use the store's synchronous
       `store.state.key` (or `store.select(...)`), never `untrack(memo)`.
+      The same applies inside any memo. `useRenderElement`'s element memo reads the resolved props
+      when it attaches the element's refs; with `untrack` there, a filterable Menu mounted open
+      (whose Root writes its store during setup) ran that memo three times and created its items
+      three times. Where the value is a store key, read `store.state` as above. Otherwise, a read
+      that must not make the running computation re-run goes through `runWithOwner(null, ...)`
+      (`readUnobserved` in `useRenderElement`), which leaves Solid no reader to re-run.
     - A ref attaches when its element is created, before it is inserted into its parent. A memo
       that finds one registered element by searching another's DOM (`positioner.querySelector`)
       runs while the two are still detached and never re-runs: an initially open menu focused its
