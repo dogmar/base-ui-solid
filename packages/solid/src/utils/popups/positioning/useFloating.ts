@@ -127,6 +127,15 @@ export function useBaseUIFloating(
     },
   );
 
+  // Solid port note: React leaves the last positioning context on the store. Here the context's
+  // accessors keep this disposed owner's reactive graph alive, and with it the popup's elements and
+  // items, so the Positioner that published it takes it back when it unmounts.
+  void onCleanup(() => {
+    if (store.context.positioning === context) {
+      store.context.positioning = undefined;
+    }
+  });
+
   return {
     x: position.x,
     y: position.y,

@@ -247,7 +247,20 @@ While the query is applied, an item now keeps the memory it had while shown. Bef
 
 DOM nodes per item follow the heap: 2 for Menu and 3 for Select while shown, and the same while filtered after the change, against 0.1 before.
 
-A closed Solid Menu keeps about 15 KB of heap per item, against 3–5 KB for React. That was already true before this change and is tracked in issue #38.
+#### A closed Menu (issue #38)
+
+A closed Solid Menu used to keep about 15 KB of heap per item, against 3–5 KB for React. That predated the change above. The Root's store kept the Positioner's positioning context after the popup unmounted, and the context's accessors kept the disposed Positioner's reactive graph alive. The persistent list navigation also kept the cancel function of a queued focus, whose scope held an item element. A detached element holds its listeners, so either path kept the whole popup and every item alive. The Positioner now takes its context back when it unmounts, and `enqueueFocus` drops its target once the frame runs or is cancelled.
+
+JS heap per item in bytes, after a forced GC, minus the page before the Menu first opened. One run per build: the playground's `filter-list` page in a production build in Chromium, opened and closed with Escape. "Before" is master `276ec8aa0`.
+
+| Items | State                           | React | Solid before | Solid after |
+| ----: | :------------------------------ | ----: | -----------: | ----------: |
+|   500 | Closed after one open and close | 3,261 |       15,181 |       2,165 |
+|   500 | Closed after 7 cycles           | 4,774 |       16,542 |       3,403 |
+| 2,000 | Closed after one open and close | 1,427 |            — |         595 |
+| 2,000 | Closed after 7 cycles           | 1,809 |            — |         905 |
+
+A closed Solid Menu now keeps no DOM nodes. React keeps about 2 per item.
 
 ### Method
 

@@ -16,6 +16,8 @@ import {
   popupConformanceTests,
   popupListConformanceTests,
   createRenderer,
+  collectGarbage,
+  isBlink,
 } from '#test-utils';
 
 import type { CDPSession } from '@vitest/browser-playwright';
@@ -204,6 +206,88 @@ describe('<Menu.Root /> Solid integration', () => {
       await waitFor(() => {
         expect(screen.queryByRole('menu')).toBeNull();
       });
+    });
+  });
+
+  // Forcing GC in a browser needs the Chrome DevTools Protocol, and jsdom's selector cache keeps
+  // queried elements alive, so this only runs in Chromium.
+  describe.skipIf(!isBlink)('releasing a closed popup', () => {
+    // The items are collected through refs, so the test itself holds none of them.
+    function Items(props: { onItem: (item: HTMLElement | null) => void }) {
+      return (
+        <>
+          <Menu.Item ref={props.onItem}>Alpha</Menu.Item>
+          <Menu.Item ref={props.onItem}>Beta</Menu.Item>
+          <Menu.Item ref={props.onItem}>Gamma</Menu.Item>
+        </>
+      );
+    }
+
+    function PlainMenu(props: { onItem: (item: HTMLElement | null) => void }) {
+      return (
+        <Menu.Root>
+          <Menu.Trigger>Toggle</Menu.Trigger>
+          <Menu.Portal>
+            <Menu.Positioner>
+              <Menu.Popup>
+                <Items onItem={props.onItem} />
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      );
+    }
+
+    function FilterableMenu(props: { onItem: (item: HTMLElement | null) => void }) {
+      return (
+        <Menu.FilterProvider>
+          <Menu.Root>
+            <Menu.Trigger>Toggle</Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Positioner>
+                <Menu.Popup>
+                  <Menu.Input aria-label="Filter" />
+                  <Menu.List>
+                    <Items onItem={props.onItem} />
+                  </Menu.List>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+        </Menu.FilterProvider>
+      );
+    }
+
+    it.each([
+      { name: 'a plain menu', Component: PlainMenu },
+      { name: 'a filterable menu', Component: FilterableMenu },
+    ])('lets $name release its items once it closes', async ({ Component }) => {
+      const items: WeakRef<HTMLElement>[] = [];
+      render(() => (
+        <Component
+          onItem={(item) => {
+            if (item) {
+              items.push(new WeakRef(item));
+            }
+          }}
+        />
+      ));
+      const trigger = screen.getByRole('button', { name: 'Toggle' });
+
+      fireEvent.click(trigger);
+      await flushMicrotasks();
+      expect(trigger).toHaveAttribute('aria-expanded', 'true');
+      expect(items).toHaveLength(3);
+      expect(items.every((item) => item.deref()?.isConnected)).toBe(true);
+
+      fireEvent.click(trigger);
+      await flushMicrotasks();
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+      expect(items.some((item) => item.deref()?.isConnected)).toBe(false);
+
+      await collectGarbage();
+
+      expect(items.filter((item) => item.deref() !== undefined)).toHaveLength(0);
     });
   });
 

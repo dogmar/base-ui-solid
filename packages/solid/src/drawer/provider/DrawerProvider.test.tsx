@@ -1,4 +1,4 @@
-import { renderWithProps, createRenderer, isJSDOM } from '#test-utils';
+import { renderWithProps, collectGarbage, createRenderer, isJSDOM } from '#test-utils';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { flush } from 'solid-js';
@@ -10,26 +10,6 @@ import { fireEvent, render, screen } from '@solidjs/testing-library';
 import { Drawer } from '..';
 
 import { useDrawerProviderContext } from './DrawerProviderContext';
-
-// Test files don't load Node types.
-interface NodeProcess {
-  getBuiltinModule(id: 'node:v8'): { setFlagsFromString: (flags: string) => void };
-  getBuiltinModule(id: 'node:vm'): { runInNewContext: (code: string) => () => void };
-}
-
-async function collectGarbage() {
-  const nodeProcess = process as unknown as NodeProcess;
-  nodeProcess.getBuiltinModule('node:v8').setFlagsFromString('--expose-gc');
-  const gc = nodeProcess.getBuiltinModule('node:vm').runInNewContext('gc');
-
-  for (let i = 0; i < 3; i += 1) {
-    // eslint-disable-next-line no-await-in-loop
-    await new Promise((resolve) => {
-      setTimeout(resolve);
-    });
-    gc();
-  }
-}
 
 async function settle() {
   flush();
