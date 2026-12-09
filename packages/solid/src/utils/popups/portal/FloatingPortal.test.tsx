@@ -607,7 +607,7 @@ describe('tab order of non-modal portal content', () => {
 });
 
 /**
- * Upstream canary for #19. `FloatingPortal` resolves its children with `children()` to work around
+ * Upstream canary for #19. The floating portals resolve their children with `children()` to work around
  * a bug in Solid's own `Portal` (solid-js 2.0.4). `Portal` inserts its children from its render
  * effect's apply callback. When a child throws inside a memo there (a `<Show>`, as every Base UI
  * portal renders), the error boundary catches it, the apply callback completes, and `Portal`
@@ -621,9 +621,10 @@ describe('tab order of non-modal portal content', () => {
  */
 const SOLID_PORTAL_FIXED =
   "Solid's Portal no longer throws on unmount after a child threw under an error boundary, so " +
-  'the workaround can go: in FloatingPortal.tsx, render `componentProps.children` directly ' +
-  'instead of through `children()`, drop that sentence from PORTING.md rule 31, and delete this ' +
-  'canary. The portal conformance tests keep guarding the behavior.';
+  'the workaround can go: in FloatingPortal.tsx and FloatingPortalLite.tsx, render ' +
+  '`componentProps.children` directly instead of through `children()`, drop that sentence from ' +
+  'PORTING.md rule 31, and delete this canary. The portal conformance tests keep guarding the ' +
+  'behavior.';
 
 describe('upstream canary: Solid Portal cleanup after a throwing child', () => {
   test('Solid Portal still throws on unmount after a child threw under an error boundary', () => {

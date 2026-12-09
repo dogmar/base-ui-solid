@@ -1,6 +1,7 @@
 import type { JSX } from '@solidjs/web';
 import { describe, expect, it, vi } from 'vitest';
-import { screen } from '@solidjs/testing-library';
+import { Errored, flush, Show } from 'solid-js';
+import { render as renderUnmanaged, screen } from '@solidjs/testing-library';
 import { captureRenderError } from './captureRenderError';
 import { createRenderer } from './createRenderer';
 
@@ -42,6 +43,31 @@ export function portalConformanceTests(config: PortalTestConfig) {
       } finally {
         errorSpy.mockRestore();
       }
+    });
+
+    it('unmounts cleanly after content inside a Show throws while mounting', async () => {
+      function ThrowingContent(): JSX.Element {
+        throw new Error('portal content failed to mount');
+      }
+      const { unmount } = renderUnmanaged(() => (
+        <Errored fallback={(error) => <p data-testid="caught">{(error() as Error).message}</p>}>
+          {config.createComponent(
+            () => (
+              <Show when>
+                <ThrowingContent />
+              </Show>
+            ),
+            true,
+          )}
+        </Errored>
+      ));
+      flush();
+      await Promise.resolve();
+      expect(screen.getByTestId('caught')).toHaveTextContent('portal content failed to mount');
+
+      // Without the portal resolving its children, `<Portal>` keeps a cleanup that removes
+      // markers it never inserted and throws `NotFoundError` here (#19).
+      expect(() => unmount()).not.toThrow();
     });
   });
 }

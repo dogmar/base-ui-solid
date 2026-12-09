@@ -295,8 +295,8 @@ If a port needs another pure module from `packages/utils/src`, vendor it into
     re-resolves without re-creating its siblings. A part that throws while mounting must fail
     `<Portal>`'s content memo, because an error thrown lazily inside its insertion leaves the
     markers uninserted and `<Portal>`'s cleanup throws `NotFoundError` (Solid 2.0.4, #19).
-    `FloatingPortalLite` passes its children to `<Portal>` directly; `FloatingPortal` resolves
-    them with `children()` inside the portal branch. `portalConformanceTests` covers this. An
+    `FloatingPortal` and `FloatingPortalLite` resolve their children with `children()` inside
+    the portal branch. `portalConformanceTests` covers this. An
     upstream canary in `FloatingPortal.test.tsx` fails once a Solid upgrade fixes the bug.
     `FloatingPortal` still wraps its focus guards and portal in `IsolateChildren`, the one
     remaining use: without it, focusing a click-opened filterable submenu's input hangs the
