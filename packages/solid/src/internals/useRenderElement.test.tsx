@@ -3,6 +3,7 @@ import {
   omit,
   lazy,
   Loading,
+  createMemo,
   createSignal,
   flush,
   onCleanup,
@@ -184,6 +185,52 @@ describe('useRenderElement children', () => {
     flush();
     expect(separator.querySelector('[data-testid="child"]')).toBe(child);
     expect(child?.textContent).toBe('b');
+  });
+
+  it('creates children once when its props derive from a write made during setup', () => {
+    const onSetup = vi.fn();
+    const onDispose = vi.fn();
+    function Child() {
+      onSetup();
+      onCleanup(onDispose);
+      return null;
+    }
+    function Part(props: { children?: JSX.Element }) {
+      const [value, setValue] = createSignal('initial', { ownedWrite: true });
+      const derived = createMemo(() => value());
+      // Lands outside a flush, as a popup root's store write during setup does.
+      setValue('set during setup');
+      return useRenderElement(
+        'div',
+        {},
+        {
+          // Attaching a ref reads the resolved props inside the element memo.
+          ref: () => {},
+          props: [
+            {
+              get 'data-value'() {
+                return derived();
+              },
+            },
+            {
+              get children() {
+                return props.children;
+              },
+            },
+          ],
+        },
+      );
+    }
+
+    const { container } = render(() => (
+      <Part>
+        <Child />
+      </Part>
+    ));
+
+    expect(container.firstElementChild).toHaveAttribute('data-value', 'set during setup');
+    expect(onSetup).toHaveBeenCalledTimes(1);
+    expect(onDispose).not.toHaveBeenCalled();
   });
 });
 
