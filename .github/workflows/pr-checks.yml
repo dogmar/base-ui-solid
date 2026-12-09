@@ -14,7 +14,7 @@ permissions: {}
 jobs:
   check-pr:
     name: check-pr
-    runs-on: ubuntu-latest
+    runs-on: sengi-basic-2-ubuntu-2404
     steps:
       - name: Check the title and release note
         uses: klink-ing/release-kit/actions/check-pr@fc0ef61e396361ce12219bea8a8b86fe656c62fa # v1.4.0

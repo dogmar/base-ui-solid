@@ -37,7 +37,7 @@ jobs:
         github.event.pull_request.state == 'open' &&
         !github.event.pull_request.draft &&
         github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: ubuntu-latest
+    runs-on: sengi-basic-2-ubuntu-2404
     timeout-minutes: 45
     environment: branch-bot
     # One promotion into a branch at a time. It's on the job, not the
@@ -73,7 +73,7 @@ jobs:
     if: >-
       github.event.label.name == 'promote' &&
       (github.event.pull_request.state != 'open' || github.event.pull_request.draft)
-    runs-on: ubuntu-latest
+    runs-on: sengi-basic-2-ubuntu-2404
     permissions:
       pull-requests: write
     env:

@@ -23,7 +23,7 @@ jobs:
   # upstream CI doesn't cover.
   test:
     name: Solid typecheck and tests
-    runs-on: ubuntu-latest
+    runs-on: sengi-basic-2-ubuntu-2404
     permissions:
       contents: read
     steps:
@@ -61,7 +61,7 @@ jobs:
   # Layout, focus and style behavior that jsdom can't reproduce.
   chromium:
     name: Solid Chromium tests
-    runs-on: ubuntu-latest
+    runs-on: sengi-basic-2-ubuntu-2404
     permissions:
       contents: read
     steps:

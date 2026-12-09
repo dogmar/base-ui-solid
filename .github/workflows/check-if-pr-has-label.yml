@@ -9,7 +9,7 @@ permissions: {}
 jobs:
   test-label-applied:
     # Tests that label is added on the PR
-    runs-on: ubuntu-latest
+    runs-on: sengi-basic-2-ubuntu-2404
     permissions:
       contents: read
     steps:

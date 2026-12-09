@@ -27,7 +27,7 @@ permissions: {}
 
 jobs:
   publish:
-    runs-on: ubuntu-latest
+    runs-on: sengi-basic-2-ubuntu-2404
     permissions:
       contents: write # Required for pushing tags and creating releases
       id-token: write # Required for provenance

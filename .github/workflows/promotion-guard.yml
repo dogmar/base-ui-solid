@@ -15,7 +15,7 @@ permissions: {}
 jobs:
   promotion-guard:
     name: promotion-guard
-    runs-on: ubuntu-latest
+    runs-on: sengi-basic-2-ubuntu-2404
     steps:
       - name: Check for a promotion
         uses: klink-ing/release-kit/actions/promotion-guard@fc0ef61e396361ce12219bea8a8b86fe656c62fa # v1.4.0
