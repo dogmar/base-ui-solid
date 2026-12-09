@@ -561,3 +561,17 @@ These planned differences don't, so an upstream sync should expect hunks there n
     upstream tests for text that changes while an item is hidden apply unchanged. A detached
     item is out of the composite list (`CompositeListItemAttachedContext`): it has no index and
     registers no Select value.
+58. **Take back what a part publishes to something that outlives it.** In React, a detached
+    element holds little beyond its fiber. In Solid, it holds its listeners, and through them
+    its owner's reactive graph and the rest of its subtree. A value that an unmounting part left
+    on a root store, a root context or module scope can therefore keep a closed popup and all of
+    its items alive. Clear such a value in `onCleanup` when it's still the part's own: the
+    positioning context in `useBaseUIFloating`, and the Combobox dismiss button refs in
+    `ComboboxInternalDismissButton.tsx`, which React clears by calling the ref with `null`. A
+    closure kept past its use holds what its scope holds: `enqueueFocus` reads its target
+    through a request that it empties once the frame runs or is cancelled. Release the reference
+    that reaches the disposed graph rather than emptying everything inside it: a closed Menu's
+    `CompositeListModel` still holds its last item snapshot, but nothing reaches the model once
+    the positioning context is released. Test the release with a `WeakRef` and `collectGarbage`
+    from `#test-utils` in Chromium, where jsdom's selector cache doesn't keep queried elements
+    alive (see `positionerConformanceTests.tsx`).

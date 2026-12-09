@@ -1,11 +1,11 @@
 import { createSignal } from 'solid-js';
 import type { Setter } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { screen, waitFor } from '@solidjs/testing-library';
 import { DirectionProvider } from '@base-ui/solid/direction-provider';
 import type { createRenderer } from '#test-utils';
-import { isJSDOM, waitForPositioned } from '#test-utils';
+import { collectGarbage, isBlink, isJSDOM, waitForPositioned } from '#test-utils';
 import { act } from './wait';
 import type { HTMLProps } from '../src/internals/types';
 import type {
@@ -365,6 +365,33 @@ export function positionerConformanceTests(config: PositionerTestConfig) {
         });
       });
     }
+
+    it.skipIf(!isBlink)('releases the positioner element once it unmounts', async () => {
+      const [open, setOpen] = createSignal(true);
+      await render(() =>
+        prepareComponent({
+          get open() {
+            return open();
+          },
+        }),
+      );
+
+      const positioner = new WeakRef(screen.getByTestId('positioner'));
+      expect(positioner.deref()?.isConnected).toBe(true);
+
+      await act(async () => {
+        setOpen(false);
+      });
+      await waitFor(() => {
+        expect(screen.queryByTestId('positioner')).toBeNull();
+      });
+
+      // A spy keeps the arguments it was called with, such as the Positioner's props.
+      vi.clearAllMocks();
+      await collectGarbage();
+
+      expect(positioner.deref()).toBeUndefined();
+    });
   });
 }
 

@@ -36,6 +36,7 @@ export { createClipboardData } from './createClipboardData';
 
 export { popupFocusPropsTests } from './popupFocusPropsTests';
 export { wait, waitSingleFrame } from './wait';
+export { collectGarbage } from './collectGarbage';
 
 export { positionerConformanceTests } from './positionerConformanceTests';
 export { waitForPositioned } from './waitForPositioned';
