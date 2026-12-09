@@ -74,7 +74,7 @@ function didChange<I>(
     forkRef.refs[1] !== b ||
     forkRef.refs[2] !== c ||
     forkRef.refs[3] !== d
-  )
+  );
 }
 
 function didChangeN<I>(forkRef: ForkRef<I>, newRefs: InputRef<I>[]) {
