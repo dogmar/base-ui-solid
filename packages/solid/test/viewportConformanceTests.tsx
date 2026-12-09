@@ -392,7 +392,11 @@ export function viewportConformanceTests(config: ViewportTestConfig) {
         });
 
         expect(previousContainer!.textContent).toBe('Content 0');
-        expect(screen.getByText('Content 1')).toBeVisible();
+        // The current container's `slide-in` animation starts at opacity 0, which `toBeVisible`
+        // reads as hidden, so wait for it to advance past its first frame.
+        await waitFor(() => {
+          expect(screen.getByText('Content 1')).toBeVisible();
+        });
       });
 
       it('shows the latest content after rapid trigger changes', async () => {
