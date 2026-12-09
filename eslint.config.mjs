@@ -351,6 +351,14 @@ export default defineConfig(
     },
   },
   {
+    name: 'Solid port command-line scripts',
+    files: ['packages/solid/scripts/**/*.mjs'],
+    rules: {
+      // They report results on stdout.
+      'no-console': 'off',
+    },
+  },
+  {
     files: [`docs/src/app/(private)/experiments/**/*${EXTENSION_TS}`],
     rules: {
       '@typescript-eslint/no-use-before-define': 'off',

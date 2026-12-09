@@ -38,6 +38,7 @@ function wrapItem(item: unknown): () => unknown {
  */
 export function IsolateChildren(props: { children: JSX.Element }): JSX.Element {
   const items = createMemo(() => {
+    // solid-port-ignore resolve-children -- re-reads the getter on purpose so a bare condition mounts and unmounts
     const raw = props.children as unknown;
     const list = Array.isArray(raw) ? raw : [raw];
     return untrack(() => list.map(wrapItem));

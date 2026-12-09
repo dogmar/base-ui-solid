@@ -11,13 +11,17 @@ import { useComboboxInputValueContext } from '../../combobox/root/ComboboxRootCo
 export function AutocompleteValue(props: AutocompleteValue.Props): JSX.Element {
   const inputValue = useComboboxInputValueContext();
 
+  // Read once, like `Combobox.Value` and `Select.Value`: each read of the children getter builds
+  // new nodes, and the memo below re-runs when a render function's input value changes.
+  const childrenProp = createMemo(() => props.children as unknown);
+
   const returnValue = createMemo((): JSX.Element => {
-    const children = props.children;
+    const children = childrenProp();
     if (typeof children === 'function') {
       return children(String(inputValue()));
     }
     if (children != null) {
-      return children;
+      return children as JSX.Element;
     }
     return inputValue() as JSX.Element;
   });
