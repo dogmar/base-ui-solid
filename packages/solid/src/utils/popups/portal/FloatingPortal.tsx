@@ -1,4 +1,4 @@
-import { createEffect, createRenderEffect, createSignal, omit, Show } from 'solid-js';
+import { children, createEffect, createRenderEffect, createSignal, omit, Show } from 'solid-js';
 import type { Accessor } from 'solid-js';
 import { isServer, Portal } from '@solidjs/web';
 import type { JSX } from '@solidjs/web';
@@ -309,6 +309,8 @@ export function FloatingPortal(componentProps: FloatingPortal.Props<any>): JSX.E
     <>
       {portalSubtree}
       <PortalContext value={portalContextValue}>
+        {/* Keeps each guard and the portal in its own memo. Without it, focusing a
+            click-opened filterable submenu's input hangs the page (MenuFilterRoot tests). */}
         <IsolateChildren>
           <Show when={shouldRenderGuards() && portalNode()}>
             {(node) => (
@@ -336,11 +338,15 @@ export function FloatingPortal(componentProps: FloatingPortal.Props<any>): JSX.E
             />
           </Show>
           <Show when={portalNode()}>
-            {(node) => (
-              <Portal mount={node()}>
-                <IsolateChildren>{componentProps.children}</IsolateChildren>
-              </Portal>
-            )}
+            {(node) => {
+              // Resolving the children here makes `<Portal>`'s content memo create them, so a part
+              // that throws while mounting fails that memo before `<Portal>` inserts its markers.
+              // Created lazily inside `<Portal>`'s insertion instead, a throw caught by an
+              // `<Errored>` boundary leaves the markers uninserted, and `<Portal>`'s cleanup throws
+              // `NotFoundError` on unmount (#19).
+              const resolved = children(() => componentProps.children);
+              return <Portal mount={node()}>{resolved()}</Portal>;
+            }}
           </Show>
           <Show when={shouldRenderGuards() && portalNode()}>
             {(node) => (

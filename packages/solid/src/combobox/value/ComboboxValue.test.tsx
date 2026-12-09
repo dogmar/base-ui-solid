@@ -1,5 +1,5 @@
-import { createSignal } from 'solid-js';
-import { expect, describe, it } from 'vitest';
+import { createSignal, flush } from 'solid-js';
+import { expect, describe, it, vi } from 'vitest';
 
 import { screen } from '@solidjs/testing-library';
 import { Combobox } from '@base-ui/solid/combobox';
@@ -888,5 +888,30 @@ describe('<Combobox.Value />', () => {
 
       expect(screen.getByTestId('value')).toHaveTextContent('Select options');
     });
+  });
+
+  it('creates static children once across selection changes', async () => {
+    const created = vi.fn();
+    function Child() {
+      created();
+      return <span data-testid="child">custom</span>;
+    }
+    const [value, setValue] = createSignal<string | null>('a');
+    await render(() => (
+      <Combobox.Root value={value()} items={['a', 'b']}>
+        <Combobox.Value>
+          <Child />
+        </Combobox.Value>
+      </Combobox.Root>
+    ));
+    expect(created).toHaveBeenCalledTimes(1);
+
+    setValue('b');
+    flush();
+    setValue('a');
+    flush();
+
+    expect(created).toHaveBeenCalledTimes(1);
+    expect(screen.getAllByTestId('child')).toHaveLength(1);
   });
 });

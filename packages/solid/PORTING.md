@@ -289,23 +289,29 @@ If a port needs another pure module from `packages/utils/src`, vendor it into
 31. A Root that renders no element of its own renders its provider children directly, and a
     part returns its `useRenderElement` result as is: each is a memo that creates its element
     once, so re-resolving the surrounding insertion point re-reads cached values. Wrap only
-    plain function children (thunks that build JSX on every call) in a memo of their own.
-    `IsolateChildren` remains around the portalled children of `FloatingPortal` and
-    `DialogPortal`. `IsolatedFloatingPortalLite` passes its children to `<Portal>` directly: a
-    part that throws while mounting must fail `<Portal>`'s content memo, because an error thrown
-    lazily inside its insertion leaves the markers uninserted and `<Portal>`'s cleanup throws
-    `NotFoundError` (Solid 2.0.4). `portalConformanceTests` covers this.
+    plain function children (thunks that build JSX on every call) in a memo of their own, or
+    write them as JSX: `useRenderElement` reads children through Solid's `children()`, which
+    reads the getter once and resolves the result in a memo of its own, so a reactive child
+    re-resolves without re-creating its siblings. A part that throws while mounting must fail
+    `<Portal>`'s content memo, because an error thrown lazily inside its insertion leaves the
+    markers uninserted and `<Portal>`'s cleanup throws `NotFoundError` (Solid 2.0.4, #19).
+    `FloatingPortalLite` passes its children to `<Portal>` directly; `FloatingPortal` resolves
+    them with `children()` inside the portal branch. `portalConformanceTests` covers this. An
+    upstream canary in `FloatingPortal.test.tsx` fails once a Solid upgrade fixes the bug.
+    `FloatingPortal` still wraps its focus guards and portal in `IsolateChildren`, the one
+    remaining use: without it, focusing a click-opened filterable submenu's input hangs the
+    page (`MenuFilterRoot` tests).
 32. Render a root's interactions component under the same condition as upstream (while the
     popup is open, mounted, or handle-backed), not always-mounted behind `enabled` flags: a
     closed root then sets up no interaction effects, as in React. Match the upstream lifetime of
     each portal container too: a closed portal renders nothing unless kept mounted. For example,
     Dialog mounts its portal when open or kept mounted. An empty sibling portal created before a modal
     opens can inherit `aria-hidden` and hide a second dialog when it opens later. Use
-    `IsolatedFloatingPortalLite` for portal parts; never wrap `FloatingPortal`
+    `FloatingPortalLite` for portal parts; never wrap `FloatingPortal`
     directly in an element-less context provider (its focus-guard section
     livelocks the provider's children resolution). Put the portal's context provider inside
     `FloatingPortal`, as `MenuPortal` and `PopoverPortal` do; `TooltipPortal` and
-    `PreviewCardPortal` keep theirs outside `IsolatedFloatingPortalLite`.
+    `PreviewCardPortal` keep theirs outside `FloatingPortalLite`.
     32b. With a native render tag, the enabled element branch owns its children. Call
     `useRenderElement` inside any provider those children need (rule 24). A custom render
     function can capture its forwarded `props.children` during setup and insert them later.
@@ -354,7 +360,7 @@ These planned differences don't, so an upstream sync should expect hunks there n
 | :----------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------- |
 | `nativeButton` inferred from a `render` tag      | the 29 parts that read `nativeButton`, via `utils/resolveNativeButton.ts`                                                                                                      | `render="a"` already says the element is not a button, so the flag isn't required                                                             |
 | Overloaded wrapper exports                       | `*/index.parts.ts` and the single-part `index.ts` files                                                                                                                        | adds the `render="tag"` signature that re-types attributes for the tag (`internals/polymorphic.ts`) while keeping the `Part.Props` namespaces |
-| `IsolateChildren`/`createStableChildren` removed | the popup, provider and trigger parts that wrapped their output                                                                                                                | Solid-only additions; the lazy engine makes them unnecessary (rule 31), so these files moved back toward upstream                             |
+| `IsolateChildren`/`createStableChildren` removed | the popup, provider and trigger parts that wrapped their output                                                                                                                | Solid-only additions; the engine reads children with Solid's `children()` (rule 31), so these files moved back toward upstream                |
 | No `render` element form                         | `internals/useRenderElement.tsx`, the toast label parts                                                                                                                        | depended on `React.cloneElement` (rule 26)                                                                                                    |
 | Filtered-out items kept alive                    | the Menu item parts, `select/filter-root/SelectFilterItem.tsx`, `select/item/SelectItem.tsx`, `select/root/SelectRoot.tsx`, `internals/composite/list/useCompositeListItem.ts` | Solid children can't be read without rendering them, so a hidden item stays alive outside the list to keep its text current (rule 57)         |
 

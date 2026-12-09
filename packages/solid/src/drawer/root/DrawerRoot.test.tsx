@@ -175,6 +175,22 @@ describe('<Drawer.Root />', () => {
     expect(trigger.getAttribute('aria-controls')).toBe(popup.getAttribute('id'));
   });
 
+  it('creates its children once', () => {
+    const created = vi.fn();
+    function Child() {
+      created();
+      return <span data-testid="child" />;
+    }
+    render(() => (
+      <Drawer.Root>
+        <Child />
+      </Drawer.Root>
+    ));
+
+    expect(created).toHaveBeenCalledTimes(1);
+    expect(screen.getAllByTestId('child')).toHaveLength(1);
+  });
+
   describe('snap points', () => {
     function SnapPointProbe(): JSX.Element {
       const { activeSnapPoint } = useDrawerRootContext();

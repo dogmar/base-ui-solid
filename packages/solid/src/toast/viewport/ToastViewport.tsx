@@ -318,25 +318,21 @@ export function ToastViewport(componentProps: ToastViewport.Props): JSX.Element 
       defaultProps,
       elementProps,
       {
-        // The getter is invoked exactly once by the engine's stable-children
-        // path, so `componentProps.children` is resolved a single time here;
-        // each array item then gets its own isolating memo, keeping the focus
-        // guards' reactivity from re-creating the user's children.
+        // The engine reads this getter once through `children()`, so
+        // `componentProps.children` is created a single time. The focus guards
+        // are `<Show>` memos, so toggling them re-reads those memos rather than
+        // re-creating the user's children.
         get children() {
           return [
-            () => (
-              <Show when={showFocusGuards()}>
-                <FocusGuard onFocus={handleFocusGuard} />
-              </Show>
-            ),
+            <Show when={showFocusGuards()}>
+              <FocusGuard onFocus={handleFocusGuard} />
+            </Show>,
             childrenStartAnchor,
             componentProps.children,
             childrenEndAnchor,
-            () => (
-              <Show when={showFocusGuards()}>
-                <FocusGuard onFocus={handleFocusGuard} />
-              </Show>
-            ),
+            <Show when={showFocusGuards()}>
+              <FocusGuard onFocus={handleFocusGuard} />
+            </Show>,
           ] as unknown as JSX.Element;
         },
       },
