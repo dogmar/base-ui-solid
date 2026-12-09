@@ -1,6 +1,6 @@
 import { For, createSignal, flush } from 'solid-js';
 import { createRenderer, describeConformance } from '#test-utils';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, fireEvent } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
 import { Select } from '..';
@@ -911,5 +911,32 @@ describe('<Select.Value />', () => {
 
     await user.click(screen.getByRole('button', { name: 'null' }));
     expect(screen.getByTestId('value')).toHaveTextContent('initial');
+  });
+
+  it('creates static children once across selection changes', () => {
+    const created = vi.fn();
+    function Child() {
+      created();
+      return <span data-testid="child">custom</span>;
+    }
+    const [value, setValue] = createSignal('a');
+    render(() => (
+      <Select.Root value={value()} items={{ a: 'A', b: 'B' }}>
+        <Select.Trigger>
+          <Select.Value>
+            <Child />
+          </Select.Value>
+        </Select.Trigger>
+      </Select.Root>
+    ));
+    expect(created).toHaveBeenCalledTimes(1);
+
+    setValue('b');
+    flush();
+    setValue('a');
+    flush();
+
+    expect(created).toHaveBeenCalledTimes(1);
+    expect(screen.getAllByTestId('child')).toHaveLength(1);
   });
 });

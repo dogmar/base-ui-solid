@@ -1,4 +1,4 @@
-import { omit, Show } from 'solid-js';
+import { children, omit, Show } from 'solid-js';
 import { Portal } from '@solidjs/web';
 import type { JSX } from '@solidjs/web';
 import type { BaseUIComponentProps, HTMLProps } from '../../../internals/types';
@@ -39,7 +39,12 @@ export function FloatingPortalLite(componentProps: FloatingPortalLite.Props<any>
     <>
       {portalSubtree}
       <Show when={portalNode()}>
-        {(node) => <Portal mount={node()}>{componentProps.children}</Portal>}
+        {(node) => {
+          // Resolved here for the same reason as in `FloatingPortal` (#19): a child that throws
+          // then fails `<Portal>`'s content memo before it inserts markers.
+          const resolved = children(() => componentProps.children);
+          return <Portal mount={node()}>{resolved()}</Portal>;
+        }}
       </Show>
     </>
   );

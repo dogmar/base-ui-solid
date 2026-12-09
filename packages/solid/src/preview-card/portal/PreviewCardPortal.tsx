@@ -2,7 +2,7 @@ import { omit, Show } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { usePreviewCardRootContext } from '../root/PreviewCardContext';
 import { PreviewCardPortalContext } from './PreviewCardPortalContext';
-import { IsolatedFloatingPortalLite } from '../../utils/popups/portal/IsolatedFloatingPortalLite';
+import { FloatingPortalLite } from '../../utils/popups/portal/FloatingPortalLite';
 import type { BaseUIComponentProps } from '../../internals/types';
 import type { RefObject } from '../../solid-utils/refs';
 
@@ -25,7 +25,7 @@ export function PreviewCardPortal(props: PreviewCardPortal.Props): JSX.Element {
   return (
     <Show when={shouldRender()}>
       <PreviewCardPortalContext value={keepMounted}>
-        <IsolatedFloatingPortalLite {...portalProps}>{props.children}</IsolatedFloatingPortalLite>
+        <FloatingPortalLite {...portalProps}>{props.children}</FloatingPortalLite>
       </PreviewCardPortalContext>
     </Show>
   );

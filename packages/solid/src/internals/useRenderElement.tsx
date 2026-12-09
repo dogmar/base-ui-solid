@@ -1,5 +1,6 @@
 import {
   $PROXY,
+  children as resolveSolidChildren,
   createComponent,
   createMemo,
   isHydrating,
@@ -33,7 +34,7 @@ import {
 } from '../merge-props/mergeProps';
 import { applyRef, clearRef } from '../solid-utils/refs';
 import type { Ref, RefInput } from '../solid-utils/refs';
-import { createForwardedChildren, createStableChildren } from '../solid-utils/stableChildren';
+import { createForwardedChildren } from '../solid-utils/forwardedChildren';
 
 type IntrinsicTagName = keyof JSX.IntrinsicElements;
 type PropsObject = Record<string, any>;
@@ -197,8 +198,12 @@ export function useRenderElement<
     // together when the containing element is disabled or replaced.
     const hasChildren = untrack(() => getChildrenEntry(params.props) !== undefined);
     const readChildren = () => getChildrenEntry(params.props)?.children;
+    // Solid's `children()` reads the getter in one memo and resolves the result in another, so a
+    // reactive child re-resolves without re-creating its siblings.
     const resolveChildren =
-      typeof renderProp === 'function' ? createForwardedChildren : createStableChildren;
+      typeof renderProp === 'function'
+        ? createForwardedChildren
+        : (read: () => JSX.Element) => resolveSolidChildren(read) as Accessor<JSX.Element>;
     const children = hasChildren ? resolveChildren(readChildren) : undefined;
 
     const tag = renderedTag();

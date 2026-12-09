@@ -36,8 +36,12 @@ export function useToastLabelPart(
 
   const renderProp = untrack(() => componentProps.render);
 
+  // Resolved once: the content is read both by the element's children and by
+  // `useToastLabelElement`'s `shouldRender`, and each read of the children getter would build
+  // new nodes.
+  const ownChildren = resolveChildren(() => componentProps.children);
   const content = () =>
-    componentProps.children ?? (part === 'title' ? ctx.toast.title : ctx.toast.description);
+    ownChildren() ?? (part === 'title' ? ctx.toast.title : ctx.toast.description);
 
   // A stable thunk handed to `useRenderElement`'s children entry; the engine
   // wraps it in a memo so content updates only re-create the label's children.

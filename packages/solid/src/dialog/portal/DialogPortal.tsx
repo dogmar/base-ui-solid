@@ -1,7 +1,6 @@
 import { omit, Show } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { FloatingPortal } from '../../utils/popups/portal/FloatingPortal';
-import { IsolateChildren } from '../../solid-utils/isolateChildren';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useDialogRootContext } from '../root/DialogRootContext';
 import { DialogPortalContext } from './DialogPortalContext';
@@ -30,17 +29,15 @@ export function DialogPortal(props: DialogPortal.Props): JSX.Element {
     <Show when={shouldRender()}>
       <FloatingPortal {...portalProps}>
         <DialogPortalContext value={keepMounted}>
-          <IsolateChildren>
-            <Show when={mounted() && modal() === true}>
-              <InternalBackdrop
-                ref={(element) => {
-                  store.context.internalBackdropRef.current = element;
-                }}
-                inert={!open()}
-              />
-            </Show>
-            {props.children}
-          </IsolateChildren>
+          <Show when={mounted() && modal() === true}>
+            <InternalBackdrop
+              ref={(element) => {
+                store.context.internalBackdropRef.current = element;
+              }}
+              inert={!open()}
+            />
+          </Show>
+          {props.children}
         </DialogPortalContext>
       </FloatingPortal>
     </Show>

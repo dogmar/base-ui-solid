@@ -19,18 +19,23 @@ export function ComboboxValue(props: ComboboxValue.Props): JSX.Element {
   const multiple = () => selectionMode() === 'multiple';
   const hasSelectedValue = store.useState('hasSelectedValue');
 
+  // Read once: each read of the children getter builds new nodes, and the label memo below
+  // re-runs on every selection change. Not `children()`, which would call a render function that
+  // declares no parameters as a thunk.
+  const childrenProp = createMemo(() => props.children as unknown);
+
   const shouldCheckNullItemLabel = () =>
-    !hasSelectedValue() && props.placeholder != null && props.children == null;
+    !hasSelectedValue() && props.placeholder != null && childrenProp() == null;
   const hasNullLabel = store.useState('hasNullItemLabel', shouldCheckNullItemLabel);
 
-  const children = createMemo((): JSX.Element => {
-    const childrenProp = props.children;
+  const label = createMemo((): JSX.Element => {
+    const resolvedChildren = childrenProp();
     const currentSelectedValue = selectedValue();
-    if (typeof childrenProp === 'function') {
-      return childrenProp(currentSelectedValue);
+    if (typeof resolvedChildren === 'function') {
+      return resolvedChildren(currentSelectedValue);
     }
-    if (childrenProp != null) {
-      return childrenProp;
+    if (resolvedChildren != null) {
+      return resolvedChildren as JSX.Element;
     }
     if (!hasSelectedValue() && props.placeholder != null && !hasNullLabel()) {
       return props.placeholder;
@@ -41,7 +46,7 @@ export function ComboboxValue(props: ComboboxValue.Props): JSX.Element {
     return resolveSelectedLabel(currentSelectedValue, items(), itemToStringLabel());
   });
 
-  return <>{children()}</>;
+  return <>{label()}</>;
 }
 
 export interface ComboboxValueState {}
