@@ -569,6 +569,9 @@ These planned differences don't, so an upstream sync should expect hunks there n
     positioning context in `useBaseUIFloating`, and the Combobox dismiss button refs in
     `ComboboxInternalDismissButton.tsx`, which React clears by calling the ref with `null`. A
     closure kept past its use holds what its scope holds: `enqueueFocus` reads its target
-    through a request that it empties once the frame runs or is cancelled. Test the release with
-    a `WeakRef` and `collectGarbage` from `#test-utils` in Chromium, where jsdom's selector cache
-    doesn't keep queried elements alive (see `positionerConformanceTests.tsx`).
+    through a request that it empties once the frame runs or is cancelled. Release the reference
+    that reaches the disposed graph rather than emptying everything inside it: a closed Menu's
+    `CompositeListModel` still holds its last item snapshot, but nothing reaches the model once
+    the positioning context is released. Test the release with a `WeakRef` and `collectGarbage`
+    from `#test-utils` in Chromium, where jsdom's selector cache doesn't keep queried elements
+    alive (see `positionerConformanceTests.tsx`).

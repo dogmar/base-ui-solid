@@ -10,10 +10,18 @@ interface Options {
 
 interface FocusRequest {
   target: FocusableElement | null;
+  rafId: number;
 }
 
-let rafId = 0;
 let queuedRequest: FocusRequest | null = null;
+
+function releaseQueuedRequest() {
+  if (queuedRequest) {
+    cancelAnimationFrame(queuedRequest.rafId);
+    queuedRequest.target = null;
+    queuedRequest = null;
+  }
+}
 
 /**
  * Solid port note: the returned cancel function shares a scope with the queued callback, so callers
@@ -25,20 +33,16 @@ let queuedRequest: FocusRequest | null = null;
 export function enqueueFocus(el: FocusableElement | null, options: Options = {}) {
   const { preventScroll = false, sync = false, shouldFocus } = options;
 
-  cancelAnimationFrame(rafId);
-  if (queuedRequest) {
-    queuedRequest.target = null;
-    queuedRequest = null;
-  }
+  releaseQueuedRequest();
 
-  const request: FocusRequest = { target: el };
+  const request: FocusRequest = { target: el, rafId: 0 };
 
   function exec() {
     const target = request.target;
-    request.target = null;
     if (queuedRequest === request) {
       queuedRequest = null;
     }
+    request.target = null;
     if (shouldFocus && !shouldFocus()) {
       return;
     }
@@ -50,15 +54,11 @@ export function enqueueFocus(el: FocusableElement | null, options: Options = {})
     return NOOP;
   }
 
-  const currentRafId = requestAnimationFrame(exec);
-  rafId = currentRafId;
+  request.rafId = requestAnimationFrame(exec);
   queuedRequest = request;
   return () => {
-    if (rafId === currentRafId) {
-      cancelAnimationFrame(currentRafId);
-      rafId = 0;
-      request.target = null;
-      queuedRequest = null;
+    if (queuedRequest === request) {
+      releaseQueuedRequest();
     }
   };
 }

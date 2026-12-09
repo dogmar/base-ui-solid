@@ -1,3 +1,4 @@
+// Repeats the check in `./index` rather than importing it, which would be circular.
 const isJSDOM = typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent);
 
 // Test files don't load Node types.

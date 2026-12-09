@@ -289,6 +289,38 @@ describe('<Menu.Root /> Solid integration', () => {
 
       expect(items.filter((item) => item.deref() !== undefined)).toHaveLength(0);
     });
+
+    it('lets a filterable menu release the items its query hid once it closes', async () => {
+      const items: WeakRef<HTMLElement>[] = [];
+      render(() => (
+        <FilterableMenu
+          onItem={(item) => {
+            if (item) {
+              items.push(new WeakRef(item));
+            }
+          }}
+        />
+      ));
+      const trigger = screen.getByRole('button', { name: 'Toggle' });
+
+      fireEvent.click(trigger);
+      await flushMicrotasks();
+      fireEvent.input(screen.getByLabelText('Filter'), {
+        target: { value: 'Al' },
+      });
+      await flushMicrotasks();
+      // The hidden items stay alive outside the document.
+      expect(items.map((item) => item.deref()?.isConnected)).toEqual([true, false, false]);
+
+      fireEvent.click(trigger);
+      await flushMicrotasks();
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+      expect(items.some((item) => item.deref()?.isConnected)).toBe(false);
+
+      await collectGarbage();
+
+      expect(items.filter((item) => item.deref() !== undefined)).toHaveLength(0);
+    });
   });
 
   describe('a11y attributes', () => {
