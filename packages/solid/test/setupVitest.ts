@@ -1,9 +1,15 @@
-import { afterEach, beforeEach, vi } from 'vitest';
+import { afterEach, beforeEach, expect, vi } from 'vitest';
+import * as jestDomMatchers from '@testing-library/jest-dom/matchers';
 import { reset } from '../src/base-utils/error';
 import { resetAnimationFrameScheduler } from '../src/base-utils/useAnimationFrame';
 import type {} from '@vitest/browser-playwright';
 import './addVitestMatchers';
-import '@testing-library/jest-dom/vitest';
+
+// Register jest-dom's matchers without importing '@testing-library/jest-dom/vitest'. That entry
+// also augments vitest's `Assertion` with jest-dom's matcher types, which clash with the copy
+// @vitest/browser declares (it loads through '@vitest/browser-playwright' above). The types
+// come from @vitest/browser alone.
+expect.extend(jestDomMatchers);
 
 // jsdom does not implement PointerEvent; Base UI dispatches constructed
 // pointer events (e.g. `dispatchClickWithModifiers`), so polyfill it with a
