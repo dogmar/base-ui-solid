@@ -22,7 +22,7 @@ jobs:
     # l10nbot creates a lot of commits at once which starves CI.
     # We rely on other pushes to mark these branches as outdated.
     if: ${{ github.actor != 'l10nbot' }}
-    runs-on: ubuntu-latest
+    runs-on: sengi-basic-2-ubuntu-2404
     permissions:
       contents: read
       pull-requests: write

@@ -8,7 +8,7 @@ permissions: {}
 
 jobs:
   add-comment:
-    runs-on: ubuntu-latest
+    runs-on: sengi-basic-2-ubuntu-2404
     permissions:
       issues: write
       pull-requests: read
