@@ -1,6 +1,6 @@
 import { expect, describe, it } from 'vitest';
 import { PreviewCard } from '@base-ui/solid/preview-card';
-import { screen, waitFor } from '@mui/internal-test-utils';
+import { screen, waitFor } from '@solidjs/testing-library';
 import { createRenderer, describeConformance } from '#test-utils';
 
 describe('<PreviewCard.Backdrop />', () => {
