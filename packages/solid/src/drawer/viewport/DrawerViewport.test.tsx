@@ -15,7 +15,7 @@ import { Combobox } from '@base-ui/solid/combobox';
 
 import { Slider } from '@base-ui/solid/slider';
 
-import { waitFor, fireEvent, render, screen } from '@solidjs/testing-library';
+import { waitFor, createEvent, fireEvent, render, screen } from '@solidjs/testing-library';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSignal, createEffect, createRenderEffect, flush } from 'solid-js';
 import { useDialogRootContext } from '../../dialog/root/DialogRootContext';
@@ -1581,6 +1581,20 @@ describe('<Drawer.Viewport />', () => {
     return point;
   }
 
+  // Fires a touch event stamped with `timeStamp`. `fireEvent` drops `timeStamp` from the init, so the
+  // event would otherwise carry the runner's real clock and the release velocity would depend on
+  // whether a millisecond happened to tick between calls.
+  function fireTimedTouch(
+    type: 'touchStart' | 'touchMove' | 'touchEnd',
+    element: Element,
+    init: Record<string, unknown>,
+    timeStamp: number,
+  ) {
+    const event = createEvent[type](element, init);
+    Object.defineProperty(event, 'timeStamp', { value: timeStamp });
+    return fireEvent(element, event);
+  }
+
   function setHeight(element: HTMLElement | null, value: number) {
     if (element) {
       Object.defineProperty(element, 'offsetHeight', { configurable: true, value });
@@ -2641,41 +2655,33 @@ describe('<Drawer.Viewport />', () => {
     document.elementFromPoint = (_x, y) => (y < 100 ? viewport : popup);
 
     try {
-      fireEvent.touchStart(viewport, {
-        touches: [
-          createTouch(viewport, {
-            clientX: 0,
-            clientY: 0,
-          }),
-        ],
-      });
+      fireTimedTouch(
+        'touchStart',
+        viewport,
+        { touches: [createTouch(viewport, { clientX: 0, clientY: 0 })] },
+        1000,
+      );
 
-      fireEvent.touchMove(viewport, {
-        touches: [
-          createTouch(viewport, {
-            clientX: 0,
-            clientY: 120,
-          }),
-        ],
-      });
+      fireTimedTouch(
+        'touchMove',
+        viewport,
+        { touches: [createTouch(viewport, { clientX: 0, clientY: 120 })] },
+        1016,
+      );
 
-      fireEvent.touchMove(viewport, {
-        touches: [
-          createTouch(viewport, {
-            clientX: 0,
-            clientY: 170,
-          }),
-        ],
-      });
+      fireTimedTouch(
+        'touchMove',
+        viewport,
+        { touches: [createTouch(viewport, { clientX: 0, clientY: 170 })] },
+        1032,
+      );
 
-      fireEvent.touchEnd(viewport, {
-        changedTouches: [
-          createTouch(viewport, {
-            clientX: 0,
-            clientY: 170,
-          }),
-        ],
-      });
+      fireTimedTouch(
+        'touchEnd',
+        viewport,
+        { changedTouches: [createTouch(viewport, { clientX: 0, clientY: 170 })] },
+        1032,
+      );
 
       await flushMicrotasks();
     } finally {
