@@ -392,7 +392,10 @@ export function viewportConformanceTests(config: ViewportTestConfig) {
         });
 
         expect(previousContainer!.textContent).toBe('Content 0');
-        expect(screen.getByText('Content 1')).toBeVisible();
+        // The current container slides in from `opacity: 0`, so wait for it to become visible.
+        await waitFor(() => {
+          expect(screen.getByText('Content 1')).toBeVisible();
+        });
       });
 
       it('shows the latest content after rapid trigger changes', async () => {
