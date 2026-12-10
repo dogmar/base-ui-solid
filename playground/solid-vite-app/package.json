@@ -12,21 +12,21 @@
     "profile": "node scripts/profile.mjs"
   },
   "dependencies": {
-    "solid-js": "^2.0.4",
-    "@solidjs/web": "^2.0.4"
+    "@solidjs/web": "^2.0.4",
+    "solid-js": "^2.0.4"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
+    "@playwright/test": "1.65.2",
+    "@solidjs/vite-plugin": "^3.0.1",
     "@tailwindcss/vite": "4.3.5",
     "@types/node": "22.20.5",
-    "eslint": "10.15.0",
-    "globals": "17.14.0",
+    "cross-env": "10.1.0",
+    "eslint": "10.16.0",
+    "globals": "17.15.0",
     "tailwindcss": "4.3.5",
     "typescript": "7.0.2",
     "typescript-eslint": "8.74.0",
-    "vite": "8.4.0",
-    "@solidjs/vite-plugin": "^3.0.1",
-    "@playwright/test": "1.65.1",
-    "cross-env": "10.1.0"
+    "vite": "8.4.1"
   }
 }
